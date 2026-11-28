@@ -195,6 +195,8 @@ pub struct Down {
     pub p: f32,
     /// The heading it falls backward from: the blow turns it as it goes over.
     pub yaw_to: f32,
+    /// Where the blow landed (the world point the wrecking ball met), for how it tumbles.
+    pub hit: Option<V3>,
 }
 /// A wrecking-ball fist on its chain: which arm, which way it flies, how far out it is, whether
 /// it is coming back, and where it is.

@@ -149,6 +149,9 @@ pub fn knock(
 }
 /// A wrecking ball leaves its wrist down the aim: the player's crosshair, or an AI's target.
 fn launch(g: &mut Game, id: MechId, arm: Sec) {
+    // The AI swings at its target anywhere from the knees to the head, so where it lands, and
+    // how the target tumbles, varies.
+    let up = g.rng.range(0.25, 0.95);
     let m = &g.mechs[id];
     let from = wrist(m, arm);
     let aim = if id == PLAYER {
@@ -159,7 +162,10 @@ fn launch(g: &mut Game, id: MechId, arm: Sec) {
                 let (y, p) = (m.view_yaw(), m.pitch);
                 from + v3(y.sin() * p.cos(), p.sin(), y.cos() * p.cos()) * 50.
             },
-            |t| center_of(&g.mechs[t]),
+            |t| {
+                let t = &g.mechs[t];
+                v3(t.x, t.y + t.geo.height * t.ch.scale * up, t.z)
+            },
         )
     };
     let dir = (aim - from).norm();
@@ -248,6 +254,9 @@ fn wreck(g: &mut Game, id: MechId, t: MechId, at: V3, dir: V3, c: &ChainDef) {
     g.mechs[t].stagger = g.mechs[t].stagger.max(c.stagger);
     // Two legs go over; SLOWPOKE's four take it and stand.
     crate::down::knock_down(g, t, [nx, nz]);
+    if let Some(d) = g.mechs[t].down.as_mut() {
+        d.hit = Some(at);
+    }
     // And it's thrown off the ground: higher the lighter it is next to the thrower.
     let u = ((ratio - KNOCK_MIN) / (KNOCK_MAX - KNOCK_MIN)).clamp(0., 1.);
     let tm = &mut g.mechs[t];

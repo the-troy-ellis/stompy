@@ -146,12 +146,14 @@ impl Ragdoll {
             p.o = p.p - v * dt;
         }
     }
-    /// The blow, along `dir`: the struck upper body takes it hardest, the hips less, and the
-    /// feet are left behind (they had the ground). Never square on: one shoulder takes more than
-    /// the other, so the body twists and rolls as it goes, and each limb gets its own kick, so
-    /// they flail apart rather than in step; `seed` makes every blow different. Nets out about
-    /// zero, so the body as a whole still goes where the sim's shove takes it.
-    pub fn strike(&mut self, dir: V3, k: f32, seed: u32) {
+    /// The blow, along `dir`, landing at `at` (a world point): the points nearest it take it
+    /// hardest, falling off with distance, so where it lands against the centre of mass decides
+    /// the tumble: high, it goes over backward; low, its legs are swept and it pitches onto its
+    /// face; to one side, it spins. With no point (a death), the upper body takes it, one
+    /// shoulder more than the other. Each knee, foot and hand also gets its own small kick, from
+    /// `seed`, so they flail apart. The net push is taken off: the body as a whole goes where the
+    /// sim's shove takes it, and only the turning is the blow's.
+    pub fn strike(&mut self, dir: V3, k: f32, at: Option<V3>, seed: u32) {
         // One integration step's worth (the step's substeps, at 60 a second).
         let dt = 1. / (60. * SUBSTEPS as f32);
         let mut rng = seed.wrapping_mul(2654435761) | 1;
@@ -164,12 +166,24 @@ impl Ragdoll {
         let mut share = [
             0.0, 0.6, 0.9, -0.1, -0.1, -0.35, -0.35, -0.6, -0.6, 0.6, 0.6, 0.35, 0.35,
         ];
-        // Off-centre: one side of the body takes more of it.
-        let lean = 0.35 + 0.2 * rand();
-        let side = if rand() >= 0. { 1. } else { -1. };
-        for (pts, s) in [(SHOULDER, side), (HAND, side), (HIP, -side * 0.5)] {
-            share[pts[0]] *= 1. + lean * s;
-            share[pts[1]] *= 1. - lean * s;
+        match at {
+            Some(hit) => {
+                // Centred on the point it landed, out to about a torso's width.
+                let r = 2.4 * self.scale;
+                for (s, p) in share.iter_mut().zip(&self.pts) {
+                    let d = (p.p - hit).len() / r;
+                    *s = 2.2 * (-d * d).exp();
+                }
+            }
+            None => {
+                // Off-centre: one side of the body takes more of it.
+                let lean = 0.35 + 0.2 * rand();
+                let side = if rand() >= 0. { 1. } else { -1. };
+                for (pts, s) in [(SHOULDER, side), (HAND, side), (HIP, -side * 0.5)] {
+                    share[pts[0]] *= 1. + lean * s;
+                    share[pts[1]] *= 1. - lean * s;
+                }
+            }
         }
         let mean = share.iter().sum::<f32>() / N as f32;
         let up = v3(0., 1., 0.);
@@ -178,7 +192,7 @@ impl Ragdoll {
             let mut v = dir * (k * (s - mean));
             // Each loose end its own way: up, across and along, a different amount each.
             if KNEE.contains(&i) || FOOT.contains(&i) || HAND.contains(&i) {
-                let j = k * 0.45;
+                let j = k * 0.3;
                 v = v + across * (j * rand()) + up * (j * rand()) + dir * (j * 0.5 * rand());
             }
             p.o = p.o - v * dt;
@@ -343,7 +357,7 @@ mod tests {
         let m = g.mechs[0].clone();
         let mut r = Ragdoll::of(&m, g.time).unwrap();
         let (head0, foot0) = (r.pts[HEAD].p, r.pts[FOOT[0]].p);
-        r.strike(v3(0., 0., -1.), 9., 7);
+        r.strike(v3(0., 0., -1.), 9., None, 7);
         run(&mut g, &mut r, 0.15);
         let (head, foot) = (head0.z - r.pts[HEAD].p.z, foot0.z - r.pts[FOOT[0]].p.z);
         assert!(
@@ -358,7 +372,7 @@ mod tests {
             let m = g.mechs[0].clone();
             let mut r = Ragdoll::of(&m, g.time).unwrap();
             r.carry(v3(0., 7., -6.));
-            r.strike(v3(0., 0., -1.), 9., 7);
+            r.strike(v3(0., 0., -1.), 9., None, 7);
             run(&mut g, &mut r, 6.);
             assert!(r.still() > 0.5, "{ch:?}: still after six seconds");
             for (i, p) in r.pts.iter().enumerate() {
@@ -388,7 +402,7 @@ mod tests {
             let m = g.mechs[0].clone();
             let mut r = Ragdoll::of(&m, g.time).unwrap();
             r.carry(v3(0., 7., -6.));
-            r.strike(v3(0., 0., -1.), 6., seed);
+            r.strike(v3(0., 0., -1.), 6., None, seed);
             run(&mut g, &mut r, 0.4);
             let c = r.pts[PELVIS].p;
             let (a, b) = (r.pts[FOOT[0]].p - c, r.pts[FOOT[1]].p - c);
@@ -403,6 +417,40 @@ mod tests {
         let (_, h2) = skew(8);
         assert!(s1 > 0.5, "out of step: {s1} m off mirrored");
         assert!((h1 - h2).len() > 0.2, "each blow its own");
+    }
+    #[test]
+    fn where_the_blow_lands_decides_the_tumble() {
+        // Struck from the front (pushed toward -z), at a point on the body; how it's turned
+        // after a moment.
+        let tumble = |pick: &dyn Fn(&Ragdoll) -> V3| {
+            let mut g = game(Ch::Kestrel);
+            let m = g.mechs[0].clone();
+            let mut r = Ragdoll::of(&m, g.time).unwrap();
+            let at = pick(&r);
+            r.carry(v3(0., 7., -6.));
+            r.strike(v3(0., 0., -1.), 6., Some(at), 3);
+            run(&mut g, &mut r, 0.35);
+            let m = g.mechs[0].clone();
+            r.pose(&m)
+        };
+        let high = tumble(&|r| r.pts[HEAD].p);
+        let low = tumble(&|r| (r.pts[KNEE[0]].p + r.pts[KNEE[1]].p) * 0.5);
+        let side = tumble(&|r| r.pts[SHOULDER[0]].p);
+        assert!(
+            high.back > 0.4,
+            "hit high, it goes over backward: {}",
+            high.back
+        );
+        assert!(
+            low.back < -0.2,
+            "hit low, the legs go and it pitches forward: {}",
+            low.back
+        );
+        let spun = |p: &DownPose| wrap(p.turn).abs() + p.roll.abs();
+        assert!(
+            spun(&side) > spun(&high) + 0.15,
+            "hit on a shoulder, it spins"
+        );
     }
     #[test]
     fn quads_have_no_ragdoll() {
@@ -432,7 +480,7 @@ mod drawn {
         let m = g.mechs[0].clone();
         let mut r = Ragdoll::of(&m, g.time).unwrap();
         r.carry(v3(0., 7., -6.));
-        r.strike(v3(0., 0., -1.), 6., 7);
+        r.strike(v3(0., 0., -1.), 6., None, 7);
         let mut worst = 0f32;
         for _ in 0..240 {
             g.time += 1. / 60.;
@@ -485,7 +533,7 @@ mod flight {
         let m = g.mechs[0].clone();
         let mut r = Ragdoll::of(&m, g.time).unwrap();
         r.carry(v3(m.push[0], m.vy, m.push[1]));
-        r.strike(v3(0., 0., -1.), 6., 7);
+        r.strike(v3(0., 0., -1.), 6., None, 7);
         let i = stompy_sim::Input::default();
         let (legs, mut apart, mut long) = ((m.geo.l1 + m.geo.l2) * m.ch.scale, 0f32, 0f32);
         for _ in 0..120 {

@@ -1008,12 +1008,12 @@ impl Scene {
                         // The blow, along the shove: the struck torso leads.
                         let f = d.pose.fall_yaw;
                         let seed = (g.time * 997.) as u32 ^ (id as u32).wrapping_mul(7919);
-                        r.strike(v3(f.sin(), 0., f.cos()), 6. * m.ch.scale, seed);
+                        r.strike(v3(f.sin(), 0., f.cos()), 6. * m.ch.scale, d.hit, seed);
                     } else if let Some(d) = m.dying {
                         // Dead: the legs go, and it falls the way it was leaning.
                         let f = d.fall_yaw;
                         let seed = (g.time * 991.) as u32 ^ (id as u32).wrapping_mul(104_729);
-                        r.strike(v3(f.sin(), 0., f.cos()), 3. * m.ch.scale, seed);
+                        r.strike(v3(f.sin(), 0., f.cos()), 3. * m.ch.scale, None, seed);
                     }
                     r
                 });

@@ -365,9 +365,11 @@ impl DownPose {
 /// lying with the legs out; sitting up, knees in, a fist planted behind; rolling onto a knee, a
 /// fist pushing off the ground in front; up on one knee, a fist on the other; standing, hunched.
 /// `hip` and `l` are the standing hip height and the leg's length; `fx` is a foot's rest x.
-fn getup_keys(hip: f32, l: f32, fx: f32, rest: [[f32; 3]; 2]) -> [(f32, DownPose); 5] {
+/// `prone`: it landed on its face, so it starts flat on its front and pushes up off its fists
+/// onto a knee instead of sitting up.
+fn getup_keys(hip: f32, l: f32, fx: f32, rest: [[f32; 3]; 2], prone: bool) -> [(f32, DownPose); 5] {
     let low = 0.14;
-    [
+    let mut keys = [
         (
             0.,
             DownPose {
@@ -438,7 +440,32 @@ fn getup_keys(hip: f32, l: f32, fx: f32, rest: [[f32; 3]; 2]) -> [(f32, DownPose
                 arms: [-0.15, -0.15],
             },
         ),
-    ]
+    ];
+    if prone {
+        keys[0].1 = DownPose {
+            hip_x: 0.,
+            turn: 0.,
+            hip_h: low,
+            hip_z: 0.,
+            back: -1.45,
+            roll: 0.,
+            lean: 0.,
+            feet: [[fx, 0., -0.88 * l], [-fx, 0., -0.88 * l]],
+            arms: [-1.4, -1.2],
+        };
+        keys[1].1 = DownPose {
+            hip_x: 0.,
+            turn: 0.,
+            hip_h: 0.24,
+            hip_z: 0.,
+            back: -0.95,
+            roll: -0.06,
+            lean: -0.15,
+            feet: [[fx, 0., -0.55 * l], [-fx * 1.1, 0., -0.62 * l]],
+            arms: [-0.85, -0.95],
+        };
+    }
+    keys
 }
 /// A knocked-down mech's pose now, or None standing. Falling, it buckles and goes over on its
 /// back, the legs shooting out and the arms flung; then the get-up along `p`.
@@ -452,7 +479,9 @@ pub fn down_pose(m: &Mech, rag: Option<(DownPose, f32)>) -> Option<DownPose> {
     }
     let (l, fx) = (g.l1 + g.l2, legs[0].fx.abs());
     let rest = [[legs[0].fx, 0., legs[0].fz], [legs[1].fx, 0., legs[1].fz]];
-    let keys = getup_keys(g.hip, l, fx, rest);
+    // Landed on its face (the ragdoll tipped forward): the push-up get-up.
+    let prone = rag.is_some_and(|(f, _)| f.back < -0.3);
+    let keys = getup_keys(g.hip, l, fx, rest, prone);
     let at = |p: f32| {
         let k = keys
             .iter()

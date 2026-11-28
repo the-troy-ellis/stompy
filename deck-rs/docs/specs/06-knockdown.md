@@ -101,7 +101,15 @@ tiny robots under it.
   links, and a leg can't fold up into the hips. The blow goes in as speed:
   the struck upper body most, the hips less, the feet backward (they had the
   ground), balanced to nothing net, so the body turns and the impact leads
-  while the whole still goes where the sim's shove takes it. Never square on
+  while the whole still goes where the sim's shove takes it. **Where it lands
+  decides the tumble** (the owner, 2026-11-28: "where the ball hits relative
+  to the center of mass should determine how the mech tumbles"): the sim
+  records the contact point (`Down::hit`), and the blow goes into the points
+  nearest it, falling off over about a torso's width. Hit high, it goes over
+  backward; low, the legs are swept and it pitches onto its face; on a
+  shoulder, it spins (test). Landed on its face, it gets up by pushing off
+  its fists onto a knee instead of sitting up. The AI swings at anywhere
+  from the knees to the head, so the tumbles vary. Never square on
   (the owner: the limbs moved in unison): one shoulder takes more than the
   other, so the body twists and rolls, and each knee, foot and hand gets its
   own kick, different every blow. Drawn, a foot is never past the leg's reach
