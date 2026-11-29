@@ -108,6 +108,7 @@ fn main() {
                     Some("free") => Some(Screen::Free),
                     Some("mech") => Some(Screen::Mech),
                     Some("settings") => Some(Screen::Settings),
+                    Some("dev") => Some(Screen::Dev),
                     _ => Some(Screen::Title),
                 }
             }

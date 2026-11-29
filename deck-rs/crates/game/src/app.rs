@@ -24,6 +24,8 @@ pub enum Screen {
     Free,
     Mech,
     Settings,
+    /// Developer mode's options (on by default while the game is being made).
+    Dev,
     Play,
     Pause,
     Debrief,
@@ -55,6 +57,24 @@ pub struct Prefs {
     /// Free Play's VIEW: watch the battle with a free camera instead of fighting in it.
     pub watch: bool,
     pub cleared: u32,
+    /// Developer mode (the owner, 2026-11-29: the default while the game is being made):
+    /// everything unlocked, and the DEVELOPER screen's options applied.
+    pub dev: bool,
+    /// The debug readout on from the start.
+    pub dev_readout: bool,
+    /// The models' detail: 0 boxes, 1, 2.
+    pub dev_detail: u8,
+    /// The mech flies itself.
+    pub dev_demo: bool,
+    /// The camera: an index into `DEV_CAMERAS`.
+    pub dev_camera: usize,
+    /// Force what the cockpit shows (a pose, `--cockpit-pose`), or not.
+    pub dev_pose: Option<u8>,
+    /// A test foe (an index into `MECH_ORDER`), this many metres in front of you at the start.
+    pub dev_foe: Option<usize>,
+    pub dev_foe_dist: f32,
+    /// A fixed seed for Free Play and battles; 0 is a new one each time.
+    pub dev_seed: u32,
 }
 impl Default for Prefs {
     fn default() -> Prefs {
@@ -80,6 +100,15 @@ impl Default for Prefs {
             allies: 0,
             watch: false,
             cleared: 0,
+            dev: true,
+            dev_readout: false,
+            dev_detail: 2,
+            dev_demo: false,
+            dev_camera: 0,
+            dev_pose: None,
+            dev_foe: None,
+            dev_foe_dist: 40.,
+            dev_seed: 0,
         }
     }
 }
@@ -110,12 +139,54 @@ fn step_in(steps: &[usize], v: usize, d: i32) -> usize {
     steps[(i + d).clamp(0, steps.len() as i32 - 1) as usize]
 }
 const GYROS: [GyroMode; 3] = [GyroMode::Off, GyroMode::RightPad, GyroMode::Always];
+/// Developer mode's cameras: the cockpit, or outside following your mech from this many radians
+/// round from its nose (`--watch-from`).
+const DEV_CAMERAS: [(&str, Option<f32>); 4] = [
+    ("COCKPIT", None),
+    ("OUTSIDE", Some(1.1)),
+    ("BEHIND", Some(3.1)),
+    ("IN FRONT", Some(0.)),
+];
+/// The cockpit's forced poses (`--cockpit-pose`), by number.
+const POSES: usize = 14;
+const POSE_NAMES: [&str; POSES] = [
+    "COOL",
+    "HOT",
+    "CRITICAL",
+    "SHUT DOWN",
+    "HURT",
+    "GLARE",
+    "NEARLY DESTROYED",
+    "PLEASED",
+    "SLEEPY",
+    "PAIN",
+    "LOCKED",
+    "BLINK HALF",
+    "BLINK",
+    "ZOOMED IN",
+];
+/// An aware foe of chassis `k` (selector order), `d` metres in front of the player, coming for
+/// them.
+fn place_foe(g: &mut Game, k: usize, d: f32) {
+    let p = g.p();
+    let (yaw, x, z) = (p.yaw, p.x, p.z);
+    let ch = MECH_ORDER[k.min(MECH_ORDER.len() - 1)];
+    let at = (x + yaw.sin() * d, z + yaw.cos() * d);
+    if let Some(e) = stompy_sim::state::new_mech(g, ch, 1, at.0, at.1, yaw + PI) {
+        g.mechs[e].ai.aware = true;
+        g.mechs[e].ai.target = Some(PLAYER);
+    }
+}
 impl Prefs {
     pub fn load() -> Prefs {
+        match std::fs::read_to_string(prefs_path()) {
+            Ok(s) => Prefs::parse(&s),
+            Err(_) => Prefs::default(),
+        }
+    }
+    /// The settings file's lines, over the defaults (a line it doesn't know is skipped).
+    fn parse(s: &str) -> Prefs {
         let mut p = Prefs::default();
-        let Ok(s) = std::fs::read_to_string(prefs_path()) else {
-            return p;
-        };
         for line in s.lines() {
             let Some((k, v)) = line.split_once('=') else {
                 continue;
@@ -153,6 +224,15 @@ impl Prefs {
                     p.allies = clamp(v, 0., ALLY_STEPS[ALLY_STEPS.len() - 1] as f32) as usize
                 }
                 "cleared" => p.cleared = v.max(0.) as u32,
+                "dev" => p.dev = v != 0.,
+                "devReadout" => p.dev_readout = v != 0.,
+                "devDetail" => p.dev_detail = clamp(v, 0., 2.) as u8,
+                "devDemo" => p.dev_demo = v != 0.,
+                "devCamera" => p.dev_camera = clamp(v, 0., (DEV_CAMERAS.len() - 1) as f32) as usize,
+                "devPose" => p.dev_pose = (v >= 0.).then(|| clamp(v, 0., POSES as f32 - 1.) as u8),
+                "devFoe" => p.dev_foe = (v >= 0.).then(|| (v as usize).min(Ch::N - 1)),
+                "devFoeDist" => p.dev_foe_dist = clamp(v, 20., 300.),
+                "devSeed" => p.dev_seed = v.max(0.) as u32,
                 _ => {}
             }
         }
@@ -163,13 +243,29 @@ impl Prefs {
         if let Some(d) = path.parent() {
             let _ = std::fs::create_dir_all(d);
         }
+        let _ = std::fs::write(path, self.text());
+    }
+    /// The settings file's text.
+    fn text(&self) -> String {
         let b = |v: bool| if v { 1 } else { 0 };
         let s = format!(
             "padSens={}\nmouseSens={}\ngyroSens={}\nfov={}\nvolume={}\ninvertY={}\ngyro={}\nrumble={}\nreducedMotion={}\nhudScale={}\ndither={}\nfullscreen={}\ndiff={}\nchassis={}\nmission={}\nbiome={}\ntime={}\nfoes={}\nallies={}\nwatch={}\ncleared={}\n",
             self.pad_sens, self.mouse_sens, self.gyro_sens, self.fov, self.volume, b(self.invert_y), idx(&GYROS, self.gyro), b(self.rumble), b(self.reduced_motion),
             self.hud_scale, self.dither, b(self.fullscreen), self.diff.i(), self.chassis.i(), self.mission.map_or(-1, |m| m as i32), self.biome.i(), self.time.i(), self.foes, self.allies, b(self.watch), self.cleared
         );
-        let _ = std::fs::write(path, s);
+        let s = s + &format!(
+            "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
+            b(self.dev),
+            b(self.dev_readout),
+            self.dev_detail,
+            b(self.dev_demo),
+            self.dev_camera,
+            self.dev_pose.map_or(-1, |n| n as i32),
+            self.dev_foe.map_or(-1, |k| k as i32),
+            self.dev_foe_dist,
+            self.dev_seed
+        );
+        s
     }
     fn controls(&self) -> ControlPrefs {
         ControlPrefs {
@@ -324,7 +420,11 @@ fn effects_msg(g: &mut Game, text: &str, warn: bool) {
 
 // --- the screens --------------------------------------------------------------------------------------
 fn unlocked(p: &Prefs, ch: Ch) -> bool {
-    chassis(ch).unlock <= p.cleared
+    p.dev || chassis(ch).unlock <= p.cleared
+}
+/// A mission can be picked: developer mode opens them all.
+fn mission_open(p: &Prefs, i: usize) -> bool {
+    p.dev || i as u32 <= p.cleared
 }
 impl App {
     fn click(&mut self) {
@@ -333,8 +433,27 @@ impl App {
             self.plat.rumble(0.3, 0., 30);
         }
     }
+    /// Developer mode's options, applied to this run (never to a tools run, whose flags rule).
+    fn apply_dev(&mut self) {
+        if self.tool_run {
+            return;
+        }
+        let (p, on) = (&self.prefs, self.prefs.dev);
+        self.debug = on && p.dev_readout;
+        self.demo = on && p.dev_demo;
+        self.watch = if on {
+            DEV_CAMERAS[p.dev_camera].1
+        } else {
+            None
+        };
+        self.scene.detail = if on { p.dev_detail } else { 2 };
+        self.scene.cockpit_pose = if on { p.dev_pose } else { None };
+    }
     fn start(&mut self) {
-        let seed = (self.plat.now() * 7919.) as u32 + 13;
+        let seed = match self.prefs.dev_seed {
+            n if self.prefs.dev && n > 0 => n,
+            _ => (self.plat.now() * 7919.) as u32 + 13,
+        };
         self.g.reduced_motion = self.prefs.reduced_motion;
         match self.prefs.mission {
             Some(m) => start_mission(&mut self.g, m, self.prefs.chassis, self.prefs.diff, false),
@@ -371,6 +490,14 @@ impl App {
                 self.prefs.diff,
                 false,
             ),
+        }
+        if self.prefs.dev && !self.g.spectate {
+            if let Some(k) = self.prefs.dev_foe {
+                place_foe(&mut self.g, k, self.prefs.dev_foe_dist);
+            }
+            if self.prefs.dev_pose == Some(13) {
+                self.g.zoom = true;
+            }
         }
         self.cam = self.g.spectate.then(|| FreeCam::new(&self.g));
         self.screen = Screen::Play;
@@ -430,25 +557,26 @@ impl App {
             }
             Screen::Main => {
                 self.hud.text_c(cx, 70. * s, 6. * s, "STOMPY", GREEN);
-                let rows = [
-                    ("CAMPAIGN", String::new()),
-                    ("FREE PLAY", String::new()),
-                    ("SETTINGS", String::new()),
-                    ("QUIT", String::new()),
-                ];
+                let mut names = vec!["CAMPAIGN", "FREE PLAY", "SETTINGS"];
+                if self.prefs.dev {
+                    names.push("DEVELOPER");
+                }
+                names.push("QUIT");
+                let rows: Vec<(&str, String)> = names.iter().map(|n| (*n, String::new())).collect();
                 self.rows(&rows, 80. * s, 200. * s, s);
-                self.nav(m, 4);
+                self.nav(m, rows.len());
                 let pad = self.plat.pad_name().to_uppercase();
                 self.hud.text(80. * s, h - 60. * s, 1.8 * s, &pad, DIM);
                 if m.accept {
                     self.click();
-                    match self.sel {
-                        0 => {
+                    match names[self.sel] {
+                        "CAMPAIGN" => {
                             (self.screen, self.sel) =
                                 (Screen::Missions, self.prefs.mission.unwrap_or(0))
                         }
-                        1 => (self.screen, self.sel) = (Screen::Free, 0),
-                        2 => (self.screen, self.sel) = (Screen::Settings, 0),
+                        "FREE PLAY" => (self.screen, self.sel) = (Screen::Free, 0),
+                        "SETTINGS" => (self.screen, self.sel) = (Screen::Settings, 0),
+                        "DEVELOPER" => (self.screen, self.sel) = (Screen::Dev, 0),
                         _ => self.quit = true,
                     }
                 }
@@ -457,7 +585,7 @@ impl App {
                 self.hud.text(80. * s, 70. * s, 3. * s, "ACT I", DIM);
                 for (i, mi) in MISSIONS.iter().enumerate() {
                     let yy = 120. * s + i as f32 * 26. * s;
-                    let open = i as u32 <= self.prefs.cleared;
+                    let open = mission_open(&self.prefs, i);
                     let c = if !mi.playable || !open {
                         DIM
                     } else if i == self.sel {
@@ -493,8 +621,7 @@ impl App {
                     GREEN,
                 );
                 self.nav(m, MISSIONS.len());
-                if m.accept && MISSIONS[self.sel].playable && self.sel as u32 <= self.prefs.cleared
-                {
+                if m.accept && MISSIONS[self.sel].playable && mission_open(&self.prefs, self.sel) {
                     self.click();
                     self.prefs.mission = Some(self.sel);
                     self.screen = Screen::Mech;
@@ -641,6 +768,7 @@ impl App {
                     ("RUMBLE", on(p.rumble)),
                     ("REDUCED MOTION", on(p.reduced_motion)),
                     ("FULLSCREEN", format!("{} (NEXT START)", on(p.fullscreen))),
+                    ("DEVELOPER MODE", on(p.dev)),
                 ];
                 self.hud.text(80. * s, 70. * s, 3. * s, "SETTINGS", DIM);
                 self.rows(&rows, 80. * s, 120. * s, s);
@@ -663,10 +791,12 @@ impl App {
                         8 => p.volume = clamp(p.volume + d * 0.1, 0., 1.),
                         9 => p.rumble = !p.rumble,
                         10 => p.reduced_motion = !p.reduced_motion,
-                        _ => p.fullscreen = !p.fullscreen,
+                        11 => p.fullscreen = !p.fullscreen,
+                        _ => p.dev = !p.dev,
                     }
                     let v = self.prefs.volume;
                     self.audio.set_volume(v);
+                    self.apply_dev();
                 }
                 self.hud.text(
                     80. * s,
@@ -684,6 +814,89 @@ impl App {
                         self.prefs.save();
                     }
                     (self.screen, self.sel) = (Screen::Main, 2);
+                }
+            }
+            Screen::Dev => {
+                let p = &self.prefs;
+                let on = |b: bool| if b { "ON" } else { "OFF" }.to_string();
+                let rows = [
+                    ("READOUT", on(p.dev_readout)),
+                    (
+                        "DETAIL",
+                        ["BOXES", "MEDIUM", "FULL"][p.dev_detail as usize].into(),
+                    ),
+                    ("AUTOPILOT", on(p.dev_demo)),
+                    ("CAMERA", DEV_CAMERAS[p.dev_camera].0.into()),
+                    (
+                        "COCKPIT FACE",
+                        p.dev_pose
+                            .map_or("AS IT IS", |n| POSE_NAMES[n as usize])
+                            .into(),
+                    ),
+                    (
+                        "TEST FOE",
+                        p.dev_foe
+                            .map_or("NONE", |k| chassis_name(MECH_ORDER[k]))
+                            .into(),
+                    ),
+                    ("TEST FOE AT", format!("{} M", p.dev_foe_dist as i32)),
+                    (
+                        "SEED",
+                        if p.dev_seed == 0 {
+                            "NEW EACH TIME".into()
+                        } else {
+                            p.dev_seed.to_string()
+                        },
+                    ),
+                ];
+                self.hud.text(80. * s, 70. * s, 3. * s, "DEVELOPER", DIM);
+                self.rows(&rows, 80. * s, 120. * s, s);
+                self.hud.text(
+                    80. * s,
+                    h - 90. * s,
+                    1.8 * s,
+                    "EVERY MECH AND MISSION IS OPEN. TURN THIS OFF IN SETTINGS.",
+                    DIM,
+                );
+                self.hud.text(
+                    80. * s,
+                    h - 60. * s,
+                    1.8 * s,
+                    "THE READOUT: VIEW AND Y, OR F3, ANY TIME.",
+                    DIM,
+                );
+                self.nav(m, rows.len());
+                if d != 0. {
+                    self.click();
+                    let p = &mut self.prefs;
+                    let di = d as i32;
+                    let wrap = |i: i32, n: usize| i.rem_euclid(n as i32) as usize;
+                    match self.sel {
+                        0 => p.dev_readout = !p.dev_readout,
+                        1 => p.dev_detail = wrap(p.dev_detail as i32 + di, 3) as u8,
+                        2 => p.dev_demo = !p.dev_demo,
+                        3 => p.dev_camera = wrap(p.dev_camera as i32 + di, DEV_CAMERAS.len()),
+                        4 => {
+                            // As it is, then each pose in turn.
+                            let i = p.dev_pose.map_or(0, |n| n as i32 + 1);
+                            let i = wrap(i + di, POSES + 1);
+                            p.dev_pose = (i > 0).then(|| (i - 1) as u8);
+                        }
+                        5 => {
+                            let i = p.dev_foe.map_or(0, |k| k as i32 + 1);
+                            let i = wrap(i + di, Ch::N + 1);
+                            p.dev_foe = (i > 0).then(|| i - 1);
+                        }
+                        6 => p.dev_foe_dist = clamp(p.dev_foe_dist + d * 10., 20., 300.),
+                        _ => p.dev_seed = (p.dev_seed as i32 + di).clamp(0, 999) as u32,
+                    }
+                    self.apply_dev();
+                }
+                if m.back {
+                    if !self.tool_run {
+                        self.prefs.save();
+                    }
+                    (self.screen, self.sel) = (Screen::Main, 3);
                 }
             }
             Screen::Pause => {
@@ -855,7 +1068,16 @@ impl App {
             frame: 0,
             quit: false,
         };
-        app.scene.cockpit_pose = a.cockpit_pose;
+        // Developer mode's options first, then any the command line gives.
+        app.apply_dev();
+        app.debug |= a.debug;
+        app.demo |= a.demo;
+        if a.watch.is_some() {
+            app.watch = a.watch;
+        }
+        if a.cockpit_pose.is_some() {
+            app.scene.cockpit_pose = a.cockpit_pose;
+        }
         if let Some(d) = a.detail {
             app.scene.detail = d.min(2);
         }
@@ -899,16 +1121,7 @@ impl App {
                 );
             }
             if let Some((k, d)) = a.foe_near {
-                let p = app.g.p();
-                let (yaw, x, z) = (p.yaw, p.x, p.z);
-                let ch = MECH_ORDER[k.min(MECH_ORDER.len() - 1)];
-                let at = (x + yaw.sin() * d, z + yaw.cos() * d);
-                if let Some(e) =
-                    stompy_sim::state::new_mech(&mut app.g, ch, 1, at.0, at.1, yaw + PI)
-                {
-                    app.g.mechs[e].ai.aware = true;
-                    app.g.mechs[e].ai.target = Some(PLAYER);
-                }
+                place_foe(&mut app.g, k, d);
             }
             // The tools' mockup of LONG LARRY's scope: zoomed in.
             if a.cockpit_pose == Some(13) {
@@ -950,6 +1163,9 @@ impl App {
             let mut m = to_menu(&self.raw, &self.raw_was);
             if m.debug {
                 self.debug = !self.debug;
+                if self.prefs.dev {
+                    self.prefs.dev_readout = self.debug;
+                }
             }
             if self.screen == Screen::Play {
                 if take_pause(&mut m) {
@@ -1130,5 +1346,51 @@ mod tests {
         assert_eq!(step_in(&FOE_STEPS, 128, 1), 128);
         assert_eq!(step_in(&ALLY_STEPS, 0, -1), 0);
         assert_eq!(step_in(&ALLY_STEPS, 10, 1), 32); // an odd saved number snaps onto the list
+    }
+    #[test]
+    fn developer_mode_is_the_default_and_opens_everything() {
+        let p = Prefs::default();
+        assert!(p.dev, "on by default while the game is being made");
+        assert_eq!(p.cleared, 0);
+        for ch in Ch::ALL {
+            assert!(unlocked(&p, *ch), "{ch:?}");
+        }
+        assert!((0..MISSIONS.len()).all(|i| mission_open(&p, i)));
+        // Off, the campaign's locks are back.
+        let off = Prefs { dev: false, ..p };
+        assert!(mission_open(&off, 0) && !mission_open(&off, 1));
+        assert!(Ch::ALL.iter().any(|ch| !unlocked(&off, *ch)));
+    }
+    #[test]
+    fn developer_options_are_saved_and_read_back() {
+        let p = Prefs {
+            dev: false,
+            dev_readout: true,
+            dev_detail: 1,
+            dev_demo: true,
+            dev_camera: 2,
+            dev_pose: Some(13),
+            dev_foe: Some(5),
+            dev_foe_dist: 60.,
+            dev_seed: 42,
+            ..Prefs::default()
+        };
+        let q = Prefs::parse(&p.text());
+        assert!(!q.dev && q.dev_readout && q.dev_demo);
+        assert_eq!(
+            (
+                q.dev_detail,
+                q.dev_camera,
+                q.dev_pose,
+                q.dev_foe,
+                q.dev_seed
+            ),
+            (1, 2, Some(13), Some(5), 42)
+        );
+        assert_eq!(q.dev_foe_dist, 60.);
+        let none = Prefs::parse(&Prefs::default().text());
+        assert!(none.dev && none.dev_pose.is_none() && none.dev_foe.is_none());
+        // An old settings file without the developer lines: developer mode on.
+        assert!(Prefs::parse("fov=70\n").dev);
     }
 }
