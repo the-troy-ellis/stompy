@@ -49,6 +49,11 @@ and the few words on screen keep the board-book voice.
   (`deck-rs/docs/specs/08-buildings.md`). **One city per kind** (the
   owner, 2026-11-29): a BARRY city, a SKEDADDLE city, and so on, so a side
   is a league of cults, one for each kind of demigod it has.
+- **A city's temple makes only its own kind of demigod** (the owner,
+  2026-11-29). To field SLOWPOKEs you need a SLOWPOKE city, so every city is
+  worth defending and worth raiding. This replaces the draft's "one temple
+  builds any model the city knows" and relics teaching a temple new models
+  (below).
 
 ## Proposed
 
@@ -99,7 +104,7 @@ What the tiny robots see, and what is happening:
   break it), the frame is lifted, the plates go on, the demigod is switched
   on and walks out of the hall with a footfall you feel. The tiny robots
   cheer.
-- One temple builds any model the city knows; **relics** from the dead
+- *(Superseded: a temple makes only its own kind; see Decided.)* One temple builds any model the city knows; **relics** from the dead
   cities are old plans, and teach it new ones. A bigger temple builds
   bigger demigods. Building is at home only, so the temple is the heart of
   your territory.
@@ -142,9 +147,9 @@ and dry: "Relic recovered. The faithful are pleased."
 
 ## Open
 
-0. **Its own city:** does a city's temple make only its own kind of demigod
-   (to field SLOWPOKEs you need a SLOWPOKE city)? Do you start with one
-   city and found or win the others?
+0. **New cities:** do you start with one city and found the others (with
+   salvage of that kind, or a relic of it?), or win them from rivals, or
+   both?
 1. **The buildings:** what they cost (ore, brought by the tiny robots?),
    how fast they make tiny robots, whether some kinds make more than
    others; and stomping a building (yours, by accident; theirs, on
