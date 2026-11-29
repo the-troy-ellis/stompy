@@ -107,7 +107,14 @@ tiny robots under it.
   records the contact point (`Down::hit`), and the blow goes into the points
   nearest it, falling off over about a torso's width. Hit high, it goes over
   backward; low, the legs are swept and it pitches onto its face; on a
-  shoulder, it spins (test). Landed on its face, it gets up by pushing off
+  shoulder, it spins (test). **And it tumbles** (the owner: "full tumbles
+  but slower tumbles for the big ones"): on top of the blow, a pure spin
+  about the centre of mass the way the hit turns it, at 12 radians a second
+  over scale^1.2 for a hit at the head or the feet (less nearer the middle):
+  SKEDADDLE fastest, PURPLE PUNCHER slowest, each going fully head over heels
+  or cartwheeling before it lands, then pivoting on over whatever touches
+  the ground (test). Mashing mid-tumble still counts, but the get-up waits
+  for the body to come to rest. Landed on its face, it gets up by pushing off
   its fists onto a knee instead of sitting up. The AI swings at anywhere
   from the knees to the head, so the tumbles vary. Never square on
   (the owner: the limbs moved in unison): one shoulder takes more than the

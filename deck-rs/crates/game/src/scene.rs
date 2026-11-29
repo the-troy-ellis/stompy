@@ -155,6 +155,10 @@ fn piston(b: &mut Batch, a: V3, z: V3, pi: &crate::models::Piston, sc: f32, dark
         0.,
     );
 }
+/// How fast a wrecking ball tumbles a mech of scale 1 (radians a second, for a hit at the head
+/// or the feet); a bigger one turns slower, by scale^1.2 (the owner: full tumbles, slower for
+/// the big ones).
+const TUMBLE: f32 = 12.;
 /// A knocked-down mech's frames, from its pose: the hips' frame (what `base` is standing: the
 /// hips drawn at its hip height) and the ground frame its feet are placed in.
 fn down_frames(m: &Mech, d: &anim::DownPose) -> (M4, M4) {
@@ -1008,7 +1012,12 @@ impl Scene {
                         // The blow, along the shove: the struck torso leads.
                         let f = d.pose.fall_yaw;
                         let seed = (g.time * 997.) as u32 ^ (id as u32).wrapping_mul(7919);
-                        r.strike(v3(f.sin(), 0., f.cos()), 6. * m.ch.scale, d.hit, seed);
+                        let dir = v3(f.sin(), 0., f.cos());
+                        r.strike(dir, 6. * m.ch.scale, d.hit, seed);
+                        // A full tumble, slower the bigger it is (the owner, 2026-11-28).
+                        if let Some(at) = d.hit {
+                            r.tumble(dir, at, TUMBLE / m.ch.scale.powf(1.2));
+                        }
                     } else if let Some(d) = m.dying {
                         // Dead: the legs go, and it falls the way it was leaning.
                         let f = d.fall_yaw;
@@ -1034,8 +1043,11 @@ impl Scene {
         }
         let d = m.down?;
         let rag = rag.map(|r| {
+            // Only once it has stopped tumbling: mashing mid-tumble heaves (the sim counts them)
+            // but the get-up waits for the body to come to rest.
             let settled = ((r.still() - 0.3) / 0.4).clamp(0., 1.);
-            (r.pose(m), settled.max((d.p * 12.).min(1.)))
+            let resting = (r.still() / 0.3).min(1.);
+            (r.pose(m), settled.max((d.p * 12.).min(1.) * resting))
         });
         anim::down_pose(m, rag)
     }

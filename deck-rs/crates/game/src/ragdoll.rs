@@ -198,6 +198,25 @@ impl Ragdoll {
             p.o = p.o - v * dt;
         }
     }
+    /// A tumble: the whole body set spinning about its centre of mass, the way a blow at `at`
+    /// along `dir` turns it (hit high, over backward; low, head over heels forward; to one side,
+    /// a cartwheel), at `rate` radians a second for a hit at the head or the feet, less nearer
+    /// the middle. A pure spin: it adds no push.
+    pub fn tumble(&mut self, dir: V3, at: V3, rate: f32) {
+        let dt = 1. / (60. * SUBSTEPS as f32);
+        let com = self.pts.iter().fold(V3::ZERO, |a, p| a + p.p) * (1. / N as f32);
+        let r = at - com;
+        let axis = r.cross(dir);
+        if axis.len() < 1e-3 {
+            return;
+        }
+        let off = (r.len() / (2. * self.scale)).clamp(0.35, 1.);
+        let w = axis.norm() * (rate * off);
+        for p in &mut self.pts {
+            let v = w.cross(p.p - com);
+            p.o = p.o - v * dt;
+        }
+    }
     pub fn step(&mut self, g: &Game, m: &Mech) {
         let dt = (g.time - self.t).clamp(0., 0.05);
         self.t = g.time;
@@ -450,6 +469,49 @@ mod tests {
         assert!(
             spun(&side) > spun(&high) + 0.15,
             "hit on a shoulder, it spins"
+        );
+    }
+    /// Thrown (the sim's lift for the chassis) and struck at the feet: the total turn (radians)
+    /// and the fastest spin, read off the chest-to-pelvis line in the side plane.
+    fn tumbled(ch: Ch, lift: f32) -> (f32, f32) {
+        let mut g = game(ch);
+        let m = g.mechs[0].clone();
+        let mut r = Ragdoll::of(&m, g.time).unwrap();
+        let at = (r.pts[FOOT[0]].p + r.pts[FOOT[1]].p) * 0.5;
+        r.carry(v3(0., lift, -6.));
+        r.strike(v3(0., 0., -1.), 6. * m.ch.scale, Some(at), 3);
+        r.tumble(v3(0., 0., -1.), at, 14.0 / m.ch.scale.powf(1.2));
+        let ang = |r: &Ragdoll| {
+            let u = r.pts[CHEST].p - r.pts[PELVIS].p;
+            u.z.atan2(u.y)
+        };
+        let (mut last, mut total, mut fastest) = (ang(&r), 0f32, 0f32);
+        for _ in 0..240 {
+            g.time += 1. / 60.;
+            let m = g.mechs[0].clone();
+            r.step(&g, &m);
+            let a = ang(&r);
+            let d = wrap(a - last);
+            (last, total, fastest) = (a, total + d, fastest.max(d.abs() * 60.));
+        }
+        (total.abs(), fastest)
+    }
+    #[test]
+    fn a_wrecking_ball_tumbles_them_head_over_heels_the_big_ones_slower() {
+        let (light, light_fast) = tumbled(Ch::Jackal, 9.);
+        let (barry, _) = tumbled(Ch::Kestrel, 7.);
+        let (heavy, heavy_fast) = tumbled(Ch::Puncher, 5.);
+        println!("turned: SKEDADDLE {light:.1} BARRY {barry:.1} PURPLE PUNCHER {heavy:.1}");
+        for (n, t) in [
+            ("SKEDADDLE", light),
+            ("BARRY", barry),
+            ("PURPLE PUNCHER", heavy),
+        ] {
+            assert!(t > TAU, "{n}: a full tumble, head over heels: {t} rad");
+        }
+        assert!(
+            heavy_fast < light_fast * 0.8,
+            "the big one turns slower: {heavy_fast} to {light_fast}"
         );
     }
     #[test]
