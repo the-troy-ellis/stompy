@@ -189,6 +189,11 @@ pub struct Down {
     pub held: bool,
     /// Rising, 0 to 1.
     pub rise: f32,
+    /// How fast the get-up is moving (its spring's speed).
+    pub pv: f32,
+    /// When it hit the ground (its `t`): the mash counts from a moment after, once the body
+    /// has finished tumbling.
+    pub lay: f32,
     /// The get-up as drawn, 0 flat on its back to 1 standing: it follows the heaves (up to on one
     /// knee) and then the rise, smoothly, so each press visibly shoves it on and it sinks back
     /// when the presses stop.

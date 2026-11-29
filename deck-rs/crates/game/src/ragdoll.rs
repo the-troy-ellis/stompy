@@ -52,6 +52,8 @@ pub struct Ragdoll {
     t: f32,
     /// Seconds it has lain still.
     still: f32,
+    /// How far the get-up has taken over from the ragdoll, moved on smoothly (never a jump).
+    pub handoff: f32,
     scale: f32,
 }
 impl Ragdoll {
@@ -135,6 +137,7 @@ impl Ragdoll {
             sticks,
             t: time,
             still: 0.,
+            handoff: 0.,
             scale: sc,
         })
     }

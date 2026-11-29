@@ -346,6 +346,22 @@ pub struct DownPose {
     pub arms: [f32; 2],
 }
 impl DownPose {
+    /// A weighted sum of poses, field by field (headings summed as they are: the get-up's keys
+    /// all face straight ahead).
+    fn sum(parts: &[(&DownPose, f32)]) -> DownPose {
+        let f = |get: &dyn Fn(&DownPose) -> f32| parts.iter().map(|(p, w)| get(p) * w).sum::<f32>();
+        DownPose {
+            hip_x: f(&|p| p.hip_x),
+            hip_h: f(&|p| p.hip_h),
+            hip_z: f(&|p| p.hip_z),
+            turn: f(&|p| p.turn),
+            back: f(&|p| p.back),
+            roll: f(&|p| p.roll),
+            lean: f(&|p| p.lean),
+            feet: [0, 1].map(|i| [0, 1, 2].map(|k| f(&|p| p.feet[i][k]))),
+            arms: [f(&|p| p.arms[0]), f(&|p| p.arms[1])],
+        }
+    }
     fn lerp(a: &DownPose, b: &DownPose, t: f32) -> DownPose {
         let l = |x: f32, y: f32| x + (y - x) * t;
         DownPose {
@@ -433,11 +449,11 @@ fn getup_keys(hip: f32, l: f32, fx: f32, rest: [[f32; 3]; 2], prone: bool) -> [(
                 turn: 0.,
                 hip_h: 1.,
                 hip_z: 0.,
-                back: -0.12,
+                back: 0.,
                 roll: 0.,
-                lean: 0.1,
+                lean: 0.,
                 feet: rest,
-                arms: [-0.15, -0.15],
+                arms: [0., 0.],
             },
         ),
     ];
@@ -482,20 +498,47 @@ pub fn down_pose(m: &Mech, rag: Option<(DownPose, f32)>) -> Option<DownPose> {
     // Landed on its face (the ragdoll tipped forward): the push-up get-up.
     let prone = rag.is_some_and(|(f, _)| f.back < -0.3);
     let keys = getup_keys(g.hip, l, fx, rest, prone);
+    // One smooth curve through all the poses (a Catmull-Rom spline), so the body never stops at
+    // a pose on its way up; it starts and ends at rest.
     let at = |p: f32| {
+        let n = keys.len();
+        let p = p.clamp(0., 1.);
         let k = keys
             .iter()
             .rposition(|(q, _)| *q <= p)
             .unwrap_or(0)
-            .min(keys.len() - 2);
+            .min(n - 2);
         let (q0, a) = keys[k];
         let (q1, b) = keys[k + 1];
-        DownPose::lerp(&a, &b, smooth(((p - q0) / (q1 - q0)).clamp(0., 1.)))
+        let h = q1 - q0;
+        let t = ((p - q0) / h).clamp(0., 1.);
+        // Each key's slope (per unit of p): from its neighbours, flat at the ends.
+        let slope = |i: usize| -> Vec<(&DownPose, f32)> {
+            if i == 0 || i == n - 1 {
+                vec![]
+            } else {
+                let w = 1. / (keys[i + 1].0 - keys[i - 1].0);
+                vec![(&keys[i + 1].1, w), (&keys[i - 1].1, -w)]
+            }
+        };
+        let (t2, t3) = (t * t, t * t * t);
+        let (h00, h10, h01, h11) = (
+            2. * t3 - 3. * t2 + 1.,
+            t3 - 2. * t2 + t,
+            -2. * t3 + 3. * t2,
+            t3 - t2,
+        );
+        let mut parts = vec![(&a, h00), (&b, h01)];
+        parts.extend(slope(k).into_iter().map(|(p, w)| (p, w * h10 * h)));
+        parts.extend(slope(k + 1).into_iter().map(|(p, w)| (p, w * h11 * h)));
+        DownPose::sum(&parts)
     };
-    let keyed = at(d.p);
+    let mut keyed = at(d.p);
     // The ragdoll carries it from the blow until it has settled on its back; then the get-up's
     // poses take over, blended in.
     if let Some((f, w)) = rag {
+        // It gets up facing the way it came to rest, turning to face ahead as it rises.
+        keyed.turn = wrap_angle(f.turn) * (1. - smooth(d.p));
         return Some(DownPose::lerp(&f, &keyed, smooth(w.clamp(0., 1.))));
     }
     Some(match d.phase {
@@ -565,6 +608,8 @@ pub fn kick(p: &Profile, frames: u64, big: bool) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The most the get-up's hips may change speed in a frame (m/s).
+    const GETUP_JERK: f32 = 3.;
     #[test]
     fn a_kick_is_quick_out_and_home_by_a_third_of_a_second() {
         assert_eq!(kick(&BARRY, 0, false), 0.);
@@ -640,6 +685,44 @@ mod tests {
             (turn, rock) = (turn.max(b.yaw.abs()), rock.max(b.sway.abs()));
         }
         assert!(turn > 0.1 && rock > 0.2, "{turn} {rock}");
+    }
+    #[test]
+    fn the_get_up_moves_smoothly_under_a_steady_mash() {
+        use stompy_sim::data::{Biome, Diff, TimeOfDay, Weather};
+        use stompy_sim::state::start_free_play;
+        let mut g = stompy_sim::Game::new(1);
+        start_free_play(
+            &mut g,
+            Biome::Dusk,
+            TimeOfDay::Dusk,
+            Weather::Clear,
+            0,
+            1,
+            Ch::Kestrel,
+            Diff::Normal,
+            true,
+        );
+        stompy_sim::down::knock_down(&mut g, 0, [0., -1.]);
+        let mut i = stompy_sim::Input::default();
+        // Fall and land, then mash about six times a second until it's up.
+        let (mut h, mut worst, mut f) = (Vec::new(), 0f32, 0);
+        while g.mechs[0].down.is_some() && f < 900 {
+            i.jets = f > 60 && (f / 5) % 2 == 0;
+            stompy_sim::update::update(&mut g, &i, 1. / 60.);
+            if let Some(p) = down_pose(&g.mechs[0], None) {
+                if g.mechs[0].down.unwrap().phase != DownPhase::Falling {
+                    h.push(p.hip_h * g.mechs[0].geo.hip);
+                }
+            }
+            f += 1;
+        }
+        assert!(g.mechs[0].down.is_none(), "up");
+        // How sharply the hips' speed changes, frame to frame (m/s per frame).
+        for w in h.windows(3) {
+            worst = worst.max(((w[2] - w[1]) - (w[1] - w[0])).abs() * 60.);
+        }
+        println!("worst change in the hips' speed: {worst:.3} m/s a frame");
+        assert!(worst < GETUP_JERK, "a jerk of {worst} m/s in a frame");
     }
     #[test]
     fn the_pods_take_the_same_jolt_out_of_step() {

@@ -139,6 +139,18 @@ tiny robots under it.
   feet the pose sets, so the knees bend as they would. The mashing drives
   it up to the knee: each press visibly shoves it on, and it sinks back
   when the presses stop.
+- **Smooth, not jerky** (the owner, 2026-11-29: the get-up looked jerky).
+  The get-up follows the heaves on a critically damped spring (`GETUP_K`),
+  so presses blend into one continuous heave and it sinks back smoothly when
+  they stop; the body moves along one Catmull-Rom curve through all the
+  poses, never stopping at one; the rise carries on from the knee without a
+  pause (`RISE_K`); the last pose is the standing pose exactly; it gets up
+  facing the way it came to rest and turns to face ahead as it rises; the
+  hand-over from the ragdoll never jumps (it moves at most half a second's
+  worth). The mash counts from a second after it lands (`MASH_DELAY`, and
+  MASH A shows from then), so it can't be up before the tumble ends. A test
+  measures the hips' change in speed frame to frame: about 1 m/s at worst,
+  from about 22 before.
 - **Rising** (0.9 s): from the knee to standing; the feet plant afresh where
   it stands (`init_feet`), the `up` row and a landing; then a **stumble**: a
   shove back that its legs step out of, a wobble, and weak legs for 0.6 s

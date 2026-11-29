@@ -42,12 +42,16 @@ pub fn knock_down(g: &mut Game, id: MechId, dir: [f32; 2]) {
 pub fn lie(m: &Mech) -> f32 {
     m.down.map_or(0., |d| d.pose.angle / DOWN_ANGLE)
 }
+/// Whether the mash counts yet: lying, and a moment after it landed.
+pub fn can_mash(d: &Down) -> bool {
+    d.phase == DownPhase::Lying && d.t - d.lay >= MASH_DELAY
+}
 /// A press of A while down: a heave up (only counted on the press, not the hold).
 pub fn mash(g: &mut Game, id: MechId) {
     let Some(mut d) = g.mechs[id].down else {
         return;
     };
-    if d.phase != DownPhase::Lying {
+    if !can_mash(&d) {
         return;
     }
     d.up = (d.up + 1. / MASH_PRESSES).min(1.);
@@ -103,6 +107,7 @@ pub fn down_tick(g: &mut Game, id: MechId, dt: f32) {
             // Thrown, it goes over in the air and the slam waits for the ground.
             if u >= 1. && !g.mechs[id].air {
                 d.phase = DownPhase::Lying;
+                d.lay = d.t;
                 g.mechs[id].down = Some(d);
                 slam(g, id);
                 return;
@@ -114,7 +119,7 @@ pub fn down_tick(g: &mut Game, id: MechId, dt: f32) {
                 d.up = (d.up - MASH_SAG * dt).max(0.);
             }
             let to = d.up * KNEEL_P;
-            d.p += clamp(to - d.p, -GETUP_SAG * dt, GETUP_RATE * dt);
+            getup_spring(&mut d, to, GETUP_K, dt);
             d.pose.angle = DOWN_ANGLE * (1. - d.p);
             if d.up >= 1. {
                 d.phase = DownPhase::Rising;
@@ -122,19 +127,28 @@ pub fn down_tick(g: &mut Game, id: MechId, dt: f32) {
             }
         }
         DownPhase::Rising => {
-            d.rise += dt / DOWN_RISE;
-            let v = smooth(d.rise.min(1.));
-            d.p = KNEEL_P + (1. - KNEEL_P) * v;
+            // On from the knee without stopping: a stiffer pull to standing, carrying the speed
+            // the heaves had.
+            d.rise += dt;
+            getup_spring(&mut d, 1.02, RISE_K, dt);
+            d.p = d.p.min(1.);
+            let v = ((d.p - KNEEL_P) / (1. - KNEEL_P)).clamp(0., 1.);
             d.pose.angle = DOWN_ANGLE * (1. - d.p);
             d.pose.buckle = 1. - v;
             d.pose.drop = d.pose.buckle * DOWN_DROP * hip * sc;
-            if d.rise >= 1. {
+            if d.p >= 1. || d.rise > DOWN_RISE * 2. {
                 stand(g, id);
                 return;
             }
         }
     }
     g.mechs[id].down = Some(d);
+}
+/// The get-up toward `to` on a critically damped spring of stiffness `k`.
+fn getup_spring(d: &mut Down, to: f32, k: f32, dt: f32) {
+    let c = 2. * k.sqrt();
+    d.pv += (k * (to - d.p) - c * d.pv) * dt;
+    d.p = (d.p + d.pv * dt).max(0.);
 }
 /// The body hits the ground: the biggest thump a body makes, dust, a clang.
 fn slam(g: &mut Game, id: MechId) {

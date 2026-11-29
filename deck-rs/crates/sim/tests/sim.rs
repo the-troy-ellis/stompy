@@ -994,7 +994,20 @@ fn down_you_are_disabled_and_stay_down_without_mashing() {
 fn a_steady_mash_gets_you_up_and_a_slow_one_does_not() {
     let mash = |every: usize, frames: usize| {
         let mut g = wrecked_player(Ch::Kestrel);
-        steps(&mut g, &input(), 60);
+        // Mashing too early does nothing: the body is still tumbling.
+        let mut i = input();
+        for f in 0..30 {
+            i.jets = f % 10 < 5;
+            update(&mut g, &i, DT);
+        }
+        assert_eq!(
+            g.p().down.unwrap().up,
+            0.,
+            "presses before it lands and settles don't count"
+        );
+        while !stompy_sim::down::can_mash(&g.p().down.unwrap()) {
+            update(&mut g, &input(), DT);
+        }
         for f in 0..frames {
             let mut i = input();
             i.jets = f % every < every / 2;

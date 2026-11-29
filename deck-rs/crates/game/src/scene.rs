@@ -1028,7 +1028,18 @@ impl Scene {
                 });
             }
             match slot {
-                Some(r) if m.down.is_some() || dying => r.step(g, m),
+                Some(r) if m.down.is_some() || dying => {
+                    r.step(g, m);
+                    // The hand-over to the get-up: once it has lain still a moment, or as soon
+                    // as it rests if the mashing has already lifted it; at most half a second.
+                    if let Some(d) = m.down {
+                        let settled = ((r.still() - 0.3) / 0.8).clamp(0., 1.);
+                        let resting = (r.still() / 0.3).min(1.);
+                        let to = settled.max((d.p * 12.).min(1.) * resting);
+                        let dt = 1. / 60.;
+                        r.handoff += (to - r.handoff).clamp(-2. * dt, 2. * dt);
+                    }
+                }
                 Some(_) => *slot = None,
                 None => {}
             }
@@ -1041,14 +1052,8 @@ impl Scene {
         if m.dying.is_some() {
             return rag.map(|r| r.pose(m));
         }
-        let d = m.down?;
-        let rag = rag.map(|r| {
-            // Only once it has stopped tumbling: mashing mid-tumble heaves (the sim counts them)
-            // but the get-up waits for the body to come to rest.
-            let settled = ((r.still() - 0.3) / 0.4).clamp(0., 1.);
-            let resting = (r.still() / 0.3).min(1.);
-            (r.pose(m), settled.max((d.p * 12.).min(1.) * resting))
-        });
+        m.down?;
+        let rag = rag.map(|r| (r.pose(m), r.handoff));
         anim::down_pose(m, rag)
     }
     pub fn render(

@@ -552,7 +552,7 @@ pub fn draw_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
     if let Some(d) = p.down {
         // Knocked down: what to do, and how far the mashing has got.
         h.text_c(cx, cy - 70. * s, 4. * s, "DOWN", RED);
-        if d.phase == DownPhase::Lying {
+        if stompy_sim::down::can_mash(&d) {
             h.text_c(cx, cy + 40. * s, 2. * s, "MASH A TO GET UP", AMBER);
             let (w, bh) = (180. * s, 8. * s);
             h.rect(cx - w / 2., cy + 60. * s, w, bh, DIM);

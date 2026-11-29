@@ -760,11 +760,15 @@ pub const MASH_GRACE: f32 = 0.5;
 pub const MASH_SAG: f32 = 0.15;
 pub const DOWN_RISE: f32 = 0.9;
 pub const AI_MASH: [f32; Diff::N] = [3., 4.5, 6.];
-/// How far through the get-up the heaves take it (on one knee); the rest is the rise. How fast
-/// the drawn get-up follows the heaves (a second's worth, up and back down).
+/// How far through the get-up the heaves take it (on one knee); the rest is the rise. The get-up
+/// follows the heaves on a spring (its stiffness, critically damped), so the presses blend into
+/// one heave; the rise from the knee is a stiffer pull to standing (the owner, 2026-11-29: the
+/// get-up was jerky).
 pub const KNEEL_P: f32 = 0.8;
-pub const GETUP_RATE: f32 = 1.6;
-pub const GETUP_SAG: f32 = 0.6;
+/// How long after it lands the mash starts to count (the tumble rolls on that long).
+pub const MASH_DELAY: f32 = 1.;
+pub const GETUP_K: f32 = 14.;
+pub const RISE_K: f32 = 22.;
 /// Up again, it stumbles: a shove back that its legs step out of, a wobble, and weak legs for a
 /// moment (m/s by scale, seconds of stagger).
 pub const STUMBLE: f32 = 4.;
