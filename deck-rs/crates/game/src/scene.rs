@@ -23,7 +23,8 @@ pub struct Scene {
     /// The cockpit's own guns this frame: where the real muzzle is (the sim fires from it) and
     /// where the drawn barrel's tip is, so your beams leave the barrels you see (bug 2).
     cockpit_guns: Vec<(V3, V3)>,
-    /// The demigod's head round the eye, built the first time it's needed (BARRY's so far).
+    /// The demigod's head round the eye, built the first time it's needed (BARRY's and PURPLE
+    /// PUNCHER's so far), rebuilt for another chassis.
     head: Option<crate::cockpit::Cockpit>,
     /// Forces what the head shows (the tools' mockups): 0 cool, 1 hot, 2 critical, 3 off, 4 hurt,
     /// 5 glare, 6 nearly destroyed, 7 pleased, 8 sleepy, 9 pain, 10 locked, 11 and 12 a blink.
@@ -65,6 +66,12 @@ const LOD_FAR: f32 = 120.;
 /// never shows (the owner, 2026-11-28: the arms floated, attached to nothing).
 const COCKPIT_ARM: f32 = 0.55;
 const COCKPIT_SHOULDER: [f32; 3] = [2.1, 0.22, 1.3];
+/// PURPLE PUNCHER's fists from inside: smaller, held out ahead (tipped forward, so the wrist faces
+/// the eye), and showing through the bottom corners of its slit, like looking out over your own
+/// knuckles.
+const COCKPIT_FISTS: [f32; 3] = [1.97, -0.9, 1.48];
+const COCKPIT_FIST: f32 = 0.4;
+const COCKPIT_FIST_TIP: f32 = -1.2;
 /// A piece of a chassis, for the batch.
 #[derive(Clone, Copy)]
 enum Slot {
@@ -529,7 +536,11 @@ impl Scene {
                 // view, each barrel aimed down the crosshair's line so the two meet where your
                 // shots go. Never at a point nearer than 80 m: close ground under the crosshair
                 // would swing them down out of the frame.
-                let k = COCKPIT_ARM;
+                let k = if p.fist.is_some() {
+                    COCKPIT_FIST
+                } else {
+                    COCKPIT_ARM
+                };
                 let far = g.aim - g.eye;
                 let aim = g.eye + far * (far.len().max(80.) / far.len().max(1e-3));
                 // Hung from the head (the camera), not the torso, so they stay put against the
@@ -541,10 +552,12 @@ impl Scene {
                 } else {
                     -self.right
                 };
-                let shoulder = self.eye
-                    + lat * (side * COCKPIT_SHOULDER[0])
-                    + up * COCKPIT_SHOULDER[1]
-                    + ahead * COCKPIT_SHOULDER[2];
+                let at = if p.fist.is_some() {
+                    COCKPIT_FISTS
+                } else {
+                    COCKPIT_SHOULDER
+                };
+                let shoulder = self.eye + lat * (side * at[0]) + up * at[1] + ahead * at[2];
                 let bore = shoulder + up * (-1.15 * k);
                 let z = (aim - bore).norm();
                 let x = up.cross(z).norm();
@@ -566,7 +579,13 @@ impl Scene {
                     shoulder.y,
                     shoulder.z,
                     1.,
-                ]) * M4::rx(sw)
+                ]) * M4::rx(
+                    sw + if p.fist.is_some() {
+                        COCKPIT_FIST_TIP
+                    } else {
+                        0.
+                    },
+                )
             } else {
                 let (swing, lag) = match an {
                     Some((pr, a)) => (anim::arm_swing(pr, m, side), a.lag.x),
@@ -1147,19 +1166,22 @@ impl Scene {
             gl.mode(Mode::Lit);
         }
         self.draw_particles(gl, g, g.pal.hor);
-        // From the cockpit, the demigod's own head round the eye (BARRY's, at full detail).
+        // From the cockpit, the demigod's own head round the eye (those that have one, at full
+        // detail).
         let p = g.p();
         if cam.is_none()
             && g.guide.is_none()
             && !g.spectate
             && self.detail > 0
-            && p.key() == Ch::Kestrel
             && (p.alive || p.dying.is_some())
         {
+            if self.head.as_ref().is_none_or(|h| h.ch() != p.key()) {
+                self.head = crate::cockpit::Cockpit::new(gl, p.key());
+            }
             let (right, up, pose) = (self.right, self.up, self.cockpit_pose);
-            self.head
-                .get_or_insert_with(|| crate::cockpit::Cockpit::barry(gl))
-                .draw(gl, g, eye, right, up, dir, pose);
+            if let Some(h) = &mut self.head {
+                h.draw(gl, g, eye, right, up, dir, pose);
+            }
         }
         vp
     }

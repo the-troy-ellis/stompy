@@ -8,7 +8,11 @@
 //! twists shut on a shutdown and flinches when hit, and between those makes its face (a glare, a
 //! worried peak, a smug dome after a kill, a sleepy droop, a blink); heat coils under the eye that glow dull red to white and
 //! steam when critical; two jet capacitors that fill with light; cracks across the eye as it is
-//! hurt; and the maintenance tag the tiny robots tied on, swinging. BARRY's, so far.
+//! hurt; and the maintenance tag the tiny robots tied on, swinging. BARRY's.
+//!
+//! Each demigod has its own head round the same workings (docs/specs/05-cockpit.md): PURPLE
+//! PUNCHER looks out through a wide slit under a heavy brow that scowls, and a punching bag the
+//! tiny robots hung for it swings outside. The others have none yet.
 use crate::gl::{Gl, Mesh, Mode};
 use crate::mesh::Builder;
 use stompy_sim::data::{chassis, Ch, Sec};
@@ -22,16 +26,60 @@ const STEEL_LT: [f32; 3] = [0.38, 0.41, 0.47];
 const GLASS: [f32; 3] = [0.1, 0.14, 0.17];
 const CHARGE: [f32; 3] = [0.45, 1., 0.85];
 
-/// The porthole: a rounded-square window (a superellipse) this wide and tall at this distance
-/// from the eye. Wide, so the battle shows (the owner, 2026-11-28: it was hard to see).
-const WIN: [f32; 3] = [0.95, 0.57, 1.0];
-/// How square the window's corners are: 2 is an oval, higher fills the corners.
-const SQUARE: f32 = 3.5;
-/// The tag's hook, at the top of the window, outside the iris: it closes over it.
-const HOOK: [f32; 3] = [0.14, 0.74, 1.26];
-/// How far the tag may swing in toward the eye before it would touch the iris.
-const TAG_IN: f32 = 0.15;
-/// The iris sits just behind the lip, so the ring covers the blades' outer parts.
+/// A window: a rounded rectangle (a superellipse) `w` wide and `h` tall either side of the middle,
+/// `z` from the eye; `square` is how square its corners are (2 an oval, higher fills them).
+#[derive(Clone, Copy, Debug)]
+pub struct Win {
+    pub w: f32,
+    pub h: f32,
+    pub z: f32,
+    pub square: f32,
+}
+/// BARRY's porthole. Wide, so the battle shows (the owner, 2026-11-28: it was hard to see).
+const BARRY_WIN: Win = Win {
+    w: 0.95,
+    h: 0.57,
+    z: 1.0,
+    square: 3.5,
+};
+/// PURPLE PUNCHER's slit: as wide, its corners nearly square, the brow always a little down over
+/// it. Kept big (the owner, 2026-11-29): about as much of the battle shows as through BARRY's.
+const PUNCHER_WIN: Win = Win {
+    w: 0.97,
+    h: 0.5,
+    z: 1.0,
+    square: 7.,
+};
+/// Where each head keeps its workings, in the view's space.
+struct Layout {
+    win: Win,
+    /// The tag's (or the bag's) hook, outside the eyelid: it closes over it.
+    hook: [f32; 3],
+    /// How far the tag may swing in toward the eye before it would touch the eyelid.
+    tag_in: f32,
+    /// The heat coils: a row of fins across the bottom of the eye.
+    coil_y: f32,
+    coil_z: f32,
+    /// The jet capacitors, either side of the coils.
+    caps: [[f32; 3]; 2],
+}
+const BARRY: Layout = Layout {
+    win: BARRY_WIN,
+    hook: [0.14, 0.74, 1.26],
+    tag_in: 0.15,
+    coil_y: -0.5,
+    coil_z: 0.93,
+    caps: [[0.47, -0.47, 0.95], [-0.47, -0.47, 0.95]],
+};
+const PUNCHER: Layout = Layout {
+    win: PUNCHER_WIN,
+    hook: [0.74, 0.5, 1.3],
+    tag_in: 0.12,
+    coil_y: -0.53,
+    coil_z: 0.9,
+    caps: [[0.5, -0.5, 0.92], [-0.5, -0.5, 0.92]],
+};
+/// The eyelids sit just behind the lip, so the frame covers their outer parts.
 const IRIS_Z: f32 = 1.1;
 /// The blades, round from the top: the way each one's edge faces (the normal pointing out of the
 /// opening, in the view's x-left frame) when the iris is at rest.
@@ -47,12 +95,8 @@ const BLADES: [f32; 6] = [
 const BLADE_K: [f32; 6] = [1., 0.86, 1.12, 0.94, 1.06, 0.9];
 /// The blade that sticks when the head is hurt.
 const STICKY: usize = 4;
-/// The heat coils: a row of fins across the bottom of the eye.
+/// How many fins the heat coils have.
 const COILS: usize = 9;
-const COIL_Y: f32 = -0.5;
-const COIL_Z: f32 = 0.93;
-/// The jet capacitors, either side of the coils at the bottom of the eye.
-const CAPS: [[f32; 3]; 2] = [[0.47, -0.47, 0.95], [-0.47, -0.47, 0.95]];
 const CAP_H: f32 = 0.12;
 
 /// What the head shows, from the machine (or forced, for the tools' mockups).
@@ -165,7 +209,7 @@ pub fn iris(m: Mood) -> Iris {
 fn reach(a: f32) -> f32 {
     let n = v3(a.cos(), a.sin(), 0.);
     (0..64)
-        .map(|i| oval(i as f32 / 64. * TAU, 1., 0.).dot(n))
+        .map(|i| oval(&BARRY_WIN, i as f32 / 64. * TAU, 1., 0.).dot(n))
         .fold(0., f32::max)
 }
 /// How near the middle of the eye a blade's edge may come outside a blink, so no face covers the
@@ -246,6 +290,63 @@ pub fn iris_for(r: &Reading, m: Mood) -> Iris {
     }
     i
 }
+/// PURPLE PUNCHER's eyelids: a heavy brow in two halves that meet over the middle, and a cheek
+/// plate under it. For each half of the brow (0 the left, 1 the right) how high its edge is at the
+/// middle (`inner`) and at the side (`outer`), and how high the cheek comes up (`cheek`, counted
+/// from below): 1 is at the window's edge as seen from the eye, 0 the middle.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Brow {
+    pub inner: [f32; 2],
+    pub outer: [f32; 2],
+    pub cheek: f32,
+}
+fn brow_shape(inner: f32, outer: f32, cheek: f32) -> Brow {
+    Brow {
+        inner: [inner; 2],
+        outer: [outer; 2],
+        cheek,
+    }
+}
+pub fn brow(m: Mood) -> Brow {
+    match m {
+        // The everyday faces are small shifts, as BARRY's are. At rest the brow hangs a little
+        // over the slit: it is never quite unbothered.
+        Mood::Relaxed => brow_shape(0.8, 0.84, 1.),
+        Mood::Lock => brow_shape(0.74, 0.78, 0.94),
+        // A scowl: the middle comes down. Its favourite face, still subtle.
+        Mood::Glare => brow_shape(0.62, 0.84, 0.96),
+        // Smug: the brow lifts at the middle and the cheeks push up.
+        Mood::Pleased => brow_shape(0.92, 0.78, 0.84),
+        Mood::Sleepy => brow_shape(0.66, 0.66, 1.),
+        // Close to destroyed: the middle goes up and the sides come right down. Strong.
+        Mood::Worried => brow_shape(1.05, 0.38, 0.88),
+        // A big hit: the brow slams down and the cheek comes up to meet it. Strong.
+        Mood::Pain => brow_shape(0.5, 0.3, 0.5),
+    }
+}
+/// The brow for a reading and a mood: the mood's shape and the heat's squint over it (the brow
+/// coming down most), the middle held clear of the crosshair; slammed shut when off.
+pub fn brow_for(r: &Reading, m: Mood) -> Brow {
+    if r.off {
+        return brow_shape(-0.12, -0.12, 0.02);
+    }
+    let mut b = brow(m);
+    if m == Mood::Worried {
+        let (rest, s) = (brow(Mood::Relaxed), dying(r.torso).max(0.15));
+        for k in 0..2 {
+            b.inner[k] = rest.inner[k] + (b.inner[k] - rest.inner[k]) * s;
+            b.outer[k] = rest.outer[k] + (b.outer[k] - rest.outer[k]) * s;
+        }
+        b.cheek = rest.cheek + (b.cheek - rest.cheek) * s;
+    }
+    let (q, clear) = (squint(r.heat), CLEAR / PUNCHER_WIN.h);
+    for k in 0..2 {
+        b.inner[k] = (b.inner[k] * (1. - q)).max(clear);
+        b.outer[k] *= 1. - q * 0.8;
+    }
+    b.cheek = (b.cheek * (1. - q * 0.5)).max(clear);
+    b
+}
 /// The coils' colour for a heat: cold steel, then dull red, orange, and near white at shutdown.
 /// The second value is whether they glow.
 pub fn coil_colour(heat: f32) -> ([f32; 3], bool) {
@@ -268,22 +369,44 @@ pub fn coil_colour(heat: f32) -> ([f32; 3], bool) {
     (ramp[3].1, true)
 }
 
+/// What closes over the eye: each head's own.
+enum Lid {
+    /// BARRY's six-blade iris (one blade's mesh, drawn six times), on springs, a pair for each
+    /// blade: how open, how turned.
+    Iris {
+        blade: Mesh,
+        r: [Spring; 6],
+        phi: [Spring; 6],
+    },
+    /// PURPLE PUNCHER's brow (each half its own mesh, and the knot where they meet) and cheek, on
+    /// springs: each half's edge at the middle and at the side, and the cheek.
+    Brow {
+        plate: [Mesh; 2],
+        knot: Mesh,
+        cheek: Mesh,
+        inner: [Spring; 2],
+        outer: [Spring; 2],
+        low: Spring,
+    },
+}
+/// Each brow half's own stiffness: heavy, and not quite together.
+const BROW_K: [f32; 2] = [1., 0.88];
+
 pub struct Cockpit {
+    ch: Ch,
+    lay: &'static Layout,
     frame: Mesh,
-    /// One iris blade, drawn six times.
-    blade: Mesh,
+    lid: Lid,
     coils: Mesh,
     fins: Mesh,
     caps: Mesh,
     fill: Mesh,
     puff: Mesh,
     cracks: [Mesh; 3],
+    /// What hangs outside the eye: BARRY's tag, PURPLE PUNCHER's punching bag.
     tag: Mesh,
     swing_x: Spring,
     swing_z: Spring,
-    /// The iris on springs, a pair for each blade: how open, how turned.
-    r: [Spring; 6],
-    phi: [Spring; 6],
     torso_was: f32,
     hp_was: f32,
     kills_was: i32,
@@ -297,6 +420,8 @@ pub struct Cockpit {
     /// The head knocked about the eye by a wrecking ball: sideways and down, on loose springs.
     jolt: [Spring; 2],
     stagger_was: f32,
+    /// A fist was out on its chain last frame.
+    flail_was: bool,
     t: f32,
     eye: V3,
     vel: V3,
@@ -305,12 +430,12 @@ pub struct Cockpit {
     up: V3,
 }
 /// A point of the window's edge at angle `a`, scaled by `k`, at depth `z`.
-fn oval(a: f32, k: f32, z: f32) -> V3 {
-    let e = 2. / SQUARE;
+fn oval(w: &Win, a: f32, k: f32, z: f32) -> V3 {
+    let e = 2. / w.square;
     let (c, s) = (a.cos(), a.sin());
     v3(
-        c.signum() * c.abs().powf(e) * WIN[0] * k,
-        s.signum() * s.abs().powf(e) * WIN[1] * k,
+        c.signum() * c.abs().powf(e) * w.w * k,
+        s.signum() * s.abs().powf(e) * w.h * k,
         z,
     )
 }
@@ -355,46 +480,360 @@ fn blink(t: f32) -> f32 {
         _ => 0.,
     }
 }
-impl Cockpit {
-    /// The face straight to its shape, no springing (a fresh start, a mockup).
-    fn snap(&mut self, r: &Reading, mood: Mood) {
-        let i = iris_for(r, mood);
-        for (sp, to) in self
-            .r
-            .iter_mut()
-            .zip(i.r)
-            .chain(self.phi.iter_mut().zip(i.phi))
-        {
-            sp.x = to;
-            sp.v = 0.;
+/// The frame round the window: the lip (the edge has depth), a raised ring, faceted, and a dished
+/// panel out past the screen's edge, curving round toward the eye; `bolts` bolts `bolt` across
+/// round the ring.
+fn frame(b: &mut Builder, w: &Win, bolts: usize, bolt: f32) {
+    let n = 40;
+    let away = v3(0., 0., 5.); // faces point back at the eye
+    for i in 0..n {
+        let (a0, a1) = (i as f32 / n as f32 * TAU, (i + 1) as f32 / n as f32 * TAU);
+        let (p0, p1) = (oval(w, a0, 1., w.z), oval(w, a1, 1., w.z));
+        let (q0, q1) = (oval(w, a0, 1.05, w.z - 0.06), oval(w, a1, 1.05, w.z - 0.06));
+        b.quad(p0, p1, q1, q0, STEEL_DK, away);
+        let (r0, r1) = (oval(w, a0, 1.12, w.z - 0.08), oval(w, a1, 1.12, w.z - 0.08));
+        b.quad(q0, q1, r1, r0, STEEL_LT, away);
+        let (s0, s1) = (oval(w, a0, 1.2, w.z - 0.05), oval(w, a1, 1.2, w.z - 0.05));
+        b.quad(r0, r1, s1, s0, STEEL, away);
+        let (e0, e1) = (edge(a0, 2.2, 1.6, 0.55), edge(a1, 2.2, 1.6, 0.55));
+        let shade = if i % 2 == 0 { STEEL } else { STEEL_DK };
+        b.quad(s0, s1, e1, e0, shade, away);
+    }
+    for i in 0..bolts {
+        let a = (i as f32 + 0.5) / bolts as f32 * TAU;
+        let p = oval(w, a, 1.16, w.z - 0.085);
+        b.sphere(M4::t(p.x, p.y, p.z) * M4::s1(bolt), STEEL_LT, 6, 3);
+    }
+}
+/// Cracks across the eye, in three stages, as the torso is hurt: BARRY's, stretched to the window.
+fn cracks(gl: &Gl, w: &Win) -> [Mesh; 3] {
+    let mut b = Builder::default();
+    let z = w.z - 0.015;
+    let at = |x: f32, y: f32| v3(x * w.w / 0.95, y * w.h / 0.57, z);
+    crack(&mut b, at(-0.55, -0.32), 2.2, 9, 1., true);
+    let c1 = b.upload(gl);
+    crack(&mut b, at(-0.55, -0.32), 1.2, 7, 3., true);
+    crack(&mut b, at(0.62, -0.2), 0.4, 8, 5., true);
+    let c2 = b.upload(gl);
+    crack(&mut b, at(0.5, 0.3), -2.3, 10, 9., true);
+    crack(&mut b, at(-0.1, 0.42), -1.3, 8, 11., true);
+    let c3 = b.upload(gl);
+    [c1, c2, c3]
+}
+/// One half of PURPLE PUNCHER's brow, its edge along x from the middle out to the side `s` (1 the
+/// left, -1 the right), the plate above it: a slab of steel with a heavy rolled edge, a stripe of
+/// the purple over it, a seam and bolts.
+fn brow_plate(b: &mut Builder, s: f32, acc: [f32; 3]) {
+    let away = v3(0., 0., 5.);
+    let x = |v: f32| v * s;
+    b.quad(
+        v3(x(-0.1), 0., 0.),
+        v3(x(1.5), 0., 0.),
+        v3(x(1.5), 0.9, 0.),
+        v3(x(-0.1), 0.9, 0.),
+        STEEL,
+        away,
+    );
+    b.bbox(
+        M4::t(x(0.7), 0.035, -0.035),
+        v3(1.62, 0.075, 0.075),
+        0.02,
+        1.,
+        STEEL_LT,
+    );
+    b.bbox(
+        M4::t(x(0.7), 0.1, -0.012),
+        v3(1.62, 0.03, 0.02),
+        0.006,
+        1.,
+        acc,
+    );
+    b.rod(
+        v3(x(-0.1), 0.24, -0.006),
+        v3(x(1.5), 0.24, -0.006),
+        0.01,
+        4,
+        STEEL_DK,
+    );
+    for k in 0..4 {
+        let bx = x(0.12 + 0.3 * k as f32);
+        b.sphere(M4::t(bx, 0.17, -0.01) * M4::s1(0.03), STEEL_LT, 6, 3);
+    }
+}
+/// The cheek: a plate up from below, its top edge rolled.
+fn cheek_plate(b: &mut Builder) {
+    b.quad(
+        v3(-1.5, 0., 0.),
+        v3(1.5, 0., 0.),
+        v3(1.5, -0.9, 0.),
+        v3(-1.5, -0.9, 0.),
+        STEEL_DK,
+        v3(0., 0., 5.),
+    );
+    b.bbox(
+        M4::t(0., -0.025, -0.03),
+        v3(3., 0.05, 0.06),
+        0.015,
+        1.,
+        STEEL,
+    );
+}
+/// The heat coils (a bracket and its fins), the capacitors (a cage, and the column of charge that
+/// fills it) and a puff of steam, where the layout puts them.
+fn workings(gl: &Gl, lay: &Layout) -> [Mesh; 5] {
+    let mut b = Builder::default();
+    let (cy, cz) = (lay.coil_y, lay.coil_z);
+    b.bbox(
+        M4::t(0., cy - 0.05, cz),
+        v3(0.84, 0.04, 0.07),
+        0.01,
+        1.,
+        STEEL_DK,
+    );
+    for x in [-0.43, 0.43] {
+        b.bbox(
+            M4::t(x, cy - 0.02, cz),
+            v3(0.04, 0.1, 0.07),
+            0.01,
+            1.,
+            STEEL,
+        );
+    }
+    let coils = b.upload(gl);
+    for i in 0..COILS {
+        let x = -0.36 + 0.72 * i as f32 / (COILS - 1) as f32;
+        b.bbox(M4::t(x, cy, cz), v3(0.022, 0.075, 0.05), 0.006, 1., [1.; 3]);
+    }
+    let fins = b.upload(gl);
+    // The jet capacitors: a cage of thin bars between steel caps, its charge a column of light
+    // inside (open, so the light shows), a dark core when empty.
+    for c in lay.caps {
+        let m = M4::t(c[0], c[1], c[2]);
+        b.cyl(m * M4::s(0.03, CAP_H, 0.03), GLASS, 6, 1.);
+        for k in 0..5 {
+            let a = k as f32 / 5. * TAU;
+            let (x, z) = (a.cos() * 0.036, a.sin() * 0.036);
+            let (lo, hi) = (
+                m.apply(v3(x, -CAP_H * 0.5, z)),
+                m.apply(v3(x, CAP_H * 0.5, z)),
+            );
+            b.rod(lo, hi, 0.008, 4, STEEL_LT);
+        }
+        for y in [CAP_H * 0.5 + 0.012, -CAP_H * 0.5 - 0.012] {
+            b.cyl(
+                m * M4::t(0., y, 0.) * M4::s(0.085, 0.024, 0.085),
+                STEEL_LT,
+                10,
+                1.,
+            );
         }
     }
-    /// BARRY's head.
-    pub fn barry(gl: &Gl) -> Cockpit {
-        let n = 40;
+    let caps = b.upload(gl);
+    b.cyl(
+        M4::t(0., 0.5, 0.) * M4::s(0.058, 1., 0.058),
+        [1.; 3],
+        10,
+        1.,
+    );
+    let fill = b.upload(gl);
+    // Steam: a soft lump.
+    b.lump(M4::ID, [1.; 3], 1, 0.25, 5.);
+    let puff = b.upload(gl);
+    [coils, fins, caps, fill, puff]
+}
+impl Lid {
+    /// Straight to the face's shape, no springing (a fresh start, a mockup).
+    fn snap(&mut self, rd: &Reading, mood: Mood) {
+        let set = |sp: &mut Spring, to: f32| {
+            sp.x = to;
+            sp.v = 0.;
+        };
+        match self {
+            Lid::Iris { r, phi, .. } => {
+                let i = iris_for(rd, mood);
+                for (sp, to) in r.iter_mut().zip(i.r).chain(phi.iter_mut().zip(i.phi)) {
+                    set(sp, to);
+                }
+            }
+            Lid::Brow {
+                inner, outer, low, ..
+            } => {
+                let b = brow_for(rd, mood);
+                for (sp, to) in inner
+                    .iter_mut()
+                    .zip(b.inner)
+                    .chain(outer.iter_mut().zip(b.outer))
+                {
+                    set(sp, to);
+                }
+                set(low, b.cheek);
+            }
+        }
+    }
+    /// Toward the face's shape. Hurt, one blade (one end of the brow) sticks and twitches; close
+    /// to destroyed, it all trembles; a small hit (`flinch`) jumps it a little.
+    fn step(&mut self, dt: f32, rd: &Reading, mood: Mood, time: f32, flinch: bool) {
+        let hurt = rd.torso < 0.5 && !rd.off;
+        let tremble = |k: usize| {
+            if mood == Mood::Worried {
+                0.04 * dying(rd.torso) * (time * 9. + k as f32 * 1.7).sin()
+            } else {
+                0.
+            }
+        };
+        let twitch = 0.05 * ((time * 11.).sin() * (time * 3.7).sin()).max(0.);
+        match self {
+            Lid::Iris { r, phi, .. } => {
+                let mut to = iris_for(rd, mood);
+                if hurt {
+                    to.r[STICKY] -= twitch;
+                    r[STICKY].tune(60., 0.4);
+                } else {
+                    r[STICKY].tune(220. * BLADE_K[STICKY], 0.7);
+                }
+                for k in 0..6 {
+                    r[k].step(dt, to.r[k] + tremble(k));
+                    phi[k].step(dt, to.phi[k]);
+                }
+                if flinch {
+                    r.iter_mut().for_each(|sp| sp.kick(-2.));
+                }
+                for sp in r.iter_mut() {
+                    sp.x = sp.x.clamp(0., 1.2);
+                }
+            }
+            Lid::Brow {
+                inner, outer, low, ..
+            } => {
+                let mut to = brow_for(rd, mood);
+                // The right half's side sticks and drops in twitches.
+                if hurt {
+                    to.outer[1] -= twitch * 2.;
+                    outer[1].tune(50., 0.35);
+                } else {
+                    outer[1].tune(160. * BROW_K[1], 0.75);
+                }
+                for k in 0..2 {
+                    inner[k].step(dt, to.inner[k] + tremble(k));
+                    outer[k].step(dt, to.outer[k] + tremble(k + 2));
+                }
+                low.step(dt, to.cheek + tremble(4));
+                if flinch {
+                    inner.iter_mut().for_each(|sp| sp.kick(-1.5));
+                    low.kick(-1.);
+                }
+                for sp in inner.iter_mut().chain(outer.iter_mut()) {
+                    sp.x = sp.x.clamp(-0.2, 1.2);
+                }
+                low.x = low.x.clamp(0., 1.2);
+            }
+        }
+    }
+    /// Draws it, `shut(n)` how far blink has closed part `n` (a blade; a brow half, 2 the cheek).
+    fn draw(&self, gl: &mut Gl, view: &M4, w: &Win, shut: impl Fn(usize) -> f32) {
+        match self {
+            Lid::Iris { blade, r, phi } => {
+                // Each blade's edge on its line, every blade sliding along it as it closes. A
+                // blink twists the iris shut to a point and open again, the blades a moment apart.
+                let now = Iris {
+                    r: std::array::from_fn(|n| r[n].x * (1. - shut(n))),
+                    phi: std::array::from_fn(|n| phi[n].x + 0.6 * shut(n)),
+                };
+                for (a, d) in edges(&now) {
+                    let n = v3(a.cos(), a.sin(), 0.);
+                    let at = *view
+                        * M4::t(n.x * d, n.y * d, IRIS_Z)
+                        * M4::rz(a - std::f32::consts::FRAC_PI_2)
+                        * M4::t(0.4 * (1. - d / reach(a)), 0., 0.);
+                    gl.draw_plain(blade, &at);
+                }
+            }
+            Lid::Brow {
+                plate,
+                knot,
+                cheek,
+                inner,
+                outer,
+                low,
+            } => {
+                // From the eye's units (1 the window's edge) to the plates' depth.
+                let k = IRIS_Z / w.z;
+                let (hh, ww) = (w.h * k, w.w * k);
+                // A blink is a brow slam: it comes down most of the way and the cheek meets it.
+                let cy = -low.x * hh;
+                let mid = (inner[0].x + inner[1].x) * 0.5 * hh;
+                let meet = cy + (mid - cy) * 0.3;
+                let ch = cy + (meet - 0.02 - cy) * shut(2);
+                let mut knot_y = f32::MAX;
+                for (s, side) in [(1f32, 0), (-1., 1)] {
+                    let f = shut(side);
+                    let yi = inner[side].x * hh;
+                    let yo = outer[side].x * hh;
+                    let (yi, yo) = (yi + (meet - yi) * f, yo + (meet - yo) * f);
+                    knot_y = knot_y.min(yi);
+                    let at = *view
+                        * M4::t(0., yi, IRIS_Z + 0.006 * side as f32)
+                        * M4::rz(s * (yo - yi).atan2(ww));
+                    gl.draw_plain(&plate[side], &at);
+                }
+                gl.draw_plain(knot, &(*view * M4::t(0., knot_y + 0.035, IRIS_Z - 0.05)));
+                gl.draw_plain(cheek, &(*view * M4::t(0., ch, IRIS_Z + 0.02)));
+            }
+        }
+    }
+}
+impl Cockpit {
+    /// The head for a chassis, if it has one yet.
+    pub fn new(gl: &Gl, ch: Ch) -> Option<Cockpit> {
+        match ch {
+            Ch::Kestrel => Some(Cockpit::barry(gl)),
+            Ch::Puncher => Some(Cockpit::puncher(gl)),
+            _ => None,
+        }
+    }
+    /// Whose head it is.
+    pub fn ch(&self) -> Ch {
+        self.ch
+    }
+    fn with(gl: &Gl, ch: Ch, lay: &'static Layout, frame: Mesh, lid: Lid, tag: Mesh) -> Cockpit {
+        let [coils, fins, caps, fill, puff] = workings(gl, lay);
+        Cockpit {
+            ch,
+            lay,
+            frame,
+            lid,
+            coils,
+            fins,
+            caps,
+            fill,
+            puff,
+            cracks: cracks(gl, &lay.win),
+            tag,
+            swing_x: Spring::new(26., 0.1),
+            swing_z: Spring::new(26., 0.1),
+            torso_was: 1.,
+            hp_was: 1.,
+            kills_was: 0,
+            kill_at: -100.,
+            fired_at: -100.,
+            busy_at: 0.,
+            struck_till: -1.,
+            blink_at: 3.,
+            blinks: 0,
+            jolt: [Spring::new(70., 0.25), Spring::new(90., 0.3)],
+            stagger_was: 0.,
+            flail_was: false,
+            t: -1.,
+            eye: V3::ZERO,
+            vel: V3::ZERO,
+            dir: v3(0., 0., 1.),
+            up: v3(0., 1., 0.),
+        }
+    }
+    /// BARRY's head: a porthole and a six-blade iris.
+    fn barry(gl: &Gl) -> Cockpit {
         let mut b = Builder::default();
-        let away = v3(0., 0., 5.); // faces point back at the eye
-        for i in 0..n {
-            let (a0, a1) = (i as f32 / n as f32 * TAU, (i + 1) as f32 / n as f32 * TAU);
-            // The lip: the window's edge has depth.
-            let (p0, p1) = (oval(a0, 1., WIN[2]), oval(a1, 1., WIN[2]));
-            let (q0, q1) = (oval(a0, 1.05, WIN[2] - 0.06), oval(a1, 1.05, WIN[2] - 0.06));
-            b.quad(p0, p1, q1, q0, STEEL_DK, away);
-            // The raised ring round it, faceted.
-            let (r0, r1) = (oval(a0, 1.12, WIN[2] - 0.08), oval(a1, 1.12, WIN[2] - 0.08));
-            b.quad(q0, q1, r1, r0, STEEL_LT, away);
-            let (s0, s1) = (oval(a0, 1.2, WIN[2] - 0.05), oval(a1, 1.2, WIN[2] - 0.05));
-            b.quad(r0, r1, s1, s0, STEEL, away);
-            // The dished panel out to past the screen's edge, curving round toward the eye.
-            let (e0, e1) = (edge(a0, 2.2, 1.6, 0.55), edge(a1, 2.2, 1.6, 0.55));
-            let shade = if i % 2 == 0 { STEEL } else { STEEL_DK };
-            b.quad(s0, s1, e1, e0, shade, away);
-        }
-        for i in 0..24 {
-            let a = (i as f32 + 0.5) / 24. * TAU;
-            let p = oval(a, 1.16, WIN[2] - 0.085);
-            b.sphere(M4::t(p.x, p.y, p.z) * M4::s1(0.026), STEEL_LT, 6, 3);
-        }
+        frame(&mut b, &BARRY_WIN, 24, 0.026);
         let frame = b.upload(gl);
 
         // An iris blade: a plate with its edge along x, reaching out along y, tipped a little in
@@ -426,83 +865,6 @@ impl Cockpit {
         );
         let blade = b.upload(gl);
 
-        // The heat coils: a bracket across the bottom of the eye holding a row of fins.
-        b.bbox(
-            M4::t(0., COIL_Y - 0.05, COIL_Z),
-            v3(0.84, 0.04, 0.07),
-            0.01,
-            1.,
-            STEEL_DK,
-        );
-        for x in [-0.43, 0.43] {
-            b.bbox(
-                M4::t(x, COIL_Y - 0.02, COIL_Z),
-                v3(0.04, 0.1, 0.07),
-                0.01,
-                1.,
-                STEEL,
-            );
-        }
-        let coils = b.upload(gl);
-        for i in 0..COILS {
-            let x = -0.36 + 0.72 * i as f32 / (COILS - 1) as f32;
-            b.bbox(
-                M4::t(x, COIL_Y, COIL_Z),
-                v3(0.022, 0.075, 0.05),
-                0.006,
-                1.,
-                [1.; 3],
-            );
-        }
-        let fins = b.upload(gl);
-
-        // The jet capacitors: a cage of thin bars between steel caps, its charge a column of light
-        // inside (open, so the light shows), a dark core when empty.
-        for c in CAPS {
-            let m = M4::t(c[0], c[1], c[2]);
-            b.cyl(m * M4::s(0.03, CAP_H, 0.03), GLASS, 6, 1.);
-            for k in 0..5 {
-                let a = k as f32 / 5. * TAU;
-                let (x, z) = (a.cos() * 0.036, a.sin() * 0.036);
-                let (lo, hi) = (
-                    m.apply(v3(x, -CAP_H * 0.5, z)),
-                    m.apply(v3(x, CAP_H * 0.5, z)),
-                );
-                b.rod(lo, hi, 0.008, 4, STEEL_LT);
-            }
-            for y in [CAP_H * 0.5 + 0.012, -CAP_H * 0.5 - 0.012] {
-                b.cyl(
-                    m * M4::t(0., y, 0.) * M4::s(0.085, 0.024, 0.085),
-                    STEEL_LT,
-                    10,
-                    1.,
-                );
-            }
-        }
-        let caps = b.upload(gl);
-        b.cyl(
-            M4::t(0., 0.5, 0.) * M4::s(0.058, 1., 0.058),
-            [1.; 3],
-            10,
-            1.,
-        );
-        let fill = b.upload(gl);
-
-        // Steam: a soft lump.
-        b.lump(M4::ID, [1.; 3], 1, 0.25, 5.);
-        let puff = b.upload(gl);
-
-        // Cracks across the eye, in three stages, as the torso is hurt.
-        let z = WIN[2] - 0.015;
-        crack(&mut b, v3(-0.55, -0.32, z), 2.2, 9, 1., true);
-        let c1 = b.upload(gl);
-        crack(&mut b, v3(-0.55, -0.32, z), 1.2, 7, 3., true);
-        crack(&mut b, v3(0.62, -0.2, z), 0.4, 8, 5., true);
-        let c2 = b.upload(gl);
-        crack(&mut b, v3(0.5, 0.3, z), -2.3, 10, 9., true);
-        crack(&mut b, v3(-0.1, 0.42, z), -1.3, 8, 11., true);
-        let c3 = b.upload(gl);
-
         // The tag: six links of chain down from the hook, then the plate, in the accent.
         let acc = chassis(Ch::Kestrel).acc;
         let dk = [acc[0] * 0.5, acc[1] * 0.5, acc[2] * 0.5];
@@ -527,37 +889,64 @@ impl Cockpit {
             dk,
         );
         let tag = b.upload(gl);
-        Cockpit {
-            frame,
+        let lid = Lid::Iris {
             blade,
-            coils,
-            fins,
-            caps,
-            fill,
-            puff,
-            cracks: [c1, c2, c3],
-            tag,
-            swing_x: Spring::new(26., 0.1),
-            swing_z: Spring::new(26., 0.1),
             r: BLADE_K.map(|k| Spring::new(220. * k, 0.7)),
             phi: BLADE_K.map(|k| Spring::new(140. * k, 0.7)),
-            torso_was: 1.,
-            hp_was: 1.,
-            kills_was: 0,
-            kill_at: -100.,
-            fired_at: -100.,
-            busy_at: 0.,
-            struck_till: -1.,
-            blink_at: 3.,
-            blinks: 0,
-            jolt: [Spring::new(70., 0.25), Spring::new(90., 0.3)],
-            stagger_was: 0.,
-            t: -1.,
-            eye: V3::ZERO,
-            vel: V3::ZERO,
-            dir: v3(0., 0., 1.),
-            up: v3(0., 1., 0.),
+        };
+        Cockpit::with(gl, Ch::Kestrel, &BARRY, frame, lid, tag)
+    }
+    /// PURPLE PUNCHER's head: a wide slit under a heavy brow that scowls, a cheek plate under
+    /// it, and a punching bag outside.
+    fn puncher(gl: &Gl) -> Cockpit {
+        let w = &PUNCHER_WIN;
+        let acc = chassis(Ch::Puncher).acc;
+        let mut b = Builder::default();
+        frame(&mut b, w, 16, 0.04);
+        let frame = b.upload(gl);
+        brow_plate(&mut b, 1., acc);
+        let left = b.upload(gl);
+        brow_plate(&mut b, -1., acc);
+        let right = b.upload(gl);
+        // The knot where the halves meet: a bolt-head in the purple, turned to a diamond.
+        b.bbox(
+            M4::rz(std::f32::consts::FRAC_PI_4),
+            v3(0.06, 0.06, 0.04),
+            0.012,
+            1.,
+            acc,
+        );
+        let knot = b.upload(gl);
+        cheek_plate(&mut b);
+        let cheek = b.upload(gl);
+
+        // The punching bag the tiny robots hung for it: three links down from the hook, a strap,
+        // and the bag, red leather with steel bands.
+        let leather = [0.5, 0.13, 0.12];
+        for k in 0..3 {
+            let y = -0.025 - k as f32 * 0.04;
+            let m = M4::t(0., y, 0.) * M4::ry(k as f32 * 1.57);
+            b.bbox(m, v3(0.01, 0.035, 0.018), 0.003, 1., STEEL_LT);
         }
+        let cyl = |b: &mut Builder, y: f32, d: f32, h: f32, col: [f32; 3]| {
+            b.cyl(M4::t(0., y, 0.) * M4::s(d, h, d), col, 10, 1.);
+        };
+        cyl(&mut b, -0.14, 0.035, 0.025, STEEL_LT);
+        cyl(&mut b, -0.24, 0.08, 0.17, leather);
+        cyl(&mut b, -0.335, 0.07, 0.02, leather.map(|c| c * 0.7));
+        for y in [-0.185, -0.29] {
+            cyl(&mut b, y, 0.085, 0.015, STEEL_LT);
+        }
+        let tag = b.upload(gl);
+        let lid = Lid::Brow {
+            plate: [left, right],
+            knot,
+            cheek,
+            inner: BROW_K.map(|k| Spring::new(160. * k, 0.75)),
+            outer: BROW_K.map(|k| Spring::new(160. * k, 0.75)),
+            low: Spring::new(120., 0.8),
+        };
+        Cockpit::with(gl, Ch::Puncher, &PUNCHER, frame, lid, tag)
     }
 
     /// Draws the player's head round the eye. `right`, `up`, `dir` are the camera's own axes this
@@ -638,6 +1027,18 @@ impl Cockpit {
             self.jolt[1].kick(-2.2);
         }
         self.stagger_was = m.stagger;
+        // A fist launched on its chain: the bag outside swings away from it.
+        let flail = m.flail.is_some();
+        if flail && !self.flail_was {
+            let side = if m.flail.is_some_and(|f| f.arm == Sec::LA) {
+                1.
+            } else {
+                -1.
+            };
+            self.swing_z.kick(side * 2.);
+            self.swing_x.kick(-2.5);
+        }
+        self.flail_was = flail;
         if (0.0..0.1).contains(&dt) && dt > 0. {
             for j in &mut self.jolt {
                 j.step(dt, 0.);
@@ -675,41 +1076,18 @@ impl Cockpit {
             self.swing_z.v += lim(-acc.dot(up)).max(0.) * 0.006 * dt * sway;
             self.swing_x.step(dt, 0.);
             self.swing_z.step(dt, 0.);
-            self.swing_x.x = self.swing_x.x.clamp(-0.9, TAG_IN);
+            self.swing_x.x = self.swing_x.x.clamp(-0.9, self.lay.tag_in);
             self.swing_z.x = self.swing_z.x.clamp(-0.9, 0.9);
-            // The iris: toward the mood's shape, with the heat's squint over it. Hurt, one blade
-            // sticks and twitches.
-            let mut to = iris_for(&r, mood);
-            if r.torso < 0.5 && !r.off {
-                to.r[STICKY] -= 0.05 * ((time * 11.).sin() * (time * 3.7).sin()).max(0.);
-                self.r[STICKY].tune(60., 0.4);
-            } else {
-                self.r[STICKY].tune(220. * BLADE_K[STICKY], 0.7);
-            }
-            if mood == Mood::Worried {
-                // Close to destroyed, the blades tremble, each on its own beat.
-                let shake = 0.04 * dying(r.torso);
-                for (k, v) in to.r.iter_mut().enumerate() {
-                    *v += shake * (time * 9. + k as f32 * 1.7).sin();
-                }
-            }
-            for k in 0..6 {
-                self.r[k].step(dt, to.r[k]);
-                self.phi[k].step(dt, to.phi[k]);
-            }
-            // A small hit flinches the iris a little; a big one is pain (the mood).
-            if r.torso < self.torso_was - 0.005 && !struck {
-                self.r.iter_mut().for_each(|sp| sp.kick(-2.));
-            }
-            for sp in &mut self.r {
-                sp.x = sp.x.clamp(0., 1.2);
-            }
+            // The eyelid: toward the mood's shape, with the heat's squint over it. A small hit
+            // flinches it a little; a big one is pain (the mood).
+            let flinch = r.torso < self.torso_was - 0.005 && !struck;
+            self.lid.step(dt, &r, mood, time, flinch);
         } else if !(0.0..0.1).contains(&dt) {
             self.vel = V3::ZERO;
-            self.snap(&r, mood);
+            self.lid.snap(&r, mood);
         }
         if pose.is_some() {
-            self.snap(&r, mood); // a mockup shows the pose at rest
+            self.lid.snap(&r, mood); // a mockup shows the pose at rest
         }
         self.hp_was = hp;
         self.torso_was = r.torso;
@@ -722,29 +1100,17 @@ impl Cockpit {
         gl.draw_plain(&self.frame, &view);
         gl.draw_plain(&self.coils, &view);
         gl.draw_plain(&self.caps, &view);
-        // The iris: each blade's edge on its line, every blade sliding along it as it closes. A
-        // blink twists the iris shut to a point and open again, the blades a moment apart.
-        let k = |n: usize| match pose {
+        // The eyelid, and a blink: the iris twists shut, the brow slams; parts a moment apart.
+        let shut = |n: usize| match pose {
             Some(11) => 0.5, // the tools' mockups: a blink half shut, nearly shut
             Some(12) => 0.85,
             Some(_) => 0.,
             None if r.off => 0.,
             None => blink(time - self.blink_at - n as f32 * 0.01),
         };
-        let now = Iris {
-            r: std::array::from_fn(|n| self.r[n].x * (1. - k(n))),
-            phi: std::array::from_fn(|n| self.phi[n].x + 0.6 * k(n)),
-        };
-        for (a, d) in edges(&now) {
-            let n = v3(a.cos(), a.sin(), 0.);
-            let at = view
-                * M4::t(n.x * d, n.y * d, IRIS_Z)
-                * M4::rz(a - std::f32::consts::FRAC_PI_2)
-                * M4::t(0.4 * (1. - d / reach(a)), 0., 0.);
-            gl.draw_plain(&self.blade, &at);
-        }
+        self.lid.draw(gl, &view, &self.lay.win, shut);
         let tag = view
-            * M4::t(HOOK[0], HOOK[1], HOOK[2])
+            * M4::t(self.lay.hook[0], self.lay.hook[1], self.lay.hook[2])
             * M4::rx(self.swing_x.x)
             * M4::rz(self.swing_z.x);
         gl.draw_plain(&self.tag, &tag);
@@ -766,7 +1132,7 @@ impl Cockpit {
         let c = col.map(|v| v * flicker);
         gl.draw(&self.fins, &view, c, if glows { 1. } else { 0. });
         // The capacitors fill with the jets' charge, and hum bright when full.
-        for cap in CAPS {
+        for cap in self.lay.caps {
             let m = view * M4::t(cap[0], cap[1], cap[2]);
             let f = if r.off { 0. } else { r.fuel };
             if f > 0.02 {
@@ -786,9 +1152,12 @@ impl Cockpit {
             for k in 0..6 {
                 let ph = (time * 0.8 + k as f32 * 0.37).fract();
                 let x = -0.3 + 0.12 * k as f32 + (time * 2. + k as f32).sin() * 0.03;
-                let at = view
-                    * M4::t(x, COIL_Y + 0.03 + ph * 0.32, COIL_Z - 0.02)
-                    * M4::s1(0.05 + ph * 0.1);
+                let at =
+                    view * M4::t(
+                        x,
+                        self.lay.coil_y + 0.03 + ph * 0.32,
+                        self.lay.coil_z - 0.02,
+                    ) * M4::s1(0.05 + ph * 0.1);
                 let solid = ((1. - ph) * 16.).round().clamp(1., 15.);
                 gl.draw(&self.puff, &at, [0.78, 0.8, 0.82], 0.4 + 2. * solid);
             }
@@ -915,15 +1284,7 @@ mod tests {
     }
     #[test]
     fn no_face_covers_the_crosshair_however_hot() {
-        for m in [
-            Mood::Relaxed,
-            Mood::Glare,
-            Mood::Lock,
-            Mood::Worried,
-            Mood::Pleased,
-            Mood::Sleepy,
-            Mood::Pain,
-        ] {
+        for m in MOODS {
             for heat in [0., 0.6, 0.8, 0.99] {
                 let r = Reading {
                     heat,
@@ -935,6 +1296,89 @@ mod tests {
                         "{m:?} at {heat}: the blade at {a} is at {d}"
                     );
                 }
+            }
+        }
+    }
+    const MOODS: [Mood; 7] = [
+        Mood::Relaxed,
+        Mood::Glare,
+        Mood::Lock,
+        Mood::Worried,
+        Mood::Pleased,
+        Mood::Sleepy,
+        Mood::Pain,
+    ];
+    #[test]
+    fn the_brow_scowls_subtly_and_hurts_plainly() {
+        let rest = brow(Mood::Relaxed);
+        // At rest it hangs a little over the slit.
+        assert!(rest.inner[0] < 0.9 && rest.cheek == 1.);
+        for m in [Mood::Glare, Mood::Lock, Mood::Pleased, Mood::Sleepy] {
+            let b = brow(m);
+            for k in 0..2 {
+                assert!((b.inner[k] - rest.inner[k]).abs() <= 0.2, "{m:?}");
+                assert!((b.outer[k] - rest.outer[k]).abs() <= 0.2, "{m:?}");
+            }
+            assert!((b.cheek - rest.cheek).abs() <= 0.2, "{m:?}");
+        }
+        let glare = brow(Mood::Glare);
+        assert!(
+            glare.inner[0] < rest.inner[0] && glare.inner[0] < glare.outer[0] - 0.1,
+            "a scowl: the middle comes down"
+        );
+        assert!(brow(Mood::Pleased).cheek < rest.cheek, "smug cheeks");
+        let worried = brow(Mood::Worried);
+        assert!(worried.inner[0] > 1. && worried.outer[0] < 0.5, "a peak");
+        let pain = brow(Mood::Pain);
+        assert!(pain.inner[0] < 0.6 && pain.cheek < 0.6, "a clamp");
+        for m in MOODS {
+            let b = brow(m);
+            assert_eq!(b.inner[0], b.inner[1], "{m:?} is symmetric");
+            assert_eq!(b.outer[0], b.outer[1], "{m:?} is symmetric");
+        }
+    }
+    #[test]
+    fn the_brow_squints_when_hot_and_slams_shut_when_off() {
+        let at = |n| brow_for(&Reading::pose(n), Mood::Relaxed);
+        let (cool, hot, critical) = (at(0), at(1), at(2));
+        assert!(cool.inner[0] > hot.inner[0] && hot.inner[0] > critical.inner[0]);
+        assert!(cool.cheek > critical.cheek);
+        let off = brow_for(&Reading::pose(3), Mood::Glare);
+        for k in 0..2 {
+            assert!(
+                off.inner[k] <= -off.cheek && off.outer[k] <= -off.cheek,
+                "shut"
+            );
+        }
+        // Close to destroyed, the peak grows as the torso goes.
+        let w = |torso| {
+            brow_for(
+                &Reading {
+                    torso,
+                    ..Reading::pose(0)
+                },
+                Mood::Worried,
+            )
+            .outer[0]
+        };
+        assert!(w(0.34) > w(0.2) && w(0.2) > w(0.05));
+    }
+    #[test]
+    fn no_brow_covers_the_crosshair_however_hot() {
+        for m in MOODS {
+            for heat in [0., 0.6, 0.8, 0.99] {
+                let r = Reading {
+                    heat,
+                    ..Reading::pose(0)
+                };
+                let b = brow_for(&r, m);
+                for k in 0..2 {
+                    assert!(
+                        b.inner[k] * PUNCHER_WIN.h >= CLEAR - 1e-4,
+                        "{m:?} at {heat}"
+                    );
+                }
+                assert!(b.cheek * PUNCHER_WIN.h >= CLEAR - 1e-4, "{m:?} at {heat}");
             }
         }
     }

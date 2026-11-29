@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | BARRY's built (2026-11-28). The other five next, from the mockups' window shapes. **Deck check: open.** |
+| Status | BARRY's built (2026-11-28); PURPLE PUNCHER's built (2026-11-29). The other four next, from the mockups' window shapes. **Deck check: open.** |
 | Milestone | P3, the demigods' look and feel (`../parity.md`) |
 | Depends on | `../world.md` (robots: there is no pilot), `02-look.md`, `03-anim.md` |
 
@@ -90,24 +90,53 @@ own; the mockups (window shapes for all six) came first.
   floated, attached to nothing).
 - The green HUD stays on top of it all.
 
+## PURPLE PUNCHER's head
+
+Built 2026-11-29 (the owner: "keep them big, start with purple puncher").
+The same workings as BARRY's (the coils, the capacitors, the cracks, the
+jolt, the moods and the cues that pick them), round its own eye:
+
+- **A wide slit**: as wide as BARRY's porthole, its corners nearly square,
+  about as much of the battle showing (`PUNCHER_WIN`).
+- **A heavy brow for an eyelid**, in two halves that meet over the middle
+  at a purple knot, each a slab of steel with a rolled edge and a stripe of
+  the purple, and a cheek plate that comes up from below. At rest the brow
+  hangs a little over the slit: it is never quite unbothered. Its faces:
+  a scowl (the middle comes down) when fighting, a narrowing on a lock, smug
+  (the middle lifts, the cheeks push up) after a kill, a droop when idle;
+  all subtle. Pain slams the brow down and brings the cheek up to meet it;
+  close to destroyed, the middle goes up and the sides come right down,
+  trembling. Hot, it squints; shut down, the brow slams over the cheek. A
+  blink is a brow slam. Hurt, the right half's side sticks and drops in
+  twitches. The middle never comes past the crosshair (test).
+- **Its fists in the bottom corners** of the slit, held out ahead, wrists
+  toward the eye, knuckles up: looking out over your own fists. A punch
+  launches the one on that side; it comes back on its chain.
+- **A punching bag** the tiny robots hung for it, outside the eye in the
+  top corner: red leather, steel bands, three links. It swings away from
+  the fist on every punch, and with every turn, jolt and footfall.
+- The head is lit by the sun like everything else, so it goes dark when
+  the mech faces away from it.
+
 ## The rest (next)
 
 From the mockups, each as its own head: SKEDADDLE's beak slit and jittery
 lamps, SLOWPOKE's wide glass between pillars and its pendulum weight, BIG
 TROUBLE's cramped eye and patched plates, LONG LARRY's tall visor and the
-scope that drops when you zoom, PURPLE PUNCHER's letterbox and the little
-punching bag that swings when you punch. Props are robot things, not a
-pilot's.
+scope that drops when you zoom. Props are robot things, not a pilot's.
 
 ## Acceptance criteria
 
 1. The iris rests open, squints when hot and shuts when off; the faces
    make their shapes, symmetric, and go by priority; no face covers the
    crosshair, however hot; a blink snaps shut, holds and opens; the coils run from cold steel
-   through red and orange to near white (tests: `cockpit::tests`).
+   through red and orange to near white. PURPLE PUNCHER's brow rests a
+   little down, scowls subtly and clamps plainly, squints when hot, slams
+   shut when off, and never covers the crosshair (tests: `cockpit::tests`).
 2. Screenshots of the states (`--cockpit-pose 0` to `4`: cool, hot,
    critical, shut down, hurt) and the faces (`5` glare, `6` nearly destroyed, `7`
    pleased, `8` sleepy, `9` pain, `10` locked; `11` and `12` a blink
    half and nearly shut), and a clip in the PR.
-3. On the Deck: it feels like being inside BARRY, the view is not cramped,
-   and the face reads without getting in the way. **Deck check: open.**
+3. On the Deck: it feels like being inside BARRY (and inside PURPLE
+   PUNCHER), the view is not cramped, and the face reads without getting in
+   the way. **Deck check: open.**
