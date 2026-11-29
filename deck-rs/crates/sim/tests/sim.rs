@@ -655,6 +655,67 @@ fn an_adjacent_purple_puncher_punches_on_hard_and_nothing_else_does() {
     }
 }
 #[test]
+fn punchers_only_is_all_purple_punchers_with_only_their_fists() {
+    for (allies, foes) in [(0, 4), (8, 16)] {
+        let mut g = Game::new(5);
+        start_punchers_only(
+            &mut g,
+            Biome::Dusk,
+            TimeOfDay::Dusk,
+            allies,
+            foes,
+            5,
+            Diff::Hard,
+            true,
+        );
+        assert_eq!(g.mechs.len(), 1 + allies + foes);
+        assert!(g.mechs.iter().all(|m| m.key() == Ch::Puncher));
+        assert!(g.mechs.iter().all(|m| m.w.is_empty()), "no guns, no fusion");
+        assert!(g.mechs.iter().all(stompy_sim::melee::punches));
+        // Firing every trigger does nothing; punching still throws a fist.
+        let fire = Input {
+            energy: true,
+            ballistic: true,
+            missile: true,
+            fusion: true,
+            ..input()
+        };
+        steps(&mut g, &fire, 30);
+        assert!(g.shots.is_empty() && g.cbeams.is_empty(), "nothing fired");
+        let punch = Input {
+            punch: true,
+            ..input()
+        };
+        update(&mut g, &punch, DT);
+        steps(&mut g, &input(), 5);
+        assert!(
+            g.p().flail.is_some() || g.p().melee.is_some(),
+            "a fist goes out"
+        );
+    }
+    // The AI, with nothing to shoot, closes in and throws its fists.
+    let mut g = Game::new(6);
+    start_punchers_only(
+        &mut g,
+        Biome::Dusk,
+        TimeOfDay::Dusk,
+        8,
+        8,
+        6,
+        Diff::Hard,
+        true,
+    );
+    let mut thrown = 0;
+    for _ in 0..60 * 60 {
+        update(&mut g, &input(), DT);
+        thrown += g.mechs[1..]
+            .iter()
+            .filter(|m| m.flail.is_some_and(|f| f.out < 0.05))
+            .count();
+    }
+    assert!(thrown > 0, "the armies punch each other");
+}
+#[test]
 fn missions_start_with_their_foes() {
     for (k, m) in MISSIONS.iter().enumerate().filter(|(_, m)| m.playable) {
         let mut g = Game::new(1);

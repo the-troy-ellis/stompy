@@ -371,10 +371,12 @@ pub fn start_free_play(
 ) {
     g.diff = diff;
     reset(g, seed, biome, time, weather, flat);
+    free_play_foes(g, ch, n_foes, &FREE_POOL);
+}
+fn free_play_foes(g: &mut Game, ch: Ch, n_foes: usize, pool: &[Ch]) {
     begin(g, ch);
-
     for i in 0..n_foes.min(MAX_MECHS - 1) {
-        let ch = FREE_POOL[g.rng.int(FREE_POOL.len())];
+        let ch = pool[g.rng.int(pool.len())];
         place_foe(
             g,
             &Foe {
@@ -404,6 +406,9 @@ pub fn start_battle(
 ) {
     g.diff = diff;
     reset(g, seed, biome, time, Weather::Clear, flat);
+    battle_sides(g, ch, allies, foes, &FREE_POOL);
+}
+fn battle_sides(g: &mut Game, ch: Ch, allies: usize, foes: usize, pool: &[Ch]) {
     begin(g, ch);
     let room = MAX_MECHS - 1;
     let (allies, foes) = (allies.min(room / 2), foes.min(room - allies.min(room / 2)));
@@ -416,11 +421,37 @@ pub fn start_battle(
                 col * 30. + g.rng.range(-6., 6.),
                 z0 + back * 30. + g.rng.range(-6., 6.),
             );
-            let k = FREE_POOL[g.rng.int(FREE_POOL.len())];
+            let k = pool[g.rng.int(pool.len())];
             if let Some(e) = new_mech(g, k, team, x, z, yaw) {
                 g.mechs[e].ai.aware = true;
             }
         }
+    }
+}
+/// Free Play for testing the wrecking ball (the owner, 2026-11-29: "a punchers only mode for
+/// freeplay that is only purple punchers with no weapons except their fists"): you and everyone
+/// else PURPLE PUNCHERs, every gun and the fusion cannon taken off, so only the fists are left. A
+/// ring of foes, or two armies when there are allies or more than eight foes, as Free Play.
+pub fn start_punchers_only(
+    g: &mut Game,
+    biome: Biome,
+    time: TimeOfDay,
+    allies: usize,
+    foes: usize,
+    seed: u32,
+    diff: Diff,
+    flat: bool,
+) {
+    g.diff = diff;
+    if allies > 0 || foes > 8 {
+        reset(g, seed, biome, time, Weather::Clear, flat);
+        battle_sides(g, Ch::Puncher, allies, foes, &[Ch::Puncher]);
+    } else {
+        reset(g, seed, biome, time, Weather::Clear, flat);
+        free_play_foes(g, Ch::Puncher, foes, &[Ch::Puncher]);
+    }
+    for m in &mut g.mechs {
+        m.w.clear();
     }
 }
 /// Watching instead of playing (Free Play's WATCH): the player's mech is parked in a far corner,
