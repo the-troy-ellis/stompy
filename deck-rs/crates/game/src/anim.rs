@@ -144,6 +144,35 @@ pub const SLOWPOKE: Profile = Profile {
     nod: 0.,
     swagger: 0.,
 };
+/// BIG TROUBLE: a cocky strut. A big bounce and sway every step, the shoulders swaggering, a
+/// little peck, the arms pumping, the stubby toes grabbing, the pennant flapping.
+pub const BIG_TROUBLE: Profile = Profile {
+    arm_swing: 0.2,
+    arm_lag: 0.18,
+    foot_roll: 0.24,
+    toe_curl: 0.65,
+    toe_open: 0.4,
+    toe_close: 0.5,
+    toe_grip: 0.35,
+    ant_gain: 0.12,
+    ant_k: 110.,
+    ant_zeta: 0.1,
+    pod_gain: 0.,
+    pod_k: 170.,
+    pod_zeta: 0.22,
+    pod_spread: 0.,
+    pod_sway: 0.,
+    pod_step: 0.,
+    recoil: 0.2,
+    ant_base: [-0.55, 2.25, -0.35],
+    pod_hinge: [0.; 3],
+    bob: 0.18,
+    sway: 0.18,
+    roll: 0.05,
+    peck: 0.15,
+    nod: 0.05,
+    swagger: 0.1,
+};
 /// LONG LARRY: stately. Long, deliberate strides with a gentle bob and sway, the guns held
 /// steady (a sniper doesn't swing its arms), the long toes reaching and settling, the tall
 /// rangefinder mast swaying slowly over it all.
@@ -211,7 +240,7 @@ pub fn profile(ch: Ch) -> Option<&'static Profile> {
         Ch::Puncher => Some(&PURPLE_PUNCHER),
         Ch::Warden => Some(&SLOWPOKE),
         Ch::Sniper1 => Some(&LONG_LARRY),
-        _ => None,
+        Ch::Light1 => Some(&BIG_TROUBLE),
     }
 }
 

@@ -86,6 +86,20 @@ and a little faster as it heats, flickering while staggered or down, dark
 when shut down, dying or dead. Drawn per mech with the full model, not the
 far boxes.
 
+**BIG TROUBLE** (2026-11-29, `models::trouble`; the last of the six): small
+and rude, a scrapper. A squat barrel of a body hunched forward and covered
+in mismatched riveted patches (bare steel, faded paint, a darker plate, a
+rusty one) from old fights, as the cockpit mockup had it; a small cramped
+eye, a porthole squinting under a heavy lid; a mohawk of a fin crest in its
+orange; a jaw of a chin guard; the RATATAT a stubby gatling in the chest;
+two jet nozzles on its back; short chunky bird legs with an orange coil
+spring down each shin, on big stubby three-toed feet; short arms with
+stubby quad-barrel blasters; a bent aerial with a pennant. Level 1 about
+4,500 triangles, level 2 about 7,300.
+
+**Every chassis now has its detailed model**; the boxes stay for far away
+(past 120 m) and DETAIL 0.
+
 **LONG LARRY** (2026-11-29, `models::larry`; the owner: "lets do long larry
 next"): a sniper on stilts, a heron with a rail gun. Long slender legs
 with long pistons behind the forward knees, slim three-toed feet with a

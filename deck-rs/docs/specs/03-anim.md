@@ -71,6 +71,11 @@ point-and-stick ragdoll while it falls (`ragdoll.rs`, `06-knockdown.md`).
 The owner asked whether physics beat hand tuning: for passive motion
 (thrown, falling, dying) it does; walking and getting up stay authored.
 
+**BIG TROUBLE** (2026-11-29, `anim::BIG_TROUBLE`): a cocky strut. A big
+bounce and sway every step, the shoulders swaggering, a little peck, the
+arms pumping, the stubby toes grabbing, the pennant flapping. Every chassis
+now has a profile.
+
 **LONG LARRY** (2026-11-29, `anim::LONG_LARRY`): stately. Long deliberate
 strides with a gentle bob and sway, the guns held steady (a sniper doesn't
 swing its arms), the slim toes reaching and settling, the tall rangefinder

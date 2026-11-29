@@ -7,6 +7,9 @@ use stompy_sim::data::*;
 use stompy_sim::math::*;
 
 const GLASS: [f32; 3] = [0.08, 0.1, 0.13];
+/// BIG TROUBLE's patches: bare metal, and an old rusty plate.
+const STEEL_BARE: [f32; 3] = [0.52, 0.53, 0.55];
+const RUST: [f32; 3] = [0.42, 0.26, 0.17];
 const TUBE: [f32; 3] = [0.06, 0.06, 0.07];
 const STEEL: [f32; 3] = [0.3, 0.31, 0.34];
 
@@ -1884,6 +1887,324 @@ pub fn larry(level: u8, paint: [f32; 3]) -> Parts {
     }
 }
 
+/// BIG TROUBLE's toes: three stubby ones on a big foot, for a small mech.
+pub const TROUBLE_TOES: [[f32; 4]; 3] = [
+    [-0.42, -0.3, 0.6, -0.4],
+    [0., -0.3, 0.68, 0.],
+    [0.42, -0.3, 0.6, 0.4],
+];
+pub const TROUBLE_TOE_1: f32 = 0.42;
+/// BIG TROUBLE's: as SKEDADDLE's (a bird leg's front is -z), the ankle ram inside a coil
+/// spring drawn on the shin.
+pub const TROUBLE_KNEE: Piston = Piston {
+    from: [0., -0.7, -0.6],
+    to: [0., -0.7, -0.42],
+    d: 0.24,
+    fat: 0.9,
+};
+pub const TROUBLE_ANKLE: Piston = Piston {
+    from: [0., -0.9, 0.44],
+    to: [0., 0.05, -0.5],
+    d: 0.2,
+    fat: 0.7,
+};
+
+/// BIG TROUBLE: small and rude, a scrapper. A squat hunched barrel of a body covered in
+/// mismatched riveted patches from old fights, a small cramped eye squinting under a heavy lid,
+/// a mohawk of a fin in its orange, a jaw of a chin guard, the RATATAT a stubby gatling in the
+/// chest, two jet nozzles on its back; short chunky bird legs with springy shins on big stubby
+/// feet; short arms with stubby quad-barrel blasters; a bent aerial with a pennant.
+pub fn trouble(level: u8, paint: [f32; 3]) -> Parts {
+    let c = chassis(Ch::Light1);
+    let g = geo_for(Ch::Light1);
+    let (col, dark, acc) = (paint, mulc(paint, 0.55), c.acc);
+    let hi = level >= 2;
+    let n = if hi { 14 } else { 8 };
+    let (l1, l2) = (g.l1, g.l2);
+    // A patch: never quite the paint. Bare steel, faded paint, a darker plate, a rusty one.
+    let patch = |k: usize| match k % 4 {
+        0 => STEEL_BARE,
+        1 => mulc(col, 1.3),
+        2 => mulc(col, 0.6),
+        _ => RUST,
+    };
+
+    // The pelvis: a stout block, hip balls, a short spur of a tail.
+    let mut hip = Builder::default();
+    hip.bbox(M4::ID, v3(1.9, 0.85, 1.4), 0.14, 0.9, dark);
+    hip.bbox(t(0., 0.4, 0.05), v3(1.1, 0.45, 1.0), 0.1, 0.8, col);
+    for s in [1., -1.] {
+        hip.rod(v3(s * 0.8, 0., 0.), v3(s * 1.15, 0., 0.), 0.85, n, STEEL);
+    }
+    hip.bbox(
+        t(0., 0.1, -0.85) * M4::rx(-0.5),
+        v3(0.5, 0.35, 0.7),
+        0.06,
+        0.7,
+        col,
+    );
+
+    // The thigh: short and thick, a patched plate on its front (-z: the knee points back).
+    let mut uleg = Builder::default();
+    uleg.sphere(M4::s1(1.25), dark, n, n / 2);
+    uleg.bbox(
+        t(0., -l1 * 0.48, -0.05),
+        v3(1.0, l1 + 0.1, 1.2),
+        0.16,
+        0.75,
+        col,
+    );
+    uleg.bbox(
+        t(0., -l1 * 0.42, -0.6) * M4::rx(0.08) * M4::rz(0.06),
+        v3(0.9, l1 * 0.55, 0.18),
+        0.05,
+        0.9,
+        patch(1),
+    );
+    drum(&mut uleg, v3(0., -l1, 0.), 1.15, 0.95, n, dark, STEEL);
+    uleg.bbox(t(0., -0.7, -0.6), v3(0.28, 0.28, 0.26), 0.05, 1., dark);
+    if hi {
+        for (x, y) in [(-0.3, -0.7), (0.3, -0.75), (-0.3, -1.4), (0.28, -1.45)] {
+            uleg.sphere(t(x, y, -0.7) * M4::s1(0.07), STEEL, 6, 3);
+        }
+    }
+
+    // The shin: a slim core, a coil spring round the ankle ram's line, a guard in front.
+    let mut lleg = Builder::default();
+    lleg.bbox(t(0., -l2 * 0.5, 0.), v3(0.5, l2, 0.55), 0.08, 0.8, dark);
+    lleg.bbox(
+        t(0., -l2 * 0.4, -0.32) * M4::rx(-0.05),
+        v3(0.62, l2 * 0.6, 0.14),
+        0.04,
+        0.8,
+        col,
+    );
+    // The spring: rings stacked down the back of the shin.
+    let rings = if hi { 9 } else { 5 };
+    for k in 0..rings {
+        let y = -0.95 - k as f32 * (l2 - 1.4) / rings as f32;
+        lleg.rod(
+            v3(0., y, 0.42),
+            v3(0., y - 0.05, 0.42),
+            0.42,
+            if hi { 10 } else { 6 },
+            acc,
+        );
+    }
+    lleg.bbox(t(0., -0.7, -0.42), v3(0.26, 0.26, 0.24), 0.05, 1., dark);
+    lleg.bbox(t(0., -0.9, 0.44), v3(0.24, 0.24, 0.24), 0.05, 1., dark);
+    lleg.sphere(t(0., -l2, 0.) * M4::s1(0.75), dark, n, n / 2);
+
+    // The foot: big for its size, a cuff, the knuckles, a spur.
+    let mut foot = Builder::default();
+    foot.rod(v3(0., 0.15, 0.), v3(0., -0.18, 0.), 0.75, n, col);
+    foot.bbox(t(0., -0.25, 0.1), v3(1.1, 0.34, 1.15), 0.1, 0.85, dark);
+    for h in TROUBLE_TOES {
+        foot.rod(
+            v3(h[0] - 0.18, h[1] + 0.02, h[2]),
+            v3(h[0] + 0.18, h[1] + 0.02, h[2]),
+            0.3,
+            if hi { 10 } else { 8 },
+            STEEL,
+        );
+    }
+    foot.bbox(
+        t(0., -0.3, -0.7) * M4::rx(-0.3),
+        v3(0.26, 0.24, 0.6),
+        0.05,
+        0.5,
+        dark,
+    );
+    foot.bbox(t(0., 0.05, -0.5), v3(0.24, 0.24, 0.24), 0.04, 1., dark);
+    let mut toe1 = Builder::default();
+    toe1.bbox(
+        t(0., 0., TROUBLE_TOE_1 * 0.5),
+        v3(0.32, 0.28, TROUBLE_TOE_1 + 0.06),
+        0.07,
+        0.85,
+        dark,
+    );
+    toe1.rod(
+        v3(-0.15, 0., TROUBLE_TOE_1),
+        v3(0.15, 0., TROUBLE_TOE_1),
+        0.22,
+        if hi { 8 } else { 6 },
+        STEEL,
+    );
+    let mut toe2 = Builder::default();
+    toe2.bbox(t(0., -0.02, 0.16), v3(0.28, 0.22, 0.34), 0.05, 0.75, dark);
+    toe2.bbox(
+        t(0., -0.07, 0.36) * M4::rx(0.5),
+        v3(0.18, 0.14, 0.2),
+        0.03,
+        0.5,
+        STEEL,
+    );
+
+    // The body: a squat barrel hunched forward, patched all over.
+    let mut torso = Builder::default();
+    torso.rod(v3(0., -0.2, 0.), v3(0., 0.3, 0.), 1.6, n, dark);
+    let body = t(0., 1.15, 0.05) * M4::rx(0.18);
+    torso.sphere(body * M4::s(2.3, 2.2, 2.2), col, n, n / 2);
+    torso.bbox(body * t(0., -0.45, 0.), v3(2.0, 0.9, 1.9), 0.25, 0.9, col);
+    let patches: &[([f32; 3], [f32; 3], f32)] = &[
+        ([0.55, 0.5, 0.9], [0.7, 0.6, 0.1], 0.2),
+        ([-0.6, 0.15, 0.95], [0.6, 0.55, 0.1], -0.25),
+        ([0.85, -0.3, 0.6], [0.5, 0.6, 0.1], 0.5),
+        ([-0.95, 0.45, 0.2], [0.1, 0.7, 0.8], 0.1),
+        ([0.95, 0.5, -0.3], [0.1, 0.6, 0.7], -0.15),
+        ([0.2, 0.95, -0.3], [0.8, 0.1, 0.7], 0.3),
+        ([-0.4, -0.5, 0.95], [0.55, 0.4, 0.1], 0.1),
+    ];
+    let shown = if hi { patches.len() } else { 4 };
+    for (k, (p, sz, r)) in patches.iter().take(shown).enumerate() {
+        let at = body * t(p[0], p[1], p[2]) * M4::rz(*r);
+        torso.bbox(at, v3(sz[0], sz[1], sz[2]), 0.03, 1., patch(k + 2));
+        if hi {
+            for (dx, dy) in [(-1., -1.), (1., 1.)] {
+                let rv = at.apply(v3(dx * sz[0] * 0.4, dy * sz[1] * 0.4, sz[2] * 0.5));
+                torso.sphere(M4::t(rv.x, rv.y, rv.z) * M4::s1(0.06), STEEL, 6, 3);
+            }
+        }
+    }
+    // The eye: small and cramped, a porthole squinting under a heavy lid.
+    let eye = body * t(0.15, 0.55, 1.05);
+    torso.rod(
+        eye.apply(v3(0., 0., -0.05)),
+        eye.apply(v3(0., 0., 0.12)),
+        0.55,
+        n,
+        dark,
+    );
+    torso.rod(
+        eye.apply(v3(0., 0., 0.1)),
+        eye.apply(v3(0., 0., 0.14)),
+        0.36,
+        n,
+        GLASS,
+    );
+    torso.bbox(
+        eye * t(0., 0.22, 0.1) * M4::rx(-0.35) * M4::rz(-0.18),
+        v3(0.75, 0.16, 0.34),
+        0.04,
+        0.9,
+        dark,
+    );
+    // The mohawk: a fin crest front to back, in the accent, cut in steps.
+    for k in 0..if hi { 5 } else { 3 } {
+        let u = k as f32 / 4.;
+        torso.bbox(
+            body * t(0., 1.15 - u * 0.15, 0.6 - u * 1.4) * M4::rx(-0.3),
+            v3(0.1, 0.45 - u * 0.12, 0.32),
+            0.02,
+            0.7,
+            acc,
+        );
+    }
+    // The jaw: a chin guard jutting out.
+    torso.bbox(
+        body * t(0., -0.55, 1.0) * M4::rx(0.3),
+        v3(1.4, 0.4, 0.5),
+        0.08,
+        0.75,
+        dark,
+    );
+    // The RATATAT: a stubby gatling in the chest, where the sim fires it from.
+    let ac = v3(-0.9, g.ac_y, 1.2);
+    torso.bbox(
+        t(ac.x, ac.y, ac.z - 0.2),
+        v3(0.42, 0.42, 0.4),
+        0.06,
+        1.,
+        dark,
+    );
+    for k in 0..if hi { 6 } else { 4 } {
+        let a = k as f32 / if hi { 6. } else { 4. } * TAU;
+        let o = v3(a.cos() * 0.1, a.sin() * 0.1, 0.);
+        torso.rod(ac + o, ac + o + v3(0., 0., 0.45), 0.07, 5, STEEL);
+    }
+    // Two jet nozzles on the back.
+    for s in [1., -1.] {
+        let at = v3(s * 0.5, 0.9, -1.05);
+        torso.rod(at, at + v3(0., -0.25, -0.35), 0.45, n, dark);
+        torso.rod(
+            at + v3(0., -0.22, -0.3),
+            at + v3(0., -0.3, -0.42),
+            0.52,
+            n,
+            STEEL,
+        );
+    }
+    torso.rod(v3(-0.55, 2.1, -0.35), v3(-0.55, 2.25, -0.35), 0.18, 8, dark);
+    if hi {
+        vent(
+            &mut torso,
+            t(0., 1.4, -1.15) * M4::ry(PI),
+            0.9,
+            0.5,
+            3,
+            dark,
+        );
+    }
+    // The aerial, bent, with a pennant: it flaps (anim.rs).
+    let mut antenna = Builder::default();
+    antenna.rod(V3::ZERO, v3(0., 0.7, 0.), 0.05, 5, dark);
+    antenna.rod(v3(0., 0.7, 0.), v3(0., 1.05, -0.25), 0.04, 5, dark);
+    antenna.tri(
+        v3(0., 1.05, -0.25),
+        v3(0., 0.82, -0.12),
+        v3(0., 0.95, -0.65),
+        acc,
+        Some(v3(-5., 0.9, -0.3)),
+        false,
+    );
+    antenna.tri(
+        v3(0., 1.05, -0.25),
+        v3(0., 0.95, -0.65),
+        v3(0., 0.82, -0.12),
+        acc,
+        Some(v3(5., 0.9, -0.3)),
+        false,
+    );
+
+    // The arm: a stubby shoulder drum and a short thick forearm.
+    let mut arm = Builder::default();
+    drum(&mut arm, v3(0., 0.1, 0.), 1.0, 0.85, n, dark, STEEL);
+    arm.bbox(t(0., -0.5, 0.1), v3(0.75, 1.0, 0.85), 0.12, 0.85, patch(9));
+    arm.bbox(t(0., -1.15, 0.3), v3(0.6, 0.45, 0.9), 0.08, 1., dark);
+
+    // The gun: a stubby quad-barrel blaster, ending where the sim fires from (z 2.35).
+    let mut barrel = Builder::default();
+    let y = -1.15;
+    barrel.bbox(t(0., y, 1.05), v3(0.55, 0.55, 0.8), 0.08, 0.9, col);
+    for (dx, dy) in [(-0.12, -0.12), (0.12, -0.12), (-0.12, 0.12), (0.12, 0.12)] {
+        barrel.rod(v3(dx, y + dy, 1.4), v3(dx, y + dy, 2.35), 0.16, 6, STEEL);
+    }
+    barrel.bbox(t(0., y, 2.2), v3(0.5, 0.5, 0.08), 0.02, 1., dark);
+    if hi {
+        barrel.bbox(t(0., y + 0.32, 1.1), v3(0.2, 0.12, 0.5), 0.02, 1., acc);
+    }
+    Parts {
+        hip,
+        uleg,
+        lleg,
+        foot,
+        torso,
+        arm,
+        barrel: Some(barrel),
+        fist: None,
+        pods: None,
+        antenna: Some(antenna),
+        toe1,
+        toe2,
+        toes: &TROUBLE_TOES,
+        legs: 2,
+        toe_len: TROUBLE_TOE_1,
+        knee: TROUBLE_KNEE,
+        ankle: TROUBLE_ANKLE,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1923,6 +2244,14 @@ mod tests {
         let c = chassis(Ch::Sniper1);
         let (a, b) = (larry(1, c.col).tris(), larry(2, c.col).tris());
         println!("LONG LARRY drawn: level 1 {a} triangles, level 2 {b}");
+        assert!((2500..6500).contains(&a), "level 1: {a}");
+        assert!((5000..12000).contains(&b), "level 2: {b}");
+    }
+    #[test]
+    fn big_trouble_is_on_budget() {
+        let c = chassis(Ch::Light1);
+        let (a, b) = (trouble(1, c.col).tris(), trouble(2, c.col).tris());
+        println!("BIG TROUBLE drawn: level 1 {a} triangles, level 2 {b}");
         assert!((2500..6500).contains(&a), "level 1: {a}");
         assert!((5000..12000).contains(&b), "level 2: {b}");
     }
