@@ -200,6 +200,15 @@ thunk is the top pillar. From the mockup:
   almost nothing next to the demigods. The pop-up's squash, stretch and
   wobble are drawn only, on springs, like the mechs' body motion.
 
+### Streets (to plan with the ground)
+
+The owner (2026-11-29), after the Bauhaus mockups: "Getting better but
+needs more refinement. To make it feel more city like we'll need to figure
+out streets which can be part of the ground / digging work." So streets
+are ground, not buildings, and are planned with the voxel ground (P2 part
+3). Homes front onto them. The buildings' look gets another pass once
+streets exist to set them on.
+
 ## Parts
 
 Each part is its own PR, played before the next:
