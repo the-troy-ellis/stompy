@@ -30,6 +30,11 @@ and the few words on screen keep the board-book voice.
 - **The ore loop** (the owner). The **digger** (a demigod, BIG SCOOPER)
   unearths ore and reveals it; the **tiny robots** harvest it and bring it
   back to the city; the temple smelts it into demigods.
+- **The digger is all movement** (the owner, 2026-11-29, on the ground
+  spec, with a game whose digging handles nicely as the reference): "the
+  digging demigod should be all about satisfying movement since it can't
+  really fight". Its verbs are ways of moving through the ground, and
+  digging is how it gets about.
 - **The builder and the buildings** (the owner). A **builder** demigod
   puts up the buildings; the **buildings make tiny robots**. So the whole
   loop: the digger reveals ore, the tiny robots gather it and bring it
