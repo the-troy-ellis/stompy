@@ -75,7 +75,7 @@ pub const BARRY: Profile = Profile {
     pod_sway: 0.08,
     pod_step: 0.9,
     recoil: 0.28,
-    ant_base: [-0.6, 3.1, -0.4],
+    ant_base: [-0.6, 3.52, -0.4],
     pod_hinge: [1.75, 2.4, -0.1],
     bob: 0.,
     sway: 0.,

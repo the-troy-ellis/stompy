@@ -25,6 +25,160 @@ fn drum(b: &mut Builder, at: V3, d: f32, len: f32, n: usize, col: [f32; 3], cap:
         b.rod(e, e + x * (0.12 * s), d * 0.6, n, cap);
     }
 }
+/// BARRY's eye, as its cockpit window (`cockpit::WIN`, `SQUARE`): half its width and height.
+const EYE: [f32; 2] = [0.58, 0.35];
+/// A point on the eye's rounded-square edge at angle `a`, scaled by `k`.
+fn eye_edge(a: f32, k: f32) -> (f32, f32) {
+    let e = 2. / 3.5;
+    let (c, s) = (a.cos(), a.sin());
+    (
+        c.signum() * c.abs().powf(e) * EYE[0] * k,
+        s.signum() * s.abs().powf(e) * EYE[1] * k,
+    )
+}
+/// BARRY's eye on the front of the head, centred at `at` and facing +z.
+fn eye(b: &mut Builder, at: V3, hi: bool, dark: [f32; 3], acc: [f32; 3]) {
+    let n = if hi { 40 } else { 24 };
+    let p = |a: f32, k: f32, z: f32| {
+        let (x, y) = eye_edge(a, k);
+        at + v3(x, y, z)
+    };
+    let behind = at - v3(0., 0., 5.);
+    let ang = |i: usize| i as f32 / n as f32 * TAU;
+    for i in 0..n {
+        let (a0, a1) = (ang(i), ang(i + 1));
+        // The socket's wall, the raised faceted ring, the panel's edge.
+        b.quad(
+            p(a0, 1., -0.06),
+            p(a1, 1., -0.06),
+            p(a1, 1., 0.02),
+            p(a0, 1., 0.02),
+            dark,
+            at,
+        );
+        b.quad(
+            p(a0, 1., 0.02),
+            p(a1, 1., 0.02),
+            p(a1, 1.14, 0.06),
+            p(a0, 1.14, 0.06),
+            STEEL,
+            behind,
+        );
+        b.quad(
+            p(a0, 1.14, 0.06),
+            p(a1, 1.14, 0.06),
+            p(a1, 1.26, 0.02),
+            p(a0, 1.26, 0.02),
+            mulc(STEEL, 0.75),
+            behind,
+        );
+        // The dark lens at the back of the socket.
+        b.tri(
+            at - v3(0., 0., 0.06),
+            p(a0, 1., -0.06),
+            p(a1, 1., -0.06),
+            GLASS,
+            Some(behind),
+            false,
+        );
+    }
+    if hi {
+        for i in 0..12 {
+            let q = p((i as f32 + 0.5) / 12. * TAU, 1.2, 0.05);
+            b.sphere(M4::t(q.x, q.y, q.z) * M4::s1(0.05), STEEL, 6, 3);
+        }
+    }
+    // The iris: six blades, each between the window's edge and its side of a hexagonal opening.
+    let open = 0.21;
+    let m = if hi { 6 } else { 3 };
+    for k in 0..6 {
+        let a = (90. + 60. * k as f32).to_radians();
+        let corner = |da: f32| {
+            let c = a + da.to_radians();
+            at + v3(c.cos(), c.sin(), 0.) * (open / 30f32.to_radians().cos()) - v3(0., 0., 0.03)
+        };
+        let (h0, h1) = (corner(-30.), corner(30.));
+        // Light steel, every other blade a shade darker, so the hexagonal opening reads.
+        let col = if k % 2 == 0 {
+            [0.55, 0.57, 0.62]
+        } else {
+            [0.44, 0.46, 0.51]
+        };
+        for i in 0..m {
+            let (u0, u1) = (i as f32 / m as f32, (i + 1) as f32 / m as f32);
+            let (e0, e1) = (
+                p(a + (-30. + 60. * u0).to_radians(), 1., -0.03),
+                p(a + (-30. + 60. * u1).to_radians(), 1., -0.03),
+            );
+            let (i0, i1) = (h0 + (h1 - h0) * u0, h0 + (h1 - h0) * u1);
+            b.quad(i0, i1, e1, e0, col, behind);
+        }
+    }
+    // The brow over it.
+    b.bbox(
+        M4::t(at.x, at.y + EYE[1] * 1.3 + 0.06, at.z + 0.02) * M4::rx(-0.3),
+        v3(EYE[0] * 2.9, 0.12, 0.3),
+        0.04,
+        0.9,
+        dark,
+    );
+    // The heat coils' fins under it, on a bracket, and a jet capacitor either side.
+    let y = at.y - EYE[1] * 1.3 - 0.1;
+    b.bbox(
+        M4::t(at.x, y - 0.08, at.z),
+        v3(0.8, 0.05, 0.1),
+        0.01,
+        1.,
+        dark,
+    );
+    for i in 0..7 {
+        let x = -0.3 + 0.1 * i as f32;
+        b.bbox(
+            M4::t(at.x + x, y, at.z + 0.01),
+            v3(0.035, 0.13, 0.08),
+            0.008,
+            1.,
+            STEEL,
+        );
+    }
+    for s in [1., -1.] {
+        let c = at + v3(s * 0.52, y - at.y, 0.03);
+        b.rod(
+            c - v3(0., 0.09, 0.),
+            c + v3(0., 0.09, 0.),
+            0.09,
+            8,
+            [0.3, 0.75, 0.66],
+        );
+        for dy in [-0.1, 0.1] {
+            b.rod(
+                c + v3(0., dy - 0.015, 0.),
+                c + v3(0., dy + 0.015, 0.),
+                0.12,
+                8,
+                STEEL,
+            );
+        }
+    }
+    // The tag, off-centre on the brow, on two links.
+    let hook = at + v3(0.18, EYE[1] * 1.3, 0.16);
+    for k in 0..2 {
+        b.bbox(
+            M4::t(hook.x, hook.y - 0.04 - 0.07 * k as f32, hook.z),
+            v3(0.02, 0.06, 0.03),
+            0.005,
+            1.,
+            STEEL,
+        );
+    }
+    b.bbox(
+        M4::t(hook.x, hook.y - 0.24, hook.z),
+        v3(0.13, 0.16, 0.02),
+        0.01,
+        1.,
+        acc,
+    );
+}
 /// Slats across a vent: `k` thin bars in a frame.
 fn vent(b: &mut Builder, m: M4, w: f32, h: f32, k: usize, col: [f32; 3]) {
     b.bbox(m, v3(w, h, 0.08), 0.03, 1., mulc(col, 0.6));
@@ -322,22 +476,15 @@ pub fn barry(level: u8, paint: [f32; 3]) -> Parts {
         // Shoulder mounts the arms hang from.
         torso.bbox(t(s * 1.72, 2.0, 0.), v3(0.45, 0.85, 1.1), 0.1, 1., dark);
     }
-    torso.rod(v3(0., 2.55, 0.2), v3(0., 3.3, 0.2), 1.55, n, col);
-    torso.sphere(t(0., 3.3, 0.2) * M4::s(1.55, 0.7, 1.5), col, n, n / 2);
-    torso.bbox(
-        t(0., 3.0, 0.93) * M4::rx(-0.35),
-        v3(1.0, 0.34, 0.12),
-        0.04,
-        1.,
-        GLASS,
-    );
-    torso.bbox(
-        t(0., 3.0, 0.97) * M4::rx(-0.35),
-        v3(0.08, 0.36, 0.1),
-        0.01,
-        1.,
-        dark,
-    );
+    // The head: a helm with BARRY's one eye, as it is from inside (cockpit.rs): a wide
+    // rounded-square window in a faceted, riveted ring, a six-blade iris over a dark lens, the
+    // heat coils' fins under it, a jet capacitor either side of them, a brow over it, and the
+    // tiny robots' maintenance tag hanging off the brow (the owner, 2026-11-29: the head should
+    // match the aperture eye).
+    torso.bbox(t(0., 2.95, 0.35), v3(1.9, 1.0, 1.4), 0.18, 0.92, col);
+    torso.sphere(t(0., 3.45, 0.35) * M4::s(1.9, 0.5, 1.4), col, n, n / 2);
+    // Proud of the head's face by its socket's depth, so the lens and blades show.
+    eye(&mut torso, v3(0., 2.98, 1.13), hi, dark, acc);
     // Each pod rides its own hinge, so they can bounce out of step (anim.rs). Left (x > 0)
     // first.
     let mut pods = [Builder::default(), Builder::default()];
@@ -373,7 +520,7 @@ pub fn barry(level: u8, paint: [f32; 3]) -> Parts {
         dark,
     );
     // The antenna is its own piece, so it can whip (anim.rs); its socket stays.
-    torso.rod(v3(-0.6, 3.0, -0.4), v3(-0.6, 3.18, -0.4), 0.2, 8, dark);
+    torso.rod(v3(-0.6, 3.42, -0.4), v3(-0.6, 3.58, -0.4), 0.2, 8, dark);
     let mut antenna = Builder::default();
     antenna.rod(V3::ZERO, v3(-0.02, 1.4, -0.15), 0.05, 6, dark);
     if hi {
@@ -394,7 +541,6 @@ pub fn barry(level: u8, paint: [f32; 3]) -> Parts {
             );
         }
         antenna.sphere(t(-0.02, 1.4, -0.15) * M4::s1(0.14), [1., 0.3, 0.2], 6, 3);
-        torso.bbox(t(0., 2.6, 0.95), v3(1.5, 0.12, 0.3), 0.03, 1., dark);
     }
 
     // The arm: the shoulder drum, the upper arm, a pauldron, a gun mount.

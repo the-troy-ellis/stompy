@@ -68,6 +68,16 @@ Counted for a whole mech, both legs and arms (test: `models::tests`):
 `--detail N` (0 the boxes, 1, 2) picks for a tools run. **The owner picked
 level 2** (2026-11-27), the default.
 
+**BARRY's head matches its eye** (2026-11-29; the owner: BARRY has the
+aperture eye, and its head didn't match). The old domed cockpit with a glass
+canopy slit is gone: the head is a helm with BARRY's one eye on its face, as
+it is from inside (`cockpit.rs`): a wide rounded-square window (the
+cockpit's proportions) in a faceted, riveted ring, a six-blade iris in light
+steel round a hexagonal opening onto a dark lens, a brow over it, the heat
+coils' fins under it with a teal jet capacitor either side, and the tiny
+robots' maintenance tag hanging off the brow in BARRY's accent. The antenna
+moved up onto the helm. About 10,500 triangles at level 2.
+
 **SKEDADDLE** (2026-11-28, `models::skedaddle`): a lean sprinter on bird
 legs. A forward-leaning hull, a glass canopy dome with a frame over it,
 gulping side intakes, raked cooling fins; a counterweight behind the
