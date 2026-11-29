@@ -35,6 +35,8 @@ and the few words on screen keep the board-book voice.
   digging demigod should be all about satisfying movement since it can't
   really fight". Its verbs are ways of moving through the ground, and
   digging is how it gets about.
+  The owner's picture: **a mech that rolls, pops out and digs**, and **the
+  tunnels it rolls through become tubes it can shoot through** later.
 - **The builder and the buildings** (the owner). A **builder** demigod
   puts up the buildings; the **buildings make tiny robots**. So the whole
   loop: the digger reveals ore, the tiny robots gather it and bring it
