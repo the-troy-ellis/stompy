@@ -151,7 +151,10 @@ and dry: "Relic recovered. The faithful are pleased."
    direction we will want to rename the demigods since we are going a more
    mythology route. I still want the dry humor though"). Candidates
    proposed; the owner picks. The weapons change too (the owner: "those
-   names aren't quite it"). Until then the confirmed names stay in
+   names aren't quite it"), and every mission's name. The first candidates
+   (titles like THE ONE WHO STARTED IT; weapons as THE STARE, THE STONE,
+   THE FLOCK) didn't land: the naming concept itself is being revisited
+   first. Until then the confirmed names stay in
    `crates/sim/src/data/names.rs` (keys never change).
 0. **New cities:** do you start with one city and found the others (with
    salvage of that kind, or a relic of it?), or win them from rivals, or
