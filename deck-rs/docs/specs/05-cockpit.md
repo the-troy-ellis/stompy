@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | BARRY's built (2026-11-28); PURPLE PUNCHER's, SKEDADDLE's and SLOWPOKE's built (2026-11-29). LONG LARRY's and BIG TROUBLE's next, from the mockups' window shapes. **Deck check: open.** |
+| Status | BARRY's built (2026-11-28); PURPLE PUNCHER's, SKEDADDLE's, SLOWPOKE's and LONG LARRY's built (2026-11-29). BIG TROUBLE's next, from the mockups' window shapes. **Deck check: open.** |
 | Milestone | P3, the demigods' look and feel (`../parity.md`) |
 | Depends on | `../world.md` (robots: there is no pilot), `02-look.md`, `03-anim.md` |
 
@@ -165,11 +165,31 @@ wide visor between two pillars:
 - **A pendulum** outside, a plumb bob in the accent on a long rod: it
   swings slowly and keeps going.
 
+## LONG LARRY's head
+
+Built 2026-11-29 (the owner: "do long larry next"). Its outside's eye is a
+tall narrow visor; from inside it is:
+
+- **An arch** (`LARRY_WIN`): square-cornered below, round above, widened
+  so the battle shows (a `top` squareness for the upper half of a window).
+- **Leaves that focus**, three from each side, telescoping like a camera's
+  shutter, the innermost in front with a stripe of the accent; and a **hood**
+  down from the arch. On a lock the leaves come in, focusing; fighting, one
+  side narrows (a squint down the sights); content after a kill, the hood
+  comes down a little; dozing, more. Close to destroyed they close in to a
+  narrow slot and tremble; pain clamps everything. Its blink is a shutter's
+  click: every leaf snaps to the middle and back. Hurt, the right leaves'
+  track catches and they jerk. Never over the crosshair (test).
+- **The scope**: zoomed in, a scope drops in front of the eye on its
+  bracket with a bounce (a ring with ticks in the accent, the view outside
+  it dithered dark), and lifts away when you zoom out.
+- **A pennant** outside on a thread, to read the wind by.
+- `--cockpit-pose 13` starts zoomed in, for the scope's mockup.
+
 ## The rest (next)
 
-From the mockups, each as its own head: BIG
-TROUBLE's cramped eye and patched plates, LONG LARRY's tall visor and the
-scope that drops when you zoom. Props are robot things, not a pilot's.
+BIG TROUBLE's, from the mockups: a cramped eye and patched plates. Props are
+robot things, not a pilot's.
 
 ## Acceptance criteria
 
@@ -182,11 +202,15 @@ scope that drops when you zoom. Props are robot things, not a pilot's.
    their faces, subtle and symmetric, close when off and never cover the
    crosshair; its lamps jitter more the more nervous it is. SLOWPOKE's
    shutters are subtle, raise an eyebrow after a kill, roll shut when off,
-   never cover the crosshair, and blink slowly (tests: `cockpit::tests`).
+   never cover the crosshair, and blink slowly. LONG LARRY's leaves focus on
+   a lock, narrow one side to aim, shut when off and never cover the
+   crosshair; the scope's ring fits the zoomed view; the arch is round above
+   and square below (tests: `cockpit::tests`).
 2. Screenshots of the states (`--cockpit-pose 0` to `4`: cool, hot,
    critical, shut down, hurt) and the faces (`5` glare, `6` nearly destroyed, `7`
    pleased, `8` sleepy, `9` pain, `10` locked; `11` and `12` a blink
-   half and nearly shut), and a clip in the PR.
+   half and nearly shut; `13` zoomed in, LONG LARRY's scope), and a clip in
+   the PR.
 3. On the Deck: it feels like being inside BARRY (and inside PURPLE
-   PUNCHER, SKEDADDLE and SLOWPOKE), the view is not cramped, and the face reads without getting in
+   PUNCHER, SKEDADDLE, SLOWPOKE and LONG LARRY), the view is not cramped, and the face reads without getting in
    the way. **Deck check: open.**

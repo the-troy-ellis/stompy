@@ -15,7 +15,9 @@
 //! tiny robots hung for it swings outside. SKEDADDLE looks out through a bubble canopy, blinks
 //! with a see-through third eyelid that flicks across sideways, and has lamps that jitter with
 //! its nerves. SLOWPOKE looks out through a wide visor between two pillars, its blast shutters
-//! rolling down slowly, a pendulum swinging outside. The others have none yet.
+//! rolling down slowly, a pendulum swinging outside. LONG LARRY looks out through a tall arch,
+//! focuses with leaves that close in from the sides like a camera's, and when it zooms a scope
+//! drops down in front of its eye. BIG TROUBLE has none yet.
 use crate::gl::{Gl, Mesh, Mode};
 use crate::mesh::Builder;
 use stompy_sim::data::{chassis, Ch, Sec};
@@ -37,6 +39,8 @@ pub struct Win {
     pub h: f32,
     pub z: f32,
     pub square: f32,
+    /// How square the top half is: lower than `square` makes an arch.
+    pub top: f32,
 }
 /// BARRY's porthole. Wide, so the battle shows (the owner, 2026-11-28: it was hard to see).
 const BARRY_WIN: Win = Win {
@@ -44,6 +48,7 @@ const BARRY_WIN: Win = Win {
     h: 0.57,
     z: 1.0,
     square: 3.5,
+    top: 3.5,
 };
 /// PURPLE PUNCHER's slit: as wide, its corners nearly square, the brow always a little down over
 /// it. Kept big (the owner, 2026-11-29): about as much of the battle shows as through BARRY's.
@@ -52,6 +57,7 @@ const PUNCHER_WIN: Win = Win {
     h: 0.5,
     z: 1.0,
     square: 7.,
+    top: 7.,
 };
 /// SKEDADDLE's bubble canopy: round, big, its strut down the top middle.
 const SKED_WIN: Win = Win {
@@ -59,6 +65,7 @@ const SKED_WIN: Win = Win {
     h: 0.62,
     z: 1.0,
     square: 2.4,
+    top: 2.4,
 };
 /// SLOWPOKE's visor: wide and square-cornered, between two pillars.
 const SLOW_WIN: Win = Win {
@@ -66,6 +73,16 @@ const SLOW_WIN: Win = Win {
     h: 0.47,
     z: 1.0,
     square: 8.,
+    top: 8.,
+};
+/// LONG LARRY's visor: an arch, square below and round above, taller than it is in its
+/// outside's but widened so the battle shows.
+const LARRY_WIN: Win = Win {
+    w: 0.86,
+    h: 0.53,
+    z: 1.0,
+    square: 9.,
+    top: 2.2,
 };
 /// Where each head keeps its workings, in the view's space.
 struct Layout {
@@ -137,6 +154,17 @@ const SLOWPOKE: Layout = Layout {
     swing: [6., 0.1],
     // Its blink is a slow roll down and up.
     blink_len: 4.,
+};
+const LARRY: Layout = Layout {
+    win: LARRY_WIN,
+    hook: [-0.42, 0.62, 1.3],
+    tag_in: 0.12,
+    coil_y: -0.55,
+    coil_z: 0.93,
+    caps: [[0.47, -0.52, 0.95], [-0.47, -0.52, 0.95]],
+    lamps: &[],
+    swing: [26., 0.1],
+    blink_len: 1.,
 };
 /// The eyelids sit just behind the lip, so the frame covers their outer parts.
 const IRIS_Z: f32 = 1.1;
@@ -520,6 +548,56 @@ pub fn blast_for(r: &Reading, m: Mood) -> Blast {
     b.low = (b.low * (1. - q * 0.5)).max(clear);
     b
 }
+/// LONG LARRY's eyelids: leaves from each side (0 the left, 1 the right), where the innermost
+/// leaf's edge is (1 at the window's side, 0 the middle), and a hood down from the arch (1 up,
+/// 0 the middle).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Focus {
+    pub side: [f32; 2],
+    pub hood: f32,
+}
+pub fn focus(m: Mood) -> Focus {
+    let f = |l: f32, r: f32, hood: f32| Focus { side: [l, r], hood };
+    match m {
+        // The everyday faces are small shifts.
+        Mood::Relaxed => f(0.96, 0.96, 1.),
+        // A lock: the leaves come in, focusing.
+        Mood::Lock => f(0.84, 0.84, 0.94),
+        // Aiming: one side narrows, a squint down the sights.
+        Mood::Glare => f(0.8, 0.94, 0.88),
+        // Content: the hood comes down a little.
+        Mood::Pleased => f(0.94, 0.94, 0.84),
+        Mood::Sleepy => f(0.98, 0.98, 0.76),
+        // Close to destroyed: the leaves close in to a narrow slot, trembling. Strong.
+        Mood::Worried => f(0.42, 0.42, 1.04),
+        // A big hit: everything clamps. Strong.
+        Mood::Pain => f(0.5, 0.5, 0.5),
+    }
+}
+/// The leaves and hood for a reading and a mood: the mood's shape and the heat's squint over
+/// it, held clear of the crosshair; shut when off.
+pub fn focus_for(r: &Reading, m: Mood) -> Focus {
+    if r.off {
+        return Focus {
+            side: [-0.03; 2],
+            hood: 0.3,
+        };
+    }
+    let mut f = focus(m);
+    if m == Mood::Worried {
+        let (rest, k) = (focus(Mood::Relaxed), dying(r.torso).max(0.15));
+        for i in 0..2 {
+            f.side[i] = rest.side[i] + (f.side[i] - rest.side[i]) * k;
+        }
+        f.hood = rest.hood + (f.hood - rest.hood) * k;
+    }
+    let q = squint(r.heat);
+    for v in &mut f.side {
+        *v = (*v * (1. - q * 0.6)).max(CLEAR / LARRY_WIN.w);
+    }
+    f.hood = (f.hood * (1. - q)).max(CLEAR / LARRY_WIN.h);
+    f
+}
 /// How jumpy the lamps are for a mood, 0 to 1.
 pub fn nerves(m: Mood) -> f32 {
     match m {
@@ -588,6 +666,13 @@ enum Lid {
         bot: [Spring; 2],
         creep: Spring,
     },
+    /// LONG LARRY's leaves (one mesh for each side, drawn `LEAVES` times) and hood, on springs.
+    Focus {
+        leaf: [Mesh; 2],
+        hood: Mesh,
+        side: [Spring; 2],
+        top: Spring,
+    },
     /// SLOWPOKE's roller shutters (each half its own mesh) and blast plate, on slow springs.
     Blast {
         roller: [Mesh; 2],
@@ -596,6 +681,10 @@ enum Lid {
         low: Spring,
     },
 }
+/// LONG LARRY's leaves on each side, and the scope's ring: its inside and outside radius as seen
+/// from the eye (zoomed in, the view is about 0.21 either side of the middle), and its depth.
+const LEAVES: usize = 3;
+const SCOPE: [f32; 3] = [0.165, 0.19, 0.7];
 /// SLOWPOKE's shutter slats: how many, how tall each.
 const SLATS: usize = 14;
 const SLAT: f32 = 0.075;
@@ -622,6 +711,10 @@ pub struct Cockpit {
     tag: Mesh,
     /// One lamp, drawn at each of the layout's.
     lamp: Mesh,
+    /// LONG LARRY's scope: its ring and bracket, and the dark round it; and how far down it is
+    /// (0 up out of sight, 1 in front of the eye), on a spring.
+    scope: Option<[Mesh; 2]>,
+    drop: Spring,
     swing_x: Spring,
     swing_z: Spring,
     torso_was: f32,
@@ -648,8 +741,8 @@ pub struct Cockpit {
 }
 /// A point of the window's edge at angle `a`, scaled by `k`, at depth `z`.
 fn oval(w: &Win, a: f32, k: f32, z: f32) -> V3 {
-    let e = 2. / w.square;
     let (c, s) = (a.cos(), a.sin());
+    let e = 2. / if s > 0. { w.top } else { w.square };
     v3(
         c.signum() * c.abs().powf(e) * w.w * k,
         s.signum() * s.abs().powf(e) * w.h * k,
@@ -894,6 +987,13 @@ impl Lid {
                 }
                 set(creep, if rd.off { 0. } else { film(mood) });
             }
+            Lid::Focus { side, top, .. } => {
+                let f = focus_for(rd, mood);
+                for (sp, to) in side.iter_mut().zip(f.side) {
+                    set(sp, to);
+                }
+                set(top, f.hood);
+            }
             Lid::Blast { top, low, .. } => {
                 let b = blast_for(rd, mood);
                 for (sp, to) in top.iter_mut().zip(b.top) {
@@ -985,6 +1085,27 @@ impl Lid {
                 for sp in top.iter_mut().chain(bot.iter_mut()) {
                     sp.x = sp.x.clamp(-0.2, 1.2);
                 }
+            }
+            Lid::Focus { side, top, .. } => {
+                let mut to = focus_for(rd, mood);
+                // The right leaves' track catches, and they jerk.
+                if hurt {
+                    to.side[1] -= twitch * 2.;
+                    side[1].tune(80., 0.3);
+                } else {
+                    side[1].tune(260., 0.8);
+                }
+                for k in 0..2 {
+                    side[k].step(dt, to.side[k] + tremble(k));
+                }
+                top.step(dt, to.hood + tremble(2));
+                if flinch {
+                    side.iter_mut().for_each(|sp| sp.kick(-1.5));
+                }
+                for sp in side.iter_mut() {
+                    sp.x = sp.x.clamp(-0.2, 1.2);
+                }
+                top.x = top.x.clamp(0., 1.2);
             }
             Lid::Blast { top, low, .. } => {
                 let mut to = blast_for(rd, mood);
@@ -1085,6 +1206,27 @@ impl Lid {
                     gl.dither(1.);
                 }
             }
+            Lid::Focus {
+                leaf,
+                hood,
+                side,
+                top,
+            } => {
+                // The leaves of a side telescope out to its edge, the innermost in front. A blink
+                // snaps them all to the middle and back, a camera's shutter.
+                let k = IRIS_Z / w.z;
+                let (hh, ww) = (w.h * k, w.w * k);
+                for (s, i) in [(1f32, 0), (-1., 1)] {
+                    let e = side[i].x * (1. - shut(i)) * ww;
+                    for j in 0..LEAVES {
+                        let f = (j + 1) as f32 / LEAVES as f32;
+                        let x = ww * 1.1 + (e - ww * 1.1) * f;
+                        let z = IRIS_Z + 0.012 * (LEAVES - 1 - j) as f32 + 0.004 * i as f32;
+                        gl.draw_plain(&leaf[i], &(*view * M4::t(s * x, 0., z)));
+                    }
+                }
+                gl.draw_plain(hood, &(*view * M4::t(0., top.x * hh, IRIS_Z + 0.04)));
+            }
             Lid::Blast {
                 roller,
                 plate,
@@ -1114,6 +1256,7 @@ impl Cockpit {
             Ch::Puncher => Some(Cockpit::puncher(gl)),
             Ch::Jackal => Some(Cockpit::skedaddle(gl)),
             Ch::Warden => Some(Cockpit::slowpoke(gl)),
+            Ch::Sniper1 => Some(Cockpit::larry(gl)),
             _ => None,
         }
     }
@@ -1139,6 +1282,8 @@ impl Cockpit {
             cracks: cracks(gl, &lay.win),
             tag,
             lamp,
+            scope: None,
+            drop: Spring::new(110., 0.4),
             swing_x: Spring::new(lay.swing[0], lay.swing[1]),
             swing_z: Spring::new(lay.swing[0], lay.swing[1]),
             torso_was: 1.,
@@ -1486,6 +1631,147 @@ impl Cockpit {
         Cockpit::with(gl, Ch::Warden, &SLOWPOKE, frame, lid, tag)
     }
 
+    /// LONG LARRY's head: a tall arch, leaves that close in from the sides like a camera's, a
+    /// hood down from the arch, a scope that drops in front of the eye on zoom, and a pennant
+    /// outside to read the wind by.
+    fn larry(gl: &Gl) -> Cockpit {
+        let w = &LARRY_WIN;
+        let acc = chassis(Ch::Sniper1).acc;
+        let away = v3(0., 0., 5.);
+        let mut b = Builder::default();
+        frame(&mut b, w, 22, 0.024);
+        let frame = b.upload(gl);
+        // A leaf: a tall plate out from its edge, the edge rolled, a stripe of the accent and a
+        // groove along it.
+        let mut leaf = |s: f32| {
+            b.quad(
+                v3(0., -1.3, 0.),
+                v3(s * 0.6, -1.3, 0.),
+                v3(s * 0.6, 1.3, 0.),
+                v3(0., 1.3, 0.),
+                STEEL,
+                away,
+            );
+            b.rod(
+                v3(0., -1.3, -0.012),
+                v3(0., 1.3, -0.012),
+                0.024,
+                5,
+                STEEL_LT,
+            );
+            b.bbox(
+                M4::t(s * 0.045, 0., -0.006),
+                v3(0.018, 2.6, 0.006),
+                0.002,
+                1.,
+                acc,
+            );
+            b.rod(
+                v3(s * 0.11, -1.3, -0.004),
+                v3(s * 0.11, 1.3, -0.004),
+                0.008,
+                4,
+                STEEL_DK,
+            );
+            b.upload(gl)
+        };
+        let (left, right) = (leaf(1.), leaf(-1.));
+        // The hood: a plate down from the arch, its edge rolled.
+        b.quad(
+            v3(-1.2, 0., 0.),
+            v3(1.2, 0., 0.),
+            v3(1.2, 1., 0.),
+            v3(-1.2, 1., 0.),
+            STEEL_DK,
+            away,
+        );
+        b.rod(v3(-1.2, 0., -0.02), v3(1.2, 0., -0.02), 0.04, 5, STEEL);
+        let hood = b.upload(gl);
+
+        // The scope: a ring round the middle of the view (sized for the zoomed view), a lip
+        // inside it, four ticks in the accent, and a bracket up out of sight. And the dark round
+        // it, to the edge of the zoomed view and past.
+        let z = SCOPE[2];
+        let n = 32;
+        let ring = |r: f32, a: f32| v3(a.cos() * r * z, a.sin() * r * z, z);
+        for i in 0..n {
+            let (a0, a1) = (i as f32 / n as f32 * TAU, (i + 1) as f32 / n as f32 * TAU);
+            b.quad(
+                ring(SCOPE[0], a0),
+                ring(SCOPE[0], a1),
+                ring(SCOPE[1], a1),
+                ring(SCOPE[1], a0),
+                STEEL_DK,
+                away,
+            );
+            let lip = |r: f32, a: f32| ring(r, a) - v3(0., 0., 0.004);
+            b.quad(
+                lip(SCOPE[0], a0),
+                lip(SCOPE[0], a1),
+                lip(SCOPE[0] + 0.006, a1),
+                lip(SCOPE[0] + 0.006, a0),
+                STEEL_LT,
+                away,
+            );
+        }
+        for k in 0..4 {
+            let a = k as f32 * std::f32::consts::FRAC_PI_2;
+            let p = ring(SCOPE[0] - 0.008, a) - v3(0., 0., 0.006);
+            b.bbox(
+                M4::t(p.x, p.y, p.z) * M4::rz(a),
+                v3(0.02 * z, 0.005 * z, 0.004),
+                0.001,
+                1.,
+                acc,
+            );
+        }
+        b.bbox(
+            M4::t(0., (SCOPE[1] + 0.5) * 0.5 * z, z + 0.01),
+            v3(0.03 * z, (0.5 - SCOPE[1]) * z, 0.02),
+            0.004,
+            1.,
+            STEEL,
+        );
+        let scope_ring = b.upload(gl);
+        for i in 0..n {
+            let (a0, a1) = (i as f32 / n as f32 * TAU, (i + 1) as f32 / n as f32 * TAU);
+            let far = |r: f32, a: f32| ring(r, a) + v3(0., 0., 0.01);
+            b.quad(
+                far(SCOPE[1] - 0.002, a0),
+                far(SCOPE[1] - 0.002, a1),
+                far(1.2, a1),
+                far(1.2, a0),
+                [0.03, 0.03, 0.04],
+                away,
+            );
+        }
+        let scope_dark = b.upload(gl);
+
+        // The pennant: a thread from the hook, a small flag in the accent, a bead to weight it.
+        b.rod(v3(0., 0., 0.), v3(0., -0.24, 0.), 0.005, 3, STEEL_LT);
+        let (p0, p1, p2) = (v3(0., -0.12, 0.), v3(0., -0.22, 0.), v3(-0.13, -0.17, 0.));
+        b.tri(p0, p1, p2, acc, Some(v3(0., 0., 5.)), false);
+        b.tri(
+            p0,
+            p1,
+            p2,
+            acc.map(|c| c * 0.7),
+            Some(v3(0., 0., -5.)),
+            false,
+        );
+        b.sphere(M4::t(0., -0.245, 0.) * M4::s1(0.018), STEEL_LT, 6, 3);
+        let tag = b.upload(gl);
+        let lid = Lid::Focus {
+            leaf: [left, right],
+            hood,
+            side: [Spring::new(260., 0.8), Spring::new(240., 0.8)],
+            top: Spring::new(150., 0.85),
+        };
+        let mut c = Cockpit::with(gl, Ch::Sniper1, &LARRY, frame, lid, tag);
+        c.scope = Some([scope_ring, scope_dark]);
+        c
+    }
+
     /// Draws the player's head round the eye. `right`, `up`, `dir` are the camera's own axes this
     /// frame; `pose` forces a reading or a mood (the tools' mockups).
     #[allow(clippy::too_many_arguments)]
@@ -1613,6 +1899,8 @@ impl Cockpit {
             self.swing_z.v += lim(-acc.dot(up)).max(0.) * 0.006 * dt * sway;
             self.swing_x.step(dt, 0.);
             self.swing_z.step(dt, 0.);
+            // The scope drops in front of the eye when zoomed in, with a bounce, and lifts away.
+            self.drop.step(dt, if g.zoom && !r.off { 1. } else { 0. });
             self.swing_x.x = self.swing_x.x.clamp(-0.9, self.lay.tag_in);
             self.swing_z.x = self.swing_z.x.clamp(-0.9, 0.9);
             // The eyelid: toward the mood's shape, with the heat's squint over it. A small hit
@@ -1646,6 +1934,26 @@ impl Cockpit {
             None => blink((time - self.blink_at) / self.lay.blink_len - n as f32 * 0.01),
         };
         self.lid.draw(gl, &view, &self.lay.win, shut);
+        if let Some([ring, dark]) = &self.scope {
+            let d = if pose.is_some() {
+                if g.zoom {
+                    1.
+                } else {
+                    0.
+                }
+            } else {
+                self.drop.x
+            };
+            if d > 0.02 {
+                let at = view * M4::t(0., (1. - d) * 0.8 * SCOPE[2], 0.);
+                gl.draw_plain(ring, &at);
+                if g.zoom {
+                    gl.dither(0.7);
+                    gl.draw_plain(dark, &at);
+                    gl.dither(1.);
+                }
+            }
+        }
         let tag = view
             * M4::t(self.lay.hook[0], self.lay.hook[1], self.lay.hook[2])
             * M4::rx(self.swing_x.x)
@@ -2044,6 +2352,51 @@ mod tests {
                 assert!(b.low * SLOW_WIN.h >= CLEAR - 1e-4, "{m:?} at {heat}");
             }
         }
+    }
+    #[test]
+    fn the_leaves_focus_and_aim() {
+        let rest = focus(Mood::Relaxed);
+        for m in [Mood::Glare, Mood::Lock, Mood::Pleased, Mood::Sleepy] {
+            let f = focus(m);
+            for k in 0..2 {
+                assert!((f.side[k] - rest.side[k]).abs() <= 0.2, "{m:?}");
+            }
+            assert!((f.hood - rest.hood).abs() <= 0.25, "{m:?}");
+        }
+        let (lock, aim) = (focus(Mood::Lock), focus(Mood::Glare));
+        assert!(lock.side.iter().all(|&v| v < rest.side[0]), "focusing");
+        assert!(aim.side[0] < aim.side[1], "aiming: one side narrows");
+        for m in MOODS.into_iter().filter(|&m| m != Mood::Glare) {
+            assert_eq!(focus(m).side[0], focus(m).side[1], "{m:?} is symmetric");
+        }
+        assert!(focus(Mood::Worried).side[0] < 0.5, "a narrow slot");
+        assert!(focus(Mood::Pain).hood < 0.6, "a clamp");
+        let off = focus_for(&Reading::pose(3), Mood::Glare);
+        assert!(off.side.iter().all(|&v| v <= 0.), "shut");
+        for m in MOODS {
+            for heat in [0., 0.6, 0.8, 0.99] {
+                let r = Reading {
+                    heat,
+                    ..Reading::pose(0)
+                };
+                let f = focus_for(&r, m);
+                for k in 0..2 {
+                    assert!(f.side[k] * LARRY_WIN.w >= CLEAR - 1e-4, "{m:?} at {heat}");
+                }
+                assert!(f.hood * LARRY_WIN.h >= CLEAR - 1e-4, "{m:?} at {heat}");
+            }
+        }
+        // The scope's ring sits inside the zoomed view (0.42 radians top to bottom).
+        assert!(SCOPE[1] < (0.21f32).tan());
+    }
+    #[test]
+    fn the_arch_is_round_above_and_square_below() {
+        // At the same angle up and down, the top corner is cut further in than the bottom.
+        let (up, down) = (
+            oval(&LARRY_WIN, 0.6, 1., 0.),
+            oval(&LARRY_WIN, -0.6, 1., 0.),
+        );
+        assert!(up.len() < down.len() - 0.03, "{up:?} {down:?}");
     }
     #[test]
     fn a_blink_snaps_shut_holds_and_opens() {

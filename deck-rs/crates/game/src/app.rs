@@ -910,6 +910,10 @@ impl App {
                     app.g.mechs[e].ai.target = Some(PLAYER);
                 }
             }
+            // The tools' mockup of LONG LARRY's scope: zoomed in.
+            if a.cockpit_pose == Some(13) {
+                app.g.zoom = true;
+            }
             app.screen = Screen::Play;
             let mut t = 0.;
             while t < a.skip {
