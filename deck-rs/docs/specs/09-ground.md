@@ -235,15 +235,20 @@ Each its own PR, played before the next:
 
 ## Ask
 
-1. **Do tubes last?** Forever, or until a big weapon caves them in? If they
-   can cave in, raiding a city's tubes starves it of ore.
-2. **Footsteps over shallow tubes.** Does a demigod stepping on ground just
-   over a tube cave it in?
+1. ~~Do tubes last?~~ **Answered** (2026-11-29): they cave in "under
+   particular circumstances". Proposed: only where a big weapon's crater
+   reaches the tube; that stretch fills with rubble, the tube splits in
+   two, and the digger can bore it through again. Raiding a city's tubes
+   is then a way to starve it of ore. To confirm.
+2. ~~Footsteps over shallow tubes~~ **Answered:** no, footsteps never cave
+   a tube in.
 3. **Fine 2 m patches that settle**, kept for the digger's bites and the
-   craters? Or 4 m everywhere, simpler and cheaper?
-4. **How deep** can it dig? Proposed: about 60 m (15 layers) under the
+   craters? Or 4 m everywhere, simpler and cheaper? (The owner asked how
+   the reference game handles it; being talked through.) Note: settling
+   would blur a tube's walls, and tubes are meant to last.
+4. ~~How deep~~ **Answered:** start with 60 m (15 layers) under the
    surface before bedrock.
-5. **Sand slumping back** into holes and tunnels: yes?
+5. ~~Sand slumping back~~ **Answered:** yes.
 6. **Grabbing chunks and throwing them** (the reference's signature): later,
    or never?
 7. **The map** stays 2.3 km a side for now (bigger maps are their own part of
