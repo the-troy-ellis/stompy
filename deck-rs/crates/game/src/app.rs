@@ -349,6 +349,10 @@ pub struct App {
     frame: u64,
     quit: bool,
     tool_run: bool,
+    /// The ground test on the DEVELOPER screen: frames until it runs (so RUNNING shows first),
+    /// and its lines once done.
+    ground_wait: u8,
+    ground_lines: Vec<String>,
 }
 
 // --- the sim's events, carried out -------------------------------------------------------------------
@@ -848,9 +852,34 @@ impl App {
                             p.dev_seed.to_string()
                         },
                     ),
+                    (
+                        "GROUND TEST",
+                        if self.ground_wait > 0 {
+                            "RUNNING".into()
+                        } else if self.ground_lines.is_empty() {
+                            "PRESS A".into()
+                        } else {
+                            "PRESS A. LAST RUN BELOW".into()
+                        },
+                    ),
                 ];
                 self.hud.text(80. * s, 70. * s, 3. * s, "DEVELOPER", DIM);
                 self.rows(&rows, 80. * s, 120. * s, s);
+                // The ground test: run a frame after it shows RUNNING; its lines under the rows.
+                if self.ground_wait > 0 {
+                    self.ground_wait -= 1;
+                    if self.ground_wait == 0 {
+                        self.ground_lines = crate::groundbench::run_and_save();
+                    }
+                }
+                if !self.ground_lines.is_empty() {
+                    let hh = self.ground_lines.len() as f32 * 17. * s + 16. * s;
+                    self.hud.rect(64. * s, 352. * s, w - 128. * s, hh, BLACK);
+                }
+                for (i, line) in self.ground_lines.iter().enumerate() {
+                    self.hud
+                        .text(80. * s, 360. * s + i as f32 * 17. * s, 1.5 * s, line, GREEN);
+                }
                 self.hud.text(
                     80. * s,
                     h - 90. * s,
@@ -888,9 +917,14 @@ impl App {
                             p.dev_foe = (i > 0).then(|| i - 1);
                         }
                         6 => p.dev_foe_dist = clamp(p.dev_foe_dist + d * 10., 20., 300.),
-                        _ => p.dev_seed = (p.dev_seed as i32 + di).clamp(0, 999) as u32,
+                        7 => p.dev_seed = (p.dev_seed as i32 + di).clamp(0, 999) as u32,
+                        _ => {}
                     }
                     self.apply_dev();
+                }
+                if m.accept && self.sel == 8 && self.ground_wait == 0 {
+                    self.click();
+                    self.ground_wait = 2;
                 }
                 if m.back {
                     if !self.tool_run {
@@ -1067,6 +1101,8 @@ impl App {
             watch: a.watch,
             frame: 0,
             quit: false,
+            ground_wait: 0,
+            ground_lines: crate::groundbench::last(),
         };
         // Developer mode's options first, then any the command line gives.
         app.apply_dev();

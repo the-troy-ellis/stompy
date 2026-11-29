@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Proposed** (2026-11-29; the owner: "write the ground spec", after talking it through). Waiting on the Ask below; no code yet. |
+| Status | Proposed (2026-11-29; the owner: "write the ground spec", after talking it through). **Part 1 (measure) built** (the owner: "Start part 1"), numbers below; the Deck's to come. **Deck check: open.** |
 | Milestone | P2, the engine, part 3 (`../parity.md`) |
 | Depends on | the browser version's `specs/18-voxel-ground.md`, `27-fine-dig.md` and `29-ground-4m.md` for what they learned; `04-big-battles.md` (the ground's budget, the dig table); `06-knockdown.md` (falling into a pit); `07-crowd.md` (cultists in the tubes); `08-buildings.md` (streets and plots); `../world.md` (the digger) |
 
@@ -263,13 +263,87 @@ that is to be measured, not assumed:
 - memory for a dug-up map;
 - the first build at load.
 
+## Part 1, as built: the measurements
+
+The diggable ground standing alone. It is not what the game plays on yet:
+`terrain.rs` still is.
+
+- **The grid** (`crates/sim/src/ground.rs`):
+  - corners `cell` metres apart, each a density in 64ths of a cell and a
+    material;
+  - chunks of 16 corners a side; a chunk wholly solid or wholly empty is
+    only a flag, its corners worked out when it's first dug;
+  - layers: sand (3 m), earth, rock, ore seams through the earth and rock,
+    and bedrock from 60 m under the surface;
+  - `carve` digs a sphere or a capsule (bedrock holds) and marks the chunks
+    to redraw;
+  - the top of each column is kept for feet;
+  - the density at any point is blended from its eight corners, so what is
+    solid matches what is drawn;
+  - a ray for sight and shots.
+
+  Tests: it matches the terrain until dug, the layers, a bite, bedrock
+  holding, a tunnel under the surface, a ray, memory.
+- **The surface** (`crates/game/src/surface.rs`): surface nets,
+  flat-shaded, CPU only. Each face takes the natural layer just inside it,
+  so a layer thinner than a cell still reads (sand on top, strata in a
+  cut). Tests: undug ground is drawn on the surface facing up, two
+  triangles a cell or so; a shaft shows walls and a floor.
+- **The measurements** (`crates/game/src/groundbench.rs`):
+  - DEVELOPER, GROUND TEST on the Deck, or `--ground-test` from the command
+    line;
+  - the lines are saved as `~/.config/stompy-rs/ground-test.txt`;
+  - `--ground-obj file [cell]` writes a dug patch out to look at.
+- **Looked at**: a tube bored under the ground that bursts out, a crater
+  and a shaft, at 4 m and 2 m, drawn from the file; the tube shows in a
+  cutaway, the strata in the shaft.
+
+**On the build machine** (one core about the Deck's; two runs, the range):
+
+| | 4 m |
+|---|---|
+| The whole map's grid | 576 × 64 × 576 corners; 1,984 of 5,184 chunks stored; **16.4 MB**; built in 1.1 to 1.4 s |
+| Its first draw | 0.43 to 0.56 s on one thread; 905,000 triangles |
+| A chunk's redraw | **0.2 to 0.3 ms**, worst 0.7 |
+| Boring at 20 and 40 m/s, a 6 m tube | dig 0.01 ms a frame; redraw **about 1 ms a frame** (3.6 to 3.8 chunks), worst 2.2 |
+| A 6 m crater (OOPS BUTTON's) | 1.1 to 1.3 ms, dig and redraw, worst 3.6 |
+| A 3.5 m crater | 0.9 to 1.0 ms, worst 2.1 |
+| 2,000 sight rays of 500 m | 17 to 22 ms in all: about 10 µs a ray |
+| Memory after 400 m of tube and 60 craters | +5 chunks: digging near the surface is nearly free |
+
+| | 2 m, over 512 m |
+|---|---|
+| The grid | 371 chunks, 3.1 MB, built in 0.2 s |
+| Boring at 20 m/s | redraw 1.4 to 1.7 ms a frame (6 chunks), **worst 8 ms** |
+| A 6 m crater | 2.2 to 2.8 ms, worst 5.4 |
+
+**What it says.**
+- **4 m holds comfortably.** Boring at full speed, the digger's redraw is
+  about a third of the ground's 3 ms budget, even on the main thread. A
+  crater fits too.
+- **2 m is fine on average, but its worst frames would hitch** on the main
+  thread. So the redraw goes on a worker thread (the Deck has eight), with
+  a cap a frame, nearest first, as the spec planned. The Deck has the
+  cores for it.
+- **Memory is no worry**: the whole map is 16 MB, and digging near the
+  surface adds almost nothing. The reclaiming will only matter with 2 m
+  ground over large areas, or bigger maps.
+- **To speed up in part 2:**
+  - the ray: step through cells and skip whole empty chunks;
+  - the grid's build at load: work out a chunk's materials only when it is
+    first dug;
+  - chunks redrawn only because a neighbour changed: often more than
+    needed.
+- **The Deck's numbers decide it**: they go in this table from the
+  owner's run.
+
 ## Parts
 
 Each its own PR, played before the next:
 
-1. **Measure.** The grid and the mesher standing alone, with a tool that
-   bores and blasts on a timer. Timed on the build machine, then on the Deck
-   (on the DEVELOPER screen).
+1. **Measure** (built, above). The grid and the mesher standing alone, with
+   a tool that bores and blasts on a timer. Timed on the build machine; the
+   Deck's run is open.
 2. **The grid replaces the height map.**
    - The same hills (cut into cells, a little more faceted).
    - Feet, sight, shots and the AI on it.

@@ -12,6 +12,7 @@
 //!   --cockpit-pose N     force what the cockpit shows: 0 cool, 1 hot, 2 critical, 3 off, 4 hurt;
 //!                        5 on the faces, 11 and 12 a blink, 13 zoomed in
 //!   --record N K dir     save frames N to N+K-1 as dir/0000.ppm and on, then exit (clips)
+//!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
 //! The last five are for the tools (tools/shot.sh): screenshots on a box with no display.
 // Indexed loops over parallel arrays and long drawing signatures read better here than the alternatives.
@@ -28,6 +29,7 @@ mod controls;
 mod font;
 mod freecam;
 mod gl;
+mod groundbench;
 mod hud;
 mod look;
 mod mesh;
@@ -35,6 +37,7 @@ mod models;
 mod platform;
 mod ragdoll;
 mod scene;
+mod surface;
 
 use app::{App, Args, Screen};
 
@@ -66,6 +69,20 @@ fn main() {
     let num = |s: Option<&String>| s.and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.);
     while let Some(arg) = it.next() {
         match arg.as_str() {
+            "--ground-obj" => {
+                // A dug patch of the diggable ground as a Wavefront file (the tools), then exit.
+                let path = it.next().cloned().unwrap_or("ground.obj".into());
+                let cell = num(it.next()) as f32;
+                groundbench::dump_obj(&path, if cell > 0. { cell } else { 4. });
+                return;
+            }
+            "--ground-test" => {
+                // The diggable ground's measurements (docs/specs/09-ground.md, part 1), then exit.
+                for line in groundbench::run_and_save() {
+                    println!("{line}");
+                }
+                return;
+            }
             "--window" => a.fullscreen = Some(false),
             "--fullscreen" => a.fullscreen = Some(true),
             "--free" => a.free = true,
