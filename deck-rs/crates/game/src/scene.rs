@@ -155,6 +155,30 @@ fn piston(b: &mut Batch, a: V3, z: V3, pi: &crate::models::Piston, sc: f32, dark
         0.,
     );
 }
+/// The colour and brightness of the glow behind a mech's iris now, or None when it's dark (shut
+/// down, dying or dead).
+fn eye_glow(m: &Mech, time: f32) -> Option<([f32; 3], f32)> {
+    if !m.alive || m.shutdown || m.dying.is_some() {
+        return None;
+    }
+    let h = (m.heat / 100.).clamp(0., 1.);
+    let (cool, warm, hot) = ([0.5, 1., 0.88], [1., 0.55, 0.15], [1., 0.18, 0.08]);
+    let mix = |a: [f32; 3], b: [f32; 3], t: f32| [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
+    let col = if h < 0.6 {
+        mix(cool, warm, smooth(h / 0.6))
+    } else {
+        mix(warm, hot, smooth((h - 0.6) / 0.4))
+    };
+    // Breathing, a little faster as it heats; a flicker while it's staggered or down.
+    let breathe = 0.82 + 0.18 * (time * (1.3 + 2. * h)).sin();
+    let shaken = m.stagger > 0. || m.down.is_some();
+    let flicker = if shaken && (time * 23.).sin() > 0.3 {
+        0.35
+    } else {
+        1.
+    };
+    Some((col, breathe * flicker))
+}
 /// A knocked-down mech's frames, from its pose: the hips' frame (what `base` is standing: the
 /// hips drawn at its hip height) and the ground frame its feet are placed in.
 fn down_frames(m: &Mech, d: &anim::DownPose) -> (M4, M4) {
@@ -448,6 +472,21 @@ impl Scene {
                 &(base * M4::t(0., geo.hip, 0.) * M4::ry(m.hip_yaw)),
             );
             b.part(ch, lod, Slot::Torso, &tb);
+            if m.key() == Ch::Kestrel && !far && self.detail > 0 {
+                // A glow behind BARRY's iris, between the lens and the blades, so it shows as a
+                // hexagon of light (the owner, 2026-11-29). Pale and cool at rest, through
+                // orange to red with the heat, breathing slowly, flickering when struck, dark
+                // when it's shut down or dead.
+                if let Some((col, k)) = eye_glow(m, g.time) {
+                    use crate::models::BARRY_EYE;
+                    let e = BARRY_EYE;
+                    let at = tb
+                        * M4::t(e[0], e[1], e[2] - 0.045)
+                        * M4::rx(std::f32::consts::FRAC_PI_2)
+                        * M4::s(0.32, 1., 0.32);
+                    b.fx(Fx::Disc, true, &at, col.map(|c| c * k), k);
+                }
+            }
             if p.pods.is_some() {
                 for j in 0..2 {
                     let sx = if j == 0 { 1. } else { -1. };

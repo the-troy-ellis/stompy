@@ -25,6 +25,8 @@ fn drum(b: &mut Builder, at: V3, d: f32, len: f32, n: usize, col: [f32; 3], cap:
         b.rod(e, e + x * (0.12 * s), d * 0.6, n, cap);
     }
 }
+/// Where BARRY's eye sits on its head, in the torso's frame (its glow is drawn there, scene.rs).
+pub const BARRY_EYE: [f32; 3] = [0., 2.98, 1.13];
 /// BARRY's eye, as its cockpit window (`cockpit::WIN`, `SQUARE`): half its width and height.
 const EYE: [f32; 2] = [0.58, 0.35];
 /// A point on the eye's rounded-square edge at angle `a`, scaled by `k`.
@@ -484,7 +486,13 @@ pub fn barry(level: u8, paint: [f32; 3]) -> Parts {
     torso.bbox(t(0., 2.95, 0.35), v3(1.9, 1.0, 1.4), 0.18, 0.92, col);
     torso.sphere(t(0., 3.45, 0.35) * M4::s(1.9, 0.5, 1.4), col, n, n / 2);
     // Proud of the head's face by its socket's depth, so the lens and blades show.
-    eye(&mut torso, v3(0., 2.98, 1.13), hi, dark, acc);
+    eye(
+        &mut torso,
+        v3(BARRY_EYE[0], BARRY_EYE[1], BARRY_EYE[2]),
+        hi,
+        dark,
+        acc,
+    );
     // Each pod rides its own hinge, so they can bounce out of step (anim.rs). Left (x > 0)
     // first.
     let mut pods = [Builder::default(), Builder::default()];

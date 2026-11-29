@@ -78,6 +78,14 @@ coils' fins under it with a teal jet capacitor either side, and the tiny
 robots' maintenance tag hanging off the brow in BARRY's accent. The antenna
 moved up onto the helm. About 10,500 triangles at level 2.
 
+**A glow behind the iris** (2026-11-29; the owner: "what about a glow behind
+the iris?"). A glowing disc between the lens and the blades, so it shows as
+a hexagon of light (`scene::eye_glow`): pale cool teal at rest, through
+orange to red as the heat climbs (as the coils do inside), breathing slowly
+and a little faster as it heats, flickering while staggered or down, dark
+when shut down, dying or dead. Drawn per mech with the full model, not the
+far boxes.
+
 **SKEDADDLE** (2026-11-28, `models::skedaddle`): a lean sprinter on bird
 legs. A forward-leaning hull, a glass canopy dome with a frame over it,
 gulping side intakes, raked cooling fins; a counterweight behind the
