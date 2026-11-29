@@ -43,6 +43,9 @@ and the few words on screen keep the board-book voice.
   change the depth** (the owner): A shallower, B deeper; a tap steps one
   layer (about 4 m), a hold keeps rising or sinking; A at the shallowest
   depth bursts it out of the ground.
+  **The cultists use its tubes to harvest ore** (the owner): they carry
+  ore home through them, so shooting through a tube at speed can squish
+  your own cultists by accident. An honour, and a gatherer fewer.
 - **The builder and the buildings** (the owner). A **builder** demigod
   puts up the buildings; the **buildings make tiny robots**. So the whole
   loop: the digger reveals ore, the tiny robots gather it and bring it
