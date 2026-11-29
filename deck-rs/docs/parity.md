@@ -45,14 +45,14 @@ better on the way, not the same code.
 | Thunk: feel table, camera, body, sub-bass, rumble | spec 13 | **built**, not yet tuned on the Deck | P1 |
 | Six combat demigods, eleven weapons | spec 06 | **built** | P1 |
 | The look: dither, ramps, side paint, lumps for effects | spec 14 | **built** (specs/02-look.md) | P3 (more) |
-| BARRY remodelled and animated (layer 1, toes, pods); All six remodelled and animated (BARRY, SKEDADDLE, PURPLE PUNCHER, SLOWPOKE, LONG LARRY, BIG TROUBLE) | (new) | **built** (specs/02-look.md, 03-anim.md) | P3 (cockpits for the other five; trim colours) |
+| BARRY remodelled and animated (layer 1, toes, pods); All six remodelled and animated (BARRY, SKEDADDLE, PURPLE PUNCHER, SLOWPOKE, LONG LARRY, BIG TROUBLE) | (new) | **built** (specs/02-look.md, 03-anim.md) | P3 (trim colours) |
 | Big battles: batches, distance detail, readout, WATCH | spec 34 | **built**, the number to measure on the Deck (specs/04-big-battles.md) | P2 |
 | Debug page, test range, cheats, live tuning | spec 19 | a readout (View + Y) | P1 |
 | The crowd: tiny robots by the thousand, honoured underfoot | (new) | not yet | P2 |
 | Voxel ground: canyons, caves, craters (big weapons and diggers only), falling ground | specs 18, 27, 29 | not yet (heightfield) | P2 |
 | Bigger maps | spec 35 | not yet | P2 |
 | Buildings at two scales: the tiny robots' (stompable) and the demigods' (temples, dead towers) | specs 36, 38 | not yet | P2 |
-| Cockpits: each demigod's head, from inside, in 3D | spec 17 (portrait, parked) | **BARRY's built** (specs/05-cockpit.md) | P3 (the other five) |
+| Cockpits: each demigod's head, from inside, in 3D | spec 17 (portrait, parked) | **all six built** (specs/05-cockpit.md) | P3 (refine after the Deck; prop sounds) |
 | Digging: BIG SCOOPER, hold to dig, dig up, dig feel | specs 20, 25, 28, 30 | not yet | P4 |
 | Tiny robots gathering ore and carrying it home | (the hauler, spec 20) | not yet | P4 |
 | The builder demigod and its buildings, which make tiny robots | specs 23, 31, 36 | not yet | P4 |
