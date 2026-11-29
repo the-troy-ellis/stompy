@@ -63,6 +63,32 @@ wrong.
   temple). Open: should the eyes look outward, keeping watch, while the
   doors face the temple?
 
+**A bit Bauhaus** (the owner, 2026-11-29: "Can we make it a bit bauhous
+looking?"). The same demigod shapes in clean primary forms, mocked up:
+
+- **Homes**: white cubes lifted on two columns with feet (the patron's
+  legs; the entrance in a black core between them), storeys stacked a
+  little offset and cantilevered, a black strip window on each, a flat
+  black roof slab overhanging with a thin rod rail and the mast, one whole
+  wall in the city's colour, a round stair drum in the city's colour on
+  the taller ones. The eye is a clean circle in a black frame, the brow a
+  flat slab; a scrap patch or two left on (the cultists still built it).
+  Doors sometimes red.
+- **BIG TROUBLE's city**: grey and white blocks on coil-spring columns,
+  the cocked lid a tilted cantilevered slab over a small round window, the
+  mohawk a row of vertical roof fins in its orange, the jaw a deep canopy.
+- **The temple**: a long white factory block with a glass curtain wall
+  and an exposed diagonal stair up its front; the head offset to one side,
+  a white cube with the great round eye, a flat brow slab and one side all
+  in the city's colour; the mouth a wide black door under a red lintel;
+  the ears plain grey cylinders; the capacitors two teal drums on the
+  roof; a tall sign tower in the city's colour with ORE TO ORE down it in
+  block letters.
+- The city's two colours are Bauhaus primaries already (slate blue,
+  mustard); red is the one extra, for doors and lintels, on both sides.
+- In the cockpit mockup the eyes face outward and the doors face the
+  temple (the entrances sit under the houses, between the legs).
+
 The rest of this section is the materials and the rules that hold in every
 direction.
 
