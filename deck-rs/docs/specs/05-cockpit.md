@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | BARRY's built (2026-11-28); PURPLE PUNCHER's built (2026-11-29). The other four next, from the mockups' window shapes. **Deck check: open.** |
+| Status | BARRY's built (2026-11-28); PURPLE PUNCHER's and SKEDADDLE's built (2026-11-29). The other three next, from the mockups' window shapes. **Deck check: open.** |
 | Milestone | P3, the demigods' look and feel (`../parity.md`) |
 | Depends on | `../world.md` (robots: there is no pilot), `02-look.md`, `03-anim.md` |
 
@@ -118,10 +118,34 @@ jolt, the moods and the cues that pick them), round its own eye:
 - The head is lit by the sun like everything else, so it goes dark when
   the mech faces away from it.
 
+## SKEDADDLE's head
+
+Built 2026-11-29 (the owner: "lets do skedaddle next"). Matches its outside,
+a glass dome with a strut over the top:
+
+- **A bubble canopy**: round and big (`SKED_WIN`), the corners of the view
+  showing the frame. The canopy's strut comes down the top middle and stops
+  well above the crosshair.
+- **Jittery lamps** on the strut's tip, three amber lamps each on its own
+  stutter. How jumpy they are follows the mood (`nerves`): a slow blink
+  dozing, a flicker at rest, a frantic patter fighting, in pain or close
+  to destroyed, more when hot. Dark when shut down.
+- **Side shutters for its faces**, quick and a little springy, each edge
+  set at the top and the bottom. Beady when fighting (narrowed at the top),
+  a grin after a kill (narrowed at the bottom), a narrowing on a lock;
+  subtle. Pain shuts them in hard to a tall slit; close to destroyed the
+  bottoms come right in, a peak, trembling. Hot, they squint; shut down,
+  they close. Hurt, the right one's foot sticks and jerks. The middle never
+  comes past the crosshair (test).
+- **A third eyelid** for the blink: a pale see-through film (dithered) that
+  flicks across from the left and back, as a bird's does. Dozing, it creeps
+  a third of the way in and drifts.
+- **A brass bell** the tiny robots hung outside, top right, that jangles
+  about with its bobbing walk.
+
 ## The rest (next)
 
-From the mockups, each as its own head: SKEDADDLE's beak slit and jittery
-lamps, SLOWPOKE's wide glass between pillars and its pendulum weight, BIG
+From the mockups, each as its own head: SLOWPOKE's wide glass between pillars and its pendulum weight, BIG
 TROUBLE's cramped eye and patched plates, LONG LARRY's tall visor and the
 scope that drops when you zoom. Props are robot things, not a pilot's.
 
@@ -132,11 +156,14 @@ scope that drops when you zoom. Props are robot things, not a pilot's.
    crosshair, however hot; a blink snaps shut, holds and opens; the coils run from cold steel
    through red and orange to near white. PURPLE PUNCHER's brow rests a
    little down, scowls subtly and clamps plainly, squints when hot, slams
-   shut when off, and never covers the crosshair (tests: `cockpit::tests`).
+   shut when off, and never covers the crosshair. SKEDADDLE's shutters make
+   their faces, subtle and symmetric, close when off and never cover the
+   crosshair; its lamps jitter more the more nervous it is
+   (tests: `cockpit::tests`).
 2. Screenshots of the states (`--cockpit-pose 0` to `4`: cool, hot,
    critical, shut down, hurt) and the faces (`5` glare, `6` nearly destroyed, `7`
    pleased, `8` sleepy, `9` pain, `10` locked; `11` and `12` a blink
    half and nearly shut), and a clip in the PR.
 3. On the Deck: it feels like being inside BARRY (and inside PURPLE
-   PUNCHER), the view is not cramped, and the face reads without getting in
+   PUNCHER, and SKEDADDLE), the view is not cramped, and the face reads without getting in
    the way. **Deck check: open.**

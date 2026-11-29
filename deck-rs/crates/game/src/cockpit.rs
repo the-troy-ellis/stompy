@@ -12,7 +12,9 @@
 //!
 //! Each demigod has its own head round the same workings (docs/specs/05-cockpit.md): PURPLE
 //! PUNCHER looks out through a wide slit under a heavy brow that scowls, and a punching bag the
-//! tiny robots hung for it swings outside. The others have none yet.
+//! tiny robots hung for it swings outside. SKEDADDLE looks out through a bubble canopy, blinks
+//! with a see-through third eyelid that flicks across sideways, and has lamps that jitter with
+//! its nerves. The others have none yet.
 use crate::gl::{Gl, Mesh, Mode};
 use crate::mesh::Builder;
 use stompy_sim::data::{chassis, Ch, Sec};
@@ -50,6 +52,13 @@ const PUNCHER_WIN: Win = Win {
     z: 1.0,
     square: 7.,
 };
+/// SKEDADDLE's bubble canopy: round, big, its strut down the top middle.
+const SKED_WIN: Win = Win {
+    w: 1.0,
+    h: 0.62,
+    z: 1.0,
+    square: 2.4,
+};
 /// Where each head keeps its workings, in the view's space.
 struct Layout {
     win: Win,
@@ -62,6 +71,8 @@ struct Layout {
     coil_z: f32,
     /// The jet capacitors, either side of the coils.
     caps: [[f32; 3]; 2],
+    /// Lamps that flicker with the head's nerves.
+    lamps: &'static [[f32; 3]],
 }
 const BARRY: Layout = Layout {
     win: BARRY_WIN,
@@ -70,6 +81,7 @@ const BARRY: Layout = Layout {
     coil_y: -0.5,
     coil_z: 0.93,
     caps: [[0.47, -0.47, 0.95], [-0.47, -0.47, 0.95]],
+    lamps: &[],
 };
 const PUNCHER: Layout = Layout {
     win: PUNCHER_WIN,
@@ -78,6 +90,22 @@ const PUNCHER: Layout = Layout {
     coil_y: -0.53,
     coil_z: 0.9,
     caps: [[0.5, -0.5, 0.92], [-0.5, -0.5, 0.92]],
+    lamps: &[],
+};
+/// Where SKEDADDLE's strut ends, over the middle of the eye, its lamps across the tip.
+const STRUT_END: f32 = 0.74;
+const SKEDADDLE: Layout = Layout {
+    win: SKED_WIN,
+    hook: [-0.5, 0.66, 1.3],
+    tag_in: 0.12,
+    coil_y: -0.5,
+    coil_z: 0.93,
+    caps: [[0.47, -0.47, 0.95], [-0.47, -0.47, 0.95]],
+    lamps: &[
+        [0.075, SKED_WIN.h * STRUT_END - 0.01, 0.92],
+        [0., SKED_WIN.h * STRUT_END - 0.03, 0.92],
+        [-0.075, SKED_WIN.h * STRUT_END - 0.01, 0.92],
+    ],
 };
 /// The eyelids sit just behind the lip, so the frame covers their outer parts.
 const IRIS_Z: f32 = 1.1;
@@ -347,6 +375,89 @@ pub fn brow_for(r: &Reading, m: Mood) -> Brow {
     b.cheek = (b.cheek * (1. - q * 0.5)).max(clear);
     b
 }
+/// SKEDADDLE's eyelids: two shutters from the sides (0 the left, 1 the right), each edge's place
+/// at the top and the bottom of the eye: 1 at the window's side, 0 the middle.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shutter {
+    pub top: [f32; 2],
+    pub bot: [f32; 2],
+}
+fn shutter_shape(top: f32, bot: f32) -> Shutter {
+    Shutter {
+        top: [top; 2],
+        bot: [bot; 2],
+    }
+}
+pub fn shutter(m: Mood) -> Shutter {
+    match m {
+        // The everyday faces are small shifts, as the others' are.
+        Mood::Relaxed => shutter_shape(0.97, 0.97),
+        Mood::Lock => shutter_shape(0.89, 0.89),
+        // Narrowed at the top: a beady look.
+        Mood::Glare => shutter_shape(0.8, 0.95),
+        // Narrowed at the bottom: a beak's grin.
+        Mood::Pleased => shutter_shape(0.95, 0.8),
+        // Dozing, the third eyelid creeps across (`film`) as well.
+        Mood::Sleepy => shutter_shape(0.86, 0.86),
+        // Close to destroyed: the bottoms come right in, a peak. Strong.
+        Mood::Worried => shutter_shape(1.05, 0.4),
+        // A big hit: both shut in hard. Strong.
+        Mood::Pain => shutter_shape(0.45, 0.45),
+    }
+}
+/// How far the third eyelid creeps across for a mood (0 none, 1 right over): dozing, a little.
+pub fn film(m: Mood) -> f32 {
+    if m == Mood::Sleepy {
+        0.3
+    } else {
+        0.
+    }
+}
+/// The shutters for a reading and a mood: the mood's shape and the heat's squint over it, the
+/// middle held clear of the crosshair; shut when off.
+pub fn shutter_for(r: &Reading, m: Mood) -> Shutter {
+    if r.off {
+        return shutter_shape(-0.05, -0.05);
+    }
+    let mut s = shutter(m);
+    if m == Mood::Worried {
+        let (rest, k) = (shutter(Mood::Relaxed), dying(r.torso).max(0.15));
+        for i in 0..2 {
+            s.top[i] = rest.top[i] + (s.top[i] - rest.top[i]) * k;
+            s.bot[i] = rest.bot[i] + (s.bot[i] - rest.bot[i]) * k;
+        }
+    }
+    let (q, clear) = (squint(r.heat), CLEAR / SKED_WIN.w);
+    for i in 0..2 {
+        s.top[i] *= 1. - q;
+        s.bot[i] *= 1. - q * 0.8;
+        let mid = (s.top[i] + s.bot[i]) * 0.5;
+        if mid < clear {
+            s.top[i] += clear - mid;
+            s.bot[i] += clear - mid;
+        }
+    }
+    s
+}
+/// How jumpy the lamps are for a mood, 0 to 1.
+pub fn nerves(m: Mood) -> f32 {
+    match m {
+        Mood::Sleepy => 0.05,
+        Mood::Relaxed => 0.25,
+        Mood::Pleased => 0.45,
+        Mood::Lock => 0.65,
+        Mood::Glare => 0.8,
+        Mood::Worried | Mood::Pain => 1.,
+    }
+}
+/// Whether lamp `k` is lit at `time` with `nerves`: each on its own stutter, faster and patchier
+/// the jumpier the head.
+pub fn lamp_on(k: usize, time: f32, nerves: f32) -> bool {
+    let rate = (1.5 + 16. * nerves) * [1., 1.37, 0.83][k % 3];
+    let tick = (time * rate).floor() + k as f32 * 17.;
+    let h = (tick * 12.9898).sin() * 43758.547;
+    h - h.floor() > 0.25 + 0.4 * nerves
+}
 /// The coils' colour for a heat: cold steel, then dull red, orange, and near white at shutdown.
 /// The second value is whether they glow.
 pub fn coil_colour(heat: f32) -> ([f32; 3], bool) {
@@ -388,9 +499,22 @@ enum Lid {
         outer: [Spring; 2],
         low: Spring,
     },
+    /// SKEDADDLE's side shutters (each its own mesh) on quick springs, and the third eyelid.
+    Shutter {
+        side: [Mesh; 2],
+        film: Mesh,
+        top: [Spring; 2],
+        bot: [Spring; 2],
+        creep: Spring,
+    },
 }
 /// Each brow half's own stiffness: heavy, and not quite together.
 const BROW_K: [f32; 2] = [1., 0.88];
+/// Each shutter's: quick, twitchy, not quite together.
+const SHUT_K: [f32; 2] = [1., 0.9];
+/// SKEDADDLE's lamps, lit and dark.
+const LAMP: [f32; 3] = [1., 0.72, 0.2];
+const LAMP_DK: [f32; 3] = [0.3, 0.22, 0.1];
 
 pub struct Cockpit {
     ch: Ch,
@@ -403,8 +527,10 @@ pub struct Cockpit {
     fill: Mesh,
     puff: Mesh,
     cracks: [Mesh; 3],
-    /// What hangs outside the eye: BARRY's tag, PURPLE PUNCHER's punching bag.
+    /// What hangs outside the eye: BARRY's tag, PURPLE PUNCHER's punching bag, SKEDADDLE's bell.
     tag: Mesh,
+    /// One lamp, drawn at each of the layout's.
+    lamp: Mesh,
     swing_x: Spring,
     swing_z: Spring,
     torso_was: f32,
@@ -668,6 +794,15 @@ impl Lid {
                 }
                 set(low, b.cheek);
             }
+            Lid::Shutter {
+                top, bot, creep, ..
+            } => {
+                let s = shutter_for(rd, mood);
+                for (sp, to) in top.iter_mut().zip(s.top).chain(bot.iter_mut().zip(s.bot)) {
+                    set(sp, to);
+                }
+                set(creep, if rd.off { 0. } else { film(mood) });
+            }
         }
     }
     /// Toward the face's shape. Hurt, one blade (one end of the brow) sticks and twitches; close
@@ -727,6 +862,32 @@ impl Lid {
                 }
                 low.x = low.x.clamp(0., 1.2);
             }
+            Lid::Shutter {
+                top, bot, creep, ..
+            } => {
+                let mut to = shutter_for(rd, mood);
+                // The right shutter's foot sticks and jerks.
+                if hurt {
+                    to.bot[1] -= twitch * 2.;
+                    bot[1].tune(70., 0.3);
+                } else {
+                    bot[1].tune(300. * SHUT_K[1], 0.55);
+                }
+                for k in 0..2 {
+                    top[k].step(dt, to.top[k] + tremble(k));
+                    bot[k].step(dt, to.bot[k] + tremble(k + 2));
+                }
+                // Dozing, the third eyelid creeps in and drifts.
+                let f = if rd.off { 0. } else { film(mood) };
+                creep.step(dt, f * (1. + 0.15 * (time * 0.7).sin()));
+                if flinch {
+                    top.iter_mut().for_each(|sp| sp.kick(-2.));
+                    bot.iter_mut().for_each(|sp| sp.kick(-2.));
+                }
+                for sp in top.iter_mut().chain(bot.iter_mut()) {
+                    sp.x = sp.x.clamp(-0.2, 1.2);
+                }
+            }
         }
     }
     /// Draws it, `shut(n)` how far blink has closed part `n` (a blade; a brow half, 2 the cheek).
@@ -779,6 +940,32 @@ impl Lid {
                 gl.draw_plain(knot, &(*view * M4::t(0., knot_y + 0.035, IRIS_Z - 0.05)));
                 gl.draw_plain(cheek, &(*view * M4::t(0., ch, IRIS_Z + 0.02)));
             }
+            Lid::Shutter {
+                side,
+                film,
+                top,
+                bot,
+                creep,
+            } => {
+                let k = IRIS_Z / w.z;
+                let (hh, ww) = (w.h * k, w.w * k);
+                for (s, i) in [(1f32, 0), (-1., 1)] {
+                    let (xt, xb) = (top[i].x * ww, bot[i].x * ww);
+                    let at = *view
+                        * M4::t(s * (xt + xb) * 0.5, 0., IRIS_Z + 0.006 * i as f32)
+                        * M4::rz(-(s * (xt - xb)).atan2(2. * hh));
+                    gl.draw_plain(&side[i], &at);
+                }
+                // The third eyelid: see-through, it flicks across from the left and back for a
+                // blink, and creeps in when dozing.
+                let across = shut(0).max(creep.x);
+                if across > 0.01 {
+                    let x = ww * 1.05 - (2.1 * ww) * across;
+                    gl.dither(0.5);
+                    gl.draw_plain(film, &(*view * M4::t(x, 0., IRIS_Z - 0.02)));
+                    gl.dither(1.);
+                }
+            }
         }
     }
 }
@@ -788,6 +975,7 @@ impl Cockpit {
         match ch {
             Ch::Kestrel => Some(Cockpit::barry(gl)),
             Ch::Puncher => Some(Cockpit::puncher(gl)),
+            Ch::Jackal => Some(Cockpit::skedaddle(gl)),
             _ => None,
         }
     }
@@ -797,6 +985,9 @@ impl Cockpit {
     }
     fn with(gl: &Gl, ch: Ch, lay: &'static Layout, frame: Mesh, lid: Lid, tag: Mesh) -> Cockpit {
         let [coils, fins, caps, fill, puff] = workings(gl, lay);
+        let mut b = Builder::default();
+        b.sphere(M4::s(0.032, 0.032, 0.02), [1.; 3], 8, 4);
+        let lamp = b.upload(gl);
         Cockpit {
             ch,
             lay,
@@ -809,6 +1000,7 @@ impl Cockpit {
             puff,
             cracks: cracks(gl, &lay.win),
             tag,
+            lamp,
             swing_x: Spring::new(26., 0.1),
             swing_z: Spring::new(26., 0.1),
             torso_was: 1.,
@@ -947,6 +1139,104 @@ impl Cockpit {
             low: Spring::new(120., 0.8),
         };
         Cockpit::with(gl, Ch::Puncher, &PUNCHER, frame, lid, tag)
+    }
+
+    /// SKEDADDLE's head: a bubble canopy with a strut down the top middle and lamps on its tip,
+    /// side shutters, a see-through third eyelid, and a bell outside.
+    fn skedaddle(gl: &Gl) -> Cockpit {
+        let w = &SKED_WIN;
+        let mut b = Builder::default();
+        frame(&mut b, w, 20, 0.02);
+        // The canopy's strut, down the glass to above the middle, and the bar its lamps sit on.
+        let (y0, y1) = (w.h * 1.4, w.h * STRUT_END);
+        b.bbox(
+            M4::t(0., (y0 + y1) * 0.5, w.z - 0.03),
+            v3(0.07, y0 - y1, 0.05),
+            0.02,
+            1.,
+            STEEL,
+        );
+        b.bbox(
+            M4::t(0., y1 - 0.015, w.z - 0.05),
+            v3(0.24, 0.06, 0.04),
+            0.015,
+            1.,
+            STEEL_DK,
+        );
+        let frame = b.upload(gl);
+        let away = v3(0., 0., 5.);
+        let mut side = |s: f32| {
+            let x = |v: f32| v * s;
+            b.quad(
+                v3(x(-0.06), -1.3, 0.),
+                v3(x(1.4), -1.3, 0.),
+                v3(x(1.4), 1.3, 0.),
+                v3(x(-0.06), 1.3, 0.),
+                STEEL,
+                away,
+            );
+            b.rod(v3(0., -1.3, -0.02), v3(0., 1.3, -0.02), 0.035, 5, STEEL_LT);
+            b.rod(
+                v3(x(0.16), -1.3, -0.006),
+                v3(x(0.16), 1.3, -0.006),
+                0.01,
+                4,
+                STEEL_DK,
+            );
+            for k in 0..5 {
+                let y = -0.5 + 0.25 * k as f32;
+                b.sphere(M4::t(x(0.09), y, -0.01) * M4::s1(0.022), STEEL_LT, 6, 3);
+            }
+            b.upload(gl)
+        };
+        let (left, right) = (side(1.), side(-1.));
+        // The third eyelid: a pale film with a rolled leading edge.
+        b.quad(
+            v3(0., -1.4, 0.),
+            v3(2.4, -1.4, 0.),
+            v3(2.4, 1.4, 0.),
+            v3(0., 1.4, 0.),
+            [0.72, 0.82, 0.88],
+            away,
+        );
+        b.rod(
+            v3(0., -1.4, -0.01),
+            v3(0., 1.4, -0.01),
+            0.02,
+            4,
+            [0.85, 0.92, 0.95],
+        );
+        let film = b.upload(gl);
+
+        // The bell the tiny robots hung on it: two links, a brass bell, its clapper.
+        let brass = [0.78, 0.6, 0.22];
+        for k in 0..2 {
+            let y = -0.025 - k as f32 * 0.04;
+            let m = M4::t(0., y, 0.) * M4::ry(k as f32 * 1.57);
+            b.bbox(m, v3(0.01, 0.035, 0.018), 0.003, 1., STEEL_LT);
+        }
+        b.cyl(
+            M4::t(0., -0.125, 0.) * M4::s(0.085, 0.07, 0.085),
+            brass,
+            10,
+            0.45,
+        );
+        b.cyl(
+            M4::t(0., -0.162, 0.) * M4::s(0.092, 0.012, 0.092),
+            brass.map(|c| c * 0.7),
+            10,
+            1.,
+        );
+        b.sphere(M4::t(0., -0.175, 0.) * M4::s1(0.03), STEEL_DK, 6, 3);
+        let tag = b.upload(gl);
+        let lid = Lid::Shutter {
+            side: [left, right],
+            film,
+            top: SHUT_K.map(|k| Spring::new(300. * k, 0.55)),
+            bot: SHUT_K.map(|k| Spring::new(300. * k, 0.55)),
+            creep: Spring::new(8., 1.),
+        };
+        Cockpit::with(gl, Ch::Jackal, &SKEDADDLE, frame, lid, tag)
     }
 
     /// Draws the player's head round the eye. `right`, `up`, `dir` are the camera's own axes this
@@ -1144,6 +1434,18 @@ impl Cockpit {
                 gl.mode(Mode::Emissive);
                 let at = m * M4::t(0., -CAP_H * 0.5, 0.) * M4::s(1., CAP_H * f, 1.);
                 gl.draw(&self.fill, &at, CHARGE.map(|v| v * hum), 1.);
+            }
+        }
+        // The lamps stutter with the head's nerves; off, they go dark.
+        let jumpy = (nerves(mood) + squint(r.heat)).min(1.);
+        for (k, l) in self.lay.lamps.iter().enumerate() {
+            let at = view * M4::t(l[0], l[1], l[2]);
+            if !r.off && lamp_on(k, time, jumpy) {
+                gl.mode(Mode::Emissive);
+                gl.draw(&self.lamp, &at, LAMP, 1.);
+            } else {
+                gl.mode(Mode::Lit);
+                gl.draw(&self.lamp, &at, LAMP_DK, 0.);
             }
         }
         // Steam, when critical: puffs rising off the coils and thinning out.
@@ -1381,6 +1683,75 @@ mod tests {
                 assert!(b.cheek * PUNCHER_WIN.h >= CLEAR - 1e-4, "{m:?} at {heat}");
             }
         }
+    }
+    #[test]
+    fn the_shutters_make_bird_faces() {
+        let rest = shutter(Mood::Relaxed);
+        for m in [Mood::Glare, Mood::Lock, Mood::Pleased, Mood::Sleepy] {
+            let s = shutter(m);
+            for k in 0..2 {
+                assert!((s.top[k] - rest.top[k]).abs() <= 0.2, "{m:?}");
+                assert!((s.bot[k] - rest.bot[k]).abs() <= 0.2, "{m:?}");
+            }
+        }
+        let (glare, pleased) = (shutter(Mood::Glare), shutter(Mood::Pleased));
+        assert!(glare.top[0] < glare.bot[0], "beady: narrowed at the top");
+        assert!(
+            pleased.bot[0] < pleased.top[0],
+            "a grin: narrowed at the bottom"
+        );
+        let worried = shutter(Mood::Worried);
+        assert!(worried.top[0] > 1. && worried.bot[0] < 0.5, "a peak");
+        assert!(shutter(Mood::Pain).top[0] < 0.5, "pain shuts in hard");
+        assert!(
+            film(Mood::Sleepy) > 0. && film(Mood::Glare) == 0.,
+            "dozing, the film creeps in"
+        );
+        for m in MOODS {
+            let s = shutter(m);
+            assert_eq!(s.top[0], s.top[1], "{m:?} is symmetric");
+            assert_eq!(s.bot[0], s.bot[1], "{m:?} is symmetric");
+        }
+        let off = shutter_for(&Reading::pose(3), Mood::Glare);
+        assert!(off.top.iter().chain(&off.bot).all(|&v| v <= 0.), "shut");
+        let (cool, hot) = (
+            shutter_for(&Reading::pose(0), Mood::Relaxed),
+            shutter_for(&Reading::pose(2), Mood::Relaxed),
+        );
+        assert!(hot.top[0] < cool.top[0], "a squint when hot");
+    }
+    #[test]
+    fn no_shutter_covers_the_crosshair_however_hot() {
+        for m in MOODS {
+            for heat in [0., 0.6, 0.8, 0.99] {
+                let r = Reading {
+                    heat,
+                    ..Reading::pose(0)
+                };
+                let s = shutter_for(&r, m);
+                for k in 0..2 {
+                    let mid = (s.top[k] + s.bot[k]) * 0.5 * SKED_WIN.w;
+                    assert!(mid >= CLEAR - 1e-4, "{m:?} at {heat}");
+                }
+            }
+        }
+    }
+    #[test]
+    fn the_lamps_jitter_with_the_nerves() {
+        // Count how often a lamp changes over ten seconds, calm and frightened.
+        let flips = |n: f32| {
+            (0..600)
+                .map(|i| lamp_on(0, i as f32 / 60., n))
+                .collect::<Vec<_>>()
+                .windows(2)
+                .filter(|w| w[0] != w[1])
+                .count()
+        };
+        assert!(nerves(Mood::Sleepy) < nerves(Mood::Relaxed));
+        assert!(nerves(Mood::Relaxed) < nerves(Mood::Glare));
+        assert!(flips(1.) > flips(0.05) * 3, "{} {}", flips(1.), flips(0.05));
+        // Never stuck: calm, it still blinks now and then.
+        assert!(flips(0.05) > 2);
     }
     #[test]
     fn a_blink_snaps_shut_holds_and_opens() {
