@@ -154,7 +154,9 @@ and dry: "Relic recovered. The faithful are pleased."
    names aren't quite it"), and every mission's name. The first candidates
    (titles like THE ONE WHO STARTED IT; weapons as THE STARE, THE STONE,
    THE FLOCK) didn't land: the naming concept itself is being revisited
-   first. Until then the confirmed names stay in
+   first. The owner (2026-11-29): the right direction is names from the
+   machine itself: its warning labels read as scripture, its stamped labels
+   worn down by retelling into holy names, and the sounds it makes. Until then the confirmed names stay in
    `crates/sim/src/data/names.rs` (keys never change).
 0. **New cities:** do you start with one city and found the others (with
    salvage of that kind, or a relic of it?), or win them from rivals, or
