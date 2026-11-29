@@ -51,7 +51,7 @@ better on the way, not the same code.
 | The crowd: tiny robots by the thousand, honoured underfoot | (new) | **proposed** (specs/07-crowd.md), waiting on the owner's answers | P2 |
 | Voxel ground: canyons, caves, craters (big weapons and diggers only), falling ground | specs 18, 27, 29 | not yet (heightfield) | P2 |
 | Bigger maps | spec 35 | not yet | P2 |
-| Buildings at two scales: the tiny robots' (stompable) and the demigods' (temples, dead towers) | specs 36, 38 | not yet | P2 |
+| Buildings at two scales: the tiny robots' (stompable) and the demigods' (temples, dead towers) | specs 36, 38 | **proposed** (specs/08-buildings.md: the cultists' homes, proportional to their count, and the temple factory), waiting on the owner's answers | P2 |
 | Cockpits: each demigod's head, from inside, in 3D | spec 17 (portrait, parked) | **all six built** (specs/05-cockpit.md) | P3 (refine after the Deck; prop sounds) |
 | Digging: BIG SCOOPER, hold to dig, dig up, dig feel | specs 20, 25, 28, 30 | not yet | P4 |
 | Tiny robots gathering ore and carrying it home | (the hauler, spec 20) | not yet | P4 |

@@ -1,0 +1,186 @@
+# Buildings: the cultists' homes and the temple factory
+
+| | |
+|---|---|
+| Status | **Proposed** (2026-11-29; the owner: "plan out the style of the buildings and temple factories and how they pop up, the buildings should be proportional to the number of cultists"). Mockups shown to the owner; waiting on the Ask below; no code yet. |
+| Milestone | P2, the engine, part 4 (buildings at two scales, `../parity.md`); the growth rule feeds P4 |
+| Depends on | `../world.md` (temples are factories, the honour of the foot), `07-crowd.md` (the cultists), `02-look.md`, `01-thunk.md` |
+
+## Summary
+
+The tiny robots are **cultists** (the owner). Their city is homes they
+build for themselves round a **temple**, the factory that turns ore and
+salvage into demigods. The owner: the buildings are **proportional to the
+number of cultists**. More cultists, more city; and you can watch it grow,
+because a building **pops up** when it's needed.
+
+This spec is the look and the rule. The loop that makes more cultists (ore,
+feeding, the builder demigod) is P4. For now the count comes from the
+crowd, and the buildings follow it.
+
+## Proposed
+
+### Two scales
+
+- **The cultists'**, 2.4 m a storey, 1 to 3 storeys. A cultist is 1.6 m; a
+  demigod (7 to 9 m) stands three storeys over its homes and can step on
+  them.
+- **The demigods'**, 7.5 m a storey: the temple. The dead cities' towers
+  come later (P6).
+
+### The style: built from what they have
+
+- **Homes look scavenged.** Drums and boxes of plate stacked up: bare
+  steel, rust, pale steel, ore-clay. They are riveted, with a porthole on
+  each storey, a pipe down the back and an ore heap by the door.
+  - Storeys narrow as they rise: stacked, not designed.
+  - A home has a dome or a pitched roof, topped with an aerial and banner
+    or a chimney puffing steam.
+- **The city's paint only as trim.** Doors, a band under each roof and the
+  banners are in the side's colour (yours slate blue, theirs mustard), as
+  the demigods are. A city is told by its trim, and stays readable on every
+  place's ramp.
+- **Lamps.** A lit window on each upper storey, warm, glowing at night.
+  An empty storey is dark.
+- **Reverence, shown.**
+  - Every door faces the temple.
+  - The homes stand in rings round it, leaving two roads clear: the
+    tribute road to its stair and the hall road from its assembly door.
+  - About one plot in nine is a **shrine**: a slab with ore heaped on it
+    and a statuette of the city's demigod, slightly wrong (one leg too
+    long).
+- **Flat-shaded, few faces, dithered**, like everything else. Each home is
+  built from a **kit of parts**, so a city is a handful of shapes drawn
+  many times:
+  - storey modules (drum and box);
+  - roofs (dome and gable);
+  - tops (aerial with banner, chimney);
+  - door, porthole, pipe and ore heap.
+
+### The temple factory
+
+Demigod scale, and the heart of the city:
+
+- **A stepped hall of plate and pipe.** Its tiers grow with the city: 1
+  when founded, 2, then 3. A bigger temple builds bigger demigods
+  (`world.md`). Each tier's edge is banded in the city's paint.
+- **The tribute stair** up the front, where cultists climb with ore on
+  their heads to the **hoppers** on top: two funnels the ore is tipped into.
+- **The smelter's stacks**, glowing at the top, steaming.
+- **The assembly hall's door** on the side, demigod-sized, under a gantry.
+  New demigods walk out of it while the cultists cheer.
+- **A statue** of the city's demigod on a plinth on top, slightly wrong:
+  its head on crooked, an arm too many.
+- **Banners** down the front, and the rite carved over the hall's door in
+  polygon letters: ORE TO ORE.
+
+### Proportional to the cultists
+
+- **A storey houses four cultists.** The city has as many storeys as its
+  cultists need: 24 cultists make 6 homes and 6 storeys; 160 make about 18
+  homes and 40 storeys; 560 make about 50 homes and 140 storeys (the
+  mockups).
+- **It grows outward like a mound.** Homes go in rings round the temple.
+  The inner rings build up to 3 storeys, the next to 2, the outer to 1, so
+  the city is tallest by the temple and spreads at the edge. Each new four
+  cultists add a storey to the lowest home in the innermost ring that has
+  room. When every home in that ring has at least one storey, a new home
+  opens on the next plot.
+- **The temple's tiers** follow the count too (proposed: tier 2 at 100
+  cultists, tier 3 at 400), each raised like a home, only bigger.
+- **Shrinking**: when cultists are squished, the city has storeys to spare.
+  Their lamps go out first. After a while (proposed: 30 s) the cultists take
+  the top empty storey down, the pop-up backwards, from the outside in.
+  Stomp a city and it visibly shrinks.
+
+### How a building pops up
+
+A building springs up in about a second, with a little thunk, because
+thunk is the top pillar. From the mockup:
+
+| Time | What happens |
+|---|---|
+| 0.0 s | A few cultists gather, stakes go in, dust puffs |
+| 0.3 s | The frame springs up past its height |
+| 0.5 s | It lands and squashes; the panels clack on from the bottom up |
+| 0.8 s | It wobbles; the roof drops on |
+| 1.2 s | The banner goes up, the lamp comes on, the cultists cheer |
+
+- **A storey added to a home**: the roof springs up, the new storey slides
+  in under it, and the roof drops back on.
+- **The temple's new tier** rises the same way, slower and heavier: a deep
+  thunk you feel from the cockpit nearby.
+- **Felt**: a small `raise` feel row (a clank and a soft thump, rumble only
+  close by). From the cockpit you watch the city grow as you walk through
+  it.
+
+### Stomping
+
+- **A foot that lands on a home flattens what's under it**: the storeys
+  crumple into a pile of plate with a puff of dust. Cultists inside come
+  out running (theirs) or are honoured (yours). Walking into one knocks its
+  top storey off.
+- **The temple is solid.** Demigods walk round it, not through it.
+
+### How it's built
+
+- **The sim**, `crates/sim/src/city.rs`:
+  - a city is its temple (where, tiers), its plots (rings round the
+    temple) and its homes (plot, storeys, kind, materials seed, being built
+    or not);
+  - the growth rule is a pure function of the cultists' count, so it is
+    tested headless and is the same every run;
+  - new `Raised` and `Crushed` events tell the game;
+  - homes are boxes on the crowd's 8 m grid, so a foot's touchdown finds
+    them as it finds cultists.
+- **Drawing**: the kit's parts go out in the existing batches, one draw per
+  part. A 500-cultist city is about 50 homes and 400 instances, which costs
+  almost nothing next to the demigods. The pop-up's squash, stretch and
+  wobble are drawn only, on springs, like the mechs' body motion.
+
+## Parts
+
+Each part is its own PR, played before the next:
+
+1. **The kit and the temple, drawn**: a static camp in Free Play
+   (`--city N`) to look at from the cockpit and from WATCH.
+2. **Proportional growth**: the rule in the sim, with tests; homes and
+   temple tiers pop up as the count rises; the `raise` row.
+3. **Stomping**: feet flatten homes; the temple is solid.
+4. **Shrinking**: lamps out, empty storeys taken down.
+
+## Ask
+
+1. **The style.** Scavenged homes (drums and boxes, rust and steel, the
+   city's paint on doors and banners) round a stepped industrial temple,
+   as in the mockups. The right direction? Or more temple-like (idols,
+   carvings), or cleaner and all painted?
+2. **The density.** Four cultists a storey, up to three storeys by the
+   temple, so a city of 500 is about 50 homes. Denser (taller, closer) or
+   sparser?
+3. **Shrinking.** When cultists are squished, should the city shrink
+   (storeys taken down), or stand empty and dark?
+4. **Who builds what.** `world.md` decided that a builder demigod puts up
+   the buildings, and that buildings make tiny robots. Proposed: cultists
+   raise their own homes, popping up as their count grows, and the builder
+   demigod raises the temple's tiers and the demigod-scale buildings.
+   Which then makes new cultists: the homes (slowly, when fed ore, in P4),
+   or the temple?
+5. **The temple's tiers.** By the count (100 and 400 cultists), or raised
+   by the builder when there's ore for it?
+6. **Stomping homes.** Proposed: a foot flattens a home and the temple is
+   solid. Yes?
+7. **The word.** Is "cultists" their name in the game too? This also
+   answers `07-crowd.md`'s last question.
+
+## Acceptance criteria
+
+1. Headless tests: the storeys always house the count (four a storey); the
+   city grows from the temple outward and is tallest by it; doors face the
+   temple and the two roads stay clear; the same count always gives the
+   same city; a foot on a home flattens it; the temple stops a demigod.
+2. Screenshots and a clip: a city at three sizes, the temple, a home
+   popping up, a storey added, a home stomped.
+3. On the Deck: the city reads as the cultists' (scavenged, devout, theirs
+   by its trim), a pop-up is felt, and a 500-cultist city costs nothing you
+   can see in the frame rate. **Deck check: open.**
