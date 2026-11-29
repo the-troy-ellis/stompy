@@ -43,6 +43,18 @@ and the few words on screen keep the board-book voice.
   next demigod, literally, in the temple's smelter. The one place the flat
   voice goes solemn.
 
+- **Each demigod has its own city** (the owner, 2026-11-29, after the
+  building mockups). A city is built in its demigod's image: its homes are
+  little copies of it, and its temple is its head at demigod scale
+  (`deck-rs/docs/specs/08-buildings.md`). **One city per kind** (the
+  owner, 2026-11-29): a BARRY city, a SKEDADDLE city, and so on, so a side
+  is a league of cults, one for each kind of demigod it has.
+- **A city's temple makes only its own kind of demigod** (the owner,
+  2026-11-29). To field SLOWPOKEs you need a SLOWPOKE city, so every city is
+  worth defending and worth raiding. This replaces the draft's "one temple
+  builds any model the city knows" and relics teaching a temple new models
+  (below).
+
 ## Proposed
 
 ### In one line
@@ -92,7 +104,7 @@ What the tiny robots see, and what is happening:
   break it), the frame is lifted, the plates go on, the demigod is switched
   on and walks out of the hall with a footfall you feel. The tiny robots
   cheer.
-- One temple builds any model the city knows; **relics** from the dead
+- *(Superseded: a temple makes only its own kind; see Decided.)* One temple builds any model the city knows; **relics** from the dead
   cities are old plans, and teach it new ones. A bigger temple builds
   bigger demigods. Building is at home only, so the temple is the heart of
   your territory.
@@ -135,6 +147,25 @@ and dry: "Relic recovered. The faithful are pleased."
 
 ## Open
 
+00. **The demigods' names** (the owner, 2026-11-29: "with this new
+   direction we will want to rename the demigods since we are going a more
+   mythology route. I still want the dry humor though"). Candidates
+   proposed; the owner picks. The weapons change too (the owner: "those
+   names aren't quite it"), and every mission's name. The first candidates
+   (titles like THE ONE WHO STARTED IT; weapons as THE STARE, THE STONE,
+   THE FLOCK) didn't land: the naming concept itself is being revisited
+   first. **The concept** (the owner, 2026-11-29): *misunderstood warning
+   labels turned into names over time*. A demigod's name was a warning
+   stencilled on it, retold and misread until it became a holy name, and
+   the cultists believe it means something else (WATCH YOUR STEP worn into
+   WOTCHA, the one who watches). The worn names should have a flat-pack
+   furniture feel (the owner: "a bit of an ikea feel to them which is
+   funny"): APERTA and IMPAKTRA liked, not yet confirmed. Candidates in
+   that sound next; the owner picks. Until then the confirmed names stay in
+   `crates/sim/src/data/names.rs` (keys never change).
+0. **New cities:** do you start with one city and found the others (with
+   salvage of that kind, or a relic of it?), or win them from rivals, or
+   both?
 1. **The buildings:** what they cost (ore, brought by the tiny robots?),
    how fast they make tiny robots, whether some kinds make more than
    others; and stomping a building (yours, by accident; theirs, on

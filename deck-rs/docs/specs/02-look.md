@@ -68,6 +68,59 @@ Counted for a whole mech, both legs and arms (test: `models::tests`):
 `--detail N` (0 the boxes, 1, 2) picks for a tools run. **The owner picked
 level 2** (2026-11-27), the default.
 
+**BARRY's head matches its eye** (2026-11-29; the owner: BARRY has the
+aperture eye, and its head didn't match). The old domed cockpit with a glass
+canopy slit is gone: the head is a helm with BARRY's one eye on its face, as
+it is from inside (`cockpit.rs`): a wide rounded-square window (the
+cockpit's proportions) in a faceted, riveted ring, a six-blade iris in light
+steel round a hexagonal opening onto a dark lens, a brow over it, the heat
+coils' fins under it with a teal jet capacitor either side, and the tiny
+robots' maintenance tag hanging off the brow in BARRY's accent. The antenna
+moved up onto the helm. About 10,500 triangles at level 2.
+
+**A glow behind the iris** (2026-11-29; the owner: "what about a glow behind
+the iris?"). A glowing disc between the lens and the blades, so it shows as
+a hexagon of light (`scene::eye_glow`): pale cool teal at rest, through
+orange to red as the heat climbs (as the coils do inside), breathing slowly
+and a little faster as it heats, flickering while staggered or down, dark
+when shut down, dying or dead. Drawn per mech with the full model, not the
+far boxes.
+
+**BIG TROUBLE** (2026-11-29, `models::trouble`; the last of the six): small
+and rude, a scrapper. A squat barrel of a body hunched forward and covered
+in mismatched riveted patches (bare steel, faded paint, a darker plate, a
+rusty one) from old fights, as the cockpit mockup had it; a small cramped
+eye, a porthole squinting under a heavy lid; a mohawk of a fin crest in its
+orange; a jaw of a chin guard; the RATATAT a stubby gatling in the chest;
+two jet nozzles on its back; short chunky bird legs with an orange coil
+spring down each shin, on big stubby three-toed feet; short arms with
+stubby quad-barrel blasters; a bent aerial with a pennant. Level 1 about
+4,500 triangles, level 2 about 7,300.
+
+**Every chassis now has its detailed model**; the boxes stay for far away
+(past 120 m) and DETAIL 0.
+
+**LONG LARRY** (2026-11-29, `models::larry`; the owner: "lets do long larry
+next"): a sniper on stilts, a heron with a rail gun. Long slender legs
+with long pistons behind the forward knees, slim three-toed feet with a
+spur; a narrow torso with a keel, and a prow of a head whose eye is a tall
+narrow visor under a brow (as the cockpit mockup had it); the LIL ZAPPER
+under the chin; a rangefinder mast on the shoulder with the scope's head in
+its blue; long rail guns on slim arms, a capacitor bank behind the shoulder,
+twin rails with blue coil rings out to a muzzle block where the sim fires
+from. Level 1 about 4,400 triangles, level 2 about 6,800.
+
+**SLOWPOKE** (2026-11-29, `models::slowpoke`; the owner: "lets work on
+slowpoke now"): a siege tortoise. A low plated carapace with a sloped
+glacis, side skirts and a row of lapped shell plates, big hip drums at the
+four corners, an engine block with twin stacks behind; four arched,
+armoured legs (knee drums, plated shins, pistons under each knee and ankle)
+on broad elephant pads with claw ridges; a squat turret on a ring, its eye a
+wide visor between two heavy pillars under a brow (as the cockpit mockup
+had it); the ANGRY BEES box on the turret's back; the guns in sponsons
+either side, long barrels with muzzle brakes; a short whip antenna. No
+toes. Level 1 about 5,000 triangles, level 2 about 9,700.
+
 **SKEDADDLE** (2026-11-28, `models::skedaddle`): a lean sprinter on bird
 legs. A forward-leaning hull, a glass canopy dome with a frame over it,
 gulping side intakes, raked cooling fins; a counterweight behind the

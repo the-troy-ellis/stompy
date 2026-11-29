@@ -366,18 +366,21 @@ fn ball(b: &mut Builder, at: V3, d: f32, col: [f32; 3]) {
 }
 
 /// Every part of a chassis: legs from its leg type sized by its body plan, body from its style.
-/// `detail` above 0 swaps in the detailed model where there is one (`models.rs`; BARRY so far).
+/// `detail` above 0 swaps in the chassis's detailed model (`models.rs`).
 /// `team` picks the paint: a mech's colour is its side's (`look::TEAM_PAINT`).
 pub fn build_mech_parts(gl: &Gl, ch: Ch, detail: u8, team: u8) -> MechParts {
     let paint = crate::look::paint(team);
     let mut p = build_box_parts(gl, ch, paint);
-    let model = match ch {
-        Ch::Kestrel => Some(crate::models::barry as fn(u8, [f32; 3]) -> crate::models::Parts),
-        Ch::Jackal => Some(crate::models::skedaddle as _),
-        Ch::Puncher => Some(crate::models::puncher as _),
-        _ => None,
+    // Every chassis has its detailed model; the boxes stay for far away and DETAIL 0.
+    let model: fn(u8, [f32; 3]) -> crate::models::Parts = match ch {
+        Ch::Kestrel => crate::models::barry,
+        Ch::Jackal => crate::models::skedaddle,
+        Ch::Puncher => crate::models::puncher,
+        Ch::Warden => crate::models::slowpoke,
+        Ch::Sniper1 => crate::models::larry,
+        Ch::Light1 => crate::models::trouble,
     };
-    if let (true, Some(model)) = (detail > 0, model) {
+    if detail > 0 {
         let d = model(detail, paint);
         for (slot, mut b) in [
             (&mut p.hip, d.hip),
@@ -398,9 +401,11 @@ pub fn build_mech_parts(gl: &Gl, ch: Ch, detail: u8, team: u8) -> MechParts {
         }
         p.pods = d.pods.map(|[mut l, mut r]| [l.upload(gl), r.upload(gl)]);
         p.antenna = d.antenna.map(|mut a| a.upload(gl));
-        let (mut t1, mut t2) = (d.toe1, d.toe2);
-        p.toe1 = Some(t1.upload(gl));
-        p.toe2 = Some(t2.upload(gl));
+        if !d.toes.is_empty() {
+            let (mut t1, mut t2) = (d.toe1, d.toe2);
+            p.toe1 = Some(t1.upload(gl));
+            p.toe2 = Some(t2.upload(gl));
+        }
         (p.toes, p.toe_len, p.knee, p.ankle) = (d.toes, d.toe_len, Some(d.knee), Some(d.ankle));
     }
     p

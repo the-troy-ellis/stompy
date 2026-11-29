@@ -75,7 +75,7 @@ pub const BARRY: Profile = Profile {
     pod_sway: 0.08,
     pod_step: 0.9,
     recoil: 0.28,
-    ant_base: [-0.6, 3.1, -0.4],
+    ant_base: [-0.6, 3.52, -0.4],
     pod_hinge: [1.75, 2.4, -0.1],
     bob: 0.,
     sway: 0.,
@@ -115,6 +115,94 @@ pub const SKEDADDLE: Profile = Profile {
     nod: 0.08,
     swagger: 0.,
 };
+/// SLOWPOKE: a plod. The pads come down flat and roll off slowly, the guns ride steady in their
+/// sponsons, a short antenna sways on the turret. No arm swing, no pods, no toes.
+pub const SLOWPOKE: Profile = Profile {
+    arm_swing: 0.,
+    arm_lag: 0.05,
+    foot_roll: 0.08,
+    toe_curl: 0.,
+    toe_open: 0.,
+    toe_close: 0.,
+    toe_grip: 0.,
+    ant_gain: 0.05,
+    ant_k: 40.,
+    ant_zeta: 0.15,
+    pod_gain: 0.,
+    pod_k: 170.,
+    pod_zeta: 0.22,
+    pod_spread: 0.,
+    pod_sway: 0.,
+    pod_step: 0.,
+    recoil: 0.3,
+    ant_base: [0.8, 1.6, -0.9],
+    pod_hinge: [0.; 3],
+    bob: 0.,
+    sway: 0.,
+    roll: 0.,
+    peck: 0.,
+    nod: 0.,
+    swagger: 0.,
+};
+/// BIG TROUBLE: a cocky strut. A big bounce and sway every step, the shoulders swaggering, a
+/// little peck, the arms pumping, the stubby toes grabbing, the pennant flapping.
+pub const BIG_TROUBLE: Profile = Profile {
+    arm_swing: 0.2,
+    arm_lag: 0.18,
+    foot_roll: 0.24,
+    toe_curl: 0.65,
+    toe_open: 0.4,
+    toe_close: 0.5,
+    toe_grip: 0.35,
+    ant_gain: 0.12,
+    ant_k: 110.,
+    ant_zeta: 0.1,
+    pod_gain: 0.,
+    pod_k: 170.,
+    pod_zeta: 0.22,
+    pod_spread: 0.,
+    pod_sway: 0.,
+    pod_step: 0.,
+    recoil: 0.2,
+    ant_base: [-0.55, 2.25, -0.35],
+    pod_hinge: [0.; 3],
+    bob: 0.18,
+    sway: 0.18,
+    roll: 0.05,
+    peck: 0.15,
+    nod: 0.05,
+    swagger: 0.1,
+};
+/// LONG LARRY: stately. Long, deliberate strides with a gentle bob and sway, the guns held
+/// steady (a sniper doesn't swing its arms), the long toes reaching and settling, the tall
+/// rangefinder mast swaying slowly over it all.
+pub const LONG_LARRY: Profile = Profile {
+    arm_swing: 0.03,
+    arm_lag: 0.06,
+    foot_roll: 0.2,
+    toe_curl: 0.5,
+    toe_open: 0.3,
+    toe_close: 0.35,
+    toe_grip: 0.25,
+    ant_gain: 0.05,
+    ant_k: 30.,
+    ant_zeta: 0.12,
+    pod_gain: 0.,
+    pod_k: 170.,
+    pod_zeta: 0.22,
+    pod_spread: 0.,
+    pod_sway: 0.,
+    pod_step: 0.,
+    recoil: 0.35,
+    ant_base: [0.7, 2.45, -0.55],
+    pod_hinge: [0.; 3],
+    bob: 0.12,
+    sway: 0.12,
+    roll: 0.03,
+    peck: 0.,
+    nod: 0.03,
+    swagger: 0.,
+};
 /// PURPLE PUNCHER: a heavyweight's lumber. It rolls side to side over each planted foot, the
 /// shoulders turn against the hips with every stride, the big arms swing heavily and trail a
 /// turn, the feet come down flat and the stubby toes hardly curl. No pods, no antenna.
@@ -150,7 +238,9 @@ pub fn profile(ch: Ch) -> Option<&'static Profile> {
         Ch::Kestrel => Some(&BARRY),
         Ch::Jackal => Some(&SKEDADDLE),
         Ch::Puncher => Some(&PURPLE_PUNCHER),
-        _ => None,
+        Ch::Warden => Some(&SLOWPOKE),
+        Ch::Sniper1 => Some(&LONG_LARRY),
+        Ch::Light1 => Some(&BIG_TROUBLE),
     }
 }
 

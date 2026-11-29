@@ -1,0 +1,314 @@
+# Buildings: the cultists' homes and the temple factory
+
+| | |
+|---|---|
+| Status | **Proposed** (2026-11-29; the owner: "plan out the style of the buildings and temple factories and how they pop up, the buildings should be proportional to the number of cultists"). Mockups shown to the owner; waiting on the Ask below; no code yet. |
+| Milestone | P2, the engine, part 4 (buildings at two scales, `../parity.md`); the growth rule feeds P4 |
+| Depends on | `../world.md` (temples are factories, the honour of the foot), `07-crowd.md` (the cultists), `02-look.md`, `01-thunk.md` |
+
+## Summary
+
+The tiny robots are **cultists** (the owner). Their city is homes they
+build for themselves round a **temple**, the factory that turns ore and
+salvage into demigods. The owner: the buildings are **proportional to the
+number of cultists**. More cultists, more city; and you can watch it grow,
+because a building **pops up** when it's needed.
+
+This spec is the look and the rule. The loop that makes more cultists (ore,
+feeding, the builder demigod) is P4. For now the count comes from the
+crowd, and the buildings follow it.
+
+## Proposed
+
+### Two scales
+
+- **The cultists'**, 2.4 m a storey, 1 to 3 storeys. A cultist is 1.6 m; a
+  demigod (7 to 9 m) stands three storeys over its homes and can step on
+  them.
+- **The demigods'**, 7.5 m a storey: the temple. The dead cities' towers
+  come later (P6).
+
+### The style: built in their gods' image, from what they have
+
+The leading direction (the owner, 2026-11-29: "Do a mockup of A's
+materials and B's shape", after four directions were talked through:
+scavenger shanty, built in their gods' image, factory as cathedral, built
+of ore). **The cultists build what they worship, out of what they have**:
+scrap materials, in the shapes of their city's demigod, copied a little
+wrong.
+
+- **Each home is a little copy of the city's patron demigod**:
+  - **the bottom storey has its legs**: stubby posts with feet either side
+    of the door;
+  - **the middle storeys are its body**;
+  - **the top storey is its head**.
+
+  In a BARRY city that head has the one round eye with its six-blade iris
+  glowing teal, a brow, the coil fins under it, the tag and the antenna.
+  In a city built in BIG TROUBLE's image, a small porthole eye glows under
+  a cocked heavy lid, with a jaw over the door, coil-spring porch posts
+  and the mohawk crest on the roof. One or two borrowed features a home,
+  never ten.
+- **The temple is the patron's head at demigod scale**, on a stepped body:
+  - the assembly door is its mouth, with gantry bars across the top like
+    teeth;
+  - the tribute stairs climb either side of the mouth to a ledge under the
+    eye, and the ore is tipped in through the iris, where the smelter
+    glows;
+  - the coil fins under the eye glow with the smelter's heat;
+  - the jet capacitors are teal tanks on its shoulders, the smelter's
+    stacks are its ears, and its antenna flies the city's banner;
+  - the tag the cultists tie on is demigod-sized.
+- From outside walking in, you see the homes' backs (the doors face the
+  temple). Open: should the eyes look outward, keeping watch, while the
+  doors face the temple?
+
+**A bit Bauhaus** (the owner, 2026-11-29: "Can we make it a bit bauhous
+looking?"). The same demigod shapes in clean primary forms, mocked up:
+
+- **Homes**: white cubes lifted on two columns with feet (the patron's
+  legs; the entrance in a black core between them), storeys stacked a
+  little offset and cantilevered, a black strip window on each, a flat
+  black roof slab overhanging with a thin rod rail and the mast, one whole
+  wall in the city's colour, a round stair drum in the city's colour on
+  the taller ones. The eye is a clean circle in a black frame, the brow a
+  flat slab; a scrap patch or two left on (the cultists still built it).
+  Doors sometimes red.
+- **BIG TROUBLE's city**: grey and white blocks on coil-spring columns,
+  the cocked lid a tilted cantilevered slab over a small round window, the
+  mohawk a row of vertical roof fins in its orange, the jaw a deep canopy.
+- **The temple**: a long white factory block with a glass curtain wall
+  and an exposed diagonal stair up its front; the head offset to one side,
+  a white cube with the great round eye, a flat brow slab and one side all
+  in the city's colour; the mouth a wide black door under a red lintel;
+  the ears plain grey cylinders; the capacitors two teal drums on the
+  roof; a tall sign tower in the city's colour with ORE TO ORE down it in
+  block letters.
+- The city's two colours are Bauhaus primaries already (slate blue,
+  mustard); red is the one extra, for doors and lintels, on both sides.
+- In the cockpit mockup the eyes face outward and the doors face the
+  temple (the entrances sit under the houses, between the legs).
+
+The rest of this section is the materials and the rules that hold in every
+direction.
+
+- **Homes look scavenged.** Drums and boxes of plate stacked up: bare
+  steel, rust, pale steel, ore-clay. They are riveted, with a porthole on
+  each storey, a pipe down the back and an ore heap by the door.
+  - Storeys narrow as they rise: stacked, not designed.
+  - A home has a dome or a pitched roof, topped with an aerial and banner
+    or a chimney puffing steam.
+- **The city's paint only as trim.** Doors, a band under each roof and the
+  banners are in the side's colour (yours slate blue, theirs mustard), as
+  the demigods are. A city is told by its trim, and stays readable on every
+  place's ramp.
+- **Lamps.** A lit window on each upper storey, warm, glowing at night.
+  An empty storey is dark.
+- **Reverence, shown.**
+  - Every door faces the temple.
+  - The homes stand in rings round it, leaving two roads clear: the
+    tribute road to its stair and the hall road from its assembly door.
+  - About one plot in nine is a **shrine**: a slab with ore heaped on it
+    and a statuette of the city's demigod, slightly wrong (one leg too
+    long).
+- **Flat-shaded, few faces, dithered**, like everything else. Each home is
+  built from a **kit of parts**, so a city is a handful of shapes drawn
+  many times:
+  - storey modules (drum and box);
+  - roofs (dome and gable);
+  - tops (aerial with banner, chimney);
+  - door, porthole, pipe and ore heap.
+
+### The temple factory
+
+Demigod scale, and the heart of the city:
+
+- **A stepped hall of plate and pipe.** Its tiers grow with the city: 1
+  when founded, 2, then 3. A bigger temple builds bigger demigods
+  (`world.md`). Each tier's edge is banded in the city's paint.
+- **The tribute stair** up the front, where cultists climb with ore on
+  their heads to the **hoppers** on top: two funnels the ore is tipped into.
+- **The smelter's stacks**, glowing at the top, steaming.
+- **The assembly hall's door** on the side, demigod-sized, under a gantry.
+  New demigods walk out of it while the cultists cheer.
+- **A statue** of the city's demigod on a plinth on top, slightly wrong:
+  its head on crooked, an arm too many.
+- **Banners** down the front, and the rite carved over the hall's door in
+  polygon letters: ORE TO ORE.
+
+### Proportional to the cultists
+
+- **A storey houses four cultists.** The city has as many storeys as its
+  cultists need: 24 cultists make 6 homes and 6 storeys; 160 make about 18
+  homes and 40 storeys; 560 make about 50 homes and 140 storeys (the
+  mockups).
+- **It grows outward like a mound.** Homes go in rings round the temple.
+  The inner rings build up to 3 storeys, the next to 2, the outer to 1, so
+  the city is tallest by the temple and spreads at the edge. Each new four
+  cultists add a storey to the lowest home in the innermost ring that has
+  room. When every home in that ring has at least one storey, a new home
+  opens on the next plot.
+- **The temple's tiers** follow the count too (proposed: tier 2 at 100
+  cultists, tier 3 at 400), each raised like a home, only bigger.
+- **Shrinking**: when cultists are squished, the city has storeys to spare.
+  Their lamps go out first. After a while (proposed: 30 s) the cultists take
+  the top empty storey down, the pop-up backwards, from the outside in.
+  Stomp a city and it visibly shrinks.
+
+### How a building pops up
+
+A building springs up in about a second, with a little thunk, because
+thunk is the top pillar. From the mockup:
+
+| Time | What happens |
+|---|---|
+| 0.0 s | A few cultists gather, stakes go in, dust puffs |
+| 0.3 s | The frame springs up past its height |
+| 0.5 s | It lands and squashes; the panels clack on from the bottom up |
+| 0.8 s | It wobbles; the roof drops on |
+| 1.2 s | The banner goes up, the lamp comes on, the cultists cheer |
+
+- **A storey added to a home**: the roof springs up, the new storey slides
+  in under it, and the roof drops back on.
+- **The temple's new tier** rises the same way, slower and heavier: a deep
+  thunk you feel from the cockpit nearby.
+- **Felt**: a small `raise` feel row (a clank and a soft thump, rumble only
+  close by). From the cockpit you watch the city grow as you walk through
+  it.
+
+### Stomping
+
+- **A foot that lands on a home flattens what's under it**: the storeys
+  crumple into a pile of plate with a puff of dust. Cultists inside come
+  out running (theirs) or are honoured (yours). Walking into one knocks its
+  top storey off.
+- **The temple is solid.** Demigods walk round it, not through it.
+
+### How it's built
+
+- **The sim**, `crates/sim/src/city.rs`:
+  - a city is its temple (where, tiers), its plots (rings round the
+    temple) and its homes (plot, storeys, kind, materials seed, being built
+    or not);
+  - the growth rule is a pure function of the cultists' count, so it is
+    tested headless and is the same every run;
+  - new `Raised` and `Crushed` events tell the game;
+  - homes are boxes on the crowd's 8 m grid, so a foot's touchdown finds
+    them as it finds cultists.
+- **Drawing**: the kit's parts go out in the existing batches, one draw per
+  part. A 500-cultist city is about 50 homes and 400 instances, which costs
+  almost nothing next to the demigods. The pop-up's squash, stretch and
+  wobble are drawn only, on springs, like the mechs' body motion.
+
+**More shape** (the owner, 2026-11-29: "a bit too little shape for the
+buildings. It's in the right direction though"). Four kinds of home, each
+still legs, body and an eyed head, so a street isn't one shape repeated:
+
+- **The tower**: tall and narrow, with a round stair drum in the city's
+  colour, a glazed slot up it, corner windows wrapping a corner, and a
+  balcony on each floor.
+- **The bar**: long and low on two pairs of legs, a ribbon window its whole
+  length, a rounded end, a roof terrace under a pergola, and the head as a
+  box at one end of the roof.
+- **The stepped house**: three storeys stepping back, each with a terrace,
+  a rail and a planter of ore, an external stair up the side.
+- **The round house**: a white drum on three short legs, ring balconies, a
+  band of portholes, a flat disc roof cantilevered all round, and a small
+  drum on top as the head's crown.
+
+Every head has the eye in a recessed black frame, a cantilevered brow, a
+roof slab with a rail, the mast and banner, and the tag. The way in is
+under each home, between its legs, under a canopy in the city's colour.
+
+**The temple**, reworked:
+- a long hall with a sawtooth roof of north lights and a glass front;
+- the head as a tall tower between two lower shoulder blocks, with teal
+  capacitor drums on the shoulders;
+- a cantilevered ledge with a rail under the eye, reached by a bridge from
+  a glazed round stair tower;
+- a deep canopy with a red edge over the mouth;
+- ringed stacks for ears;
+- the sign tower joined to the hall by a bridge.
+
+**Each demigod has its own city** (the owner, 2026-11-29: "I like the idea
+of each demigod having its own city"). Six city styles in the same
+Bauhaus language, each from its demigod's look, painted in its side's
+colour with the demigod's own accent as the second colour (proposed, not
+yet mocked up):
+
+- **BARRY's**: round eyes with irises, coil-fin vents, teal tanks; towers
+  and round houses; civic and balanced (the mockups so far).
+- **PURPLE PUNCHER's**: low and broad, shouldered blocks capped in purple,
+  slit windows under heavy brow slabs, wrecking balls hung on chains from
+  gantries, a punching bag in every yard. Its temple's eye is a wide slit
+  under a scowling brow.
+- **SKEDADDLE's**: light and leggy, homes up on long thin bird-leg stilts
+  with ladders, glass bubble domes with a strut over the top, strings of
+  amber lamps that flicker, bells. Its temple is a domed bird's head on
+  long legs.
+- **SLOWPOKE's**: low and armoured, roofs of lapped plates like a
+  tortoise's shell, roller-shutter doors with hazard stripes, visor windows
+  between pillars, wide streets. Its temple is a carapace with a turret
+  head.
+- **LONG LARRY's**: tall and thin, arched windows, masts with scopes and
+  pennants; a city of watchtowers. Its temple is a tall arched head with a
+  rangefinder mast.
+- **BIG TROUBLE's**: crowded and patched, mismatched blocks, tilted slab
+  lids, mohawk fins, coil-spring posts, more orange than anyone. Its
+  temple's eye squints under a cocked lid.
+
+### Streets (to plan with the ground)
+
+The owner (2026-11-29), after the Bauhaus mockups: "Getting better but
+needs more refinement. To make it feel more city like we'll need to figure
+out streets which can be part of the ground / digging work." So streets
+are ground, not buildings, and are planned with the voxel ground (P2 part
+3). Homes front onto them. The buildings' look gets another pass once
+streets exist to set them on.
+
+## Parts
+
+Each part is its own PR, played before the next:
+
+1. **The kit and the temple, drawn**: a static camp in Free Play
+   (`--city N`) to look at from the cockpit and from WATCH.
+2. **Proportional growth**: the rule in the sim, with tests; homes and
+   temple tiers pop up as the count rises; the `raise` row.
+3. **Stomping**: feet flatten homes; the temple is solid.
+4. **Shrinking**: lamps out, empty storeys taken down.
+
+## Ask
+
+1. **The style.** Built in the patron demigod's image from scrap (above),
+   the temple its head. Keep it? How silly: straight-faced copies or
+   visibly wrong ones? Should materials change with the place (adobe,
+   ice, basalt, scrap wood)? Should the eyes face outward?
+2. **The density.** Four cultists a storey, up to three storeys by the
+   temple, so a city of 500 is about 50 homes. Denser (taller, closer) or
+   sparser?
+3. **Shrinking.** When cultists are squished, should the city shrink
+   (storeys taken down), or stand empty and dark?
+4. **Who builds what.** `world.md` decided that a builder demigod puts up
+   the buildings, and that buildings make tiny robots. Proposed: cultists
+   raise their own homes, popping up as their count grows, and the builder
+   demigod raises the temple's tiers and the demigod-scale buildings.
+   Which then makes new cultists: the homes (slowly, when fed ore, in P4),
+   or the temple?
+5. **The temple's tiers.** By the count (100 and 400 cultists), or raised
+   by the builder when there's ore for it?
+6. **Stomping homes.** Proposed: a foot flattens a home and the temple is
+   solid. Yes?
+7. **The word.** Is "cultists" their name in the game too? This also
+   answers `07-crowd.md`'s last question.
+
+## Acceptance criteria
+
+1. Headless tests: the storeys always house the count (four a storey); the
+   city grows from the temple outward and is tallest by it; doors face the
+   temple and the two roads stay clear; the same count always gives the
+   same city; a foot on a home flattens it; the temple stops a demigod.
+2. Screenshots and a clip: a city at three sizes, the temple, a home
+   popping up, a storey added, a home stomped.
+3. On the Deck: the city reads as the cultists' (scavenged, devout, theirs
+   by its trim), a pop-up is felt, and a 500-cultist city costs nothing you
+   can see in the frame rate. **Deck check: open.**
