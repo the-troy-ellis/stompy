@@ -158,7 +158,10 @@ and dry: "Relic recovered. The faithful are pleased."
    labels turned into names over time*. A demigod's name was a warning
    stencilled on it, retold and misread until it became a holy name, and
    the cultists believe it means something else (WATCH YOUR STEP worn into
-   WOTCHA, the one who watches). Candidates next; the owner picks. Until then the confirmed names stay in
+   WOTCHA, the one who watches). The worn names should have a flat-pack
+   furniture feel (the owner: "a bit of an ikea feel to them which is
+   funny"): APERTA and IMPAKTRA liked, not yet confirmed. Candidates in
+   that sound next; the owner picks. Until then the confirmed names stay in
    `crates/sim/src/data/names.rs` (keys never change).
 0. **New cities:** do you start with one city and found the others (with
    salvage of that kind, or a relic of it?), or win them from rivals, or
