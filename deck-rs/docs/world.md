@@ -46,9 +46,9 @@ and the few words on screen keep the board-book voice.
 - **Each demigod has its own city** (the owner, 2026-11-29, after the
   building mockups). A city is built in its demigod's image: its homes are
   little copies of it, and its temple is its head at demigod scale
-  (`deck-rs/docs/specs/08-buildings.md`). So six kinds of city, one for
-  each demigod. Whether that means one city per kind of demigod or one per
-  demigod you own is open (below).
+  (`deck-rs/docs/specs/08-buildings.md`). **One city per kind** (the
+  owner, 2026-11-29): a BARRY city, a SKEDADDLE city, and so on, so a side
+  is a league of cults, one for each kind of demigod it has.
 
 ## Proposed
 
@@ -142,9 +142,9 @@ and dry: "Relic recovered. The faithful are pleased."
 
 ## Open
 
-0. **Its own city:** one city per *kind* of demigod (a BARRY city, a
-   SKEDADDLE city), so your side is a league of cults? Or one city per
-   demigod you own? And does a city's temple make only its own demigod?
+0. **Its own city:** does a city's temple make only its own kind of demigod
+   (to field SLOWPOKEs you need a SLOWPOKE city)? Do you start with one
+   city and found or win the others?
 1. **The buildings:** what they cost (ore, brought by the tiny robots?),
    how fast they make tiny robots, whether some kinds make more than
    others; and stomping a building (yours, by accident; theirs, on
