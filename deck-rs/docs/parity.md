@@ -48,7 +48,7 @@ better on the way, not the same code.
 | BARRY remodelled and animated (layer 1, toes, pods); All six remodelled and animated (BARRY, SKEDADDLE, PURPLE PUNCHER, SLOWPOKE, LONG LARRY, BIG TROUBLE) | (new) | **built** (specs/02-look.md, 03-anim.md) | P3 (trim colours) |
 | Big battles: batches, distance detail, readout, WATCH | spec 34 | **built**, the number to measure on the Deck (specs/04-big-battles.md) | P2 |
 | Debug page, test range, cheats, live tuning | spec 19 | a readout (View + Y) | P1 |
-| The crowd: tiny robots by the thousand, honoured underfoot | (new) | not yet | P2 |
+| The crowd: tiny robots by the thousand, honoured underfoot | (new) | **proposed** (specs/07-crowd.md), waiting on the owner's answers | P2 |
 | Voxel ground: canyons, caves, craters (big weapons and diggers only), falling ground | specs 18, 27, 29 | not yet (heightfield) | P2 |
 | Bigger maps | spec 35 | not yet | P2 |
 | Buildings at two scales: the tiny robots' (stompable) and the demigods' (temples, dead towers) | specs 36, 38 | not yet | P2 |

@@ -1,0 +1,167 @@
+# The crowd: tiny robots by the thousand
+
+| | |
+|---|---|
+| Status | **Proposed** (2026-11-29; the owner: "start planning the crowd"). Waiting on the owner's answers to the Ask below; no code yet. |
+| Milestone | P2, the engine, part 2 (`../parity.md`) |
+| Depends on | `../world.md` (the tiny robots, the honour of the foot), `04-big-battles.md` (batches, distance detail, how to measure), `01-thunk.md`, `06-knockdown.md` (bodies that fall on them) |
+
+## Summary
+
+The world (`world.md`, decided): the cities' people are **tiny robots**,
+about person-sized, thousands of them. They don't fight. They cheer their
+own demigods, scatter from the other city's, and get squished back into ore
+underfoot: an honour for them, a gatherer fewer for the city. Hence Stompy.
+
+This is the engine part: the crowd as cheap agents in the sim, drawn in
+batches from a few shapes, the squish felt, all measured on the Deck like
+the battles. The ore they leave, gathering and carrying it home, and the
+buildings that make them are P4. Until there are cities (P2 part 4) they
+live in **camps**: a clump of them near each side's start in Free Play.
+
+## Proposed
+
+### What a tiny robot is
+
+- **About 1.6 m tall** next to a demigod's 7 to 9 m: it comes up to the
+  shin. From the cockpit they are small but clearly little people, not
+  specks.
+- **Not a mech.** No sections, weapons, heat, gait or IK. A point on the
+  ground with a heading, a speed, a side, a mood and a timer. That is what
+  lets there be thousands.
+- **A few shapes**: a round head, a box head, a tall one with an aerial.
+  Each is a body, two arms and two legs, about 150 triangles near, with the
+  side's paint (yours slate blue, theirs mustard) on the chest and head.
+  Each robot gets a shape and a small height difference (0.9 to 1.1).
+
+### What they do
+
+They choose what to do about twice a second, staggered so only a few dozen
+choose in any one frame, and move every frame:
+
+- **Mill about** at home: wander between spots round their camp, stop, look
+  about, sometimes in twos and threes.
+- **Gather and cheer** for their own demigod: when one comes within about
+  50 m, they come to the roadside, keeping 10 to 18 m off the line it is
+  walking, face it, and cheer: hop, arms up, a chirp. They follow it a
+  little way, slower than it walks.
+- **Kneel in its path**: a few of the cheering ones (proposed: 1 in 50)
+  walk out ahead of it onto its line and kneel there until it has passed.
+  Step on them (an honour, a gatherer fewer) or step round them. Your
+  choice, every time you walk through your own city.
+- **Scatter** from the other city's demigods: when one comes within about
+  60 m, they run away from it at about 4.5 m/s (a demigod walks at 10 to
+  20), arms up, chirping high. Some trip and get up. The ones it catches
+  are flattened, not honoured.
+- **Tossed**: a blast, a landing, a wrecking ball rolling by flings them.
+  They tumble, lie a moment, get up dazed and wobble off.
+- **Squished**: under a foot, or a demigod's body when it falls: flattened
+  into a pancake of their paint, with a nugget of ore beside it. The
+  pancake fades after half a minute; the ore stays (for P4's gatherers to
+  carry home).
+
+### What squishing feels like
+
+From `world.md`: a small crunch, a puff of ore dust, and the cheering a beat
+after.
+
+- **A new feel row, `squish`**: a crunch (a short, bright synthesised
+  crackle), a tiny sub-bass thump, an 8 ms tick of rumble, a puff of ore
+  dust. More of them at once is a bigger crunch, never more than a step's
+  thump: you feel the step first, the squish inside it.
+- **Honoured** (your own side's): the robots round about cheer a beat after
+  (about 0.3 s), a chorus of chirps.
+- **Flattened** (theirs): no cheer. The others nearby scatter harder.
+- **Counted**: the debrief and the battle readout get HONOURED and
+  FLATTENED (placeholder words, yours to name).
+
+### How it's built
+
+- **The sim**, `crates/sim/src/crowd.rs`. The crowd is one struct of arrays
+  (positions, speeds, headings, shapes, sides, moods, timers), not a `Vec`
+  of structs, and nothing is allocated in a frame. A grid of 8 m cells over
+  the map, rebuilt each frame by counting (linear in the crowd), finds
+  neighbours and whoever is under a foot.
+  - Each robot keeps off its neighbours (a few checks in its own cell) and
+    follows the ground's height.
+  - Squishing hooks into a foot's touchdown (`gait.rs`, `foot_down`): the
+    robots in the foot's disc are squished. A falling body (`down.rs`,
+    `Dying`) squishes what is under it when it lands.
+  - The sim tells the game only through `Game::events`: a new `Squish`
+    event (where, how many, honoured or not).
+  - Robots far from every demigod think and move less often (every fourth
+    frame, four frames' worth at once). Decided by where the demigods are,
+    never by the camera, so the sim stays headless and the same on every
+    machine.
+- **Drawing**: in the existing batches, one instanced draw per shape and
+  level of detail.
+  - Near (under 50 m): body, arms and legs as separate instances, so they
+    hop, wave and kneel.
+  - Middle (to 150 m): one piece, about 40 triangles.
+  - Far (to 400 m): a 12-triangle lump in the paint.
+  - Past that: none (the fog has them).
+- **Sound**: the crunch, the cheer and the scatter chirps are synthesised
+  like everything else. A crowd's chirps are capped to a few voices, louder
+  for more.
+
+### What it should cost (to measure)
+
+Measured like the battles (`tests/crowd.rs` grows a crowd), on the build
+machine and then the Deck. Targets to start from, not promises:
+
+| | Target |
+|---|---|
+| Sim, 4,000 robots, 16 demigods walking through them | under 1.5 ms a frame |
+| Draws added | under 12 a frame, however many robots |
+| Triangles added, 4,000 robots, most of them far | under 150,000 |
+
+The number for the game (1,000? 4,000? 10,000?) is picked from the Deck's
+readout, not guessed, as with the battles.
+
+## Parts
+
+Each part is its own PR, played before the next:
+
+1. **The crowd in the sim** (headless, tested): camps; milling, cheering,
+   kneeling, scattering, tossed and squished; the `Squish` event; the
+   counts; the timings table.
+2. **Drawn**: the shapes, the levels of detail and the near animation
+   (hop, cheer, kneel, run, tumble, pancake); draws and triangles measured.
+3. **Felt**: the `squish` row, the crunch, the dust, the cheer a beat
+   after, the scatter chirps; HONOURED and FLATTENED on the debrief and the
+   readout.
+4. **In the game**: a CROWD setting in Free Play and battles (none, some,
+   lots), camps near each side's start; then the owner plays it on the Deck
+   and the readout says how many it holds.
+
+## Ask
+
+1. **Their size.** About 1.6 m, up to a demigod's shin. Smaller (1 m, more
+   toy-like) or bigger?
+2. **Before cities exist**, should they live in camps near each side's
+   start in Free Play and battles? Or wait for buildings (P2 part 4)?
+3. **What squishes them.** Proposed: only a foot or a falling demigod's
+   body. Shots and blasts toss them about, but they get up. Or should big
+   blasts squish too?
+4. **Kneeling in your path.** About 1 in 50 cheering robots, so walking
+   through your own city means picking your steps. More, fewer, or none
+   until there's a cost to it (P4)?
+5. **Their manner** (`world.md`, open 4). Proposed: a simple crowd with a
+   little character (beeps, hops, trips, kneels), no individuals. Or
+   beeping, squabbling characters of their own?
+6. **The words.** HONOURED and FLATTENED are placeholders for the counts.
+   And what are they called in-game, if anything: "tiny robots", or a name
+   of yours?
+
+## Acceptance criteria
+
+1. Headless tests: they mill at home, gather and cheer for their own
+   demigod and keep off its line, scatter from the other side's, are
+   squished by a foot that lands on them and by a falling body, never by a
+   foot that lands beside them, and are counted honoured or flattened by
+   side. The sim is the same run to run (seeded).
+2. The timings table, filled in on the build machine; draws and triangles
+   measured in a battle with a crowd.
+3. On the Deck: a squish is felt inside the step, the cheer reads, the
+   scatter reads, and the frame holds 60 with the chosen number. **Deck
+   check: open.**
