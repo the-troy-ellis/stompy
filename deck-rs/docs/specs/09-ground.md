@@ -47,11 +47,11 @@ What it learned, and the owner approved there:
   map that's 576 × 576 cells, about 300 m tall from a bedrock floor.
   - Stored in chunks of 16 cells (64 m). A chunk that's all solid or all
     empty is just a flag, so memory follows what's been dug.
-- **Fine 2 m patches where you dig, settling back to 4 m** (its spec 27, the
-  owner: "the dig and then settle into low poly approach").
-  - Each bite is round and crisp while it matters.
-  - About 15 s after the last bite, the patch slumps into the 4 m ground with
-    a rumble and dust.
+- **Fine 2 m patches where you dig** (its spec 27), so each bite is round
+  and crisp. **Changed: they stay fine for good** and don't settle back to
+  4 m after 15 s, as the reference game keeps its holes as dug, and so
+  tubes keep their round walls. When the ground runs out of room, the
+  reclaiming takes some back (below).
 - **Rebuilding off the sim.** The sim changes the grid; the game remeshes the
   chunks it touched on a worker thread, nearest first, a few a frame, with
   the far ground at a coarser step past about 300 m.
@@ -167,6 +167,44 @@ how it moves.
 - **Drawing a tube** is the ground's own surface (the hole) plus the lining,
   instanced along the path like everything else.
 
+## When the ground runs out of room: the reclaiming
+
+The owner (2026-11-29): something like an event in another game that
+resets its world when memory runs out, made part of the world. "Some
+tunnels get reclaimed and cultists currently in that tunnel get killed."
+
+Dug ground costs memory and remeshing for as long as it stays dug. When it
+nears its budget (measured on the Deck in part 1), **the ground reclaims
+some of what was dug**, as an event in the world, not a loading screen.
+
+- **The warning.**
+  - A low rumble builds across the whole map for about 30 s.
+  - Dust sifts from the ceilings of the tunnels to be reclaimed, and their
+    lamps flicker.
+  - The place's light shifts along its ramp toward its darkest end (the
+    dusk-to-night blend we already have).
+  - Cultists who notice run for the mouths.
+  - The cockpit voice, flat: `The ground is settling.`
+- **The reclaiming.**
+  - The chosen tunnels slump shut and fill, and old craters round off back
+    into plain ground (the browser's settle, now everywhere at once), with
+    a deep `reclaim` thump felt anywhere on the map.
+  - **Cultists still inside are taken**: ore to ore. They aren't honoured by
+    a foot, they're returned to the ground, so the cultists' reverence and
+    the dry humour both fit.
+  - After it, the light comes back and the voice: `Contents have settled.`
+- **What it takes, in order.**
+  - First the oldest craters and dug patches far from everyone.
+  - Then the least-travelled tubes, far from cities.
+  - Never a tube the player is in or near, never one inside a city, and
+    never more than it needs to get back under budget.
+  - Busy ore roads go last, so the event costs you, but rarely your best
+    work.
+- **Counted**: the debrief and readout show RECLAIMED (a placeholder word).
+- **Named by the cultists**, in the naming concept (`../world.md`): a worn
+  warning label. Candidates for the owner: SETTLA, from CONTENTS MAY
+  SETTLE; GRUNDMASETL, from GROUND MAY SETTLE.
+
 ## Streets and plots
 
 - **A street** is a strip of paving cells, levelled to a gentle grade.
@@ -227,7 +265,7 @@ Each its own PR, played before the next:
    - Feet, sight, shots and the AI on it.
    - Big weapons' craters; falling ground.
 3. **Materials and layers.** The ramp bands, ore seams that glint, sand that
-   slumps, the bite feel rows, fine patches that settle.
+   slumps, the bite feel rows, fine patches, the reclaiming.
 4. **The digger.** A placeholder model: roll, dive, hold a depth, pop out,
    dig, pits; the third-person camera.
 5. **Tubes.** Recorded paths, shooting through, junctions, linings.
@@ -242,10 +280,11 @@ Each its own PR, played before the next:
    is then a way to starve it of ore. To confirm.
 2. ~~Footsteps over shallow tubes~~ **Answered:** no, footsteps never cave
    a tube in.
-3. **Fine 2 m patches that settle**, kept for the digger's bites and the
-   craters? Or 4 m everywhere, simpler and cheaper? (The owner asked how
-   the reference game handles it; being talked through.) Note: settling
-   would blur a tube's walls, and tubes are meant to last.
+3. ~~Fine 2 m patches that settle~~ **Answered:** dug ground stays fine for
+   good. When memory runs out, the reclaiming takes some back as an event
+   in the world, and cultists inside are lost (above). Open within it:
+   only when memory demands, or also now and then as a rhythm of the
+   world? Its name?
 4. ~~How deep~~ **Answered:** start with 60 m (15 layers) under the
    surface before bedrock.
 5. ~~Sand slumping back~~ **Answered:** yes.
