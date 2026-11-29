@@ -56,6 +56,8 @@ pub struct Prefs {
     pub allies: usize,
     /// Free Play's VIEW: watch the battle with a free camera instead of fighting in it.
     pub watch: bool,
+    /// Free Play with everyone a PURPLE PUNCHER and only fists (developer mode's, for testing).
+    pub punchers: bool,
     pub cleared: u32,
     /// Developer mode (the owner, 2026-11-29: the default while the game is being made):
     /// everything unlocked, and the DEVELOPER screen's options applied.
@@ -99,6 +101,7 @@ impl Default for Prefs {
             foes: 3,
             allies: 0,
             watch: false,
+            punchers: false,
             cleared: 0,
             dev: true,
             dev_readout: false,
@@ -220,6 +223,7 @@ impl Prefs {
                 "time" => p.time = pick(TimeOfDay::ALL, v),
                 "foes" => p.foes = clamp(v, 1., FOE_STEPS[FOE_STEPS.len() - 1] as f32) as usize,
                 "watch" => p.watch = v != 0.,
+                "punchers" => p.punchers = v != 0.,
                 "allies" => {
                     p.allies = clamp(v, 0., ALLY_STEPS[ALLY_STEPS.len() - 1] as f32) as usize
                 }
@@ -253,7 +257,7 @@ impl Prefs {
             self.pad_sens, self.mouse_sens, self.gyro_sens, self.fov, self.volume, b(self.invert_y), idx(&GYROS, self.gyro), b(self.rumble), b(self.reduced_motion),
             self.hud_scale, self.dither, b(self.fullscreen), self.diff.i(), self.chassis.i(), self.mission.map_or(-1, |m| m as i32), self.biome.i(), self.time.i(), self.foes, self.allies, b(self.watch), self.cleared
         );
-        let s = s + &format!(
+        let s = s + &format!("punchers={}\n", b(self.punchers)) + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
             b(self.dev),
             b(self.dev_readout),
@@ -437,6 +441,10 @@ impl App {
             self.plat.rumble(0.3, 0., 30);
         }
     }
+    /// Free Play's PUNCHERS ONLY, which is developer mode's.
+    fn punchers_only(&self) -> bool {
+        self.prefs.dev && self.prefs.punchers
+    }
     /// Developer mode's options, applied to this run (never to a tools run, whose flags rule).
     fn apply_dev(&mut self) {
         if self.tool_run {
@@ -461,6 +469,26 @@ impl App {
         self.g.reduced_motion = self.prefs.reduced_motion;
         match self.prefs.mission {
             Some(m) => start_mission(&mut self.g, m, self.prefs.chassis, self.prefs.diff, false),
+            None if self.punchers_only() => {
+                let allies = if self.prefs.watch && self.prefs.allies == 0 {
+                    self.prefs.foes
+                } else {
+                    self.prefs.allies
+                };
+                start_punchers_only(
+                    &mut self.g,
+                    self.prefs.biome,
+                    self.prefs.time,
+                    allies,
+                    self.prefs.foes,
+                    seed,
+                    self.prefs.diff,
+                    false,
+                );
+                if self.prefs.watch {
+                    spectate(&mut self.g);
+                }
+            }
             None if self.prefs.watch || self.prefs.allies > 0 || self.prefs.foes > 8 => {
                 // Watching needs two sides: no allies chosen means as many as the enemies.
                 let allies = if self.prefs.watch && self.prefs.allies == 0 {
@@ -638,28 +666,36 @@ impl App {
             Screen::Free => {
                 let p = &self.prefs;
                 let battle = p.watch || p.allies > 0 || p.foes > 8;
-                let rows = [
+                let mut rows: Vec<(&str, String)> = vec![
                     ("PLACE", biome_name(p.biome).into()),
                     ("TIME", time_name(p.time).into()),
                     ("VIEW", if p.watch { "WATCH" } else { "COCKPIT" }.into()),
                     ("ALLIES", p.allies.to_string()),
                     ("ENEMIES", p.foes.to_string()),
                     ("DIFFICULTY", diff_label(p.diff).into()),
-                    ("GO", String::new()),
                 ];
+                if p.dev {
+                    rows.push((
+                        "PUNCHERS ONLY",
+                        if p.punchers { "ON" } else { "OFF" }.into(),
+                    ));
+                }
+                rows.push(("GO", String::new()));
+                let go = rows.len() - 1;
                 self.hud.text(
                     80. * s,
                     70. * s,
                     3. * s,
-                    match (p.watch, battle) {
-                        (true, _) => "FREE PLAY  WATCH",
-                        (_, true) => "FREE PLAY  BATTLE",
+                    match (p.watch, battle, self.punchers_only()) {
+                        (_, _, true) => "FREE PLAY  PUNCHERS ONLY",
+                        (true, _, _) => "FREE PLAY  WATCH",
+                        (_, true, _) => "FREE PLAY  BATTLE",
                         _ => "FREE PLAY",
                     },
                     DIM,
                 );
                 self.rows(&rows, 80. * s, 140. * s, s);
-                self.nav(m, 7);
+                self.nav(m, rows.len());
                 if d != 0. {
                     self.click();
                     let p = &mut self.prefs;
@@ -672,14 +708,16 @@ impl App {
                         3 => p.allies = step_in(&ALLY_STEPS, p.allies, d as i32),
                         4 => p.foes = step_in(&FOE_STEPS, p.foes, d as i32),
                         5 => p.diff = Diff::ALL[step(p.diff.i(), Diff::N)],
+                        6 if go == 7 => p.punchers = !p.punchers,
                         _ => {}
                     }
                 }
-                if m.accept && self.sel == 6 {
+                if m.accept && self.sel == go {
                     self.click();
                     self.prefs.mission = None;
-                    if self.prefs.watch {
-                        self.start(); // nobody to pick: you are only watching
+                    if self.prefs.watch || self.punchers_only() {
+                        // Nobody to pick: you are only watching, or you're a PURPLE PUNCHER.
+                        self.start();
                     } else {
                         self.screen = Screen::Mech;
                         self.sel = idx(&MECH_ORDER, self.prefs.chassis);
@@ -1310,6 +1348,8 @@ impl App {
                 // The menu's turntable: the chosen mech on the desert, turning.
                 let ch = if self.screen == Screen::Mech {
                     MECH_ORDER[self.sel]
+                } else if self.screen == Screen::Free && self.punchers_only() {
+                    Ch::Puncher
                 } else {
                     self.prefs.chassis
                 };

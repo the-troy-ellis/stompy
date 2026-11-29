@@ -47,6 +47,12 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
   part 1); the lines show on the screen and are saved as
   `~/.config/stompy-rs/ground-test.txt`. It takes a few seconds.
 
+In developer mode, FREE PLAY also has **PUNCHERS ONLY** (the owner,
+2026-11-29, for testing): you and everyone else are PURPLE PUNCHERs with
+every gun and the fusion cannon taken off, only the wrecking-ball fists
+left. It works with the allies, enemies and WATCH settings, and skips
+picking a mech.
+
 SETTINGS, DEVELOPER MODE turns it all off. A tools run's flags always win
 over these.
 
