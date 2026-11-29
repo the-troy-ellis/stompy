@@ -30,6 +30,27 @@ and the few words on screen keep the board-book voice.
 - **The ore loop** (the owner). The **digger** (a demigod, BIG SCOOPER)
   unearths ore and reveals it; the **tiny robots** harvest it and bring it
   back to the city; the temple smelts it into demigods.
+- **The digger is all movement** (the owner, 2026-11-29, on the ground
+  spec, with a game whose digging handles nicely as the reference): "the
+  digging demigod should be all about satisfying movement since it can't
+  really fight". Its verbs are ways of moving through the ground, and
+  digging is how it gets about.
+  The owner's picture: **a mech that rolls, pops out and digs**, and **the
+  tunnels it rolls through become tubes it can shoot through** later.
+  **Played in third person** (the owner: it "lends itself to the controls
+  and tunneling visibility better"), unlike the fighting demigods' cockpits.
+  **Underground it holds its depth** while the stick steers, and **A and B
+  change the depth** (the owner): A shallower, B deeper; a tap steps one
+  layer (about 4 m), a hold keeps rising or sinking; A at the shallowest
+  depth bursts it out of the ground.
+  **The cultists use its tubes to harvest ore** (the owner): they carry
+  ore home through them, so shooting through a tube at speed can squish
+  your own cultists by accident. An honour, and a gatherer fewer.
+  **Rolling is free on the surface** (the owner). **Its look** (the owner's
+  reference picture, a beetle-like robot that rolls up): a domed carapace,
+  two big round slotted shields on its arms that close with the dome into
+  the ball, a crouched stance on short clawed legs, the eye under the dome.
+  Ours, in our look, not a copy.
 - **The builder and the buildings** (the owner). A **builder** demigod
   puts up the buildings; the **buildings make tiny robots**. So the whole
   loop: the digger reveals ore, the tiny robots gather it and bring it

@@ -29,6 +29,27 @@ here is in `crates/game/src/controls.rs` (pure, with unit tests) and
 Menus: D-pad or the left stick moves, A picks, B goes back, left and right
 change a value.
 
+**Developer mode** is on by default while the game is being made (the
+owner, 2026-11-29): every mech and mission is open whatever has been
+cleared, and the main menu has DEVELOPER, the tools' options on the pad:
+
+- READOUT: the debug readout from the start (View + Y or F3 still toggle it).
+- DETAIL: the models' detail (boxes, medium, full).
+- AUTOPILOT: the mech flies itself (the demo pilot).
+- CAMERA: the cockpit, or outside following your mech (outside, behind,
+  in front).
+- COCKPIT FACE: force what the head shows: the heat states, the faces, a
+  blink, or zoomed in.
+- TEST FOE and TEST FOE AT: an aware foe of that kind, that far in front
+  of you at the start.
+- SEED: a fixed seed for Free Play and battles, or a new one each time.
+- GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,
+  part 1); the lines show on the screen and are saved as
+  `~/.config/stompy-rs/ground-test.txt`. It takes a few seconds.
+
+SETTINGS, DEVELOPER MODE turns it all off. A tools run's flags always win
+over these.
+
 ### Watching a battle (Free Play, VIEW: WATCH)
 
 | Pad | Keys and mouse | |
