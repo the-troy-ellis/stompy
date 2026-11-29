@@ -230,6 +230,33 @@ under each home, between its legs, under a canopy in the city's colour.
 - ringed stacks for ears;
 - the sign tower joined to the hall by a bridge.
 
+**Each demigod has its own city** (the owner, 2026-11-29: "I like the idea
+of each demigod having its own city"). Six city styles in the same
+Bauhaus language, each from its demigod's look, painted in its side's
+colour with the demigod's own accent as the second colour (proposed, not
+yet mocked up):
+
+- **BARRY's**: round eyes with irises, coil-fin vents, teal tanks; towers
+  and round houses; civic and balanced (the mockups so far).
+- **PURPLE PUNCHER's**: low and broad, shouldered blocks capped in purple,
+  slit windows under heavy brow slabs, wrecking balls hung on chains from
+  gantries, a punching bag in every yard. Its temple's eye is a wide slit
+  under a scowling brow.
+- **SKEDADDLE's**: light and leggy, homes up on long thin bird-leg stilts
+  with ladders, glass bubble domes with a strut over the top, strings of
+  amber lamps that flicker, bells. Its temple is a domed bird's head on
+  long legs.
+- **SLOWPOKE's**: low and armoured, roofs of lapped plates like a
+  tortoise's shell, roller-shutter doors with hazard stripes, visor windows
+  between pillars, wide streets. Its temple is a carapace with a turret
+  head.
+- **LONG LARRY's**: tall and thin, arched windows, masts with scopes and
+  pennants; a city of watchtowers. Its temple is a tall arched head with a
+  rangefinder mast.
+- **BIG TROUBLE's**: crowded and patched, mismatched blocks, tilted slab
+  lids, mohawk fins, coil-spring posts, more orange than anyone. Its
+  temple's eye squints under a cocked lid.
+
 ### Streets (to plan with the ground)
 
 The owner (2026-11-29), after the Bauhaus mockups: "Getting better but
