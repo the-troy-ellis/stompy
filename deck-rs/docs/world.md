@@ -150,7 +150,8 @@ and dry: "Relic recovered. The faithful are pleased."
 00. **The demigods' names** (the owner, 2026-11-29: "with this new
    direction we will want to rename the demigods since we are going a more
    mythology route. I still want the dry humor though"). Candidates
-   proposed; the owner picks. Until then the confirmed names stay in
+   proposed; the owner picks. The weapons change too (the owner: "those
+   names aren't quite it"). Until then the confirmed names stay in
    `crates/sim/src/data/names.rs` (keys never change).
 0. **New cities:** do you start with one city and found the others (with
    salvage of that kind, or a relic of it?), or win them from rivals, or
