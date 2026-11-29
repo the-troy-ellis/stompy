@@ -14,7 +14,8 @@
 //! PUNCHER looks out through a wide slit under a heavy brow that scowls, and a punching bag the
 //! tiny robots hung for it swings outside. SKEDADDLE looks out through a bubble canopy, blinks
 //! with a see-through third eyelid that flicks across sideways, and has lamps that jitter with
-//! its nerves. The others have none yet.
+//! its nerves. SLOWPOKE looks out through a wide visor between two pillars, its blast shutters
+//! rolling down slowly, a pendulum swinging outside. The others have none yet.
 use crate::gl::{Gl, Mesh, Mode};
 use crate::mesh::Builder;
 use stompy_sim::data::{chassis, Ch, Sec};
@@ -59,6 +60,13 @@ const SKED_WIN: Win = Win {
     z: 1.0,
     square: 2.4,
 };
+/// SLOWPOKE's visor: wide and square-cornered, between two pillars.
+const SLOW_WIN: Win = Win {
+    w: 1.0,
+    h: 0.47,
+    z: 1.0,
+    square: 8.,
+};
 /// Where each head keeps its workings, in the view's space.
 struct Layout {
     win: Win,
@@ -73,6 +81,10 @@ struct Layout {
     caps: [[f32; 3]; 2],
     /// Lamps that flicker with the head's nerves.
     lamps: &'static [[f32; 3]],
+    /// What hangs outside swings on this spring: stiffness and damping.
+    swing: [f32; 2],
+    /// How long a blink takes, against BARRY's.
+    blink_len: f32,
 }
 const BARRY: Layout = Layout {
     win: BARRY_WIN,
@@ -82,6 +94,8 @@ const BARRY: Layout = Layout {
     coil_z: 0.93,
     caps: [[0.47, -0.47, 0.95], [-0.47, -0.47, 0.95]],
     lamps: &[],
+    swing: [26., 0.1],
+    blink_len: 1.,
 };
 const PUNCHER: Layout = Layout {
     win: PUNCHER_WIN,
@@ -91,6 +105,8 @@ const PUNCHER: Layout = Layout {
     coil_z: 0.9,
     caps: [[0.5, -0.5, 0.92], [-0.5, -0.5, 0.92]],
     lamps: &[],
+    swing: [26., 0.1],
+    blink_len: 1.,
 };
 /// Where SKEDADDLE's strut ends, over the middle of the eye, its lamps across the tip.
 const STRUT_END: f32 = 0.74;
@@ -106,6 +122,21 @@ const SKEDADDLE: Layout = Layout {
         [0., SKED_WIN.h * STRUT_END - 0.03, 0.92],
         [-0.075, SKED_WIN.h * STRUT_END - 0.01, 0.92],
     ],
+    swing: [26., 0.1],
+    blink_len: 1.,
+};
+const SLOWPOKE: Layout = Layout {
+    win: SLOW_WIN,
+    hook: [0.5, 0.62, 1.3],
+    tag_in: 0.1,
+    coil_y: -0.53,
+    coil_z: 0.9,
+    caps: [[0.5, -0.5, 0.92], [-0.5, -0.5, 0.92]],
+    lamps: &[],
+    // A long pendulum: slow, and it keeps going.
+    swing: [6., 0.1],
+    // Its blink is a slow roll down and up.
+    blink_len: 4.,
 };
 /// The eyelids sit just behind the lip, so the frame covers their outer parts.
 const IRIS_Z: f32 = 1.1;
@@ -439,6 +470,56 @@ pub fn shutter_for(r: &Reading, m: Mood) -> Shutter {
     }
     s
 }
+/// SLOWPOKE's eyelids: two roller shutters side by side over the top (0 the left, 1 the right),
+/// how high each one's edge is (1 at the window's top as seen from the eye, 0 the middle), and a
+/// blast plate up from below (`low`, counted from below).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Blast {
+    pub top: [f32; 2],
+    pub low: f32,
+}
+pub fn blast(m: Mood) -> Blast {
+    let b = |l: f32, r: f32, low: f32| Blast { top: [l, r], low };
+    match m {
+        // The everyday faces are small shifts: it has seen it all.
+        Mood::Relaxed => b(0.92, 0.92, 1.),
+        Mood::Lock => b(0.84, 0.84, 0.94),
+        // Unimpressed: half-lidded.
+        Mood::Glare => b(0.76, 0.76, 0.97),
+        // A raised eyebrow: one shutter up, the other down a little.
+        Mood::Pleased => b(1.02, 0.8, 0.95),
+        // Dozing: both droop.
+        Mood::Sleepy => b(0.74, 0.74, 1.),
+        // Close to destroyed: the shutters up wide and the blast plate braced high. Strong.
+        Mood::Worried => b(1.05, 1.05, 0.45),
+        // A big hit: everything slams in. Strong.
+        Mood::Pain => b(0.45, 0.45, 0.5),
+    }
+}
+/// The shutters for a reading and a mood: the mood's shape and the heat's squint over it, held
+/// clear of the crosshair; rolled shut when off.
+pub fn blast_for(r: &Reading, m: Mood) -> Blast {
+    if r.off {
+        return Blast {
+            top: [-0.06; 2],
+            low: 0.04,
+        };
+    }
+    let mut b = blast(m);
+    if m == Mood::Worried {
+        let (rest, k) = (blast(Mood::Relaxed), dying(r.torso).max(0.15));
+        for i in 0..2 {
+            b.top[i] = rest.top[i] + (b.top[i] - rest.top[i]) * k;
+        }
+        b.low = rest.low + (b.low - rest.low) * k;
+    }
+    let (q, clear) = (squint(r.heat), CLEAR / SLOW_WIN.h);
+    for t in &mut b.top {
+        *t = (*t * (1. - q)).max(clear);
+    }
+    b.low = (b.low * (1. - q * 0.5)).max(clear);
+    b
+}
 /// How jumpy the lamps are for a mood, 0 to 1.
 pub fn nerves(m: Mood) -> f32 {
     match m {
@@ -507,7 +588,17 @@ enum Lid {
         bot: [Spring; 2],
         creep: Spring,
     },
+    /// SLOWPOKE's roller shutters (each half its own mesh) and blast plate, on slow springs.
+    Blast {
+        roller: [Mesh; 2],
+        plate: Mesh,
+        top: [Spring; 2],
+        low: Spring,
+    },
 }
+/// SLOWPOKE's shutter slats: how many, how tall each.
+const SLATS: usize = 14;
+const SLAT: f32 = 0.075;
 /// Each brow half's own stiffness: heavy, and not quite together.
 const BROW_K: [f32; 2] = [1., 0.88];
 /// Each shutter's: quick, twitchy, not quite together.
@@ -803,6 +894,13 @@ impl Lid {
                 }
                 set(creep, if rd.off { 0. } else { film(mood) });
             }
+            Lid::Blast { top, low, .. } => {
+                let b = blast_for(rd, mood);
+                for (sp, to) in top.iter_mut().zip(b.top) {
+                    set(sp, to);
+                }
+                set(low, b.low);
+            }
         }
     }
     /// Toward the face's shape. Hurt, one blade (one end of the brow) sticks and twitches; close
@@ -888,6 +986,27 @@ impl Lid {
                     sp.x = sp.x.clamp(-0.2, 1.2);
                 }
             }
+            Lid::Blast { top, low, .. } => {
+                let mut to = blast_for(rd, mood);
+                // The right shutter's roller catches, and it drops in jerks.
+                if hurt {
+                    to.top[1] -= twitch * 2.;
+                    top[1].tune(30., 0.3);
+                } else {
+                    top[1].tune(50., 0.9);
+                }
+                for k in 0..2 {
+                    top[k].step(dt, to.top[k] + tremble(k));
+                }
+                low.step(dt, to.low + tremble(2));
+                if flinch {
+                    top.iter_mut().for_each(|sp| sp.kick(-0.8));
+                }
+                for sp in top.iter_mut() {
+                    sp.x = sp.x.clamp(-0.2, 1.2);
+                }
+                low.x = low.x.clamp(0., 1.2);
+            }
         }
     }
     /// Draws it, `shut(n)` how far blink has closed part `n` (a blade; a brow half, 2 the cheek).
@@ -966,6 +1085,24 @@ impl Lid {
                     gl.dither(1.);
                 }
             }
+            Lid::Blast {
+                roller,
+                plate,
+                top,
+                low,
+            } => {
+                // A blink rolls both shutters right down to the plate, slowly, and back up.
+                let k = IRIS_Z / w.z;
+                let hh = w.h * k;
+                let floor = -low.x * hh;
+                for (i, r) in roller.iter().enumerate() {
+                    let y = top[i].x * hh;
+                    let y = y + (floor - 0.02 - y) * shut(i);
+                    let at = *view * M4::t(0., y, IRIS_Z + 0.006 * i as f32);
+                    gl.draw_plain(r, &at);
+                }
+                gl.draw_plain(plate, &(*view * M4::t(0., floor, IRIS_Z + 0.02)));
+            }
         }
     }
 }
@@ -976,6 +1113,7 @@ impl Cockpit {
             Ch::Kestrel => Some(Cockpit::barry(gl)),
             Ch::Puncher => Some(Cockpit::puncher(gl)),
             Ch::Jackal => Some(Cockpit::skedaddle(gl)),
+            Ch::Warden => Some(Cockpit::slowpoke(gl)),
             _ => None,
         }
     }
@@ -1001,8 +1139,8 @@ impl Cockpit {
             cracks: cracks(gl, &lay.win),
             tag,
             lamp,
-            swing_x: Spring::new(26., 0.1),
-            swing_z: Spring::new(26., 0.1),
+            swing_x: Spring::new(lay.swing[0], lay.swing[1]),
+            swing_z: Spring::new(lay.swing[0], lay.swing[1]),
             torso_was: 1.,
             hp_was: 1.,
             kills_was: 0,
@@ -1239,6 +1377,115 @@ impl Cockpit {
         Cockpit::with(gl, Ch::Jackal, &SKEDADDLE, frame, lid, tag)
     }
 
+    /// SLOWPOKE's head: a wide visor between two pillars striped like a loading dock, roller
+    /// shutters that come down slowly and a blast plate under them, and a pendulum outside.
+    fn slowpoke(gl: &Gl) -> Cockpit {
+        let w = &SLOW_WIN;
+        let acc = chassis(Ch::Warden).acc;
+        let stripe_dk = [0.08, 0.08, 0.09];
+        let mut b = Builder::default();
+        frame(&mut b, w, 18, 0.034);
+        // The pillars either side: heavy columns on the glass, with a band of stripes down their
+        // inner edges.
+        for s in [1f32, -1.] {
+            let x = s * 0.8;
+            b.bbox(
+                M4::t(x, 0., w.z - 0.05),
+                v3(0.14, w.h * 2.6, 0.1),
+                0.03,
+                1.,
+                STEEL,
+            );
+            for k in 0..12 {
+                let y = -w.h * 1.2 + k as f32 * w.h * 0.2 + w.h * 0.1;
+                let col = if k % 2 == 0 { acc } else { stripe_dk };
+                b.bbox(
+                    M4::t(x - s * 0.055, y, w.z - 0.105),
+                    v3(0.03, w.h * 0.2, 0.012),
+                    0.004,
+                    1.,
+                    col,
+                );
+            }
+        }
+        let frame = b.upload(gl);
+        // A roller shutter half: slats up from its bottom edge, a heavy bottom bar with a stripe.
+        let mut roller = |s: f32| {
+            // Behind the slats, so nothing shows between them.
+            b.quad(
+                v3(s * -0.03, 0.05, 0.02),
+                v3(s * 1.43, 0.05, 0.02),
+                v3(s * 1.43, 0.06 + SLATS as f32 * SLAT, 0.02),
+                v3(s * -0.03, 0.06 + SLATS as f32 * SLAT, 0.02),
+                STEEL_DK,
+                v3(0., 0., 5.),
+            );
+            for k in 0..SLATS {
+                let y = 0.06 + k as f32 * SLAT;
+                b.bbox(
+                    M4::t(s * 0.7, y + SLAT * 0.5, 0.),
+                    v3(1.45, SLAT - 0.012, 0.03),
+                    0.008,
+                    1.,
+                    if k % 2 == 0 { STEEL } else { STEEL_DK },
+                );
+            }
+            b.bbox(
+                M4::t(s * 0.7, 0.03, -0.01),
+                v3(1.45, 0.06, 0.06),
+                0.015,
+                1.,
+                STEEL_LT,
+            );
+            for k in 0..9 {
+                let col = if k % 2 == 0 { acc } else { stripe_dk };
+                b.bbox(
+                    M4::t(s * (0.02 + 0.16 * k as f32 + 0.08), 0.03, -0.045),
+                    v3(0.16, 0.035, 0.01),
+                    0.003,
+                    1.,
+                    col,
+                );
+            }
+            b.upload(gl)
+        };
+        let (left, right) = (roller(1.), roller(-1.));
+        // The blast plate: a thick slab up from below, its top edge capped.
+        b.quad(
+            v3(-1.5, 0., 0.),
+            v3(1.5, 0., 0.),
+            v3(1.5, -0.9, 0.),
+            v3(-1.5, -0.9, 0.),
+            STEEL_DK,
+            v3(0., 0., 5.),
+        );
+        b.bbox(M4::t(0., -0.04, -0.03), v3(3., 0.08, 0.07), 0.02, 1., STEEL);
+        for k in 0..8 {
+            let x = -0.7 + 0.2 * k as f32;
+            b.sphere(M4::t(x, -0.04, -0.07) * M4::s1(0.025), STEEL_LT, 6, 3);
+        }
+        let plate = b.upload(gl);
+
+        // The pendulum: a long rod from the hook, and a heavy plumb bob in the accent.
+        b.rod(v3(0., 0., 0.), v3(0., -0.36, 0.), 0.012, 5, STEEL_LT);
+        b.sphere(M4::t(0., -0.36, 0.) * M4::s1(0.025), STEEL_LT, 6, 3);
+        b.cyl(M4::t(0., -0.4, 0.) * M4::s(0.08, 0.06, 0.08), acc, 8, 1.);
+        b.cyl(
+            M4::t(0., -0.46, 0.) * M4::rx(std::f32::consts::PI) * M4::s(0.08, 0.06, 0.08),
+            acc.map(|c| c * 0.7),
+            8,
+            0.,
+        );
+        let tag = b.upload(gl);
+        let lid = Lid::Blast {
+            roller: [left, right],
+            plate,
+            top: [Spring::new(50., 0.9), Spring::new(46., 0.9)],
+            low: Spring::new(40., 0.95),
+        };
+        Cockpit::with(gl, Ch::Warden, &SLOWPOKE, frame, lid, tag)
+    }
+
     /// Draws the player's head round the eye. `right`, `up`, `dir` are the camera's own axes this
     /// frame; `pose` forces a reading or a mood (the tools' mockups).
     #[allow(clippy::too_many_arguments)]
@@ -1290,7 +1537,7 @@ impl Cockpit {
             self.struck_till = time + 0.4;
         }
         let struck = self.struck_till > time;
-        if time >= self.blink_at + 0.25 {
+        if time >= self.blink_at + 0.25 * self.lay.blink_len {
             // The next blink, 2.5 to 6.5 seconds on.
             self.blinks += 1;
             let h = (self.blinks as f32 * 12.9898).sin() * 43758.547;
@@ -1396,7 +1643,7 @@ impl Cockpit {
             Some(12) => 0.85,
             Some(_) => 0.,
             None if r.off => 0.,
-            None => blink(time - self.blink_at - n as f32 * 0.01),
+            None => blink((time - self.blink_at) / self.lay.blink_len - n as f32 * 0.01),
         };
         self.lid.draw(gl, &view, &self.lay.win, shut);
         let tag = view
@@ -1752,6 +1999,51 @@ mod tests {
         assert!(flips(1.) > flips(0.05) * 3, "{} {}", flips(1.), flips(0.05));
         // Never stuck: calm, it still blinks now and then.
         assert!(flips(0.05) > 2);
+    }
+    #[test]
+    fn the_blast_shutters_are_unimpressed_and_slow() {
+        let rest = blast(Mood::Relaxed);
+        for m in [Mood::Glare, Mood::Lock, Mood::Pleased, Mood::Sleepy] {
+            let b = blast(m);
+            for k in 0..2 {
+                assert!((b.top[k] - rest.top[k]).abs() <= 0.2, "{m:?}");
+            }
+            assert!((b.low - rest.low).abs() <= 0.2, "{m:?}");
+        }
+        assert!(blast(Mood::Glare).top[0] < rest.top[0], "half-lidded");
+        let smug = blast(Mood::Pleased);
+        assert!(
+            smug.top[0] > rest.top[0] && smug.top[1] < rest.top[1],
+            "a raised eyebrow"
+        );
+        for m in MOODS.into_iter().filter(|&m| m != Mood::Pleased) {
+            assert_eq!(blast(m).top[0], blast(m).top[1], "{m:?} is symmetric");
+        }
+        assert!(blast(Mood::Worried).low < 0.5, "braced");
+        assert!(blast(Mood::Pain).top[0] < 0.5, "slammed");
+        let off = blast_for(&Reading::pose(3), Mood::Glare);
+        assert!(off.top.iter().all(|&t| t <= -off.low), "rolled shut");
+        assert!(
+            blast_for(&Reading::pose(2), Mood::Relaxed).top[0]
+                < blast_for(&Reading::pose(0), Mood::Relaxed).top[0],
+            "a squint when hot"
+        );
+        // Its blink is a slow roll, its pendulum slow too.
+        const { assert!(SLOWPOKE.blink_len >= 3. && BARRY.blink_len == 1.) };
+        const { assert!(SLOWPOKE.swing[0] < BARRY.swing[0] / 3.) };
+        for m in MOODS {
+            for heat in [0., 0.6, 0.8, 0.99] {
+                let r = Reading {
+                    heat,
+                    ..Reading::pose(0)
+                };
+                let b = blast_for(&r, m);
+                for k in 0..2 {
+                    assert!(b.top[k] * SLOW_WIN.h >= CLEAR - 1e-4, "{m:?} at {heat}");
+                }
+                assert!(b.low * SLOW_WIN.h >= CLEAR - 1e-4, "{m:?} at {heat}");
+            }
+        }
     }
     #[test]
     fn a_blink_snaps_shut_holds_and_opens() {

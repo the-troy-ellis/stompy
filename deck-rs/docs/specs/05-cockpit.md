@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | BARRY's built (2026-11-28); PURPLE PUNCHER's and SKEDADDLE's built (2026-11-29). The other three next, from the mockups' window shapes. **Deck check: open.** |
+| Status | BARRY's built (2026-11-28); PURPLE PUNCHER's, SKEDADDLE's and SLOWPOKE's built (2026-11-29). LONG LARRY's and BIG TROUBLE's next, from the mockups' window shapes. **Deck check: open.** |
 | Milestone | P3, the demigods' look and feel (`../parity.md`) |
 | Depends on | `../world.md` (robots: there is no pilot), `02-look.md`, `03-anim.md` |
 
@@ -143,9 +143,31 @@ a glass dome with a strut over the top:
 - **A brass bell** the tiny robots hung outside, top right, that jangles
   about with its bobbing walk.
 
+## SLOWPOKE's head
+
+Built 2026-11-29 (the owner: "go ahead"). Matches its turret, whose eye is a
+wide visor between two pillars:
+
+- **A wide visor** (`SLOW_WIN`), square-cornered, between two heavy pillars
+  with stripes of the accent and black down their inner edges, like a
+  loading dock. The guns peek out from behind them.
+- **Roller shutters** over the top, in two halves side by side, slats with a
+  striped bottom bar, and a **blast plate** up from below. They move slowly
+  (heavy springs): it has seen it all. Half-lidded when fighting, a little
+  lower on a lock, one shutter up and the other down after a kill (a raised
+  eyebrow), a droop when dozing; subtle. Pain slams everything in; close to
+  destroyed the shutters go up wide and the blast plate comes up high,
+  braced. Hot, they squint; shut down, they roll right down onto the plate.
+  Hurt, the right roller catches and drops in jerks. Never over the
+  crosshair (test).
+- **Its blink is a slow roll**: both shutters come down to the plate and go
+  back up, four times as long as BARRY's blink.
+- **A pendulum** outside, a plumb bob in the accent on a long rod: it
+  swings slowly and keeps going.
+
 ## The rest (next)
 
-From the mockups, each as its own head: SLOWPOKE's wide glass between pillars and its pendulum weight, BIG
+From the mockups, each as its own head: BIG
 TROUBLE's cramped eye and patched plates, LONG LARRY's tall visor and the
 scope that drops when you zoom. Props are robot things, not a pilot's.
 
@@ -158,12 +180,13 @@ scope that drops when you zoom. Props are robot things, not a pilot's.
    little down, scowls subtly and clamps plainly, squints when hot, slams
    shut when off, and never covers the crosshair. SKEDADDLE's shutters make
    their faces, subtle and symmetric, close when off and never cover the
-   crosshair; its lamps jitter more the more nervous it is
-   (tests: `cockpit::tests`).
+   crosshair; its lamps jitter more the more nervous it is. SLOWPOKE's
+   shutters are subtle, raise an eyebrow after a kill, roll shut when off,
+   never cover the crosshair, and blink slowly (tests: `cockpit::tests`).
 2. Screenshots of the states (`--cockpit-pose 0` to `4`: cool, hot,
    critical, shut down, hurt) and the faces (`5` glare, `6` nearly destroyed, `7`
    pleased, `8` sleepy, `9` pain, `10` locked; `11` and `12` a blink
    half and nearly shut), and a clip in the PR.
 3. On the Deck: it feels like being inside BARRY (and inside PURPLE
-   PUNCHER, and SKEDADDLE), the view is not cramped, and the face reads without getting in
+   PUNCHER, SKEDADDLE and SLOWPOKE), the view is not cramped, and the face reads without getting in
    the way. **Deck check: open.**
