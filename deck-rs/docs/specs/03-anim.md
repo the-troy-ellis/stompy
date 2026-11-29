@@ -71,6 +71,11 @@ point-and-stick ragdoll while it falls (`ragdoll.rs`, `06-knockdown.md`).
 The owner asked whether physics beat hand tuning: for passive motion
 (thrown, falling, dying) it does; walking and getting up stay authored.
 
+**SLOWPOKE** (2026-11-29, `anim::SLOWPOKE`): a plod. The pads come down flat
+and roll off slowly, the guns ride steady in their sponsons (no arm swing),
+a short antenna sways on the turret. Its pistons work under each knee and
+ankle. Every model now says how many legs it stands on.
+
 **PURPLE PUNCHER** (2026-11-28, `anim::PURPLE_PUNCHER`): a heavyweight's
 lumber. It rolls over each planted foot (0.24 m, leaning 0.06 rad), bobs a
 little (0.1 m), and its shoulders turn against the hips with every stride

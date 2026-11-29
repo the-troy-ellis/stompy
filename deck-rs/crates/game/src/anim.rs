@@ -115,6 +115,35 @@ pub const SKEDADDLE: Profile = Profile {
     nod: 0.08,
     swagger: 0.,
 };
+/// SLOWPOKE: a plod. The pads come down flat and roll off slowly, the guns ride steady in their
+/// sponsons, a short antenna sways on the turret. No arm swing, no pods, no toes.
+pub const SLOWPOKE: Profile = Profile {
+    arm_swing: 0.,
+    arm_lag: 0.05,
+    foot_roll: 0.08,
+    toe_curl: 0.,
+    toe_open: 0.,
+    toe_close: 0.,
+    toe_grip: 0.,
+    ant_gain: 0.05,
+    ant_k: 40.,
+    ant_zeta: 0.15,
+    pod_gain: 0.,
+    pod_k: 170.,
+    pod_zeta: 0.22,
+    pod_spread: 0.,
+    pod_sway: 0.,
+    pod_step: 0.,
+    recoil: 0.3,
+    ant_base: [0.8, 1.6, -0.9],
+    pod_hinge: [0.; 3],
+    bob: 0.,
+    sway: 0.,
+    roll: 0.,
+    peck: 0.,
+    nod: 0.,
+    swagger: 0.,
+};
 /// PURPLE PUNCHER: a heavyweight's lumber. It rolls side to side over each planted foot, the
 /// shoulders turn against the hips with every stride, the big arms swing heavily and trail a
 /// turn, the feet come down flat and the stubby toes hardly curl. No pods, no antenna.
@@ -150,6 +179,7 @@ pub fn profile(ch: Ch) -> Option<&'static Profile> {
         Ch::Kestrel => Some(&BARRY),
         Ch::Jackal => Some(&SKEDADDLE),
         Ch::Puncher => Some(&PURPLE_PUNCHER),
+        Ch::Warden => Some(&SLOWPOKE),
         _ => None,
     }
 }

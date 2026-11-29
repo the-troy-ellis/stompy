@@ -375,6 +375,7 @@ pub fn build_mech_parts(gl: &Gl, ch: Ch, detail: u8, team: u8) -> MechParts {
         Ch::Kestrel => Some(crate::models::barry as fn(u8, [f32; 3]) -> crate::models::Parts),
         Ch::Jackal => Some(crate::models::skedaddle as _),
         Ch::Puncher => Some(crate::models::puncher as _),
+        Ch::Warden => Some(crate::models::slowpoke as _),
         _ => None,
     };
     if let (true, Some(model)) = (detail > 0, model) {
@@ -398,9 +399,11 @@ pub fn build_mech_parts(gl: &Gl, ch: Ch, detail: u8, team: u8) -> MechParts {
         }
         p.pods = d.pods.map(|[mut l, mut r]| [l.upload(gl), r.upload(gl)]);
         p.antenna = d.antenna.map(|mut a| a.upload(gl));
-        let (mut t1, mut t2) = (d.toe1, d.toe2);
-        p.toe1 = Some(t1.upload(gl));
-        p.toe2 = Some(t2.upload(gl));
+        if !d.toes.is_empty() {
+            let (mut t1, mut t2) = (d.toe1, d.toe2);
+            p.toe1 = Some(t1.upload(gl));
+            p.toe2 = Some(t2.upload(gl));
+        }
         (p.toes, p.toe_len, p.knee, p.ankle) = (d.toes, d.toe_len, Some(d.knee), Some(d.ankle));
     }
     p

@@ -86,6 +86,17 @@ and a little faster as it heats, flickering while staggered or down, dark
 when shut down, dying or dead. Drawn per mech with the full model, not the
 far boxes.
 
+**SLOWPOKE** (2026-11-29, `models::slowpoke`; the owner: "lets work on
+slowpoke now"): a siege tortoise. A low plated carapace with a sloped
+glacis, side skirts and a row of lapped shell plates, big hip drums at the
+four corners, an engine block with twin stacks behind; four arched,
+armoured legs (knee drums, plated shins, pistons under each knee and ankle)
+on broad elephant pads with claw ridges; a squat turret on a ring, its eye a
+wide visor between two heavy pillars under a brow (as the cockpit mockup
+had it); the ANGRY BEES box on the turret's back; the guns in sponsons
+either side, long barrels with muzzle brakes; a short whip antenna. No
+toes. Level 1 about 5,000 triangles, level 2 about 9,700.
+
 **SKEDADDLE** (2026-11-28, `models::skedaddle`): a lean sprinter on bird
 legs. A forward-leaning hull, a glass canopy dome with a frame over it,
 gulping side intakes, raked cooling fins; a counterweight behind the

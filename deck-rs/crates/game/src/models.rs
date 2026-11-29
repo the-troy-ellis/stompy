@@ -215,6 +215,10 @@ pub struct Parts {
     pub toe2: Builder,
     /// Where the toes' knuckles sit, the near segment's length, and the pistons drawn live.
     pub toes: &'static [[f32; 4]],
+    /// How many legs it stands on (each leg's parts are drawn that many times); counted by the
+    /// triangle budget's tests.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub legs: usize,
     pub toe_len: f32,
     pub knee: Piston,
     pub ankle: Piston,
@@ -257,11 +261,13 @@ impl Parts {
             + self.torso.tris()
             + self.pods.as_ref().map_or(0, |p| p[0].tris() + p[1].tris())
             + self.antenna.as_ref().map_or(0, |a| a.tris())
-            + 2 * self.toes.len() * (self.toe1.tris() + self.toe2.tris())
-            + 2 * [&self.uleg, &self.lleg, &self.foot, &self.arm]
-                .iter()
-                .map(|b| b.tris())
-                .sum::<usize>()
+            + self.legs * self.toes.len() * (self.toe1.tris() + self.toe2.tris())
+            + self.legs
+                * [&self.uleg, &self.lleg, &self.foot]
+                    .iter()
+                    .map(|b| b.tris())
+                    .sum::<usize>()
+            + 2 * self.arm.tris()
             + 2 * [&self.barrel, &self.fist]
                 .iter()
                 .map(|b| b.as_ref().map_or(0, |b| b.tris()))
@@ -594,6 +600,7 @@ pub fn barry(level: u8, paint: [f32; 3]) -> Parts {
         toe1,
         toe2,
         toes: &TOES,
+        legs: 2,
         toe_len: TOE_1,
         knee: KNEE,
         ankle: ANKLE,
@@ -910,6 +917,7 @@ pub fn skedaddle(level: u8, paint: [f32; 3]) -> Parts {
         toe1,
         toe2,
         toes: &SKED_TOES,
+        legs: 2,
         toe_len: SKED_TOE_1,
         knee: SKED_KNEE,
         ankle: SKED_ANKLE,
@@ -1301,9 +1309,296 @@ pub fn puncher(level: u8, paint: [f32; 3]) -> Parts {
         toe1,
         toe2,
         toes: &PUNCH_TOES,
+        legs: 2,
         toe_len: PUNCH_TOE_1,
         knee: PUNCH_KNEE,
         ankle: PUNCH_ANKLE,
+    }
+}
+
+/// SLOWPOKE's: under each leg, from the thigh's underside to the shin's, and down the shin to
+/// the foot. A quad's knee bends outward, so the limb's +z is out and these sit at -z, inside.
+pub const SLOW_KNEE: Piston = Piston {
+    from: [0., -0.6, -0.5],
+    to: [0., -0.55, -0.38],
+    d: 0.3,
+    fat: 1.0,
+};
+pub const SLOW_ANKLE: Piston = Piston {
+    from: [0., -1.0, -0.36],
+    to: [0., 0.1, -0.5],
+    d: 0.22,
+    fat: 0.8,
+};
+
+/// SLOWPOKE: a siege tortoise. A low, plated carapace with a sloped glacis, side skirts and a
+/// row of raised shell plates, big hip drums at its four corners, an engine block and stacks
+/// behind; four arched, armoured legs on broad elephant pads; a squat turret on a ring, its eye
+/// a wide visor between two heavy pillars under a brow; the ANGRY BEES box on the turret's back;
+/// the guns in sponsons either side (BIG BOOMER right, BIG ZAPPER left). Four legs. Slow. Does
+/// not stop.
+pub fn slowpoke(level: u8, paint: [f32; 3]) -> Parts {
+    let c = chassis(Ch::Warden);
+    let g = geo_for(Ch::Warden);
+    let (col, dark, acc) = (paint, mulc(paint, 0.55), c.acc);
+    let hi = level >= 2;
+    let n = if hi { 14 } else { 8 };
+    let (l1, l2) = (g.l1, g.l2);
+
+    // The carapace (the hips): a wide bevelled hull, a sloped glacis in front, skirts along
+    // the sides, a ridge of shell plates on top, the hip drums at the corners, the engine
+    // behind.
+    let mut hip = Builder::default();
+    hip.bbox(M4::ID, v3(3.4, 1.3, 4.4), 0.25, 0.86, col);
+    hip.bbox(
+        t(0., 0.15, 2.35) * M4::rx(0.55),
+        v3(2.6, 1.1, 0.4),
+        0.1,
+        0.85,
+        col,
+    );
+    hip.bbox(t(0., -0.35, 2.45), v3(2.2, 0.6, 0.5), 0.08, 0.9, dark);
+    for s in [1., -1.] {
+        hip.bbox(
+            t(s * 1.78, -0.35, 0.) * M4::rz(s * 0.12),
+            v3(0.18, 0.9, 3.2),
+            0.04,
+            0.95,
+            col,
+        );
+        for sz in [1., -1.] {
+            hip.sphere(t(s * 1.4, 0., sz * 1.6) * M4::s1(1.25), dark, n, n / 2);
+            hip.rod(
+                v3(s * 1.1, 0., sz * 1.6),
+                v3(s * 1.75, 0., sz * 1.6),
+                0.95,
+                n,
+                STEEL,
+            );
+        }
+    }
+    // The engine behind, two stacks.
+    hip.bbox(t(0., 0.2, -2.35), v3(2.6, 1.0, 0.6), 0.1, 0.9, dark);
+    for s in [1., -1.] {
+        hip.rod(
+            v3(s * 0.8, 0.4, -2.55),
+            v3(s * 0.8, 1.5, -2.7),
+            0.32,
+            n,
+            STEEL,
+        );
+        hip.rod(
+            v3(s * 0.8, 1.45, -2.69),
+            v3(s * 0.8, 1.6, -2.72),
+            0.4,
+            n,
+            dark,
+        );
+    }
+    if hi {
+        // Shell plates along the back, lapped like a tortoise's.
+        for k in 0..4 {
+            let z = 1.4 - k as f32 * 0.95;
+            for s in [1., -1.] {
+                hip.bbox(
+                    t(s * 0.85, 0.72, z) * M4::rz(s * -0.18) * M4::rx(0.12),
+                    v3(1.2, 0.16, 0.9),
+                    0.05,
+                    0.8,
+                    if k % 2 == 0 { col } else { mulc(col, 0.85) },
+                );
+            }
+        }
+        vent(&mut hip, t(0., 0.25, -2.66) * M4::ry(PI), 2.0, 0.7, 4, dark);
+        for s in [1., -1.] {
+            hip.rod(
+                v3(s * 1.0, -0.2, 2.75),
+                v3(s * 1.0, -0.2, 2.95),
+                0.18,
+                6,
+                STEEL,
+            );
+        }
+    }
+
+    // The thigh: arched and armoured, a plate along its top, the knee drum.
+    let mut uleg = Builder::default();
+    uleg.bbox(
+        t(0., -l1 * 0.5, 0.),
+        v3(0.85, l1 + 0.2, 0.95),
+        0.14,
+        0.85,
+        col,
+    );
+    uleg.bbox(
+        t(0., -l1 * 0.45, 0.52) * M4::rx(-0.05),
+        v3(1.0, l1 * 0.8, 0.22),
+        0.06,
+        0.9,
+        col,
+    );
+    drum(&mut uleg, v3(0., -l1, 0.), 1.2, 1.0, n, dark, STEEL);
+    uleg.bbox(t(0., -0.6, -0.5), v3(0.34, 0.34, 0.3), 0.06, 1., dark);
+    if hi {
+        for k in 0..3 {
+            uleg.bbox(
+                t(0., -0.45 - k as f32 * 0.55, 0.66),
+                v3(0.8, 0.07, 0.05),
+                0.01,
+                1.,
+                dark,
+            );
+        }
+    }
+
+    // The shin: a tapered column, a guard on its outer face, the ankle.
+    let mut lleg = Builder::default();
+    lleg.bbox(t(0., -l2 * 0.5, 0.), v3(0.7, l2, 0.78), 0.12, 0.7, col);
+    lleg.bbox(
+        t(0., -l2 * 0.4, 0.42),
+        v3(0.8, l2 * 0.7, 0.2),
+        0.06,
+        0.75,
+        col,
+    );
+    lleg.bbox(t(0., -0.55, -0.38), v3(0.32, 0.32, 0.28), 0.06, 1., dark);
+    lleg.bbox(t(0., -1.0, -0.36), v3(0.28, 0.28, 0.26), 0.05, 1., dark);
+    lleg.sphere(t(0., -l2, 0.) * M4::s1(0.8), dark, n, n / 2);
+    if hi {
+        vent(
+            &mut lleg,
+            t(0., -l2 * 0.35, -0.42) * M4::ry(PI),
+            0.45,
+            0.7,
+            3,
+            dark,
+        );
+    }
+
+    // The foot: a broad round pad, a cuff, claw ridges round its front.
+    let mut foot = Builder::default();
+    foot.rod(v3(0., 0.15, 0.), v3(0., -0.15, 0.), 0.8, n, col);
+    foot.rod(v3(0., -0.12, 0.), v3(0., -0.35, 0.), 1.35, n, dark);
+    for k in 0..5 {
+        let a = (k as f32 - 2.) * 0.45;
+        foot.bbox(
+            t(a.sin() * 0.62, -0.3, a.cos() * 0.62) * M4::ry(a),
+            v3(0.16, 0.14, 0.3),
+            0.03,
+            0.6,
+            STEEL,
+        );
+    }
+    foot.bbox(t(0., 0.1, -0.5), v3(0.28, 0.28, 0.26), 0.05, 1., dark);
+
+    // The turret: a ring, a squat bevelled house, the eye a wide visor between two pillars
+    // under a brow, a short antenna's socket, the ANGRY BEES box behind.
+    let mut torso = Builder::default();
+    torso.rod(v3(0., -0.15, 0.), v3(0., 0.2, 0.), 2.6, n, dark);
+    torso.bbox(t(0., 0.85, 0.), v3(2.6, 1.3, 2.6), 0.22, 0.85, col);
+    // The visor between its pillars, and the brow.
+    torso.bbox(t(0., 0.95, 1.26), v3(1.5, 0.38, 0.12), 0.05, 1., GLASS);
+    for s in [1., -1.] {
+        torso.bbox(t(s * 0.9, 0.9, 1.25), v3(0.32, 0.9, 0.36), 0.06, 0.9, dark);
+    }
+    torso.bbox(
+        t(0., 1.32, 1.28) * M4::rx(-0.3),
+        v3(2.1, 0.16, 0.36),
+        0.05,
+        0.95,
+        dark,
+    );
+    torso.bbox(t(0., 0.55, 1.3), v3(1.6, 0.18, 0.16), 0.04, 1., dark);
+    // The ANGRY BEES box, eight tubes.
+    let bees = t(0., 1.75, -0.35);
+    torso.bbox(bees, v3(1.8, 0.75, 1.5), 0.1, 1., acc);
+    for i in 0..4 {
+        for j in 0..2 {
+            let at = bees.apply(v3((i as f32 - 1.5) * 0.4, (j as f32 - 0.5) * 0.3, 0.76));
+            torso.rod(
+                at - v3(0., 0., 0.1),
+                at + v3(0., 0., 0.04),
+                0.22,
+                if hi { 8 } else { 6 },
+                TUBE,
+            );
+        }
+    }
+    torso.rod(v3(0.8, 1.4, -0.9), v3(0.8, 1.6, -0.9), 0.18, 8, dark);
+    torso.bbox(t(0., 0.8, -1.32), v3(1.8, 0.9, 0.2), 0.05, 1., dark);
+    if hi {
+        vent(
+            &mut torso,
+            t(0., 0.8, -1.44) * M4::ry(PI),
+            1.5,
+            0.7,
+            4,
+            dark,
+        );
+        torso.bbox(
+            t(0., 2.15, -0.35),
+            v3(1.6, 0.06, 1.3),
+            0.02,
+            1.,
+            mulc(acc, 0.7),
+        );
+        for s in [1., -1.] {
+            torso.bbox(
+                t(s * 1.33, 0.85, 0.3) * M4::rz(s * 0.08),
+                v3(0.12, 0.9, 1.7),
+                0.03,
+                0.9,
+                col,
+            );
+        }
+    }
+    // A short whip antenna, so it sways (anim.rs).
+    let mut antenna = Builder::default();
+    antenna.rod(V3::ZERO, v3(0., 1.1, -0.05), 0.05, 6, dark);
+    if hi {
+        antenna.sphere(t(0., 1.1, -0.05) * M4::s1(0.12), acc, 6, 3);
+    }
+
+    // The arm: a sponson, a drum on the turret's side with an armoured housing.
+    let mut arm = Builder::default();
+    drum(&mut arm, V3::ZERO, 1.15, 0.9, n, dark, STEEL);
+    arm.bbox(t(0., -0.35, 0.25), v3(0.85, 1.0, 1.5), 0.12, 0.85, col);
+    if hi {
+        arm.bbox(t(0., 0.15, 0.35), v3(0.95, 0.12, 1.4), 0.03, 1., dark);
+    }
+
+    // The gun: a housing, a long heavy barrel, a muzzle brake. It ends where the box did
+    // (z 2.8, at y -0.5).
+    let mut barrel = Builder::default();
+    barrel.bbox(t(0., -0.5, 0.95), v3(0.5, 0.5, 0.9), 0.08, 1., dark);
+    barrel.rod(v3(0., -0.5, 1.3), v3(0., -0.5, 2.6), 0.3, n, STEEL);
+    barrel.rod(v3(0., -0.5, 2.55), v3(0., -0.5, 2.8), 0.44, n, dark);
+    if hi {
+        for z in [1.55, 1.9, 2.25] {
+            barrel.rod(v3(0., -0.5, z), v3(0., -0.5, z + 0.06), 0.4, n, dark);
+        }
+        for s in [1., -1.] {
+            barrel.bbox(t(s * 0.2, -0.5, 2.68), v3(0.06, 0.2, 0.12), 0.01, 1., STEEL);
+        }
+    }
+    Parts {
+        hip,
+        uleg,
+        lleg,
+        foot,
+        torso,
+        arm,
+        barrel: Some(barrel),
+        fist: None,
+        pods: None,
+        antenna: Some(antenna),
+        toe1: Builder::default(),
+        toe2: Builder::default(),
+        toes: &[],
+        legs: 4,
+        toe_len: 0.,
+        knee: SLOW_KNEE,
+        ankle: SLOW_ANKLE,
     }
 }
 
@@ -1330,6 +1625,16 @@ mod tests {
         assert!((2500..6000).contains(&ta), "level 1: {ta}");
         assert!((6000..12000).contains(&tb), "level 2: {tb}");
         assert!(b.fist.is_some() && b.barrel.is_none() && b.antenna.is_none());
+    }
+    #[test]
+    fn slowpoke_is_on_budget_on_four_legs() {
+        let c = chassis(Ch::Warden);
+        let (a, b) = (slowpoke(1, c.col), slowpoke(2, c.col));
+        let (ta, tb) = (a.tris(), b.tris());
+        println!("SLOWPOKE drawn: level 1 {ta} triangles, level 2 {tb}");
+        assert!((2500..7000).contains(&ta), "level 1: {ta}");
+        assert!((6000..13000).contains(&tb), "level 2: {tb}");
+        assert!(b.legs == 4 && b.toes.is_empty() && b.pods.is_none());
     }
     #[test]
     fn skedaddle_is_on_budget_and_lighter_than_barry() {
