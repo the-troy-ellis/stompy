@@ -17,7 +17,8 @@
 //! its nerves. SLOWPOKE looks out through a wide visor between two pillars, its blast shutters
 //! rolling down slowly, a pendulum swinging outside. LONG LARRY looks out through a tall arch,
 //! focuses with leaves that close in from the sides like a camera's, and when it zooms a scope
-//! drops down in front of its eye. BIG TROUBLE has none yet.
+//! drops down in front of its eye. BIG TROUBLE looks out through a patched porthole under one
+//! heavy lid, cocked, rude; its loose bolts rattle.
 use crate::gl::{Gl, Mesh, Mode};
 use crate::mesh::Builder;
 use stompy_sim::data::{chassis, Ch, Sec};
@@ -82,6 +83,14 @@ const LARRY_WIN: Win = Win {
     h: 0.53,
     z: 1.0,
     square: 9.,
+    top: 2.2,
+};
+/// BIG TROUBLE's porthole: round, big, patched round the edges.
+const TROUBLE_WIN: Win = Win {
+    w: 0.93,
+    h: 0.6,
+    z: 1.0,
+    square: 2.2,
     top: 2.2,
 };
 /// Where each head keeps its workings, in the view's space.
@@ -154,6 +163,17 @@ const SLOWPOKE: Layout = Layout {
     swing: [6., 0.1],
     // Its blink is a slow roll down and up.
     blink_len: 4.,
+};
+const TROUBLE: Layout = Layout {
+    win: TROUBLE_WIN,
+    hook: [0.46, 0.66, 1.3],
+    tag_in: 0.12,
+    coil_y: -0.5,
+    coil_z: 0.93,
+    caps: [[0.47, -0.47, 0.95], [-0.47, -0.47, 0.95]],
+    lamps: &[],
+    swing: [30., 0.12],
+    blink_len: 1.,
 };
 const LARRY: Layout = Layout {
     win: LARRY_WIN,
@@ -548,6 +568,56 @@ pub fn blast_for(r: &Reading, m: Mood) -> Blast {
     b.low = (b.low * (1. - q * 0.5)).max(clear);
     b
 }
+/// BIG TROUBLE's eyelids: one heavy lid over the top, how high its edge is at the middle (`lift`:
+/// 1 at the window's top as seen from the eye, 0 the middle) and how far it is cocked (`tilt`,
+/// radians, its left side down), and a lower lid up from below (`low`, counted from below).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cocked {
+    pub lift: f32,
+    pub tilt: f32,
+    pub low: f32,
+}
+pub fn cocked(m: Mood) -> Cocked {
+    let c = |lift: f32, tilt: f32, low: f32| Cocked { lift, tilt, low };
+    match m {
+        // Even at rest the lid is cocked: it is never not rude. The everyday faces are small
+        // shifts from there.
+        Mood::Relaxed => c(0.74, 0.14, 1.),
+        Mood::Lock => c(0.67, 0.17, 0.95),
+        // A sneer: lower and more cocked.
+        Mood::Glare => c(0.6, 0.24, 0.97),
+        // Smug: level, high, the lower lid pushing up.
+        Mood::Pleased => c(0.84, -0.04, 0.85),
+        Mood::Sleepy => c(0.57, 0.08, 1.),
+        // Close to destroyed: the lid flies up and cocks hard the other way, the lower lid
+        // high. Strong.
+        Mood::Worried => c(1.04, -0.3, 0.55),
+        // A big hit: the lid slams down level and the lower lid meets it. Strong.
+        Mood::Pain => c(0.48, 0., 0.5),
+    }
+}
+/// The lid for a reading and a mood: the mood's shape and the heat's squint over it, held clear
+/// of the crosshair; dropped shut when off.
+pub fn cocked_for(r: &Reading, m: Mood) -> Cocked {
+    if r.off {
+        return Cocked {
+            lift: -0.08,
+            tilt: 0.05,
+            low: 0.04,
+        };
+    }
+    let mut c = cocked(m);
+    if m == Mood::Worried {
+        let (rest, k) = (cocked(Mood::Relaxed), dying(r.torso).max(0.15));
+        c.lift = rest.lift + (c.lift - rest.lift) * k;
+        c.tilt = rest.tilt + (c.tilt - rest.tilt) * k;
+        c.low = rest.low + (c.low - rest.low) * k;
+    }
+    let (q, clear) = (squint(r.heat), CLEAR / TROUBLE_WIN.h);
+    c.lift = (c.lift * (1. - q)).max(clear);
+    c.low = (c.low * (1. - q * 0.5)).max(clear);
+    c
+}
 /// LONG LARRY's eyelids: leaves from each side (0 the left, 1 the right), where the innermost
 /// leaf's edge is (1 at the window's side, 0 the middle), and a hood down from the arch (1 up,
 /// 0 the middle).
@@ -673,6 +743,14 @@ enum Lid {
         side: [Spring; 2],
         top: Spring,
     },
+    /// BIG TROUBLE's cocked lid and lower lid, on heavy springs.
+    Cocked {
+        lid: Mesh,
+        under: Mesh,
+        lift: Spring,
+        tilt: Spring,
+        low: Spring,
+    },
     /// SLOWPOKE's roller shutters (each half its own mesh) and blast plate, on slow springs.
     Blast {
         roller: [Mesh; 2],
@@ -715,6 +793,10 @@ pub struct Cockpit {
     /// (0 up out of sight, 1 in front of the eye), on a spring.
     scope: Option<[Mesh; 2]>,
     drop: Spring,
+    /// Loose bolts (one mesh, drawn at each place) and how hard they are rattling, 0 to 1.
+    bolt: Mesh,
+    loose: Vec<V3>,
+    rattle: f32,
     swing_x: Spring,
     swing_z: Spring,
     torso_was: f32,
@@ -987,6 +1069,14 @@ impl Lid {
                 }
                 set(creep, if rd.off { 0. } else { film(mood) });
             }
+            Lid::Cocked {
+                lift, tilt, low, ..
+            } => {
+                let c = cocked_for(rd, mood);
+                set(lift, c.lift);
+                set(tilt, c.tilt);
+                set(low, c.low);
+            }
             Lid::Focus { side, top, .. } => {
                 let f = focus_for(rd, mood);
                 for (sp, to) in side.iter_mut().zip(f.side) {
@@ -1085,6 +1175,28 @@ impl Lid {
                 for sp in top.iter_mut().chain(bot.iter_mut()) {
                     sp.x = sp.x.clamp(-0.2, 1.2);
                 }
+            }
+            Lid::Cocked {
+                lift, tilt, low, ..
+            } => {
+                let mut to = cocked_for(rd, mood);
+                // Hurt, the lid's hinge catches: it sags at a slant and jerks.
+                if hurt {
+                    to.tilt += twitch * 2.;
+                    tilt.tune(40., 0.3);
+                } else {
+                    tilt.tune(120., 0.6);
+                }
+                lift.step(dt, to.lift + tremble(0));
+                tilt.step(dt, to.tilt + tremble(1) * 0.5);
+                low.step(dt, to.low + tremble(2));
+                if flinch {
+                    lift.kick(-1.5);
+                    tilt.kick(1.);
+                }
+                lift.x = lift.x.clamp(-0.2, 1.2);
+                tilt.x = tilt.x.clamp(-0.5, 0.5);
+                low.x = low.x.clamp(0., 1.2);
             }
             Lid::Focus { side, top, .. } => {
                 let mut to = focus_for(rd, mood);
@@ -1206,6 +1318,24 @@ impl Lid {
                     gl.dither(1.);
                 }
             }
+            Lid::Cocked {
+                lid,
+                under,
+                lift,
+                tilt,
+                low,
+            } => {
+                // A blink drops the lid onto the lower lid, levelling as it falls, and back.
+                let k = IRIS_Z / w.z;
+                let hh = w.h * k;
+                let f = shut(0);
+                let floor = -low.x * hh;
+                let y = lift.x * hh;
+                let y = y + (floor - 0.02 - y) * f;
+                let at = *view * M4::t(0., y, IRIS_Z) * M4::rz(tilt.x * (1. - f));
+                gl.draw_plain(lid, &at);
+                gl.draw_plain(under, &(*view * M4::t(0., floor, IRIS_Z + 0.02)));
+            }
             Lid::Focus {
                 leaf,
                 hood,
@@ -1249,15 +1379,15 @@ impl Lid {
     }
 }
 impl Cockpit {
-    /// The head for a chassis, if it has one yet.
-    pub fn new(gl: &Gl, ch: Ch) -> Option<Cockpit> {
+    /// The head for a chassis.
+    pub fn new(gl: &Gl, ch: Ch) -> Cockpit {
         match ch {
-            Ch::Kestrel => Some(Cockpit::barry(gl)),
-            Ch::Puncher => Some(Cockpit::puncher(gl)),
-            Ch::Jackal => Some(Cockpit::skedaddle(gl)),
-            Ch::Warden => Some(Cockpit::slowpoke(gl)),
-            Ch::Sniper1 => Some(Cockpit::larry(gl)),
-            _ => None,
+            Ch::Kestrel => Cockpit::barry(gl),
+            Ch::Puncher => Cockpit::puncher(gl),
+            Ch::Jackal => Cockpit::skedaddle(gl),
+            Ch::Warden => Cockpit::slowpoke(gl),
+            Ch::Sniper1 => Cockpit::larry(gl),
+            Ch::Light1 => Cockpit::trouble(gl),
         }
     }
     /// Whose head it is.
@@ -1269,6 +1399,20 @@ impl Cockpit {
         let mut b = Builder::default();
         b.sphere(M4::s(0.032, 0.032, 0.02), [1.; 3], 8, 4);
         let lamp = b.upload(gl);
+        // A hex bolt head facing the eye, on a washer.
+        b.cyl(
+            M4::rx(std::f32::consts::FRAC_PI_2) * M4::s(0.06, 0.012, 0.06),
+            STEEL_DK,
+            10,
+            1.,
+        );
+        b.cyl(
+            M4::t(0., 0., -0.014) * M4::rx(std::f32::consts::FRAC_PI_2) * M4::s(0.042, 0.02, 0.042),
+            STEEL_LT,
+            6,
+            1.,
+        );
+        let bolt = b.upload(gl);
         Cockpit {
             ch,
             lay,
@@ -1284,6 +1428,9 @@ impl Cockpit {
             lamp,
             scope: None,
             drop: Spring::new(110., 0.4),
+            bolt,
+            loose: Vec::new(),
+            rattle: 0.,
             swing_x: Spring::new(lay.swing[0], lay.swing[1]),
             swing_z: Spring::new(lay.swing[0], lay.swing[1]),
             torso_was: 1.,
@@ -1772,6 +1919,204 @@ impl Cockpit {
         c
     }
 
+    /// BIG TROUBLE's head: a porthole patched round its edges and once over the glass, a crack
+    /// taped over, big hex bolts (some loose, one gone), one heavy lid cocked at a slant, a
+    /// lower lid, and a wrench the tiny robots left tied on outside.
+    fn trouble(gl: &Gl) -> Cockpit {
+        let w = &TROUBLE_WIN;
+        let acc = chassis(Ch::Light1).acc;
+        let (bare, rust) = ([0.52, 0.53, 0.55], [0.42, 0.26, 0.17]);
+        let away = v3(0., 0., 5.);
+        let mut b = Builder::default();
+        frame(&mut b, w, 0, 0.);
+        // Patches on the panel round the window, each a different plate, welded on.
+        let panel = |a: f32, t: f32| {
+            oval(w, a, 1.2, w.z - 0.05).mix(edge(a, 2.2, 1.6, 0.55), t) - v3(0., 0., 0.012)
+        };
+        for (k, (a, da, t0, t1)) in [
+            (0.5f32, 0.35f32, 0.05f32, 0.55f32),
+            (1.9, 0.3, 0.0, 0.4),
+            (3.4, 0.4, 0.1, 0.6),
+            (4.3, 0.25, 0.0, 0.35),
+            (5.6, 0.3, 0.05, 0.5),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let col = [bare, rust, STEEL_DK, STEEL_LT, rust][k];
+            let j = (k as f32 * 1.3).sin() * 0.06;
+            let c = [
+                panel(a - da, t0),
+                panel(a + da + j, t0 + j.abs()),
+                panel(a + da, t1),
+                panel(a - da - j, t1 - j.abs()),
+            ];
+            b.quad(c[0], c[1], c[2], c[3], col, away);
+            for e in 0..6 {
+                let p = c[0].mix(c[1], (e as f32 + 0.5) / 6.) - v3(0., 0., 0.006);
+                b.sphere(M4::t(p.x, p.y, p.z) * M4::s1(0.016), STEEL_LT, 4, 2);
+            }
+        }
+        // A patch over the glass, at the top right: a plate cutting off the corner, welded.
+        let a = std::f32::consts::PI - 0.75;
+        let z = w.z - 0.02;
+        let c = [
+            oval(w, a - 0.28, 0.84, z),
+            oval(w, a + 0.24, 0.9, z),
+            oval(w, a + 0.26, 1.2, z),
+            oval(w, a - 0.3, 1.2, z),
+        ];
+        b.quad(c[0], c[1], c[2], c[3], bare, away);
+        for e in 0..8 {
+            let p = c[0].mix(c[1], (e as f32 + 0.5) / 8.) - v3(0., 0., 0.006);
+            b.sphere(M4::t(p.x, p.y, p.z) * M4::s1(0.014), STEEL_LT, 4, 2);
+        }
+        // Its bolts are loose (drawn on their own, so they rattle).
+        let mut loose: Vec<V3> = (0..3)
+            .map(|k| c[0].mix(c[2], 0.25 + 0.22 * k as f32) - v3(0., 0., 0.01))
+            .collect();
+        // An old crack at the bottom left, taped over in the accent.
+        let z = w.z - 0.012;
+        crack(&mut b, v3(0.62, -0.42, z), 2.3, 6, 21., false);
+        for (r, l) in [(0.5f32, 0.17f32), (-0.6, 0.14)] {
+            b.bbox(
+                M4::t(0.56, -0.38, z - 0.004) * M4::rz(r),
+                v3(l, 0.028, 0.004),
+                0.001,
+                1.,
+                acc,
+            );
+        }
+        // Big hex bolts round the ring, one loose, one gone (just its hole).
+        for i in 0..14 {
+            let a = (i as f32 + 0.5) / 14. * TAU;
+            let p = oval(w, a, 1.16, w.z - 0.09);
+            match i {
+                12 => loose.push(p),
+                10 => b.cyl(
+                    M4::t(p.x, p.y, p.z + 0.005)
+                        * M4::rx(std::f32::consts::FRAC_PI_2)
+                        * M4::s(0.035, 0.004, 0.035),
+                    [0.04, 0.04, 0.05],
+                    8,
+                    1.,
+                ),
+                _ => {
+                    b.cyl(
+                        M4::t(p.x, p.y, p.z)
+                            * M4::rx(std::f32::consts::FRAC_PI_2)
+                            * M4::s(0.06, 0.012, 0.06),
+                        STEEL_DK,
+                        10,
+                        1.,
+                    );
+                    b.cyl(
+                        M4::t(p.x, p.y, p.z - 0.014)
+                            * M4::rx(std::f32::consts::FRAC_PI_2)
+                            * M4::s(0.042, 0.02, 0.042),
+                        STEEL_LT,
+                        6,
+                        1.,
+                    );
+                }
+            }
+        }
+        let frame = b.upload(gl);
+        // The lid: a heavy slab, its edge rolled thick, a stripe of the accent, a rusty patch
+        // welded on and rivets.
+        b.quad(
+            v3(-1.6, 0., 0.),
+            v3(1.6, 0., 0.),
+            v3(1.6, 1., 0.),
+            v3(-1.6, 1., 0.),
+            STEEL,
+            away,
+        );
+        b.rod(
+            v3(-1.6, 0.02, -0.03),
+            v3(1.6, 0.02, -0.03),
+            0.07,
+            6,
+            STEEL_LT,
+        );
+        b.bbox(
+            M4::t(0., 0.085, -0.012),
+            v3(3.2, 0.03, 0.02),
+            0.006,
+            1.,
+            acc,
+        );
+        let pc = [
+            v3(0.15, 0.13, -0.008),
+            v3(0.55, 0.15, -0.008),
+            v3(0.5, 0.42, -0.008),
+            v3(0.18, 0.38, -0.008),
+        ];
+        b.quad(pc[0], pc[1], pc[2], pc[3], rust, away);
+        for e in 0..5 {
+            let p = pc[0].mix(pc[1], (e as f32 + 0.5) / 5.) - v3(0., 0., 0.006);
+            b.sphere(M4::t(p.x, p.y, p.z) * M4::s1(0.014), STEEL_LT, 4, 2);
+        }
+        for k in 0..7 {
+            let x = -0.75 + 0.25 * k as f32;
+            b.sphere(M4::t(x, 0.16, -0.012) * M4::s1(0.024), STEEL_LT, 6, 3);
+        }
+        let lid = b.upload(gl);
+        b.quad(
+            v3(-1.6, 0., 0.),
+            v3(1.6, 0., 0.),
+            v3(1.6, -0.9, 0.),
+            v3(-1.6, -0.9, 0.),
+            STEEL_DK,
+            away,
+        );
+        b.rod(
+            v3(-1.6, -0.02, -0.03),
+            v3(1.6, -0.02, -0.03),
+            0.05,
+            5,
+            STEEL,
+        );
+        let under = b.upload(gl);
+
+        // The wrench: a string from the hook, the handle, an open jaw at the bottom.
+        b.rod(v3(0., 0., 0.), v3(0., -0.1, 0.), 0.005, 3, STEEL_LT);
+        b.bbox(M4::t(0., -0.19, 0.), v3(0.03, 0.18, 0.012), 0.004, 1., bare);
+        b.bbox(
+            M4::t(0., -0.29, 0.),
+            v3(0.075, 0.04, 0.014),
+            0.006,
+            1.,
+            bare,
+        );
+        for s in [1f32, -1.] {
+            b.bbox(
+                M4::t(s * 0.027, -0.325, 0.),
+                v3(0.022, 0.04, 0.014),
+                0.004,
+                1.,
+                bare,
+            );
+        }
+        b.cyl(
+            M4::t(0., -0.1, 0.) * M4::rx(std::f32::consts::FRAC_PI_2) * M4::s(0.045, 0.012, 0.045),
+            bare,
+            8,
+            1.,
+        );
+        let tag = b.upload(gl);
+        let lid = Lid::Cocked {
+            lid,
+            under,
+            lift: Spring::new(140., 0.7),
+            tilt: Spring::new(120., 0.6),
+            low: Spring::new(120., 0.8),
+        };
+        let mut c = Cockpit::with(gl, Ch::Light1, &TROUBLE, frame, lid, tag);
+        c.loose = loose;
+        c
+    }
+
     /// Draws the player's head round the eye. `right`, `up`, `dir` are the camera's own axes this
     /// frame; `pose` forces a reading or a mood (the tools' mockups).
     #[allow(clippy::too_many_arguments)]
@@ -1845,6 +2190,7 @@ impl Cockpit {
         // A wrecking ball: the whole head is knocked about the eye, sideways and down, and
         // rattles back on loose springs.
         if m.stagger > self.stagger_was + 0.5 {
+            self.rattle = 1.;
             let side = if (time * 7.3).sin() >= 0. { 1. } else { -1. };
             self.jolt[0].kick(side * 2.6);
             self.jolt[1].kick(-2.2);
@@ -1901,6 +2247,19 @@ impl Cockpit {
             self.swing_z.step(dt, 0.);
             // The scope drops in front of the eye when zoomed in, with a bounce, and lifts away.
             self.drop.step(dt, if g.zoom && !r.off { 1. } else { 0. });
+            // Loose bolts rattle with every jolt: footfalls, shots, hits; and settle.
+            let thump = (acc.dot(up).abs() / 120.).min(1.);
+            let shot = if time - self.fired_at < dt * 1.5 {
+                0.5
+            } else {
+                0.
+            };
+            let hit = if r.torso < self.torso_was - 0.005 || struck {
+                1.
+            } else {
+                0.
+            };
+            self.rattle = (self.rattle * (-5. * dt).exp()).max(thump.max(shot).max(hit));
             self.swing_x.x = self.swing_x.x.clamp(-0.9, self.lay.tag_in);
             self.swing_z.x = self.swing_z.x.clamp(-0.9, 0.9);
             // The eyelid: toward the mood's shape, with the heat's squint over it. A small hit
@@ -1963,6 +2322,19 @@ impl Cockpit {
         let stage = [0.75, 0.5, 0.25].iter().filter(|&&k| r.torso < k).count();
         for c in &self.cracks[..stage] {
             gl.draw_plain(c, &view);
+        }
+        // The loose bolts, each shaking on its own beat as they rattle.
+        for (k, p) in self.loose.iter().enumerate() {
+            let a = self.rattle * if pose.is_some() { 0. } else { 1. };
+            let kf = k as f32;
+            let (dx, dy) = (
+                (time * 53. + kf * 1.7).sin() * 0.008 * a,
+                (time * 47. + kf * 2.3).cos() * 0.008 * a,
+            );
+            let at = view
+                * M4::t(p.x + dx, p.y + dy, p.z)
+                * M4::rz((time * 31. + kf).sin() * 0.5 * a + kf);
+            gl.draw_plain(&self.bolt, &at);
         }
 
         // The coils glow with the heat (flickering when critical); off, they cool to a dull red.
@@ -2397,6 +2769,38 @@ mod tests {
             oval(&LARRY_WIN, -0.6, 1., 0.),
         );
         assert!(up.len() < down.len() - 0.03, "{up:?} {down:?}");
+    }
+    #[test]
+    fn the_lid_is_cocked_and_rude() {
+        let rest = cocked(Mood::Relaxed);
+        assert!(rest.tilt.abs() > 0.1, "cocked even at rest");
+        for m in [Mood::Glare, Mood::Lock, Mood::Pleased, Mood::Sleepy] {
+            let c = cocked(m);
+            assert!((c.lift - rest.lift).abs() <= 0.2, "{m:?}");
+            assert!((c.tilt - rest.tilt).abs() <= 0.2, "{m:?}");
+            assert!((c.low - rest.low).abs() <= 0.2, "{m:?}");
+        }
+        let sneer = cocked(Mood::Glare);
+        assert!(sneer.lift < rest.lift && sneer.tilt > rest.tilt, "a sneer");
+        assert!(cocked(Mood::Pleased).low < rest.low, "smug");
+        let worried = cocked(Mood::Worried);
+        assert!(worried.lift > 1. && worried.tilt < -0.2 && worried.low < 0.6);
+        let pain = cocked(Mood::Pain);
+        assert!(pain.lift < 0.5 && pain.low < 0.6, "a clamp");
+        let off = cocked_for(&Reading::pose(3), Mood::Glare);
+        assert!(off.lift <= -off.low, "dropped shut");
+        for m in MOODS {
+            for heat in [0., 0.6, 0.8, 0.99] {
+                let r = Reading {
+                    heat,
+                    ..Reading::pose(0)
+                };
+                let c = cocked_for(&r, m);
+                // The lid turns about the middle, so its edge there is at its lift.
+                assert!(c.lift * TROUBLE_WIN.h >= CLEAR - 1e-4, "{m:?} at {heat}");
+                assert!(c.low * TROUBLE_WIN.h >= CLEAR - 1e-4, "{m:?} at {heat}");
+            }
+        }
     }
     #[test]
     fn a_blink_snaps_shut_holds_and_opens() {

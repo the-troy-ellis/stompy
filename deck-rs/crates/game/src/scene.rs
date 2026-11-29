@@ -23,8 +23,8 @@ pub struct Scene {
     /// The cockpit's own guns this frame: where the real muzzle is (the sim fires from it) and
     /// where the drawn barrel's tip is, so your beams leave the barrels you see (bug 2).
     cockpit_guns: Vec<(V3, V3)>,
-    /// The demigod's head round the eye, built the first time it's needed (BARRY's and PURPLE
-    /// PUNCHER's so far), rebuilt for another chassis.
+    /// The demigod's head round the eye, built the first time it's needed, rebuilt for another
+    /// chassis.
     head: Option<crate::cockpit::Cockpit>,
     /// Forces what the head shows (the tools' mockups): 0 cool, 1 hot, 2 critical, 3 off, 4 hurt,
     /// 5 glare, 6 nearly destroyed, 7 pleased, 8 sleepy, 9 pain, 10 locked, 11 and 12 a blink.
@@ -1166,8 +1166,7 @@ impl Scene {
             gl.mode(Mode::Lit);
         }
         self.draw_particles(gl, g, g.pal.hor);
-        // From the cockpit, the demigod's own head round the eye (those that have one, at full
-        // detail).
+        // From the cockpit, the demigod's own head round the eye (at full detail).
         let p = g.p();
         if cam.is_none()
             && g.guide.is_none()
@@ -1176,7 +1175,7 @@ impl Scene {
             && (p.alive || p.dying.is_some())
         {
             if self.head.as_ref().is_none_or(|h| h.ch() != p.key()) {
-                self.head = crate::cockpit::Cockpit::new(gl, p.key());
+                self.head = Some(crate::cockpit::Cockpit::new(gl, p.key()));
             }
             let (right, up, pose) = (self.right, self.up, self.cockpit_pose);
             if let Some(h) = &mut self.head {

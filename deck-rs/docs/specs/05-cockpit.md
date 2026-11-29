@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | BARRY's built (2026-11-28); PURPLE PUNCHER's, SKEDADDLE's, SLOWPOKE's and LONG LARRY's built (2026-11-29). BIG TROUBLE's next, from the mockups' window shapes. **Deck check: open.** |
+| Status | BARRY's built (2026-11-28); PURPLE PUNCHER's, SKEDADDLE's, SLOWPOKE's, LONG LARRY's and BIG TROUBLE's built (2026-11-29): all six, from the mockups' window shapes. **Deck check: open.** |
 | Milestone | P3, the demigods' look and feel (`../parity.md`) |
 | Depends on | `../world.md` (robots: there is no pilot), `02-look.md`, `03-anim.md` |
 
@@ -186,10 +186,33 @@ tall narrow visor; from inside it is:
 - **A pennant** outside on a thread, to read the wind by.
 - `--cockpit-pose 13` starts zoomed in, for the scope's mockup.
 
-## The rest (next)
+## BIG TROUBLE's head
 
-BIG TROUBLE's, from the mockups: a cramped eye and patched plates. Props are
-robot things, not a pilot's.
+Built 2026-11-29 (the owner: "do big trouble now"). Its outside's eye is a
+small porthole squinting under a heavy cocked lid, on a body patched all
+over; from inside, kept big:
+
+- **A big round porthole** (`TROUBLE_WIN`), patched: plates of bare steel,
+  rust and dark steel welded round it, one welded over the glass at the top
+  right, an old crack taped over in the accent at the bottom left, big hex
+  bolts round the ring, one gone (just its hole).
+- **One heavy lid, cocked**: even at rest it hangs at a slant, rude. A sneer
+  when fighting (lower, more cocked), a little lower on a lock, level and
+  high after a kill with the lower lid pushing up (smug), a droop when
+  dozing; subtle. Close to destroyed it flies up and cocks hard the other
+  way, the lower lid high; pain slams it down level onto the lower lid.
+  Hot, it squints; shut down, it drops shut. Its blink drops the lid onto
+  the lower lid, levelling as it falls. Hurt, the hinge catches: it sags at
+  a slant and jerks. Never over the crosshair (test).
+- **Loose bolts** (the three on the glass patch, one on the ring) rattle with
+  every jolt: footfalls, shots, hits, a wrecking ball; then settle.
+- **A wrench** the tiny robots left tied on outside, swinging.
+
+## Props
+
+Robot things, not a pilot's: BARRY's tag, PURPLE PUNCHER's punching bag,
+SKEDADDLE's bell, SLOWPOKE's pendulum, LONG LARRY's pennant, BIG TROUBLE's
+wrench. None makes a sound yet.
 
 ## Acceptance criteria
 
@@ -205,12 +228,13 @@ robot things, not a pilot's.
    never cover the crosshair, and blink slowly. LONG LARRY's leaves focus on
    a lock, narrow one side to aim, shut when off and never cover the
    crosshair; the scope's ring fits the zoomed view; the arch is round above
-   and square below (tests: `cockpit::tests`).
+   and square below. BIG TROUBLE's lid is cocked at rest, sneers, drops shut
+   when off and never covers the crosshair (tests: `cockpit::tests`).
 2. Screenshots of the states (`--cockpit-pose 0` to `4`: cool, hot,
    critical, shut down, hurt) and the faces (`5` glare, `6` nearly destroyed, `7`
    pleased, `8` sleepy, `9` pain, `10` locked; `11` and `12` a blink
    half and nearly shut; `13` zoomed in, LONG LARRY's scope), and a clip in
    the PR.
 3. On the Deck: it feels like being inside BARRY (and inside PURPLE
-   PUNCHER, SKEDADDLE, SLOWPOKE and LONG LARRY), the view is not cramped, and the face reads without getting in
+   PUNCHER, SKEDADDLE, SLOWPOKE, LONG LARRY and BIG TROUBLE), the view is not cramped, and the face reads without getting in
    the way. **Deck check: open.**
