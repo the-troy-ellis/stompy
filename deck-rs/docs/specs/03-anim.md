@@ -71,6 +71,11 @@ point-and-stick ragdoll while it falls (`ragdoll.rs`, `06-knockdown.md`).
 The owner asked whether physics beat hand tuning: for passive motion
 (thrown, falling, dying) it does; walking and getting up stay authored.
 
+**LONG LARRY** (2026-11-29, `anim::LONG_LARRY`): stately. Long deliberate
+strides with a gentle bob and sway, the guns held steady (a sniper doesn't
+swing its arms), the slim toes reaching and settling, the tall rangefinder
+mast swaying slowly over it.
+
 **SLOWPOKE** (2026-11-29, `anim::SLOWPOKE`): a plod. The pads come down flat
 and roll off slowly, the guns ride steady in their sponsons (no arm swing),
 a short antenna sways on the turret. Its pistons work under each knee and

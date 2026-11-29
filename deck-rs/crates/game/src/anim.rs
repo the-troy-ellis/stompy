@@ -144,6 +144,36 @@ pub const SLOWPOKE: Profile = Profile {
     nod: 0.,
     swagger: 0.,
 };
+/// LONG LARRY: stately. Long, deliberate strides with a gentle bob and sway, the guns held
+/// steady (a sniper doesn't swing its arms), the long toes reaching and settling, the tall
+/// rangefinder mast swaying slowly over it all.
+pub const LONG_LARRY: Profile = Profile {
+    arm_swing: 0.03,
+    arm_lag: 0.06,
+    foot_roll: 0.2,
+    toe_curl: 0.5,
+    toe_open: 0.3,
+    toe_close: 0.35,
+    toe_grip: 0.25,
+    ant_gain: 0.05,
+    ant_k: 30.,
+    ant_zeta: 0.12,
+    pod_gain: 0.,
+    pod_k: 170.,
+    pod_zeta: 0.22,
+    pod_spread: 0.,
+    pod_sway: 0.,
+    pod_step: 0.,
+    recoil: 0.35,
+    ant_base: [0.7, 2.45, -0.55],
+    pod_hinge: [0.; 3],
+    bob: 0.12,
+    sway: 0.12,
+    roll: 0.03,
+    peck: 0.,
+    nod: 0.03,
+    swagger: 0.,
+};
 /// PURPLE PUNCHER: a heavyweight's lumber. It rolls side to side over each planted foot, the
 /// shoulders turn against the hips with every stride, the big arms swing heavily and trail a
 /// turn, the feet come down flat and the stubby toes hardly curl. No pods, no antenna.
@@ -180,6 +210,7 @@ pub fn profile(ch: Ch) -> Option<&'static Profile> {
         Ch::Jackal => Some(&SKEDADDLE),
         Ch::Puncher => Some(&PURPLE_PUNCHER),
         Ch::Warden => Some(&SLOWPOKE),
+        Ch::Sniper1 => Some(&LONG_LARRY),
         _ => None,
     }
 }

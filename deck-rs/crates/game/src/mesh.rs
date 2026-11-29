@@ -376,6 +376,7 @@ pub fn build_mech_parts(gl: &Gl, ch: Ch, detail: u8, team: u8) -> MechParts {
         Ch::Jackal => Some(crate::models::skedaddle as _),
         Ch::Puncher => Some(crate::models::puncher as _),
         Ch::Warden => Some(crate::models::slowpoke as _),
+        Ch::Sniper1 => Some(crate::models::larry as _),
         _ => None,
     };
     if let (true, Some(model)) = (detail > 0, model) {

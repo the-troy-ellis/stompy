@@ -86,6 +86,16 @@ and a little faster as it heats, flickering while staggered or down, dark
 when shut down, dying or dead. Drawn per mech with the full model, not the
 far boxes.
 
+**LONG LARRY** (2026-11-29, `models::larry`; the owner: "lets do long larry
+next"): a sniper on stilts, a heron with a rail gun. Long slender legs
+with long pistons behind the forward knees, slim three-toed feet with a
+spur; a narrow torso with a keel, and a prow of a head whose eye is a tall
+narrow visor under a brow (as the cockpit mockup had it); the LIL ZAPPER
+under the chin; a rangefinder mast on the shoulder with the scope's head in
+its blue; long rail guns on slim arms, a capacitor bank behind the shoulder,
+twin rails with blue coil rings out to a muzzle block where the sim fires
+from. Level 1 about 4,400 triangles, level 2 about 6,800.
+
 **SLOWPOKE** (2026-11-29, `models::slowpoke`; the owner: "lets work on
 slowpoke now"): a siege tortoise. A low plated carapace with a sloped
 glacis, side skirts and a row of lapped shell plates, big hip drums at the

@@ -1602,6 +1602,288 @@ pub fn slowpoke(level: u8, paint: [f32; 3]) -> Parts {
     }
 }
 
+/// LONG LARRY's toes: three slim ones, close together, a wader's.
+pub const LARRY_TOES: [[f32; 4]; 3] = [
+    [-0.3, -0.3, 0.55, -0.28],
+    [0., -0.3, 0.62, 0.],
+    [0.3, -0.3, 0.55, 0.28],
+];
+pub const LARRY_TOE_1: f32 = 0.5;
+/// LONG LARRY's: BARRY's layout (behind the forward knee), longer and slimmer.
+pub const LARRY_KNEE: Piston = Piston {
+    from: [0., -0.6, -0.5],
+    to: [0., -0.8, -0.46],
+    d: 0.2,
+    fat: 1.4,
+};
+pub const LARRY_ANKLE: Piston = Piston {
+    from: [0., -1.3, -0.48],
+    to: [0., -0.02, -0.45],
+    d: 0.16,
+    fat: 0.9,
+};
+
+/// LONG LARRY: a sniper on stilts, a heron with a rail gun. Long slender legs with long
+/// pistons on slim three-toed feet; a narrow torso and a prow of a head, its eye a tall narrow
+/// visor (a cyclops standing upright); a rangefinder mast with a scope head on its shoulder;
+/// long rail guns on slim arms, the length running back past the shoulder so the muzzle stays
+/// where the sim fires from. Long legs. Long gun.
+pub fn larry(level: u8, paint: [f32; 3]) -> Parts {
+    let c = chassis(Ch::Sniper1);
+    let g = geo_for(Ch::Sniper1);
+    let (col, dark, acc) = (paint, mulc(paint, 0.55), c.acc);
+    let hi = level >= 2;
+    let n = if hi { 14 } else { 8 };
+    let (l1, l2, w) = (g.l1, g.l2, g.girth);
+
+    // The pelvis: narrow, the hip drums close together, a tail plate behind.
+    let mut hip = Builder::default();
+    hip.bbox(M4::ID, v3(1.7 * w, 0.8, 1.2), 0.12, 0.9, dark);
+    hip.bbox(t(0., 0.4, -0.1), v3(0.9, 0.45, 0.9), 0.08, 0.85, col);
+    for s in [1., -1.] {
+        hip.rod(v3(s * 0.55, 0., 0.), v3(s * 0.95, 0., 0.), 0.75, n, STEEL);
+    }
+    hip.bbox(
+        t(0., -0.2, -0.7) * M4::rx(-0.4),
+        v3(0.7, 0.6, 0.12),
+        0.04,
+        0.8,
+        col,
+    );
+
+    // The thigh: long and slim, a narrow plate down its front, the knee drum.
+    let mut uleg = Builder::default();
+    uleg.bbox(t(0., -l1 / 2., 0.), v3(0.6, l1 + 0.1, 0.75), 0.1, 0.75, col);
+    uleg.bbox(
+        t(0., -l1 * 0.45, 0.42) * M4::rx(-0.04),
+        v3(0.66, l1 * 0.72, 0.16),
+        0.05,
+        0.8,
+        col,
+    );
+    uleg.sphere(M4::s1(0.95), dark, n, n / 2);
+    drum(&mut uleg, v3(0., -l1, 0.04), 0.95, 0.8, n, dark, STEEL);
+    uleg.bbox(t(0., -0.6, -0.5), v3(0.26, 0.26, 0.24), 0.05, 1., dark);
+    if hi {
+        for k in 0..4 {
+            uleg.bbox(
+                t(0., -0.5 - k as f32 * 0.6, 0.51),
+                v3(0.5, 0.05, 0.04),
+                0.01,
+                1.,
+                dark,
+            );
+        }
+    }
+
+    // The shin: longer still, a strut beside the core, a guard in front, the ankle.
+    let mut lleg = Builder::default();
+    lleg.bbox(t(0., -l2 / 2., -0.05), v3(0.5, l2, 0.6), 0.08, 0.8, col);
+    lleg.bbox(
+        t(0., -l2 * 0.42, 0.3) * M4::rx(0.06),
+        v3(0.56, l2 * 0.75, 0.14),
+        0.04,
+        0.85,
+        col,
+    );
+    lleg.bbox(t(0., -0.8, -0.46), v3(0.24, 0.24, 0.22), 0.04, 1., dark);
+    lleg.bbox(t(0., -1.3, -0.48), v3(0.22, 0.22, 0.2), 0.04, 1., dark);
+    lleg.sphere(t(0., -l2, -0.04) * M4::s1(0.62), dark, n, n / 2);
+    if hi {
+        for s in [1., -1.] {
+            lleg.rod(
+                v3(s * 0.3, -0.3, 0.05),
+                v3(s * 0.28, -l2 + 0.3, 0.02),
+                0.08,
+                6,
+                STEEL,
+            );
+        }
+    }
+
+    // The foot: a slim cuff and pad, the knuckles, a spur behind.
+    let mut foot = Builder::default();
+    foot.rod(v3(0., 0.12, 0.), v3(0., -0.18, 0.), 0.6, n, col);
+    foot.bbox(t(0., -0.25, 0.08), v3(0.85, 0.3, 0.95), 0.08, 0.85, dark);
+    for h in LARRY_TOES {
+        foot.rod(
+            v3(h[0] - 0.13, h[1] + 0.02, h[2]),
+            v3(h[0] + 0.13, h[1] + 0.02, h[2]),
+            0.24,
+            if hi { 10 } else { 8 },
+            STEEL,
+        );
+    }
+    foot.bbox(
+        t(0., -0.3, -0.65) * M4::rx(-0.25),
+        v3(0.2, 0.2, 0.7),
+        0.04,
+        0.6,
+        dark,
+    );
+    foot.bbox(t(0., -0.02, -0.45), v3(0.22, 0.22, 0.22), 0.04, 1., dark);
+    let mut toe1 = Builder::default();
+    toe1.bbox(
+        t(0., 0., LARRY_TOE_1 * 0.5),
+        v3(0.22, 0.2, LARRY_TOE_1 + 0.05),
+        0.05,
+        0.8,
+        dark,
+    );
+    toe1.rod(
+        v3(-0.1, 0., LARRY_TOE_1),
+        v3(0.1, 0., LARRY_TOE_1),
+        0.17,
+        if hi { 8 } else { 6 },
+        STEEL,
+    );
+    let mut toe2 = Builder::default();
+    toe2.bbox(t(0., -0.02, 0.2), v3(0.18, 0.16, 0.4), 0.04, 0.7, dark);
+    toe2.bbox(
+        t(0., -0.08, 0.45) * M4::rx(0.5),
+        v3(0.12, 0.1, 0.26),
+        0.02,
+        0.5,
+        STEEL,
+    );
+
+    // The torso: narrow and deep, a keel in front, and the head: a prow, its eye a tall narrow
+    // visor in a ring, under a brow.
+    let mut torso = Builder::default();
+    torso.rod(v3(0., -0.2, 0.), v3(0., 0.3, 0.), 1.5, n, dark);
+    torso.bbox(t(0., 1.2, -0.05), v3(2.2, 2.0, 2.0), 0.22, 0.78, col);
+    torso.bbox(
+        t(0., 0.9, 1.0) * M4::rx(0.3),
+        v3(1.2, 1.4, 0.3),
+        0.08,
+        0.7,
+        col,
+    );
+    let head = t(0., 2.55, 0.35);
+    torso.bbox(head, v3(1.05, 1.2, 1.4), 0.16, 0.8, col);
+    torso.bbox(
+        head * t(0., -0.15, 0.72) * M4::rx(0.12),
+        v3(0.75, 0.95, 0.2),
+        0.06,
+        0.8,
+        col,
+    );
+    // The visor: tall and narrow, in a raised frame, a slit under the brow.
+    torso.bbox(head * t(0., 0.0, 0.83), v3(0.34, 0.8, 0.06), 0.03, 1., dark);
+    torso.bbox(
+        head * t(0., 0.0, 0.86),
+        v3(0.2, 0.66, 0.05),
+        0.02,
+        1.,
+        GLASS,
+    );
+    torso.bbox(
+        head * t(0., 0.5, 0.8) * M4::rx(-0.35),
+        v3(0.85, 0.1, 0.3),
+        0.03,
+        1.,
+        dark,
+    );
+    // The LIL ZAPPER under the chin, where the sim fires it from.
+    torso.bbox(t(-0.9, g.ac_y, 1.3), v3(0.28, 0.28, 0.5), 0.05, 1., dark);
+    torso.rod(v3(-0.9, g.ac_y, 1.5), v3(-0.9, g.ac_y, 1.62), 0.18, n, acc);
+    for s in [1., -1.] {
+        torso.bbox(t(s * 1.25, 1.95, 0.), v3(0.4, 0.75, 0.95), 0.08, 1., dark);
+    }
+    torso.bbox(t(0., 0.9, -1.15), v3(1.6, 1.2, 0.4), 0.1, 1., dark);
+    // The mast's socket on the shoulder.
+    torso.rod(v3(0.7, 2.2, -0.55), v3(0.7, 2.45, -0.55), 0.3, 8, dark);
+    if hi {
+        vent(
+            &mut torso,
+            t(0., 0.9, -1.37) * M4::ry(PI),
+            1.3,
+            0.9,
+            5,
+            dark,
+        );
+        for s in [1., -1.] {
+            torso.bbox(
+                t(s * 1.12, 1.0, 0.5) * M4::rz(s * 0.06),
+                v3(0.12, 1.3, 1.1),
+                0.03,
+                0.9,
+                col,
+            );
+            torso.sphere(head * t(s * 0.3, 0.38, 0.85) * M4::s1(0.06), STEEL, 6, 3);
+        }
+        torso.bbox(head * t(0., 0.62, -0.2), v3(0.6, 0.08, 0.9), 0.02, 1., dark);
+    }
+    // The rangefinder mast: a tall pole with the scope's head on top, in the accent. It sways
+    // (anim.rs).
+    let mut antenna = Builder::default();
+    antenna.rod(V3::ZERO, v3(0., 2.0, 0.), 0.12, 8, dark);
+    antenna.bbox(t(0., 2.15, 0.1), v3(0.45, 0.4, 0.75), 0.06, 1., acc);
+    antenna.rod(v3(0., 2.15, 0.45), v3(0., 2.15, 0.62), 0.28, 10, dark);
+    antenna.rod(v3(0., 2.15, 0.6), v3(0., 2.15, 0.63), 0.2, 10, GLASS);
+    if hi {
+        antenna.bbox(t(0., 1.2, 0.), v3(0.2, 0.08, 0.2), 0.02, 1., STEEL);
+        antenna.rod(v3(0.15, 2.35, -0.1), v3(0.15, 2.7, -0.15), 0.03, 5, dark);
+    }
+
+    // The arm: a shoulder drum, a slim strut down to the gun's cradle.
+    let mut arm = Builder::default();
+    drum(&mut arm, v3(0., 0.15, 0.), 1.05, 0.95, n, dark, STEEL);
+    arm.bbox(t(0., -0.45, 0.05), v3(0.6, 1.2, 0.75), 0.08, 0.85, col);
+    arm.bbox(t(0., -1.15, 0.2), v3(0.55, 0.4, 1.2), 0.06, 1., dark);
+
+    // The gun: a long rail gun, its length running back past the shoulder: a capacitor bank
+    // behind, twin rails out to the muzzle block, coil rings along them. The muzzle stays where
+    // the box's was (z 2.6).
+    let mut barrel = Builder::default();
+    let y = -1.15;
+    barrel.bbox(t(0., y, -0.55), v3(0.44, 0.44, 1.3), 0.06, 1., dark);
+    barrel.bbox(t(0., y, 0.6), v3(0.36, 0.36, 1.1), 0.05, 1., col);
+    for s in [1., -1.] {
+        barrel.bbox(t(s * 0.11, y, 1.65), v3(0.08, 0.2, 1.9), 0.02, 1., STEEL);
+    }
+    let rings: &[f32] = if hi {
+        &[1.0, 1.4, 1.8, 2.2]
+    } else {
+        &[1.2, 2.0]
+    };
+    for &z in rings {
+        barrel.bbox(t(0., y, z), v3(0.42, 0.42, 0.07), 0.02, 1., acc);
+    }
+    barrel.bbox(t(0., y, 2.55), v3(0.4, 0.4, 0.14), 0.03, 1., dark);
+    if hi {
+        barrel.rod(
+            v3(0., y + 0.25, -1.1),
+            v3(0., y + 0.25, 0.2),
+            0.08,
+            6,
+            STEEL,
+        );
+        for z in [-0.9, -0.55, -0.2] {
+            barrel.bbox(t(0., y, z), v3(0.5, 0.5, 0.05), 0.01, 1., STEEL);
+        }
+    }
+    Parts {
+        hip,
+        uleg,
+        lleg,
+        foot,
+        torso,
+        arm,
+        barrel: Some(barrel),
+        fist: None,
+        pods: None,
+        antenna: Some(antenna),
+        toe1,
+        toe2,
+        toes: &LARRY_TOES,
+        legs: 2,
+        toe_len: LARRY_TOE_1,
+        knee: LARRY_KNEE,
+        ankle: LARRY_ANKLE,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1635,6 +1917,14 @@ mod tests {
         assert!((2500..7000).contains(&ta), "level 1: {ta}");
         assert!((6000..13000).contains(&tb), "level 2: {tb}");
         assert!(b.legs == 4 && b.toes.is_empty() && b.pods.is_none());
+    }
+    #[test]
+    fn long_larry_is_on_budget() {
+        let c = chassis(Ch::Sniper1);
+        let (a, b) = (larry(1, c.col).tris(), larry(2, c.col).tris());
+        println!("LONG LARRY drawn: level 1 {a} triangles, level 2 {b}");
+        assert!((2500..6500).contains(&a), "level 1: {a}");
+        assert!((5000..12000).contains(&b), "level 2: {b}");
     }
     #[test]
     fn skedaddle_is_on_budget_and_lighter_than_barry() {
