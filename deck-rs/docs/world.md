@@ -39,6 +39,8 @@ and the few words on screen keep the board-book voice.
   tunnels it rolls through become tubes it can shoot through** later.
   **Played in third person** (the owner: it "lends itself to the controls
   and tunneling visibility better"), unlike the fighting demigods' cockpits.
+  **Underground it holds its depth** while the stick steers, and **A and B
+  change the depth** (the owner).
 - **The builder and the buildings** (the owner). A **builder** demigod
   puts up the buildings; the **buildings make tiny robots**. So the whole
   loop: the digger reveals ore, the tiny robots gather it and bring it
