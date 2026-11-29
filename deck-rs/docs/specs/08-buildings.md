@@ -28,7 +28,43 @@ crowd, and the buildings follow it.
 - **The demigods'**, 7.5 m a storey: the temple. The dead cities' towers
   come later (P6).
 
-### The style: built from what they have
+### The style: built in their gods' image, from what they have
+
+The leading direction (the owner, 2026-11-29: "Do a mockup of A's
+materials and B's shape", after four directions were talked through:
+scavenger shanty, built in their gods' image, factory as cathedral, built
+of ore). **The cultists build what they worship, out of what they have**:
+scrap materials, in the shapes of their city's demigod, copied a little
+wrong.
+
+- **Each home is a little copy of the city's patron demigod**:
+  - **the bottom storey has its legs**: stubby posts with feet either side
+    of the door;
+  - **the middle storeys are its body**;
+  - **the top storey is its head**.
+
+  In a BARRY city that head has the one round eye with its six-blade iris
+  glowing teal, a brow, the coil fins under it, the tag and the antenna.
+  In a city built in BIG TROUBLE's image, a small porthole eye glows under
+  a cocked heavy lid, with a jaw over the door, coil-spring porch posts
+  and the mohawk crest on the roof. One or two borrowed features a home,
+  never ten.
+- **The temple is the patron's head at demigod scale**, on a stepped body:
+  - the assembly door is its mouth, with gantry bars across the top like
+    teeth;
+  - the tribute stairs climb either side of the mouth to a ledge under the
+    eye, and the ore is tipped in through the iris, where the smelter
+    glows;
+  - the coil fins under the eye glow with the smelter's heat;
+  - the jet capacitors are teal tanks on its shoulders, the smelter's
+    stacks are its ears, and its antenna flies the city's banner;
+  - the tag the cultists tie on is demigod-sized.
+- From outside walking in, you see the homes' backs (the doors face the
+  temple). Open: should the eyes look outward, keeping watch, while the
+  doors face the temple?
+
+The rest of this section is the materials and the rules that hold in every
+direction.
 
 - **Homes look scavenged.** Drums and boxes of plate stacked up: bare
   steel, rust, pale steel, ore-clay. They are riveted, with a porthole on
@@ -151,10 +187,10 @@ Each part is its own PR, played before the next:
 
 ## Ask
 
-1. **The style.** Scavenged homes (drums and boxes, rust and steel, the
-   city's paint on doors and banners) round a stepped industrial temple,
-   as in the mockups. The right direction? Or more temple-like (idols,
-   carvings), or cleaner and all painted?
+1. **The style.** Built in the patron demigod's image from scrap (above),
+   the temple its head. Keep it? How silly: straight-faced copies or
+   visibly wrong ones? Should materials change with the place (adobe,
+   ice, basalt, scrap wood)? Should the eyes face outward?
 2. **The density.** Four cultists a storey, up to three storeys by the
    temple, so a city of 500 is about 50 homes. Denser (taller, closer) or
    sparser?
