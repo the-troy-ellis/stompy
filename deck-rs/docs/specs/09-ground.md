@@ -202,9 +202,12 @@ some of what was dug**, as an event in the world, not a loading screen.
   - Cultists walking it don't protect it; only a digger does. So shooting
     through your network is upkeep: the digger's patrol keeps the roads
     open.
-  - Proposed: a tube shows its age, so you can see which need a run. Its
-    lamps dim and dust gathers as the time since a visit grows, and a run
-    through it brightens it again.
+  - **Only its own city's digger counts** (the owner). A rival's digger
+    shooting through your tube doesn't protect it, and yours doesn't
+    protect theirs.
+  - **A tube shows its age** (the owner: yes), so you can see which need a
+    run. Its lamps dim and dust gathers as the time since its own digger
+    last came through grows, and a run through it brightens it again.
   - Never more than it needs to get back under budget, and never a tube
     you're in at that moment.
 - **Counted**: the debrief and readout show RECLAIMED (a placeholder word).
