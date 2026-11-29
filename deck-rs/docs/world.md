@@ -40,7 +40,9 @@ and the few words on screen keep the board-book voice.
   **Played in third person** (the owner: it "lends itself to the controls
   and tunneling visibility better"), unlike the fighting demigods' cockpits.
   **Underground it holds its depth** while the stick steers, and **A and B
-  change the depth** (the owner).
+  change the depth** (the owner): A shallower, B deeper; a tap steps one
+  layer (about 4 m), a hold keeps rising or sinking; A at the shallowest
+  depth bursts it out of the ground.
 - **The builder and the buildings** (the owner). A **builder** demigod
   puts up the buildings; the **buildings make tiny robots**. So the whole
   loop: the digger reveals ore, the tiny robots gather it and bring it
