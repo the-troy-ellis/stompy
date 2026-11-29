@@ -200,6 +200,36 @@ thunk is the top pillar. From the mockup:
   almost nothing next to the demigods. The pop-up's squash, stretch and
   wobble are drawn only, on springs, like the mechs' body motion.
 
+**More shape** (the owner, 2026-11-29: "a bit too little shape for the
+buildings. It's in the right direction though"). Four kinds of home, each
+still legs, body and an eyed head, so a street isn't one shape repeated:
+
+- **The tower**: tall and narrow, with a round stair drum in the city's
+  colour, a glazed slot up it, corner windows wrapping a corner, and a
+  balcony on each floor.
+- **The bar**: long and low on two pairs of legs, a ribbon window its whole
+  length, a rounded end, a roof terrace under a pergola, and the head as a
+  box at one end of the roof.
+- **The stepped house**: three storeys stepping back, each with a terrace,
+  a rail and a planter of ore, an external stair up the side.
+- **The round house**: a white drum on three short legs, ring balconies, a
+  band of portholes, a flat disc roof cantilevered all round, and a small
+  drum on top as the head's crown.
+
+Every head has the eye in a recessed black frame, a cantilevered brow, a
+roof slab with a rail, the mast and banner, and the tag. The way in is
+under each home, between its legs, under a canopy in the city's colour.
+
+**The temple**, reworked:
+- a long hall with a sawtooth roof of north lights and a glass front;
+- the head as a tall tower between two lower shoulder blocks, with teal
+  capacitor drums on the shoulders;
+- a cantilevered ledge with a rail under the eye, reached by a bridge from
+  a glazed round stair tower;
+- a deep canopy with a red edge over the mouth;
+- ringed stacks for ears;
+- the sign tower joined to the hall by a bridge.
+
 ### Streets (to plan with the ground)
 
 The owner (2026-11-29), after the Bauhaus mockups: "Getting better but
