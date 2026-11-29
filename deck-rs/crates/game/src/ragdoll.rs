@@ -28,8 +28,19 @@ const SUBSTEPS: usize = 2;
 const GRIP: f32 = 0.8;
 const AIR: f32 = 0.998;
 /// How hard the waist resists folding (0 free, 1 rigid).
-const WAIST: f32 = 0.25;
+const WAIST: f32 = 0.5;
+/// How fast a limb's own motion (against the body's) dies away, a second: heavy limbs on a
+/// giant move with the body and only a little on their own (the owner, 2026-11-29: too floppy,
+/// keep the feeling of inertia).
+const LIMB_DRAG: f32 = 3.5;
 
+/// How fast a wrecking ball tumbles a mech (radians a second, for a hit at the head or the
+/// feet): slower the bigger it is, by scale^1.2 (the owner: full tumbles, slower for the big
+/// ones; then: toned down, to keep the feeling of inertia).
+pub const TUMBLE: f32 = 8.;
+pub fn tumble_rate(scale: f32) -> f32 {
+    TUMBLE / scale.powf(1.2)
+}
 #[derive(Clone, Copy, Debug)]
 struct Point {
     p: V3,
@@ -195,7 +206,7 @@ impl Ragdoll {
             let mut v = dir * (k * (s - mean));
             // Each loose end its own way: up, across and along, a different amount each.
             if KNEE.contains(&i) || FOOT.contains(&i) || HAND.contains(&i) {
-                let j = k * 0.3;
+                let j = k * 0.15;
                 v = v + across * (j * rand()) + up * (j * rand()) + dir * (j * 0.5 * rand());
             }
             p.o = p.o - v * dt;
@@ -229,8 +240,14 @@ impl Ragdoll {
         let h = dt / SUBSTEPS as f32;
         let mut speed = 0f32; // the points' average, the last substep
         for _ in 0..SUBSTEPS {
-            for p in &mut self.pts {
-                let v = (p.p - p.o) * AIR;
+            // The body's own motion, and each limb's against it, damped.
+            let mean = self.pts.iter().fold(V3::ZERO, |a, p| a + (p.p - p.o)) * (1. / N as f32);
+            let drag = (1. - LIMB_DRAG * h).max(0.);
+            for (i, p) in self.pts.iter_mut().enumerate() {
+                let mut v = (p.p - p.o) * AIR;
+                if KNEE.contains(&i) || FOOT.contains(&i) || HAND.contains(&i) {
+                    v = mean + (v - mean) * drag;
+                }
                 p.o = p.p;
                 p.p = p.p + v + v3(0., -GRAVITY * h * h, 0.);
             }
@@ -437,7 +454,8 @@ mod tests {
         };
         let (s1, h1) = skew(7);
         let (_, h2) = skew(8);
-        assert!(s1 > 0.5, "out of step: {s1} m off mirrored");
+        // Toned down for inertia (the owner, 2026-11-29), but still never in step.
+        assert!(s1 > 0.3, "out of step: {s1} m off mirrored");
         assert!((h1 - h2).len() > 0.2, "each blow its own");
     }
     #[test]
@@ -483,7 +501,7 @@ mod tests {
         let at = (r.pts[FOOT[0]].p + r.pts[FOOT[1]].p) * 0.5;
         r.carry(v3(0., lift, -6.));
         r.strike(v3(0., 0., -1.), 6. * m.ch.scale, Some(at), 3);
-        r.tumble(v3(0., 0., -1.), at, 14.0 / m.ch.scale.powf(1.2));
+        r.tumble(v3(0., 0., -1.), at, tumble_rate(m.ch.scale));
         let ang = |r: &Ragdoll| {
             let u = r.pts[CHEST].p - r.pts[PELVIS].p;
             u.z.atan2(u.y)
@@ -500,21 +518,24 @@ mod tests {
         (total.abs(), fastest)
     }
     #[test]
-    fn a_wrecking_ball_tumbles_them_head_over_heels_the_big_ones_slower() {
+    fn a_wrecking_ball_tumbles_them_heavily_the_big_ones_slower() {
         let (light, light_fast) = tumbled(Ch::Jackal, 9.);
-        let (barry, _) = tumbled(Ch::Kestrel, 7.);
+        let (barry, barry_fast) = tumbled(Ch::Kestrel, 7.);
         let (heavy, heavy_fast) = tumbled(Ch::Puncher, 5.);
-        println!("turned: SKEDADDLE {light:.1} BARRY {barry:.1} PURPLE PUNCHER {heavy:.1}");
-        for (n, t) in [
-            ("SKEDADDLE", light),
-            ("BARRY", barry),
-            ("PURPLE PUNCHER", heavy),
-        ] {
-            assert!(t > TAU, "{n}: a full tumble, head over heels: {t} rad");
+        println!(
+            "turned: SKEDADDLE {light:.1} BARRY {barry:.1} PURPLE PUNCHER {heavy:.1}; \
+             fastest: {light_fast:.1} {barry_fast:.1} {heavy_fast:.1} rad/s"
+        );
+        // The light one goes right over; the big ones go down hard, and turn slower.
+        assert!(light > PI, "SKEDADDLE tumbles over: {light} rad");
+        for (n, t) in [("BARRY", barry), ("PURPLE PUNCHER", heavy)] {
+            assert!(t > 1.2, "{n} goes over: {t} rad");
         }
+        assert!(heavy_fast < light_fast * 0.8, "the big one turns slower");
+        // Heavy, not floppy: nothing whirls.
         assert!(
-            heavy_fast < light_fast * 0.8,
-            "the big one turns slower: {heavy_fast} to {light_fast}"
+            light_fast < 12.,
+            "a heavy tumble, not a spin: {light_fast} rad/s"
         );
     }
     #[test]

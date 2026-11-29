@@ -155,10 +155,6 @@ fn piston(b: &mut Batch, a: V3, z: V3, pi: &crate::models::Piston, sc: f32, dark
         0.,
     );
 }
-/// How fast a wrecking ball tumbles a mech of scale 1 (radians a second, for a hit at the head
-/// or the feet); a bigger one turns slower, by scale^1.2 (the owner: full tumbles, slower for
-/// the big ones).
-const TUMBLE: f32 = 12.;
 /// A knocked-down mech's frames, from its pose: the hips' frame (what `base` is standing: the
 /// hips drawn at its hip height) and the ground frame its feet are placed in.
 fn down_frames(m: &Mech, d: &anim::DownPose) -> (M4, M4) {
@@ -1016,7 +1012,7 @@ impl Scene {
                         r.strike(dir, 6. * m.ch.scale, d.hit, seed);
                         // A full tumble, slower the bigger it is (the owner, 2026-11-28).
                         if let Some(at) = d.hit {
-                            r.tumble(dir, at, TUMBLE / m.ch.scale.powf(1.2));
+                            r.tumble(dir, at, crate::ragdoll::tumble_rate(m.ch.scale));
                         }
                     } else if let Some(d) = m.dying {
                         // Dead: the legs go, and it falls the way it was leaning.

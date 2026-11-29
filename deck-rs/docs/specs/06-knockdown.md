@@ -109,11 +109,14 @@ tiny robots under it.
   backward; low, the legs are swept and it pitches onto its face; on a
   shoulder, it spins (test). **And it tumbles** (the owner: "full tumbles
   but slower tumbles for the big ones"): on top of the blow, a pure spin
-  about the centre of mass the way the hit turns it, at 12 radians a second
-  over scale^1.2 for a hit at the head or the feet (less nearer the middle):
-  SKEDADDLE fastest, PURPLE PUNCHER slowest, each going fully head over heels
-  or cartwheeling before it lands, then pivoting on over whatever touches
-  the ground (test). Mashing mid-tumble still counts, but the get-up waits
+  about the centre of mass the way the hit turns it, at 8 radians a second
+  over scale^1.2 for a hit at the head or the feet (less nearer the middle;
+  `ragdoll::TUMBLE`). Toned down from 12 (the owner, 2026-11-29: too floppy
+  for a giant robot; keep the feeling of inertia): the limbs move with the
+  body, their own motion dying away fast (`LIMB_DRAG`), the per-limb kicks
+  are half what they were, and the waist is stiffer. SKEDADDLE still rolls
+  right over; BARRY and PURPLE PUNCHER go down in one heavy arc, slower the
+  bigger they are (test). Mashing mid-tumble still counts, but the get-up waits
   for the body to come to rest. Landed on its face, it gets up by pushing off
   its fists onto a knee instead of sitting up. The AI swings at anywhere
   from the knees to the head, so the tumbles vary. Never square on
