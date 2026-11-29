@@ -49,7 +49,7 @@ better on the way, not the same code.
 | Big battles: batches, distance detail, readout, WATCH | spec 34 | **built**, the number to measure on the Deck (specs/04-big-battles.md) | P2 |
 | Debug page, test range, cheats, live tuning | spec 19 | a readout (View + Y) | P1 |
 | The crowd: tiny robots by the thousand, honoured underfoot | (new) | **proposed** (specs/07-crowd.md), waiting on the owner's answers | P2 |
-| Voxel ground: canyons, caves, craters (big weapons and diggers only), falling ground; the cities' streets (the owner, 2026-11-29: streets are part of the ground and digging work) | specs 18, 27, 29 | not yet (heightfield) | P2 |
+| Voxel ground: canyons, caves, craters (big weapons and diggers only), falling ground; the cities' streets (the owner, 2026-11-29: streets are part of the ground and digging work) | specs 18, 27, 29 | **proposed** (specs/09-ground.md: materials in layers, the digger rolling, boring and popping out, tubes, streets), waiting on the owner's answers | P2 |
 | Bigger maps | spec 35 | not yet | P2 |
 | Buildings at two scales: the tiny robots' (stompable) and the demigods' (temples, dead towers) | specs 36, 38 | **proposed** (specs/08-buildings.md: the cultists' homes, proportional to their count, and the temple factory), waiting on the owner's answers | P2 |
 | Cockpits: each demigod's head, from inside, in 3D | spec 17 (portrait, parked) | **all six built** (specs/05-cockpit.md) | P3 (refine after the Deck; prop sounds) |
