@@ -193,13 +193,20 @@ some of what was dug**, as an event in the world, not a loading screen.
     a foot, they're returned to the ground, so the cultists' reverence and
     the dry humour both fit.
   - After it, the light comes back and the voice: `Contents have settled.`
-- **What it takes, in order.**
-  - First the oldest craters and dug patches far from everyone.
-  - Then the least-travelled tubes, far from cities.
-  - Never a tube the player is in or near, never one inside a city, and
-    never more than it needs to get back under budget.
-  - Busy ore roads go last, so the event costs you, but rarely your best
-    work.
+- **What it takes: whatever a digger hasn't been through lately** (the
+  owner: "The digging demigod protects the tunnel by going through it.
+  Tunnels that haven't been visited by a digger recently are most at
+  risk").
+  - Each tube (and each stretch of dug ground) remembers when a digger last
+    passed through it. The longest unvisited go first.
+  - Cultists walking it don't protect it; only a digger does. So shooting
+    through your network is upkeep: the digger's patrol keeps the roads
+    open.
+  - Proposed: a tube shows its age, so you can see which need a run. Its
+    lamps dim and dust gathers as the time since a visit grows, and a run
+    through it brightens it again.
+  - Never more than it needs to get back under budget, and never a tube
+    you're in at that moment.
 - **Counted**: the debrief and readout show RECLAIMED (a placeholder word).
 - **Named by the cultists**, in the naming concept (`../world.md`): a worn
   warning label. Candidates for the owner: SETTLA, from CONTENTS MAY
