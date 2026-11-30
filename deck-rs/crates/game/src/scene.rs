@@ -47,9 +47,8 @@ pub struct Scene {
     pub cell: u32,
     /// Model detail: 0 the boxes, 1 or 2 the detailed models where there are some.
     pub detail: u8,
-    /// The digger's model, built the first time it's needed: its two shields (the ball's sides),
-    /// the bucket wheel, a scoop (eight round it), its head, an eye (two), a foot and a joint.
-    digger: Option<[Mesh; 8]>,
+    /// The digger's model, built the first time it's needed (`models::digger`).
+    digger: Option<DiggerMeshes>,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
     anims: Vec<Option<Anim>>,
     /// Each thrown or dying mech's ragdoll (drawn only).
@@ -293,6 +292,43 @@ fn rod_mat(a: V3, b: V3, d: f32) -> M4 {
 enum Kicked {
     Arm(f32),
     Pod(usize),
+}
+/// The digger's parts, uploaded.
+struct DiggerMeshes {
+    shield: [Mesh; 2],
+    wheel: Mesh,
+    scoop: Mesh,
+    frame: Mesh,
+    head: Mesh,
+    arm: [Mesh; 2],
+    thigh: Mesh,
+    shin: Mesh,
+    foot: Mesh,
+    eye: Mesh,
+}
+/// A limb built down -y one unit from its top joint, laid from `a` down to `b`, sideways (x)
+/// kept as near level as it can be, its thickness scaled by `k`.
+fn limb(a: V3, b: V3, k: f32) -> M4 {
+    let y = a - b; // its local -y runs from a to b
+    let yn = y.norm();
+    let x = (v3(1., 0., 0.) - yn * yn.x).norm();
+    let z = x.cross(yn);
+    let (x, z) = (x * k, z * k);
+    M4([
+        x.x, x.y, x.z, 0., y.x, y.y, y.z, 0., z.x, z.y, z.z, 0., a.x, a.y, a.z, 1.,
+    ])
+}
+/// A part built along x from its origin, `len` long toward `side` (-1 its -x), laid from `a`
+/// to `b`, up kept as near up as it can be, its thickness scaled by `k`.
+fn along_x(a: V3, b: V3, len: f32, side: f32, k: f32) -> M4 {
+    let x = (b - a) * (side / len);
+    let xn = x.norm();
+    let y = (v3(0., 1., 0.) - xn * xn.y).norm();
+    let z = xn.cross(y);
+    let (y, z) = (y * k, z * k);
+    M4([
+        x.x, x.y, x.z, 0., y.x, y.y, y.z, 0., z.x, z.y, z.z, 0., a.x, a.y, a.z, 1.,
+    ])
 }
 fn inst_mat(p: V3, yaw: f32, tumble: f32, size: f32) -> M4 {
     M4::t(p.x, p.y, p.z) * M4::ry(yaw) * M4::rx(tumble) * M4::s1(size)
@@ -948,103 +984,35 @@ impl Scene {
             );
         }
     }
-    /// The digger (the owner's look, 2026-11-30, after the rolling robot in their photo): a
+    /// The digger (the owner's look, 2026-11-30, after the rolling robot in their photo; its
+    /// parts in `models::digger`, as detailed as the other demigods', in its side's paint): a
     /// robot that curls up into a ball. Standing, it's upright on two crouched legs with big flat
-    /// feet, a domed head with two lit eyes, its body the bucket wheel, and its arms out to the
-    /// sides holding two big round shields. Curled, the shields close in as the ball's two sides
-    /// (they roll), the bucket wheel is the band round its middle with scoops that pop up, spin
-    /// and dig (RT), and the head, arms and legs tuck away. Placeholder shapes and colours.
+    /// feet, a domed head with lit eyes, its body the bucket wheel held in a frame, and its arms
+    /// out to the sides holding two big round shields. Curled, the shields close in as the ball's
+    /// two sides (they roll), the bucket wheel is the band round its middle with scoops that pop
+    /// up, spin and dig (RT), and the head, frame, arms and legs tuck away.
     fn draw_digger(&mut self, gl: &mut Gl, d: &stompy_sim::digger::Digger) {
-        use stompy_sim::digger::ROLL_R;
-        const WHITE: [f32; 3] = [0.86, 0.86, 0.82];
-        const PALE: [f32; 3] = [0.7, 0.71, 0.72];
-        const GREY: [f32; 3] = [0.5, 0.51, 0.55];
-        const DARK: [f32; 3] = [0.2, 0.2, 0.24];
-        const TEAL: [f32; 3] = [0.35, 0.9, 1.];
-        // The band (the bucket wheel) is this wide each side of the middle.
-        const BAND: f32 = 0.72;
-        let r = ROLL_R;
+        use crate::models::{DIG_ARM, DIG_EYES};
         let meshes = self.digger.take().unwrap_or_else(|| {
-            let mut b = Builder::default();
-            // A shield: the ball's side, a dome from its pole on the axle (x) in to the band, in
-            // panels of two tones (so you see it roll), with slots and a dark face behind.
-            let half = |b: &mut Builder, side: f32| {
-                let (n, bands) = (14, 5);
-                let top = (BAND / r).acos();
-                let at = |j: usize, i: usize| {
-                    let t = top * j as f32 / bands as f32;
-                    let a = i as f32 / n as f32 * TAU;
-                    v3(
-                        side * r * t.cos(),
-                        r * t.sin() * a.cos(),
-                        r * t.sin() * a.sin(),
-                    )
-                };
-                for j in 0..bands {
-                    for i in 0..n {
-                        let col = if j == 2 && i % 2 == 0 {
-                            DARK // the slots
-                        } else if (i + j) % 2 == 0 {
-                            WHITE
-                        } else {
-                            PALE
-                        };
-                        let (p, q, s, t) = (at(j, i), at(j, i + 1), at(j + 1, i + 1), at(j + 1, i));
-                        if j == 0 {
-                            b.tri(p, s, t, col, Some(V3::ZERO), false);
-                        } else {
-                            b.quad(p, q, s, t, col, V3::ZERO);
-                        }
-                    }
-                }
-                let face = v3(side * BAND, 0., 0.);
-                for i in 0..n {
-                    b.tri(
-                        face,
-                        at(bands, i),
-                        at(bands, i + 1),
-                        DARK,
-                        Some(v3(side * r, 0., 0.)),
-                        false,
-                    );
-                }
-            };
-            half(&mut b, -1.);
-            let left = b.upload(gl);
-            half(&mut b, 1.);
-            let right = b.upload(gl);
-            // The bucket wheel: its body, a disc with ridged armour, and a hub.
-            b.cyl(
-                M4::rz(PI / 2.) * M4::s(3.6, 2. * BAND - 0.1, 3.6),
-                PALE,
-                16,
-                1.,
-            );
-            b.cyl(M4::rz(PI / 2.) * M4::s(1.1, 2. * BAND, 1.1), GREY, 8, 1.);
-            let wheel = b.upload(gl);
-            // A scoop, out along +y from its seat: three teeth on its leading edge.
-            b.cube(M4::s(1.25, 0.8, 0.9), WHITE, 1.1, 1.3);
-            for t in [-0.4, 0., 0.4] {
-                b.cube1(M4::t(t, 0.38, -0.48) * M4::s(0.18, 0.4, 0.18), GREY);
+            let mut p = crate::models::digger(self.detail.max(1), crate::look::paint(0));
+            let up = |b: &mut Builder| b.upload(gl);
+            let mut eye = Builder::default();
+            eye.cube1(M4::s(0.4, 0.28, 0.08), [1., 1., 1.]);
+            DiggerMeshes {
+                shield: [up(&mut p.shield[0]), up(&mut p.shield[1])],
+                wheel: up(&mut p.wheel),
+                scoop: up(&mut p.scoop),
+                frame: up(&mut p.frame),
+                head: up(&mut p.head),
+                arm: [up(&mut p.arm[0]), up(&mut p.arm[1])],
+                thigh: up(&mut p.thigh),
+                shin: up(&mut p.shin),
+                foot: up(&mut p.foot),
+                eye: up(&mut eye),
             }
-            let scoop = b.upload(gl);
-            // The head: a domed shell with a ridge down it, over a dark face.
-            b.sphere(M4::s(2.4, 1.3, 2.4), WHITE, 10, 6);
-            b.cube1(M4::t(0., 0.6, 0.) * M4::s(0.35, 0.3, 2.3), PALE);
-            b.cube1(M4::t(0., -0.45, 0.6) * M4::s(1.5, 0.7, 1.0), DARK);
-            let head = b.upload(gl);
-            b.cube1(M4::s(0.4, 0.3, 0.1), [1., 1., 1.]);
-            let eye = b.upload(gl);
-            // A foot: big, flat, white, ridged.
-            b.bbox(M4::ID, v3(0.9, 0.35, 1.6), 0.1, 0.8, WHITE);
-            b.cube1(M4::t(0., 0.2, 0.2) * M4::s(0.6, 0.1, 0.9), PALE);
-            let foot = b.upload(gl);
-            // A joint: a small grey ball.
-            b.sphere(M4::s1(0.7), GREY, 8, 5);
-            let joint = b.upload(gl);
-            [left, right, wheel, scoop, head, eye, foot, joint]
         });
-        let [left, right, wheel, scoop, head, eye, foot, joint] = &meshes;
+        let m = &meshes;
+        let one = [1., 1., 1.];
         let sq = d.squash.x * 0.04;
         let base = M4::t(d.pos.x, d.pos.y, d.pos.z)
             * M4::ry(d.heading)
@@ -1052,14 +1020,18 @@ impl Scene {
         // How curled: 1 a ball, 0 standing; and how much it stands.
         let c = smooth(1. - d.open);
         let w = 1. - c;
+        // Where the shields' grips are standing, and the shoulders.
+        let grip = |side: f32| v3(side * 1.95, 0.25, 0.15);
+        let shoulder = |side: f32| v3(side * 0.65, 0.6, -0.05);
         // The shields: the ball's sides, rolling; standing, out on its arms, flattened to discs.
         let roll = wrap(d.spin) * c;
-        for (side, mesh) in [(-1., left), (1., right)] {
-            let m = base
-                * M4::t(side * 2.0 * w, 0.25 * w, 0.15 * w)
+        for (k, side) in [-1f32, 1.].into_iter().enumerate() {
+            let at = grip(side) * w;
+            let sm = base
+                * M4::t(at.x, at.y, at.z)
                 * M4::rx(roll)
-                * M4::s(lerp(0.3, 1., c), lerp(0.78, 1., c), lerp(0.78, 1., c));
-            gl.draw(mesh, &m, [1., 1., 1.], 0.);
+                * M4::s(lerp(0.32, 1., c), lerp(0.8, 1., c), lerp(0.8, 1., c));
+            gl.draw(&m.shield[k], &sm, one, 0.);
         }
         // The bucket wheel: the band round the ball, or its body standing; it spins as it digs,
         // and the arms lower it to dig down and raise it to dig up.
@@ -1067,62 +1039,58 @@ impl Scene {
             * M4::t(0., lerp(0.1, d.lift.x * 0.55, c), 0.)
             * M4::s1(lerp(0.72, 1., c))
             * M4::rx(-d.wheel);
-        gl.draw(wheel, &body, [1., 1., 1.], 0.);
+        gl.draw(&m.wheel, &body, one, 0.);
         let out = smooth(d.buckets);
         for k in 0..8 {
             let a = k as f32 / 8. * TAU;
-            let m = body
+            let sm = body
                 * M4::rx(a)
-                * M4::t(0., lerp(1.75, 2.5, out), 0.)
+                * M4::t(0., lerp(1.75, 2.45, out), 0.)
                 * M4::s(1., lerp(0.5, 1., out), 1.);
-            gl.draw(scoop, &m, [1., 1., 1.], 0.);
+            gl.draw(&m.scoop, &sm, one, 0.);
         }
         if w > 0.02 {
-            let rod = |gl: &mut Gl, scene: &Scene, a: V3, b: V3, t: f32| {
-                gl.draw(
-                    fx_mesh(scene, Fx::Rod),
-                    &(base * rod_mat(a, b, t)),
-                    GREY,
-                    0.,
-                );
-            };
-            // The head, over the front of the body, its eyes lit.
-            let hm = base * M4::t(0., 1.55, 0.35) * M4::rx(0.15) * M4::s1(w);
-            gl.draw(head, &hm, [1., 1., 1.], 0.);
+            // The frame round the wheel, the head on its neck, its eyes lit.
+            gl.draw(
+                &m.frame,
+                &(base * M4::t(0., 0.1, 0.) * M4::s1(w * 0.85)),
+                one,
+                0.,
+            );
+            let hm = base * M4::t(0., 1.75 * w, 0.4 * w) * M4::rx(0.12) * M4::s1(w);
+            gl.draw(&m.head, &hm, one, 0.);
             gl.mode(Mode::Emissive);
-            for x in [-0.38, 0.38] {
-                gl.draw(eye, &(hm * M4::t(x, -0.4, 1.12)), TEAL, 1.);
+            for x in [-DIG_EYES[0], DIG_EYES[0]] {
+                gl.draw(
+                    &m.eye,
+                    &(hm * M4::t(x, DIG_EYES[1], DIG_EYES[2])),
+                    [1., 0.72, 0.28],
+                    1.,
+                );
             }
             gl.mode(Mode::Lit);
-            // The arms, out to the shields.
-            for side in [-1., 1.] {
-                rod(
-                    gl,
-                    self,
-                    v3(side * 0.6, 0.6, 0.) * w,
-                    v3(side * 1.75, 0.3, 0.1) * w,
-                    0.45,
+            // The arms, out to the shields' grips.
+            for (k, side) in [-1f32, 1.].into_iter().enumerate() {
+                let (a, b) = (shoulder(side) * w, grip(side) * w);
+                gl.draw(
+                    &m.arm[k],
+                    &(base * along_x(a, b, DIG_ARM, side, w)),
+                    one,
+                    0.,
                 );
             }
             // The legs, crouched, stepping as it walks.
             let step = d.spin * 1.3;
             for (side, ph) in [(-1., 0.), (1., PI)] {
                 let swing = (step + ph).sin() * 0.4;
-                let lift = ((step + ph).cos().max(0.)) * 0.35;
-                let hip = v3(side * 0.75, -0.5, 0.);
-                let knee = v3(side * 0.95, -1.25, 0.55 + swing * 0.8);
-                let ankle = v3(side * 0.85, -1.9 + lift, -0.1 + swing * 1.2);
-                let (hip, knee, ankle) = (hip * w, knee * w, ankle * w);
-                rod(gl, self, hip, knee, 0.55);
-                rod(gl, self, knee, ankle, 0.4);
-                gl.draw(
-                    joint,
-                    &(base * M4::t(knee.x, knee.y, knee.z) * M4::s1(w)),
-                    [1., 1., 1.],
-                    0.,
-                );
-                let fm = base * M4::t(ankle.x, ankle.y - 0.12, ankle.z + 0.35) * M4::s1(w);
-                gl.draw(foot, &fm, [1., 1., 1.], 0.);
+                let lift = (step + ph).cos().max(0.) * 0.35;
+                let hip = v3(side * 0.75, -0.55, 0.) * w;
+                let knee = v3(side * 0.9, -1.25, 0.5 + swing * 0.8) * w;
+                let ankle = v3(side * 0.85, -1.85 + lift, -0.1 + swing * 1.2) * w;
+                gl.draw(&m.thigh, &(base * limb(hip, knee, w)), one, 0.);
+                gl.draw(&m.shin, &(base * limb(knee, ankle, w)), one, 0.);
+                let fm = base * M4::t(ankle.x, ankle.y, ankle.z) * M4::s1(w);
+                gl.draw(&m.foot, &fm, one, 0.);
             }
         }
         self.digger = Some(meshes);

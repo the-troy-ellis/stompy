@@ -600,17 +600,26 @@ digger can't fight, so it never ends. The controls are in
   spin"); then an armadillo, which was "too animal like". Now (the owner,
   with a photo of the rolling robot that's the reference: "Robot that
   curls up into a ball except with the center having pop up scoops that
-  spin and dig"). Placeholder shapes, white and grey with teal eyes:
+  spin and dig"), and then (the owner: "more detail so it is on par with
+  the other demigods, it doesn't have to be white"). Built like them
+  (`models::digger`: bevelled plates, joint drums, pistons, rivets, vents;
+  about 11,300 triangles at full detail, 6,000 at medium, a test keeps it
+  on the others' budget), in its side's paint with hazard-orange trim and
+  lit eyes:
   - **standing** (slow on open ground, not digging): upright on two crouched
     legs with big flat feet, stepping as it walks; a domed head with a
-    ridge and two lit eyes over the front of its body; its body is the
-    bucket wheel; its arms out to the sides holding two big round shields,
-    flattened to discs;
+    crest, a brow over two lit eyes, a jaw and cheek vents; its body is the
+    bucket wheel, armour ridges round its rim, held in a frame (bearings,
+    a vented backpack, the neck); its arms (shoulder drums, elbows, a
+    piston each) out to the sides holding two big round shields, flattened
+    to discs, ribbed with a hub boss and bolts; armoured thighs with knee
+    drums, shins with guards and pistons, flat feet with three toes;
   - **curled** (past 18 km/h, digging, scooping, riding a tunnel or
     underground): the shields close in as the ball's two sides, slotted and
     two-tone so you see them roll; the bucket wheel is the band round its
     middle, with **scoops that pop up, spin and dig** (RT) and lie flush
-    when it rolls; the head, arms and legs tuck away.
+    when it rolls (each scoop a tapered bucket with cheek plates, a hinge
+    and three teeth); the head, frame, arms and legs tuck away.
 
   For the sim it is still a ball 6 m across, so all the movement is as
   before. What the new look brings:
