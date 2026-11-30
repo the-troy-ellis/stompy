@@ -537,9 +537,23 @@ which is parked off the field where nobody targets it. It's a sandbox: the
 digger can't fight, so it never ends. The controls are in
 `../controls.md`.
 
-- **Rolling.** A ball 6 m across with momentum:
-  - the stick pushes along where it faces, up to about 80 km/h; downhill it
-    goes faster, up to about 145;
+- **Its speeds, slowest to fastest** (the owner, 2026-11-30: "I want the
+  tunnels to be the fastest way for the digger to travel. Slowest to
+  fastest for the digger: digging, rolling on the surface, rolling through
+  the tunnels"):
+
+  | | Top speed | How quickly it gets there |
+  |---|---|---|
+  | Digging (boring) | 43 km/h, by what's ahead: 47 in sand, 39 in earth, 27 in rock | 9 m/s² |
+  | Rolling on the surface | 72 km/h; downhill up to 115 | 11 m/s² |
+  | Rolling through its tunnels, buckets in | 122 km/h; downhill up to 150 | 18 m/s², and a third of the drag |
+
+  So once a tunnel's dug, it's the quick way back: dig slow, travel fast.
+  A test checks the order: 10.8, 20.1 and 34.3 m/s with the stick full
+  ahead for five seconds.
+- **Rolling.** A ball with momentum:
+  - the stick pushes along where it faces, up to its speed (above);
+    downhill it goes faster;
   - it grips, swinging its roll round to where it faces;
   - it launches off lips;
   - let go and it slows; slow, it unfolds and stands, even on a slope;
@@ -560,7 +574,8 @@ digger can't fight, so it never ends. The controls are in
 - **Boring.** A tunnel 6 m across behind it, with what that cuts free
   falling, and the sand caving in behind it (part 3). What's ahead sets the
   pace: loose ground 1.1, earth 0.9, scrap 0.8, rock and ore 0.62 of its
-  top speed of 72 km/h, and its own tunnel 1.15. Grains of boring sound
+  top speed of 43 km/h, and its own tunnel 1.15 (with the buckets in it
+  rolls its tunnels far faster). Grains of boring sound
   and rumble in the material's own voice, quicker the faster it goes; rock
   judders hardest. Coming into an ore seam chimes.
 - **Scooping** (a punch button): a bite with the shields ahead and down, or straight
@@ -667,7 +682,9 @@ digger can't fight, so it never ends. The controls are in
     it rolls along its tunnel without digging, stops at the end, sits still
     on the floor, rolls back down it, and bores on when they go out again;
   - dug straight down (two chains of scoops), it stays over the pit, can't
-    roll out, and digs its way up and out with the buckets out.
+    roll out, and digs its way up and out with the buckets out;
+  - it's slowest digging, quicker rolling on the surface, and quickest
+    rolling through its tunnels (at least 1.4 times the surface).
 - **Not yet:**
   - see-through ground between the camera and the digger at a bend (the
     camera follows the tunnel, so it's rarely needed);
