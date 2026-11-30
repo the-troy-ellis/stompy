@@ -30,6 +30,72 @@ fn drum(b: &mut Builder, at: V3, d: f32, len: f32, n: usize, col: [f32; 3], cap:
 }
 /// Where BARRY's eye sits on its head, in the torso's frame (its glow is drawn there, scene.rs).
 pub const BARRY_EYE: [f32; 3] = [0., 2.98, 1.13];
+/// The demigods' signature (the owner, 2026-11-30): a glowing teal pupil like BARRY's, each in
+/// its own style, some with two. Each pupil's frame in the torso's (a flat disc of radius 1 in
+/// its x and y, facing +z), at time `t`, for a mech whose own number is `seed` (so a crowd's
+/// eyes don't move together):
+/// - BARRY: one, a hexagon of light behind his iris (the blades in front make the shape);
+/// - PURPLE PUNCHER: two small round ones close together in its wide slit, under the brow;
+/// - SKEDADDLE: two in its glass dome that dart about, each on its own, nervy as its lamps;
+/// - SLOWPOKE: one wide letterbox across its visor, drifting slowly side to side;
+/// - LONG LARRY: one tall narrow slit in its tall visor, a marksman's;
+/// - BIG TROUBLE: one, low and off-centre in its porthole under the cocked lid, twitching now
+///   and then.
+pub fn pupils(ch: Ch, t: f32, seed: f32) -> Vec<M4> {
+    use std::f32::consts::FRAC_PI_2;
+    let disc = |at: M4, w: f32, h: f32| at * M4::rx(FRAC_PI_2) * M4::s(w, 1., h);
+    // A step to somewhere new every so often: which step it's on, and how far into it.
+    let hop = |t: f32, every: f32, k: f32| {
+        let n = (t / every + k).floor();
+        let h = |n: f32, j: f32| {
+            let v = ((n + j) * 12.9898 + seed * 78.233).sin() * 43758.547;
+            v - v.floor() - 0.5
+        };
+        let f = smooth(((t / every + k) - n) * 6.); // a quick dart, then still
+        (
+            lerp(h(n - 1., k), h(n, k), f),
+            lerp(h(n - 1., k + 3.1), h(n, k + 3.1), f),
+        )
+    };
+    match ch {
+        Ch::Kestrel => {
+            let e = BARRY_EYE;
+            vec![disc(t3(e[0], e[1], e[2] - 0.045), 0.32, 0.32)]
+        }
+        Ch::Puncher => [-0.2, 0.2]
+            .map(|x| disc(t3(x, 1.8, 1.585), 0.11, 0.105))
+            .to_vec(),
+        Ch::Jackal => [-0.17f32, 0.17]
+            .into_iter()
+            .enumerate()
+            .map(|(k, x)| {
+                let (dx, dy) = hop(t, 0.55 + 0.2 * k as f32, k as f32 * 0.37);
+                let (x, y) = (x + dx * 0.12, dy * 0.08);
+                // On the dome's face, wherever it has darted to.
+                let f = (1. - (x / 0.5).powi(2) - (y / 0.275).powi(2)).max(0.);
+                disc(t3(x, 2.2 + y, 1.07 + 0.425 * f.sqrt()), 0.1, 0.1)
+            })
+            .collect(),
+        Ch::Warden => {
+            let drift = (t * 0.35 + seed).sin() * 0.25;
+            vec![disc(t3(drift, 0.93, 1.335), 0.3, 0.085)]
+        }
+        Ch::Sniper1 => vec![disc(t3(0., 2.58, 1.245), 0.06, 0.24)],
+        Ch::Light1 => {
+            let (dx, dy) = hop(t, 1.7, 0.);
+            let twitch = if dx.abs() > 0.3 { dx * 0.08 } else { 0. };
+            let eye = t3(0., 1.15, 0.05) * M4::rx(0.18) * t3(0.15, 0.55, 1.05);
+            vec![disc(
+                eye * t3(-0.05 + twitch, -0.05 + dy * 0.03, 0.155),
+                0.1,
+                0.1,
+            )]
+        }
+    }
+}
+fn t3(x: f32, y: f32, z: f32) -> M4 {
+    M4::t(x, y, z)
+}
 /// BARRY's eye, as its cockpit window (`cockpit::WIN`, `SQUARE`): half its width and height.
 const EYE: [f32; 2] = [0.58, 0.35];
 /// A point on the eye's rounded-square edge at angle `a`, scaled by `k`.
@@ -2654,6 +2720,41 @@ mod tests {
         println!("DIGGER drawn: level 1 {a} triangles, level 2 {b}");
         assert!((2500..6500).contains(&a), "level 1: {a}");
         assert!((5000..12000).contains(&b), "level 2: {b}");
+    }
+}
+#[cfg(test)]
+mod pupils_test {
+    use super::*;
+    /// Every demigod has the signature teal pupil, in its own style: some two.
+    #[test]
+    fn every_demigod_has_its_pupils_on_its_face() {
+        for (ch, n) in [
+            (Ch::Kestrel, 1),
+            (Ch::Puncher, 2),
+            (Ch::Jackal, 2),
+            (Ch::Warden, 1),
+            (Ch::Sniper1, 1),
+            (Ch::Light1, 1),
+        ] {
+            let g = geo_for(ch);
+            for t in [0., 0.7, 3.3, 9.1] {
+                let ps = pupils(ch, t, 2.);
+                assert_eq!(ps.len(), n, "{ch:?}");
+                for m in &ps {
+                    let at = m.apply(V3::ZERO);
+                    // On the front of the head, up near the shoulders, facing forward.
+                    assert!(
+                        at.z > 0.8 && at.y > 0.5 && at.y < g.arm_y + 1.5,
+                        "{ch:?} {at:?}"
+                    );
+                    let face = m.apply(v3(0., 1., 0.)) - at;
+                    assert!(face.z > 0., "{ch:?} faces forward");
+                }
+            }
+        }
+        // SKEDADDLE's dart about.
+        let (a, b) = (pupils(Ch::Jackal, 0.1, 2.), pupils(Ch::Jackal, 5.3, 2.));
+        assert!((a[0].apply(V3::ZERO) - b[0].apply(V3::ZERO)).len() > 0.005);
     }
 }
 #[cfg(test)]

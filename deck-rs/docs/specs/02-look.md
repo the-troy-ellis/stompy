@@ -188,3 +188,27 @@ cut out (no blending), drawn in the place's ramp. Building them needs the
 3. Screenshots of the four places at dusk, before and after, in the PR.
 4. On the Deck: 60 held in Free Play with eight foes, DITHER on CHUNKY.
    **Deck check: open.**
+
+## The demigods' pupils
+
+The owner (2026-11-30): "I want the mechs to have the teal pupil that barry
+has, its going to be the signature look, but the style can differ from mech
+to mech", and "some might have more than one pupil if it works with the
+design". So every demigod's eye has a glowing teal pupil, in its own style
+(`models::pupils`):
+
+| Demigod | Pupils |
+|---|---|
+| BARRY | One: a hexagon of light behind his iris (the blades in front make the shape). |
+| PURPLE PUNCHER | Two small round ones close together in its wide slit, under the brow. |
+| SKEDADDLE | Two in its glass dome that dart about, each on its own, nervy as its lamps. |
+| SLOWPOKE | One wide letterbox across its visor, drifting slowly side to side. |
+| LONG LARRY | One tall narrow slit in its tall visor, a marksman's. |
+| BIG TROUBLE | One, low and off-centre in its porthole under the cocked lid, twitching now and then. |
+| The digger | Two, under its domed head. |
+
+All glow as BARRY's does: teal at rest, through orange to red with the heat,
+breathing slowly, flickering when struck, dark when shut down or dead (the
+digger's stay teal). Drawn on the detailed models (not far away or at
+DETAIL 0), an effect, so its own light. A test keeps each on its face.
+

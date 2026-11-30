@@ -173,12 +173,14 @@ fn piston(b: &mut Batch, a: V3, z: V3, pi: &crate::models::Piston, sc: f32, dark
 }
 /// The colour and brightness of the glow behind a mech's iris now, or None when it's dark (shut
 /// down, dying or dead).
+/// The demigods' pupils at rest: teal.
+const PUPIL: [f32; 3] = [0.5, 1., 0.88];
 fn eye_glow(m: &Mech, time: f32) -> Option<([f32; 3], f32)> {
     if !m.alive || m.shutdown || m.dying.is_some() {
         return None;
     }
     let h = (m.heat / 100.).clamp(0., 1.);
-    let (cool, warm, hot) = ([0.5, 1., 0.88], [1., 0.55, 0.15], [1., 0.18, 0.08]);
+    let (cool, warm, hot) = (PUPIL, [1., 0.55, 0.15], [1., 0.18, 0.08]);
     let mix = |a: [f32; 3], b: [f32; 3], t: f32| [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
     let col = if h < 0.6 {
         mix(cool, warm, smooth(h / 0.6))
@@ -545,19 +547,16 @@ impl Scene {
                 &(base * M4::t(0., geo.hip, 0.) * M4::ry(m.hip_yaw)),
             );
             b.part(ch, lod, Slot::Torso, &tb);
-            if m.key() == Ch::Kestrel && !far && self.detail > 0 {
-                // A glow behind BARRY's iris, between the lens and the blades, so it shows as a
-                // hexagon of light (the owner, 2026-11-29). Pale and cool at rest, through
-                // orange to red with the heat, breathing slowly, flickering when struck, dark
-                // when it's shut down or dead.
+            if !far && self.detail > 0 {
+                // The demigods' signature: a glowing teal pupil (or two), each in its own style
+                // (`models::pupils`; the owner, 2026-11-30). BARRY's sits behind his iris, so it
+                // shows as a hexagon of light. Pale and cool at rest, through orange to red with
+                // the heat, breathing slowly, flickering when struck, dark when it's shut down or
+                // dead.
                 if let Some((col, k)) = eye_glow(m, g.time) {
-                    use crate::models::BARRY_EYE;
-                    let e = BARRY_EYE;
-                    let at = tb
-                        * M4::t(e[0], e[1], e[2] - 0.045)
-                        * M4::rx(std::f32::consts::FRAC_PI_2)
-                        * M4::s(0.32, 1., 0.32);
-                    b.fx(Fx::Disc, true, &at, col.map(|c| c * k), k);
+                    for at in crate::models::pupils(m.key(), g.time, id as f32 * 1.37) {
+                        b.fx(Fx::Disc, true, &(tb * at), col.map(|c| c * k), k);
+                    }
                 }
             }
             if p.pods.is_some() {
@@ -1060,12 +1059,13 @@ impl Scene {
             );
             let hm = base * M4::t(0., 1.75 * w, 0.4 * w) * M4::rx(0.12) * M4::s1(w);
             gl.draw(&m.head, &hm, one, 0.);
+            // Its two teal pupils, the demigods' signature.
             gl.mode(Mode::Emissive);
             for x in [-DIG_EYES[0], DIG_EYES[0]] {
                 gl.draw(
                     &m.eye,
                     &(hm * M4::t(x, DIG_EYES[1], DIG_EYES[2])),
-                    [1., 0.72, 0.28],
+                    PUPIL,
                     1.,
                 );
             }
