@@ -537,9 +537,23 @@ which is parked off the field where nobody targets it. It's a sandbox: the
 digger can't fight, so it never ends. The controls are in
 `../controls.md`.
 
-- **Rolling.** A ball 6 m across with momentum:
-  - the stick pushes along where it faces, up to about 80 km/h; downhill it
-    goes faster, up to about 145;
+- **Its speeds, slowest to fastest** (the owner, 2026-11-30: "I want the
+  tunnels to be the fastest way for the digger to travel. Slowest to
+  fastest for the digger: digging, rolling on the surface, rolling through
+  the tunnels"):
+
+  | | Top speed | How quickly it gets there |
+  |---|---|---|
+  | Digging (boring) | 43 km/h, by what's ahead: 47 in sand, 39 in earth, 27 in rock | 9 m/s² |
+  | Rolling on the surface | 72 km/h; downhill up to 115 | 11 m/s² |
+  | Rolling through its tunnels, buckets in | 122 km/h; downhill up to 150 | 18 m/s², and a third of the drag |
+
+  So once a tunnel's dug, it's the quick way back: dig slow, travel fast.
+  A test checks the order: 10.8, 20.1 and 34.3 m/s with the stick full
+  ahead for five seconds.
+- **Rolling.** A ball with momentum:
+  - the stick pushes along where it faces, up to its speed (above);
+    downhill it goes faster;
   - it grips, swinging its roll round to where it faces;
   - it launches off lips;
   - let go and it slows; slow, it unfolds and stands, even on a slope;
@@ -560,7 +574,8 @@ digger can't fight, so it never ends. The controls are in
 - **Boring.** A tunnel 6 m across behind it, with what that cuts free
   falling, and the sand caving in behind it (part 3). What's ahead sets the
   pace: loose ground 1.1, earth 0.9, scrap 0.8, rock and ore 0.62 of its
-  top speed of 72 km/h, and its own tunnel 1.15. Grains of boring sound
+  top speed of 43 km/h, and its own tunnel 1.15 (with the buckets in it
+  rolls its tunnels far faster). Grains of boring sound
   and rumble in the material's own voice, quicker the faster it goes; rock
   judders hardest. Coming into an ore seam chimes.
 - **Scooping** (a punch button): a bite with the shields ahead and down, or straight
@@ -580,23 +595,28 @@ digger can't fight, so it never ends. The controls are in
   "the center of the sphere should look like a strip mining wheel... It
   digs by spinning that wheel and scooping. The two arms are the wheels it
   rides on that raise or lower the center body to dig up or down").
-  Placeholder shapes in those parts:
-  - **the bucket wheel** in the middle, the biggest part, forward of and
-    over the ride wheels: a steel disc with eight yellow buckets, three
-    teeth on each;
-  - **two ride wheels**, one each side, fat tyres with lugs (so you see them
-    turn) and yellow hubs;
-  - **an arm** from each ride wheel's hub to the bucket wheel's axle;
-  - **a small cab** over the back of the wheel, with its eye.
+  Then (the owner: "The digger needs to be more sphere like. It should
+  roll but the center buckets spin"). Placeholder shapes:
+  - **a sphere 4.4 m across that rolls:** its two halves are domes on the
+    axle (the wheels it rides on), in panels of two tones so you see them
+    turn;
+  - **the bucket wheel round its middle,** between the halves, spinning on
+    its own: a steel disc with eight yellow buckets, three teeth on each,
+    that sit flush in the sphere when they're in and stand out round it
+    when it digs;
+  - **a steel hub on each side's pole,** with a lamp, that doesn't turn.
+
+  The first try (big ride wheels either side, the bucket wheel forward and
+  over them, arms, and a cab) wasn't round enough.
 
   For the sim it is still a ball 6 m across, so all the movement is as
   before. What the new look brings:
   - **the bucket wheel spins** as it bores (faster the faster it goes) and
     with each scoop (harder in a chain), and runs down when it stops;
-  - **the arms lower it to dig down** (diving, sinking, each scoop drops it
-    into the bite, up to a metre into the ground) **and raise it to dig
-    up** (rising a layer, bursting out); riding, it's held a little up.
-    The arms are on a spring.
+  - **the arms inside lower it to dig down** (diving, sinking, each scoop
+    drops it into the bite) **and raise it to dig up** (rising a layer,
+    bursting out, climbing); riding, it's held a little up. The arms are on
+    a spring.
   The first version's ball with shields is gone.
 - **Digging is engaged** (the owner, 2026-11-30: "there should be a way to
   engage the digging, ie extend the buckets on the wheel. This would allow
@@ -662,7 +682,9 @@ digger can't fight, so it never ends. The controls are in
     it rolls along its tunnel without digging, stops at the end, sits still
     on the floor, rolls back down it, and bores on when they go out again;
   - dug straight down (two chains of scoops), it stays over the pit, can't
-    roll out, and digs its way up and out with the buckets out.
+    roll out, and digs its way up and out with the buckets out;
+  - it's slowest digging, quicker rolling on the surface, and quickest
+    rolling through its tunnels (at least 1.4 times the surface).
 - **Not yet:**
   - see-through ground between the camera and the digger at a bend (the
     camera follows the tunnel, so it's rarely needed);

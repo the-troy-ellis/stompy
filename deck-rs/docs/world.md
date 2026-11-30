@@ -51,8 +51,12 @@ and the few words on screen keep the board-book voice.
   it replaces the rolling beetle): the middle is **a strip-mining bucket
   wheel**, the kind on the giant excavators, and it **digs by spinning that
   wheel and scooping**. **The two arms are the wheels it rides on**, and
-  they **raise or lower the middle to dig up or down**. Ours, in our look,
-  not a copy.
+  they **raise or lower the middle to dig up or down**. And (the owner,
+  after seeing it): **more sphere-like: it rolls, but the middle buckets
+  spin**. So a ball whose two halves are the wheels, the bucket wheel
+  round its middle. Ours, in our look, not a copy.
+  **Its tunnels are the fastest way about** (the owner): slowest digging,
+  then rolling on the surface, fastest rolling through its tunnels.
 - **The builder and the buildings** (the owner). A **builder** demigod
   puts up the buildings; the **buildings make tiny robots**. So the whole
   loop: the digger reveals ore, the tiny robots gather it and bring it

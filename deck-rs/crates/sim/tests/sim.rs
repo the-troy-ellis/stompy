@@ -1725,8 +1725,9 @@ fn with_the_buckets_in_it_rolls_along_its_tunnel_without_digging() {
         thr: -1.,
         ..input()
     };
-    steps(&mut g, &back, 240);
-    assert!((dg(&g).pos - end).dot(fwd) < -15., "rolled back down it");
+    steps(&mut g, &back, 90);
+    assert!((dg(&g).pos - end).dot(fwd) < -8., "rolled back down it");
+    assert!(dg(&g).roofed(&g), "still in it");
     assert_eq!(sfx_count(&g, "bore"), 0);
     // Buckets out again: it bores on from the layer it's at.
     steps(&mut g, &dig, 30);
@@ -1774,4 +1775,42 @@ fn dug_straight_down_it_digs_its_way_back_up_and_out() {
     }
     assert!(out, "out on the surface again");
     assert!(sfx_count(&g, "bore") > 0, "it dug its way");
+}
+
+#[test]
+fn the_digger_is_slowest_digging_quicker_rolling_and_quickest_in_its_tunnels() {
+    // Its top speed over five seconds of the stick full ahead.
+    let top = |g: &mut Game, i: &Input| {
+        let mut best: f32 = 0.;
+        for _ in 0..300 {
+            update(g, i, DT);
+            best = best.max(dg(g).speed());
+        }
+        best
+    };
+    let go = Input { thr: 1., ..input() };
+    let dig = Input { energy: true, ..go };
+    // Rolling on the surface.
+    let mut g = dig_game(12);
+    let surface = top(&mut g, &go);
+    // Digging: down two layers, into the earth, and boring on.
+    let mut g = dig_game(12);
+    tap(&mut g, b, &dig, 30);
+    tap(&mut g, b, &dig, 30);
+    let digging = top(&mut g, &dig);
+    // Rolling through a long straight tunnel of its own, 10 m down, buckets in.
+    let mut g = dig_game(12);
+    let d = dg(&g).clone();
+    let y = g.ter.undug(d.pos.x, d.pos.z) - 10.;
+    let a = v3(d.pos.x, y, d.pos.z);
+    g.ter.dig(a, a + d.fwd() * 260., 3.);
+    g.digger.as_mut().unwrap().pos = a - v3(0., 0.5, 0.);
+    steps(&mut g, &input(), 30);
+    assert!(dg(&g).roofed(&g), "in the tunnel");
+    let tunnel = top(&mut g, &go);
+    assert!(
+        digging < surface && surface < tunnel,
+        "digging {digging:.1}, surface {surface:.1}, tunnel {tunnel:.1} m/s"
+    );
+    assert!(tunnel > surface * 1.4, "the tunnels are much the quickest");
 }

@@ -1,7 +1,7 @@
 //! The digger (docs/specs/09-ground.md, part 4): the demigod that can't really fight and is all
-//! about satisfying movement (the owner). Its look (the owner, 2026-11-30): a strip-mining bucket
-//! wheel in the middle, which digs by spinning and scooping, between two big wheels it rides on;
-//! the arms from them raise and lower the middle to dig up or down. For the sim it is still a
+//! about satisfying movement (the owner). Its look (the owner, 2026-11-30): a sphere that rolls,
+//! its two halves the wheels it rides on, with a strip-mining bucket wheel round its middle that
+//! spins on its own to dig, lowered to dig down and raised to dig up. For the sim it is still a
 //! ball 6 m across. Its digging is engaged by holding RT, which puts the buckets out (the owner):
 //! with them in, it rolls along its own tunnels without cutting into the ground round them. It
 //! rolls freely on the surface and in its tunnels, dives in, holds a depth underground while the stick steers (A rises a layer, B sinks one; a
@@ -21,8 +21,6 @@ use crate::spring::Spring;
 
 /// The ball's radius: its tunnel is 6 m across.
 pub const R: f32 = 3.;
-/// The wheels it rides on: their radius.
-pub const RIDE: f32 = 2.;
 /// How far its middle rides off the ground when rolling (its ride wheels' reach): well under a
 /// tunnel's radius, so it rolls along its tunnels clear of the roof and walls (a tunnel's walls on
 /// the 2 m grid come in a little from the 3 m it bores).
@@ -37,19 +35,30 @@ pub const LAYERS: i32 = 12;
 pub const HOLD: f32 = 0.3;
 pub const REPEAT: f32 = 0.28;
 const GRAV: f32 = 18.;
-/// Rolling on the surface: the stick's push, the most it pushes to, how fast it turns, the drag.
+/// Its speeds, slowest to fastest (the owner): digging, rolling on the surface, rolling through
+/// its tunnels, so the tunnels are the quickest way about.
+///
+/// Rolling on the surface: the stick's push, the most it pushes to (72 km/h), the most it goes
+/// downhill (115), how fast it turns, the drag.
 const ROLL_ACC: f32 = 11.;
-const ROLL_PUSH_MAX: f32 = 22.;
-const ROLL_MAX: f32 = 40.;
+const ROLL_PUSH_MAX: f32 = 20.;
+const ROLL_MAX: f32 = 32.;
 const ROLL_TURN: f32 = 2.3;
 const ROLL_DRAG: f32 = 0.18;
+/// Rolling through its tunnels with the buckets in: a harder push to more (122 km/h), the most
+/// it goes (150), less drag.
+const TUNNEL_ACC: f32 = 18.;
+const TUNNEL_PUSH_MAX: f32 = 34.;
+const TUNNEL_MAX: f32 = 42.;
+const TUNNEL_DRAG: f32 = 0.06;
 /// How fast it swings its rolling round to where it faces (its grip).
 const GRIP: f32 = 3.5;
 /// Rolling into a bank at this speed dives it in; hitting a steep one this hard does too.
 const DIVE_SPEED: f32 = 13.;
 const DIVE_HIT: f32 = 8.;
-/// Underground: its top speed and how fast it gets there, how fast it turns.
-const BORE_MAX: f32 = 20.;
+/// Boring underground: its top speed (43 km/h, less through earth and rock), how fast it gets
+/// there, how fast it turns.
+const BORE_MAX: f32 = 12.;
 const BORE_ACC: f32 = 9.;
 const BORE_TURN: f32 = 1.7;
 /// Digging up out of a pit or up a bank: its crawl speed through earth.
@@ -94,7 +103,7 @@ pub struct Digger {
     pub dig: bool,
     /// How far out the buckets are, 0 in to 1 out (drawing).
     pub buckets: f32,
-    /// The ride wheels' turn about their axle, for drawing.
+    /// The ball's turn about its axle as it rolls (its two halves), for drawing.
     pub spin: f32,
     /// The bucket wheel's turn, and how fast it turns (radians a second): it spins as it bores
     /// and with each scoop.
@@ -270,7 +279,7 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     // The ride wheels turn with the ground covered.
     let moved = hypot2(d.pos.x - prev.x, d.pos.z - prev.z);
     let back = d.vel.dot(d.fwd()) < 0.;
-    d.spin += if back { -moved } else { moved } / RIDE;
+    d.spin += if back { -moved } else { moved } / ROLL_R;
     // The bucket wheel: spinning while it bores, a kick with each scoop, slowing to a stop.
     d.climbing = (d.climbing - dt).max(0.);
     let bore = match d.phase {
@@ -338,12 +347,19 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
         climb(g, d, i, dt);
         return;
     }
+    // In its tunnels it rolls faster than out on the surface.
+    let tunnel = d.roofed(g);
+    let (acc, push, drag, top) = if tunnel {
+        (TUNNEL_ACC, TUNNEL_PUSH_MAX, TUNNEL_DRAG, TUNNEL_MAX)
+    } else {
+        (ROLL_ACC, ROLL_PUSH_MAX, ROLL_DRAG, ROLL_MAX)
+    };
     if grounded {
         // The stick pushes along where it faces, up to a speed; downhill it goes faster still.
         let thr = clamp(i.thr, -1., 1.);
         let along = d.vel.dot(fwd);
-        if (thr > 0. && along < ROLL_PUSH_MAX) || (thr < 0. && along > -ROLL_PUSH_MAX * 0.4) {
-            d.vel += fwd * (thr * ROLL_ACC * dt);
+        if (thr > 0. && along < push) || (thr < 0. && along > -push * 0.4) {
+            d.vel += fwd * (thr * acc * dt);
         }
         // Its grip swings its rolling round to where it faces.
         let h = v3(d.vel.x, 0., d.vel.z);
@@ -354,7 +370,7 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
             let k = (GRIP * dt).min(1.);
             d.vel = v3(lerp(d.vel.x, want.x, k), d.vel.y, lerp(d.vel.z, want.z, k));
         }
-        let drag = (1. - ROLL_DRAG * dt * if thr == 0. { 2.5 } else { 1. }).max(0.);
+        let drag = (1. - drag * dt * if thr == 0. { 2.5 } else { 1. }).max(0.);
         d.vel = v3(d.vel.x * drag, d.vel.y, d.vel.z * drag);
         // With the buckets out: B, or rolling hard into a bank, dives it in.
         let bank = g.ter.solid(d.pos + fwd * (ROLL_R + 1.5));
@@ -375,8 +391,8 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     }
     // Speed is capped; gravity pulls.
     let sp = d.speed();
-    if sp > ROLL_MAX {
-        let k = ROLL_MAX / sp;
+    if sp > top {
+        let k = top / sp;
         d.vel = v3(d.vel.x * k, d.vel.y, d.vel.z * k);
     }
     d.vel.y -= GRAV * dt;
