@@ -596,27 +596,34 @@ digger can't fight, so it never ends. The controls are in
   digs by spinning that wheel and scooping. The two arms are the wheels it
   rides on that raise or lower the center body to dig up or down").
   Then (the owner: "The digger needs to be more sphere like. It should
-  roll but the center buckets spin"). Placeholder shapes:
-  - **a sphere 4.4 m across that rolls:** its two halves are domes on the
-    axle (the wheels it rides on), in panels of two tones so you see them
-    turn;
-  - **the bucket wheel round its middle,** between the halves, spinning on
-    its own: a steel disc with eight yellow buckets, three teeth on each,
-    that sit flush in the sphere when they're in and stand out round it
-    when it digs;
-  - **a steel hub on each side's pole,** with a lamp, that doesn't turn.
+  roll but the center buckets spin"), a sphere of two rolling halves with
+  the bucket wheel round its middle. Then (the owner: "I want the digger to
+  be more armadillo like so it is a robot that curls up in a ball similar
+  to that bionicle. The scoops become spines down its back when its
+  walking"). Placeholder shapes:
+  - **its shell is eight bands.** Curled, they close into the ball, 4.4 m
+    across, like the segments of an orange round its axle; uncurled, they
+    fan out over its back, an arch over a dark belly;
+  - **a scoop on each band's ridge.** Walking, a row of slim spines down
+    its back; curled, the ridges run round the ball's middle, so the
+    scoops are the ring of buckets: flush when it rolls, standing out when
+    it digs (RT). The ball turns as it rolls and spins as it digs;
+  - **walking,** four short legs (diagonal pairs swinging together), a
+    head in front with two lamp eyes, and a tail behind; curled, they tuck
+    away;
+  - **it walks when it's slow on open ground and not digging,** and curls
+    up when it speeds up (past 18 km/h), digs, scoops, rides a tunnel or is
+    underground.
 
-  The first try (big ride wheels either side, the bucket wheel forward and
-  over them, arms, and a cab) wasn't round enough.
+  The earlier tries (big ride wheels with the bucket wheel forward and a
+  cab; then the plain sphere) are gone.
 
   For the sim it is still a ball 6 m across, so all the movement is as
   before. What the new look brings:
   - **the bucket wheel spins** as it bores (faster the faster it goes) and
     with each scoop (harder in a chain), and runs down when it stops;
-  - **the arms inside lower it to dig down** (diving, sinking, each scoop
-    drops it into the bite) **and raise it to dig up** (rising a layer,
-    bursting out, climbing); riding, it's held a little up. The arms are on
-    a spring.
+  - **the arms lower the buckets to dig down and raise them to dig up**
+    (kept in the sim, `lift`; the armadillo doesn't show them yet).
   The first version's ball with shields is gone.
 - **Digging is engaged** (the owner, 2026-11-30: "there should be a way to
   engage the digging, ie extend the buckets on the wheel. This would allow

@@ -1,7 +1,7 @@
 //! The digger (docs/specs/09-ground.md, part 4): the demigod that can't really fight and is all
-//! about satisfying movement (the owner). Its look (the owner, 2026-11-30): a sphere that rolls,
-//! its two halves the wheels it rides on, with a strip-mining bucket wheel round its middle that
-//! spins on its own to dig, lowered to dig down and raised to dig up. For the sim it is still a
+//! about satisfying movement (the owner). Its look (the owner, 2026-11-30): an armadillo-like robot
+//! that curls up into a ball to roll and dig; its scoops are spines down its back when it walks
+//! and a ring of buckets round the ball when it digs. For the sim it is still a
 //! ball 6 m across. Its digging is engaged by holding RT, which puts the buckets out (the owner):
 //! with them in, it rolls along its own tunnels without cutting into the ground round them. It
 //! rolls freely on the surface and in its tunnels, dives in, holds a depth underground while the stick steers (A rises a layer, B sinks one; a
@@ -134,7 +134,7 @@ pub struct Digger {
     pub popped: bool,
     /// The body's squash on a spring (drawing).
     pub squash: Spring,
-    /// How open it is: 0 a ball, 1 unfolded (standing on the surface, slow) (drawing).
+    /// How uncurled it is: 0 a ball, 1 walking (slow on open ground, not digging) (drawing).
     pub open: f32,
     /// The camera's swing round it from the right stick, radians.
     pub look: f32,
@@ -324,7 +324,13 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
         _ => 0.3 - d.swing * 1.3,
     };
     d.lift.step(dt, lift);
-    let slow = d.phase == Phase::Rolling && d.speed() < 5. && d.swing <= 0.;
+    // Slow on open ground, not digging, it uncurls and walks; otherwise it's curled in a ball.
+    let slow = d.phase == Phase::Rolling
+        && d.speed() < 5.
+        && d.swing <= 0.
+        && !d.dig
+        && d.rail.is_none()
+        && !d.roofed(g);
     d.open = clamp(d.open + if slow { dt * 3. } else { -dt * 5. }, 0., 1.);
     d.squash.step(dt, 0.);
     if (d.pos - *d.trail.last().unwrap_or(&d.pos)).len() >= TRAIL_STEP {
