@@ -47,9 +47,9 @@ pub struct Scene {
     pub cell: u32,
     /// Model detail: 0 the boxes, 1 or 2 the detailed models where there are some.
     pub detail: u8,
-    /// The digger's model, built the first time it's needed: a shell band (eight), a scoop (one
-    /// on each), its head, tail, a leg (four), its belly and an eye (two).
-    digger: Option<[Mesh; 7]>,
+    /// The digger's model, built the first time it's needed: its two shields (the ball's sides),
+    /// the bucket wheel, a scoop (eight round it), its head, an eye (two), a foot and a joint.
+    digger: Option<[Mesh; 8]>,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
     anims: Vec<Option<Anim>>,
     /// Each thrown or dying mech's ragdoll (drawn only).
@@ -948,149 +948,181 @@ impl Scene {
             );
         }
     }
-    /// The digger (the owner's look, 2026-11-30): an armadillo-like robot that curls up into a
-    /// ball. Its shell is eight bands: curled, they close into a sphere like the segments of an
-    /// orange round its axle; uncurled, they fan out along the arch of its back, over four short
-    /// legs, a head in front and a tail behind. A scoop on each band's ridge: walking, a row of
-    /// spines down its back; curled, the ridge runs round the ball's middle, so they're the ring
-    /// of buckets that digs, standing out when it digs (RT) and lying flush when it rolls. The
-    /// ball turns as it rolls and spins as it digs. Placeholder shapes and colours.
+    /// The digger (the owner's look, 2026-11-30, after the rolling robot in their photo): a
+    /// robot that curls up into a ball. Standing, it's upright on two crouched legs with big flat
+    /// feet, a domed head with two lit eyes, its body the bucket wheel, and its arms out to the
+    /// sides holding two big round shields. Curled, the shields close in as the ball's two sides
+    /// (they roll), the bucket wheel is the band round its middle with scoops that pop up, spin
+    /// and dig (RT), and the head, arms and legs tuck away. Placeholder shapes and colours.
     fn draw_digger(&mut self, gl: &mut Gl, d: &stompy_sim::digger::Digger) {
         use stompy_sim::digger::ROLL_R;
-        const YELLOW: [f32; 3] = [0.86, 0.64, 0.18];
-        const OCHRE: [f32; 3] = [0.6, 0.42, 0.13];
-        const STEEL: [f32; 3] = [0.32, 0.31, 0.35];
-        const BANDS: usize = 8;
-        // Uncurled, the bands arch over this much of a circle this big, its middle this far
-        // down (over the belly).
-        const ARCH: f32 = 2.6;
-        const ARCH_R: f32 = 3.;
-        const ARCH_DOWN: f32 = 1.;
+        const WHITE: [f32; 3] = [0.86, 0.86, 0.82];
+        const PALE: [f32; 3] = [0.7, 0.71, 0.72];
+        const GREY: [f32; 3] = [0.5, 0.51, 0.55];
+        const DARK: [f32; 3] = [0.2, 0.2, 0.24];
+        const TEAL: [f32; 3] = [0.35, 0.9, 1.];
+        // The band (the bucket wheel) is this wide each side of the middle.
+        const BAND: f32 = 0.72;
         let r = ROLL_R;
         let meshes = self.digger.take().unwrap_or_else(|| {
             let mut b = Builder::default();
-            // A band: a segment of the sphere round the x axle, centred on +y, a little wider
-            // than its share so neighbours overlap; an outer shell and an inner lining.
-            let half = PI / BANDS as f32 * 1.12;
-            let (nl, nb) = (8, 3);
-            let lat = 1.32; // how far across toward the axle's ends (radians)
-            let at = |rad: f32, i: usize, j: usize| {
-                let l = -lat + 2. * lat * i as f32 / nl as f32;
-                let a = -half + 2. * half * j as f32 / nb as f32;
-                v3(
-                    rad * l.sin(),
-                    rad * l.cos() * a.cos(),
-                    rad * l.cos() * a.sin(),
-                )
-            };
-            for i in 0..nl {
-                for j in 0..nb {
-                    let col = if j == 0 || j == nb - 1 { OCHRE } else { YELLOW };
-                    let (p, q, s, t) = (
-                        at(r, i, j),
-                        at(r, i + 1, j),
-                        at(r, i + 1, j + 1),
-                        at(r, i, j + 1),
-                    );
-                    b.quad(p, q, s, t, col, V3::ZERO);
-                    let k = r - 0.35;
-                    let (p, q, s, t) = (
-                        at(k, i, j),
-                        at(k, i + 1, j),
-                        at(k, i + 1, j + 1),
-                        at(k, i, j + 1),
-                    );
-                    b.quad(p, q, s, t, STEEL, v3(0., 3. * r, 0.));
+            // A shield: the ball's side, a dome from its pole on the axle (x) in to the band, in
+            // panels of two tones (so you see it roll), with slots and a dark face behind.
+            let half = |b: &mut Builder, side: f32| {
+                let (n, bands) = (14, 5);
+                let top = (BAND / r).acos();
+                let at = |j: usize, i: usize| {
+                    let t = top * j as f32 / bands as f32;
+                    let a = i as f32 / n as f32 * TAU;
+                    v3(
+                        side * r * t.cos(),
+                        r * t.sin() * a.cos(),
+                        r * t.sin() * a.sin(),
+                    )
+                };
+                for j in 0..bands {
+                    for i in 0..n {
+                        let col = if j == 2 && i % 2 == 0 {
+                            DARK // the slots
+                        } else if (i + j) % 2 == 0 {
+                            WHITE
+                        } else {
+                            PALE
+                        };
+                        let (p, q, s, t) = (at(j, i), at(j, i + 1), at(j + 1, i + 1), at(j + 1, i));
+                        if j == 0 {
+                            b.tri(p, s, t, col, Some(V3::ZERO), false);
+                        } else {
+                            b.quad(p, q, s, t, col, V3::ZERO);
+                        }
+                    }
                 }
-            }
-            let band = b.upload(gl);
+                let face = v3(side * BAND, 0., 0.);
+                for i in 0..n {
+                    b.tri(
+                        face,
+                        at(bands, i),
+                        at(bands, i + 1),
+                        DARK,
+                        Some(v3(side * r, 0., 0.)),
+                        false,
+                    );
+                }
+            };
+            half(&mut b, -1.);
+            let left = b.upload(gl);
+            half(&mut b, 1.);
+            let right = b.upload(gl);
+            // The bucket wheel: its body, a disc with ridged armour, and a hub.
+            b.cyl(
+                M4::rz(PI / 2.) * M4::s(3.6, 2. * BAND - 0.1, 3.6),
+                PALE,
+                16,
+                1.,
+            );
+            b.cyl(M4::rz(PI / 2.) * M4::s(1.1, 2. * BAND, 1.1), GREY, 8, 1.);
+            let wheel = b.upload(gl);
             // A scoop, out along +y from its seat: three teeth on its leading edge.
-            b.cube(M4::s(1.25, 0.8, 0.9), YELLOW, 1.1, 1.3);
+            b.cube(M4::s(1.25, 0.8, 0.9), WHITE, 1.1, 1.3);
             for t in [-0.4, 0., 0.4] {
-                b.cube1(
-                    M4::t(t, 0.38, -0.48) * M4::s(0.18, 0.4, 0.18),
-                    [0.72, 0.72, 0.75],
-                );
+                b.cube1(M4::t(t, 0.38, -0.48) * M4::s(0.18, 0.4, 0.18), GREY);
             }
             let scoop = b.upload(gl);
-            // The head: a snout pointing along +z, ears, and a dark muzzle.
-            b.bbox(M4::ID, v3(1.3, 1.0, 1.8), 0.2, 0.7, YELLOW);
-            b.cube1(M4::t(0., -0.15, 0.95) * M4::s(0.8, 0.5, 0.3), STEEL);
-            for x in [-0.45, 0.45] {
-                b.cube1(M4::t(x, 0.65, -0.4) * M4::s(0.25, 0.5, 0.2), OCHRE);
-            }
+            // The head: a domed shell with a ridge down it, over a dark face.
+            b.sphere(M4::s(2.4, 1.3, 2.4), WHITE, 10, 6);
+            b.cube1(M4::t(0., 0.6, 0.) * M4::s(0.35, 0.3, 2.3), PALE);
+            b.cube1(M4::t(0., -0.45, 0.6) * M4::s(1.5, 0.7, 1.0), DARK);
             let head = b.upload(gl);
-            // The tail: a tapering cone along -z, banded.
-            b.cyl(M4::rx(-PI / 2.) * M4::s(0.7, 2.2, 0.7), OCHRE, 6, 0.25);
-            let tail = b.upload(gl);
-            // A leg: a stubby box with a dark foot.
-            b.cube1(M4::t(0., -0.55, 0.) * M4::s(0.55, 1.1, 0.6), OCHRE);
-            b.cube1(M4::t(0., -1.15, 0.15) * M4::s(0.7, 0.25, 0.9), STEEL);
-            let leg = b.upload(gl);
-            // The belly under the shell, walking: a long dark lump.
-            b.bbox(M4::ID, v3(2.4, 1.6, 4.8), 0.4, 0.9, STEEL);
-            let belly = b.upload(gl);
-            b.cube1(M4::s(0.22, 0.16, 0.1), [1., 1., 1.]);
+            b.cube1(M4::s(0.4, 0.3, 0.1), [1., 1., 1.]);
             let eye = b.upload(gl);
-            [band, scoop, head, tail, leg, belly, eye]
+            // A foot: big, flat, white, ridged.
+            b.bbox(M4::ID, v3(0.9, 0.35, 1.6), 0.1, 0.8, WHITE);
+            b.cube1(M4::t(0., 0.2, 0.2) * M4::s(0.6, 0.1, 0.9), PALE);
+            let foot = b.upload(gl);
+            // A joint: a small grey ball.
+            b.sphere(M4::s1(0.7), GREY, 8, 5);
+            let joint = b.upload(gl);
+            [left, right, wheel, scoop, head, eye, foot, joint]
         });
-        let [band, scoop, head, tail, leg, belly, eye] = &meshes;
+        let [left, right, wheel, scoop, head, eye, foot, joint] = &meshes;
         let sq = d.squash.x * 0.04;
         let base = M4::t(d.pos.x, d.pos.y, d.pos.z)
             * M4::ry(d.heading)
             * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5);
-        // How curled: 1 a ball, 0 walking.
+        // How curled: 1 a ball, 0 standing; and how much it stands.
         let c = smooth(1. - d.open);
-        // Curled, the ball turns as it rolls and spins as it digs.
-        let turn = wrap(-(d.spin + d.wheel));
-        // The scoops stand out walking (spines) and when digging; flush when it rolls.
-        let out = smooth(d.buckets.max(1. - c));
-        for k in 0..BANDS {
-            let f = (k as f32 + 0.5) / BANDS as f32;
-            let walk = (f - 0.5) * ARCH;
-            let ball = (f - 0.5) * TAU + turn;
-            let a = lerp(walk, ball, c);
-            let push = lerp(ARCH_R - r, 0., c);
-            let m = base * M4::t(0., -ARCH_DOWN * (1. - c), 0.) * M4::rx(a) * M4::t(0., push, 0.);
-            let tint = if k % 2 == 0 { 1. } else { 0.86 };
-            gl.draw(band, &m, [tint, tint, tint], 0.);
-            // Walking a slim, tall spine; curled a wide scoop.
-            let s = M4::t(0., r - 0.25 + lerp(0.8, 0.55, c) * out, 0.)
-                * M4::s(
-                    lerp(0.3, 1., c),
-                    lerp(0.35, lerp(1.6, 0.8, c), out),
-                    lerp(0.45, 1., c),
-                );
-            gl.draw(scoop, &(m * s), [1., 1., 1.], 0.);
-        }
-        // Head in front, tail behind, legs under: out walking, tucked into the ball curled.
         let w = 1. - c;
+        // The shields: the ball's sides, rolling; standing, out on its arms, flattened to discs.
+        let roll = wrap(d.spin) * c;
+        for (side, mesh) in [(-1., left), (1., right)] {
+            let m = base
+                * M4::t(side * 2.0 * w, 0.25 * w, 0.15 * w)
+                * M4::rx(roll)
+                * M4::s(lerp(0.3, 1., c), lerp(0.78, 1., c), lerp(0.78, 1., c));
+            gl.draw(mesh, &m, [1., 1., 1.], 0.);
+        }
+        // The bucket wheel: the band round the ball, or its body standing; it spins as it digs,
+        // and the arms lower it to dig down and raise it to dig up.
+        let body = base
+            * M4::t(0., lerp(0.1, d.lift.x * 0.55, c), 0.)
+            * M4::s1(lerp(0.72, 1., c))
+            * M4::rx(-d.wheel);
+        gl.draw(wheel, &body, [1., 1., 1.], 0.);
+        let out = smooth(d.buckets);
+        for k in 0..8 {
+            let a = k as f32 / 8. * TAU;
+            let m = body
+                * M4::rx(a)
+                * M4::t(0., lerp(1.75, 2.5, out), 0.)
+                * M4::s(1., lerp(0.5, 1., out), 1.);
+            gl.draw(scoop, &m, [1., 1., 1.], 0.);
+        }
         if w > 0.02 {
-            gl.draw(
-                belly,
-                &(base * M4::t(0., -0.9, 0.) * M4::s1(w)),
-                [1., 1., 1.],
-                0.,
-            );
-            // The head out in front, looking ahead and a little down; the tail behind.
-            let hm = base * M4::t(0., -0.55, 2.4 + 1.1 * w) * M4::rx(0.25) * M4::s1(1.25 * w);
+            let rod = |gl: &mut Gl, scene: &Scene, a: V3, b: V3, t: f32| {
+                gl.draw(
+                    fx_mesh(scene, Fx::Rod),
+                    &(base * rod_mat(a, b, t)),
+                    GREY,
+                    0.,
+                );
+            };
+            // The head, over the front of the body, its eyes lit.
+            let hm = base * M4::t(0., 1.55, 0.35) * M4::rx(0.15) * M4::s1(w);
             gl.draw(head, &hm, [1., 1., 1.], 0.);
             gl.mode(Mode::Emissive);
-            for x in [-0.32, 0.32] {
-                gl.draw(eye, &(hm * M4::t(x, 0.2, 0.92)), [1., 0.75, 0.3], 1.);
+            for x in [-0.38, 0.38] {
+                gl.draw(eye, &(hm * M4::t(x, -0.4, 1.12)), TEAL, 1.);
             }
             gl.mode(Mode::Lit);
-            let tm = base * M4::t(0., -0.7, -2.6 - 0.9 * w) * M4::rx(-0.35) * M4::s1(w);
-            gl.draw(tail, &tm, [1., 1., 1.], 0.);
-            // Walking: diagonal pairs of legs swing together.
-            let step = d.spin * 1.6;
-            for (x, z, ph) in [(-1., 1., 0.), (1., -1., 0.), (1., 1., PI), (-1., -1., PI)] {
-                let swing = (step + ph).sin() * 0.45 * w;
-                let m = base
-                    * M4::t(x * 1.05, -0.95 * w - 0.3, z * 1.6)
-                    * M4::rx(swing)
-                    * M4::s(1., w, 1.);
-                gl.draw(leg, &m, [1., 1., 1.], 0.);
+            // The arms, out to the shields.
+            for side in [-1., 1.] {
+                rod(
+                    gl,
+                    self,
+                    v3(side * 0.6, 0.6, 0.) * w,
+                    v3(side * 1.75, 0.3, 0.1) * w,
+                    0.45,
+                );
+            }
+            // The legs, crouched, stepping as it walks.
+            let step = d.spin * 1.3;
+            for (side, ph) in [(-1., 0.), (1., PI)] {
+                let swing = (step + ph).sin() * 0.4;
+                let lift = ((step + ph).cos().max(0.)) * 0.35;
+                let hip = v3(side * 0.75, -0.5, 0.);
+                let knee = v3(side * 0.95, -1.25, 0.55 + swing * 0.8);
+                let ankle = v3(side * 0.85, -1.9 + lift, -0.1 + swing * 1.2);
+                let (hip, knee, ankle) = (hip * w, knee * w, ankle * w);
+                rod(gl, self, hip, knee, 0.55);
+                rod(gl, self, knee, ankle, 0.4);
+                gl.draw(
+                    joint,
+                    &(base * M4::t(knee.x, knee.y, knee.z) * M4::s1(w)),
+                    [1., 1., 1.],
+                    0.,
+                );
+                let fm = base * M4::t(ankle.x, ankle.y - 0.12, ankle.z + 0.35) * M4::s1(w);
+                gl.draw(foot, &fm, [1., 1., 1.], 0.);
             }
         }
         self.digger = Some(meshes);

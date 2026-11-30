@@ -595,28 +595,22 @@ digger can't fight, so it never ends. The controls are in
   "the center of the sphere should look like a strip mining wheel... It
   digs by spinning that wheel and scooping. The two arms are the wheels it
   rides on that raise or lower the center body to dig up or down").
-  Then (the owner: "The digger needs to be more sphere like. It should
-  roll but the center buckets spin"), a sphere of two rolling halves with
-  the bucket wheel round its middle. Then (the owner: "I want the digger to
-  be more armadillo like so it is a robot that curls up in a ball similar
-  to that bionicle. The scoops become spines down its back when its
-  walking"). Placeholder shapes:
-  - **its shell is eight bands.** Curled, they close into the ball, 4.4 m
-    across, like the segments of an orange round its axle; uncurled, they
-    fan out over its back, an arch over a dark belly;
-  - **a scoop on each band's ridge.** Walking, a row of slim spines down
-    its back; curled, the ridges run round the ball's middle, so the
-    scoops are the ring of buckets: flush when it rolls, standing out when
-    it digs (RT). The ball turns as it rolls and spins as it digs;
-  - **walking,** four short legs (diagonal pairs swinging together), a
-    head in front with two lamp eyes, and a tail behind; curled, they tuck
-    away;
-  - **it walks when it's slow on open ground and not digging,** and curls
-    up when it speeds up (past 18 km/h), digs, scoops, rides a tunnel or is
-    underground.
-
-  The earlier tries (big ride wheels with the bucket wheel forward and a
-  cab; then the plain sphere) are gone.
+  Then a sphere of two rolling halves with the bucket wheel round its
+  middle (the owner: "more sphere like... roll but the center buckets
+  spin"); then an armadillo, which was "too animal like". Now (the owner,
+  with a photo of the rolling robot that's the reference: "Robot that
+  curls up into a ball except with the center having pop up scoops that
+  spin and dig"). Placeholder shapes, white and grey with teal eyes:
+  - **standing** (slow on open ground, not digging): upright on two crouched
+    legs with big flat feet, stepping as it walks; a domed head with a
+    ridge and two lit eyes over the front of its body; its body is the
+    bucket wheel; its arms out to the sides holding two big round shields,
+    flattened to discs;
+  - **curled** (past 18 km/h, digging, scooping, riding a tunnel or
+    underground): the shields close in as the ball's two sides, slotted and
+    two-tone so you see them roll; the bucket wheel is the band round its
+    middle, with **scoops that pop up, spin and dig** (RT) and lie flush
+    when it rolls; the head, arms and legs tuck away.
 
   For the sim it is still a ball 6 m across, so all the movement is as
   before. What the new look brings:
