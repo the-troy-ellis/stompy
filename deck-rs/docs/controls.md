@@ -45,7 +45,7 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
 - SEED: a fixed seed for Free Play and battles, or a new one each time.
 - GROUND: NEW (diggable, the default) or OLD (the height map, nothing
   digs), for the next match.
-- GROUND DETAIL: 4 M (the default) or 2 M, the diggable ground's cells,
+- GROUND DETAIL: 2 M (the default) or 4 M, the diggable ground's cells,
   for the next match.
 - GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,
   part 1); the lines show on the screen and are saved as

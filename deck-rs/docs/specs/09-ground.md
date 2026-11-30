@@ -414,11 +414,15 @@ default.
   Before the squares it was 751 draws and 420,000 triangles.
 - **On the Deck** (the owner, 2026-11-30): a battle of 256 mechs on the
   new ground, mostly locked at 90 fps with a couple of dips to 88, the
-  drawing about 1.2 to 1.5 ms a frame. (Which GROUND DETAIL: to confirm.)
+  drawing about 1.2 to 1.5 ms a frame; **2 m and 4 m about the same** (the
+  owner). So **2 m is the default** (it looks clearly better: rounder
+  craters, smoother hills), and 2 m only where dug isn't needed: the whole
+  map at 2 m is simpler and as fast. DEVELOPER, GROUND DETAIL can still
+  pick 4 M.
 - **DEVELOPER, GROUND DETAIL: 4 M or 2 M** (the owner, 2026-11-30: "Yes add
   the 2m switch"; `--fine-ground` for the tools). The whole map at 2 m:
   the simple way to fine dug ground, to see whether the Deck holds it
-  before building 2 m only where dug.
+  before building 2 m only where dug. It did (below); now the default.
   - Memory and load go up (about 32 MB; a fraction of a second).
   - Squares stay 256 m, so the draws are the same.
   - Near triangles about three times as many: 203,000 against 70,000 in

@@ -79,7 +79,7 @@ pub struct Prefs {
     pub dev_seed: u32,
     /// Play on the old height map instead of the diggable ground (to compare, or fall back).
     pub dev_old_ground: bool,
-    /// The diggable ground at 2 m instead of 4 (to see whether the Deck holds it).
+    /// The diggable ground at 2 m (the default since the Deck held it as well as 4 m), or 4.
     pub dev_fine_ground: bool,
 }
 impl Default for Prefs {
@@ -117,7 +117,7 @@ impl Default for Prefs {
             dev_foe_dist: 40.,
             dev_seed: 0,
             dev_old_ground: false,
-            dev_fine_ground: false,
+            dev_fine_ground: true,
         }
     }
 }
@@ -244,7 +244,7 @@ impl Prefs {
                 "devFoeDist" => p.dev_foe_dist = clamp(v, 20., 300.),
                 "devSeed" => p.dev_seed = v.max(0.) as u32,
                 "devOldGround" => p.dev_old_ground = v != 0.,
-                "devFineGround" => p.dev_fine_ground = v != 0.,
+                "devGround2m" => p.dev_fine_ground = v != 0.,
                 _ => {}
             }
         }
@@ -268,7 +268,7 @@ impl Prefs {
         let s = s
             + &format!("punchers={}\n", b(self.punchers))
             + &format!("devOldGround={}\n", b(self.dev_old_ground))
-            + &format!("devFineGround={}\n", b(self.dev_fine_ground))
+            + &format!("devGround2m={}\n", b(self.dev_fine_ground))
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
             b(self.dev),
@@ -326,8 +326,8 @@ pub struct Args {
     pub foe_near: Option<(usize, f32)>,
     /// Play on the old height map, not the diggable ground (tools).
     pub old_ground: bool,
-    /// The diggable ground at 2 m (tools).
-    pub fine_ground: bool,
+    /// The diggable ground at 4 m instead of 2 (tools).
+    pub coarse_ground: bool,
     /// Blast this many craters round you at the start (tools: to look at the dug ground).
     pub craters: usize,
 }
@@ -484,7 +484,8 @@ impl App {
     fn start(&mut self) {
         // The diggable ground, unless developer mode asks for the old one.
         self.g.grid_ground = !(self.prefs.dev && self.prefs.dev_old_ground);
-        self.g.grid_fine = self.prefs.dev && self.prefs.dev_fine_ground;
+        // 2 m unless developer mode asks for 4.
+        self.g.grid_fine = !self.prefs.dev || self.prefs.dev_fine_ground;
         let seed = match self.prefs.dev_seed {
             n if self.prefs.dev && n > 0 => n,
             _ => (self.plat.now() * 7919.) as u32 + 13,
@@ -1204,7 +1205,7 @@ impl App {
         if a.free || a.battle.is_some() {
             app.prefs.mission = None;
             app.g.grid_ground = !a.old_ground;
-            app.g.grid_fine = a.fine_ground;
+            app.g.grid_fine = !a.coarse_ground;
             let seed = if a.seed != 0 { a.seed } else { 7 };
             if let Some((allies, foes)) = a.battle {
                 start_battle(

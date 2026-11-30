@@ -12,7 +12,7 @@
 //!   --cockpit-pose N     force what the cockpit shows: 0 cool, 1 hot, 2 critical, 3 off, 4 hurt;
 //!                        5 on the faces, 11 and 12 a blink, 13 zoomed in
 //!   --record N K dir     save frames N to N+K-1 as dir/0000.ppm and on, then exit (clips)
-//!   --old-ground         play on the old height map, not the diggable ground; --fine-ground at 2 m;
+//!   --old-ground         play on the old height map, not the diggable ground; --ground-4m at 4 m;
 //!                        --craters N blasts N craters ahead of you during the first seconds
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
@@ -67,7 +67,7 @@ fn main() {
         cockpit_pose: None,
         foe_near: None,
         old_ground: false,
-        fine_ground: false,
+        coarse_ground: false,
         craters: 0,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -93,7 +93,7 @@ fn main() {
             "--fullscreen" => a.fullscreen = Some(true),
             "--free" => a.free = true,
             "--old-ground" => a.old_ground = true,
-            "--fine-ground" => a.fine_ground = true,
+            "--ground-4m" => a.coarse_ground = true,
             "--craters" => a.craters = num(it.next()) as usize,
             "--demo" => a.demo = true,
             "--watch" => a.watch = Some(1.1),
