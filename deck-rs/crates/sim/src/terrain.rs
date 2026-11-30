@@ -88,6 +88,13 @@ impl Terrain {
     pub fn settle(&mut self) -> Vec<crate::ground::Settled> {
         self.grid.as_mut().map_or(vec![], |g| g.settle())
     }
+    /// Where the surface was before any digging (the height map's own off the diggable ground).
+    pub fn undug(&self, x: f32, z: f32) -> f32 {
+        match &self.grid {
+            Some(g) => g.undug(x, z),
+            None => self.height(x, z),
+        }
+    }
     /// What the ground is made of at `p` (Air off the diggable ground, or where nothing is solid).
     pub fn material(&self, p: V3) -> Mat {
         self.grid.as_ref().map_or(Mat::Air, |g| g.material_near(p))

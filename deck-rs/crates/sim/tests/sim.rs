@@ -1453,3 +1453,182 @@ fn slowpoke_is_lifted_less_lands_on_its_feet_and_its_feet_slide_with_it() {
         "its feet slid with it: {foot} m to {body} m"
     );
 }
+
+// --- the digger (docs/specs/09-ground.md, part 4) ---------------------------------------------
+use stompy_sim::digger::{depth_of, Did, Phase};
+
+/// Free play on the fine ground, playing the digger.
+fn dig_game(seed: u32) -> Game {
+    let mut g = Game::new(seed);
+    (g.grid_ground, g.grid_fine) = (true, true);
+    start_free_play(
+        &mut g,
+        Biome::Dusk,
+        TimeOfDay::Dusk,
+        Weather::Clear,
+        0,
+        seed,
+        Ch::Kestrel,
+        Diff::Normal,
+        false,
+    );
+    dig_mode(&mut g);
+    steps(&mut g, &input(), 30); // dropped onto the ground
+    g
+}
+fn dg(g: &Game) -> &stompy_sim::digger::Digger {
+    g.digger.as_ref().unwrap()
+}
+/// One press and release of a button, then `rest` frames of `hold`.
+fn tap(g: &mut Game, set: fn(&mut Input), hold: &Input, rest: usize) -> Vec<Did> {
+    let mut i = *hold;
+    set(&mut i);
+    let mut did = vec![];
+    update(g, &i, DT);
+    did.extend(dg(g).last);
+    for _ in 0..rest {
+        update(g, hold, DT);
+        did.extend(dg(g).last);
+    }
+    did
+}
+fn a(i: &mut Input) {
+    i.jets = true;
+}
+fn b(i: &mut Input) {
+    i.centre = true;
+}
+fn rt(i: &mut Input) {
+    i.energy = true;
+}
+
+#[test]
+fn the_digger_rolls_on_the_surface_and_hops() {
+    let mut g = dig_game(5);
+    assert_eq!(dg(&g).phase, Phase::Rolling);
+    let go = Input { thr: 1., ..input() };
+    steps(&mut g, &go, 180);
+    let d = dg(&g);
+    assert!(d.speed() > 10., "it gets rolling: {}", d.speed());
+    let h = g.ter.height(d.pos.x, d.pos.z);
+    assert!(
+        (d.pos.y - stompy_sim::digger::R - h).abs() < 0.6,
+        "on the ground"
+    );
+    // A hops it, and it comes down again.
+    let did = tap(&mut g, a, &go, 120);
+    assert!(did.contains(&Did::Hop));
+    assert_eq!(dg(&g).phase, Phase::Rolling);
+    // Let go and it rolls to a stop; it opens up.
+    steps(&mut g, &input(), 400);
+    assert!(dg(&g).speed() < 1.5 && dg(&g).open > 0.9);
+    // Nobody can target your parked mech, and the sandbox doesn't end.
+    assert!(!g.targetable(PLAYER));
+    assert_eq!(g.state, State::Play);
+}
+
+#[test]
+fn the_digger_holds_its_depth_steps_a_layer_a_tap_and_bursts_out_from_the_shallowest() {
+    let mut g = dig_game(6);
+    let go = Input { thr: 1., ..input() };
+    let did = tap(&mut g, b, &go, 150);
+    assert!(did.contains(&Did::Dive));
+    let depth = |g: &Game| {
+        let d = dg(g);
+        g.ter.undug(d.pos.x, d.pos.z) - d.pos.y
+    };
+    assert_eq!(dg(&g).phase, Phase::Under);
+    assert!(
+        (depth(&g) - depth_of(1)).abs() < 0.8,
+        "holds layer 1: {}",
+        depth(&g)
+    );
+    // A tap of B: one layer down.
+    let did = tap(&mut g, b, &go, 90);
+    assert_eq!(did, vec![Did::Layer(2)]);
+    assert!((depth(&g) - depth_of(2)).abs() < 0.8, "{}", depth(&g));
+    // Holding B keeps sinking.
+    let mut hold = go;
+    hold.centre = true;
+    steps(&mut g, &hold, 60);
+    assert!(dg(&g).layer >= 4, "{}", dg(&g).layer);
+    steps(&mut g, &go, 90);
+    // It bored a tunnel behind it, under a roof.
+    let back = dg(&g).trail[dg(&g).trail.len() - 6];
+    assert!(!g.ter.grid.as_deref().unwrap().solid(back));
+    assert!(
+        g.ter.height(back.x, back.z) > back.y + 4.,
+        "under the ground"
+    );
+    // A taps back up, a layer each, and from the shallowest it bursts out.
+    for _ in 0..12 {
+        if dg(&g).layer == 1 {
+            break;
+        }
+        tap(&mut g, a, &go, 20);
+    }
+    assert_eq!(dg(&g).layer, 1);
+    let did = tap(&mut g, a, &go, 240);
+    assert!(did.contains(&Did::Burst), "{did:?}");
+    assert!(
+        did.contains(&Did::Pop),
+        "lands with the biggest thunk: {did:?}"
+    );
+    assert!(sfx_count(&g, "pop") > 0 && sfx_count(&g, "bore") > 0);
+    assert_eq!(dg(&g).phase, Phase::Rolling);
+}
+
+#[test]
+fn rolling_hard_into_a_bank_dives_it_in() {
+    let mut g = dig_game(7);
+    // A trench across its way, 8 m deep with steep sides: it drops in, rolls across and meets
+    // the far side, a bank.
+    let d = dg(&g).clone();
+    let side = v3(d.fwd().z, 0., -d.fwd().x);
+    let y = d.pos.y - stompy_sim::digger::R;
+    for k in 0..8 {
+        for w in -6..=6 {
+            let p = d.pos + d.fwd() * (24. + k as f32 * 2.) + side * (w as f32 * 2.);
+            g.ter.dig(v3(p.x, y + 2., p.z), v3(p.x, y - 5., p.z), 3.);
+        }
+    }
+    let go = Input { thr: 1., ..input() };
+    let mut dived = false;
+    for _ in 0..360 {
+        update(&mut g, &go, DT);
+        dived |= dg(&g).last == Some(Did::Dive);
+    }
+    assert!(dived, "it went in at the far bank");
+}
+
+#[test]
+fn scoops_chain_in_rhythm_and_a_pit_under_a_demigod_knocks_it_down() {
+    let mut g = dig_game(8);
+    let d = dg(&g).clone();
+    let at = d.pos + d.fwd() * 2.;
+    let f = foe(&mut g, Ch::Kestrel, at.x, at.z, 0.);
+    steps(&mut g, &input(), 30);
+    assert!(g.mechs[f].down.is_none());
+    // Four scoops in rhythm, straight down where it stands: a chain.
+    let mut chain = vec![];
+    for _ in 0..4 {
+        chain.extend(tap(&mut g, rt, &input(), 20));
+    }
+    let n: Vec<u32> = chain
+        .iter()
+        .filter_map(|d| match d {
+            Did::Scoop(n) => Some(*n),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(n, vec![1, 2, 3, 4]);
+    let mut down = false;
+    for _ in 0..120 {
+        update(&mut g, &input(), DT);
+        down |= g.mechs[f].down.is_some();
+    }
+    assert!(down, "the ground gave way under it");
+    // Too slow and the chain starts again.
+    tap(&mut g, rt, &input(), 80);
+    assert_eq!(dg(&g).chain, 1);
+}

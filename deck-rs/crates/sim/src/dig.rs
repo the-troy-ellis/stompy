@@ -62,7 +62,7 @@ fn clod(g: &Game, m: Mat) -> ([f32; 3], f32, [f32; 2]) {
     (col, n, size)
 }
 /// Its feel row.
-fn bite_feel(b: Bite) -> Feel {
+pub fn bite_feel(b: Bite) -> Feel {
     match b {
         Bite::Loose => Feel::BiteSand,
         Bite::Earth => Feel::BiteEarth,
@@ -74,7 +74,7 @@ fn bite_feel(b: Bite) -> Feel {
 }
 /// How strongly something in the ground at `at` is felt where you stand.
 fn felt_at(g: &Game, at: V3) -> f32 {
-    clamp(1. - (at - g.p().pos()).len() / 150., 0., 1.)
+    clamp(1. - (at - crate::digger::here(g)).len() / 150., 0., 1.)
 }
 
 /// Digs a crater of radius `r` at `at` (a blast in the air bites what it reaches), throws clods
@@ -82,6 +82,11 @@ fn felt_at(g: &Game, at: V3) -> f32 {
 /// (straight down: feet never slide), and the mechs over it fall in by themselves. It sounds and
 /// feels like what it bit, and cutting an ore seam chimes.
 pub fn crater(g: &mut Game, at: V3, r: f32) {
+    crater_by(g, at, r, false)
+}
+/// A crater; `trips` for the digger's own digs: a demigod whose feet drop when the ground under
+/// it gives way goes down (`digger::trip`). A big weapon's crater only drops it in.
+pub fn crater_by(g: &mut Game, at: V3, r: f32, trips: bool) {
     let took = bitten(g, at, r);
     let (n, pieces) = g.ter.dig(at, at, r);
     if n == 0 {
@@ -138,17 +143,28 @@ pub fn crater(g: &mut Game, at: V3, r: f32) {
         g.sfx(Sfx::Collapse, Some(at));
         feel(g, Feel::Collapse, None, 0.6 * k, 0., None, Some(at));
     }
-    replant(g, at, r + 2.);
+    replant(g, at, r + 2., trips);
 }
-/// Feet over ground that moved go straight onto it again, down or up (feet never slide).
-fn replant(g: &mut Game, at: V3, reach: f32) {
+/// Feet over ground that moved go straight onto it again, down or up (feet never slide). With
+/// `trips`, a demigod whose planted feet dropped `digger::TRIP` or more goes down.
+pub fn replant(g: &mut Game, at: V3, reach: f32, trips: bool) {
+    let mut fell = vec![];
     let Game { ter, mechs, .. } = g;
-    for m in mechs.iter_mut() {
+    for (id, m) in mechs.iter_mut().enumerate() {
+        let mut drop: f32 = 0.;
         for f in m.feet.iter_mut().take(m.geo.n_legs) {
             if !f.lifted && hypot2(f.pos.x - at.x, f.pos.z - at.z) < reach {
-                f.pos.y = ter.height(f.pos.x, f.pos.z);
+                let h = ter.height(f.pos.x, f.pos.z);
+                drop = drop.max(f.pos.y - h);
+                f.pos.y = h;
             }
         }
+        if trips && drop >= crate::digger::TRIP {
+            fell.push(id);
+        }
+    }
+    for id in fell {
+        crate::digger::trip(g, id, at);
     }
 }
 /// Loose ground settling after digs, a few times a second: a soft hiss as it starts to slide, a
@@ -161,7 +177,7 @@ pub fn settle(g: &mut Game) {
         let (lo, hi, moved) = (s.lo, s.hi, s.moved);
         let mid = (lo + hi) * 0.5;
         let reach = (hi.x - lo.x).max(hi.z - lo.z) * 0.5;
-        replant(g, mid, reach);
+        replant(g, mid, reach, true);
         if s.first {
             g.sfx(Sfx::Settle, Some(mid));
             let k = felt_at(g, mid) * (moved as f32 / 40.).min(1.);

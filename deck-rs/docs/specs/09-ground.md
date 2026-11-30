@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed (2026-11-29; the owner: "write the ground spec", after talking it through). **Part 1 (measure) built**, measured on the Deck (2026-11-30). **Part 2 (the grid under play) built** (the owner: "Start part 2"), played on the Deck. **Part 3 (materials and layers) built** (the owner, 2026-11-30: "Go ahead and do different materials next"). **Deck check: open** for part 3. |
+| Status | Proposed (2026-11-29; the owner: "write the ground spec", after talking it through). **Part 1 (measure) built**, measured on the Deck (2026-11-30). **Part 2 (the grid under play) built** (the owner: "Start part 2"), played on the Deck. **Part 3 (materials and layers) built** (the owner, 2026-11-30: "Go ahead and do different materials next"). **Part 4 (the digger) built** as a placeholder (the owner: "Work on the next step"). **Deck check: open** for parts 3 and 4. |
 | Milestone | P2, the engine, part 3 (`../parity.md`) |
 | Depends on | the browser version's `specs/18-voxel-ground.md`, `27-fine-dig.md` and `29-ground-4m.md` for what they learned; `04-big-battles.md` (the ground's budget, the dig table); `06-knockdown.md` (falling into a pit); `07-crowd.md` (cultists in the tubes); `08-buildings.md` (streets and plots); `../world.md` (the digger) |
 
@@ -528,6 +528,82 @@ The owner: "Go ahead and do different materials next."
     settle back;
   - paving: with the streets (part 6).
 
+## Part 4, as built: the digger
+
+The owner: "Work on the next step". A placeholder you can play, to feel the
+movement before its look and name are settled (`crates/sim/src/digger.rs`).
+Free play, DIGGER: ON (developer mode) puts you in it instead of your mech,
+which is parked off the field where nobody targets it. It's a sandbox: the
+digger can't fight, so it never ends. The controls are in
+`../controls.md`.
+
+- **Rolling.** A ball 6 m across with momentum:
+  - the stick pushes along where it faces, up to about 80 km/h; downhill it
+    goes faster, up to about 145;
+  - it grips, swinging its roll round to where it faces;
+  - it launches off lips;
+  - let go and it slows; slow, it unfolds and stands, even on a slope;
+  - A hops.
+- **Diving in.** B on the ground, or rolling into a bank fast enough
+  (13 m/s with the ground 3.5 m higher just ahead), or slamming into a
+  steep one. Earth sprays where it goes in.
+- **Underground it holds a layer** (the middle of layer *k* is 2 + 4*k* m
+  under where the surface was, 1 to 12, so 6 m to 50 m; bedrock is at 60).
+  - The stick steers: it eases to the stick's speed, slower to lose it than
+    to gain it, so a dive at speed carries.
+  - A tap of A or B steps a layer with a clunk (`layer`); held, it keeps
+    stepping, a layer every 0.28 s.
+  - A at the shallowest bursts out (`burst`): a chimney up through the
+    roof, a spray of what was over it, thrown up 15 m/s. It lands with
+    `pop`, the biggest thunk it makes.
+  - If its layer is out in the open (a pit dug deeper than it), it falls.
+- **Boring.** A tunnel 6 m across behind it, with what that cuts free
+  falling, and the sand caving in behind it (part 3). What's ahead sets the
+  pace: loose ground 1.1, earth 0.9, scrap 0.8, rock and ore 0.62 of its
+  top speed of 72 km/h, and its own tunnel 1.15. Grains of boring sound
+  and rumble in the material's own voice, quicker the faster it goes; rock
+  judders hardest. Coming into an ore seam chimes.
+- **Scooping** (RT): a bite with the shields ahead and down, or straight
+  down when standing (pits). Pressed again 0.12 to 0.75 s after the last
+  they chain, each bite bigger (2.7 m to 4.2 m) up to four, with a lunge
+  into it when moving; mashing faster doesn't count. It still scoops
+  dropping into its own pit, so a chain digs straight down.
+- **Its only attack:** a demigod whose planted feet drop 2 m or more when
+  the ground under it gives way goes down (`06-knockdown.md`): under the
+  digger's own scoops and dives, its tunnels, and sand settling. A big
+  weapon's crater still only drops it in.
+- **The camera** (`crates/game/src/digcam.rs`). On the surface, 16 m behind
+  and 6.5 m up, never under the ground. Underground, 10 m back along the
+  trail it bored, inside the tunnel. The right stick swings it round, and
+  it comes back behind when let go. The thunks drop and shake it.
+- **The placeholder model.** A domed ball with two dark belts, so you see
+  it roll. A round shield each side sits flush in the dome when it's balled
+  up. Slow on the surface it unfolds: the dome lifts, the shields swing out
+  like doors, and its eye shows. A scoop swings the shields forward and
+  down. Not its look: that's still to settle (`../world.md`).
+- **The HUD:** its name, its speed, a gauge of the layers down the right
+  with its depth, a scoop chain's count, and the keys.
+- **Feel rows:** `pop`, `layer` and `burst`, all under the wrecking ball's.
+- **For the tools:** `--digger` plays free play as it; `--dig-dive` dives
+  it in and bores ahead through the `--skip` seconds.
+- **Tests:**
+  - it rolls on the surface, hops and comes down, stops and opens up when
+    let go; your parked mech can't be targeted, and the sandbox doesn't
+    end;
+  - it dives, holds its layer, steps a layer a tap, keeps sinking held,
+    bores a tunnel under a roof, rises a layer a tap and bursts out from
+    the shallowest, landing with `pop`;
+  - rolling hard into a bank dives it in;
+  - scoops chain in rhythm (1, 2, 3, 4) and start again when too slow, and
+    a pit under a demigod knocks it down.
+- **Not yet:**
+  - see-through ground between the camera and the digger at a bend (the
+    camera follows the tunnel, so it's rarely needed);
+  - rock that cracks before it breaks;
+  - its look and its name (DIGGER is a placeholder);
+  - enemies that come after it: nobody targets it yet;
+  - tubes: recording its paths and shooting along them is part 5.
+
 ## Parts
 
 Each its own PR, played before the next:
@@ -542,8 +618,8 @@ Each its own PR, played before the next:
 3. **Materials and layers** (built, above). The ramp bands, ore seams that
    glint, sand that slumps, the bite feel rows. The reclaiming moves to
    part 5, with the tubes.
-4. **The digger.** A placeholder model: roll, dive, hold a depth, pop out,
-   dig, pits; the third-person camera.
+4. **The digger** (built, above). A placeholder model: roll, dive, hold a
+   depth, pop out, dig, pits; the third-person camera.
 5. **Tubes.** Recorded paths, shooting through, junctions, linings.
 6. **Streets and plots**, with the cities (`08-buildings.md`).
 
@@ -580,9 +656,9 @@ Each its own PR, played before the next:
    - a tunnel through sand caves into a trench and one through earth becomes
      a tube (built);
    - the digger holds its depth, steps a layer per tap and bursts out from
-     the shallowest;
+     the shallowest (built);
    - a tube's path carries it end to end and picks branches;
-   - a pit under a demigod knocks it down.
+   - a pit under a demigod knocks it down (built).
 2. The measurements table, filled in on the build machine and the Deck.
 3. On the Deck: digging and rolling feel satisfying, the materials read,
    tubes are a thrill, and the frame holds 60. **Deck check: open.**

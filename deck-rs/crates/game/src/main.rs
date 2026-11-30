@@ -16,6 +16,8 @@
 //!                        --craters N blasts N craters ahead of you during the first seconds
 //!   --place N            free play in place N (0 the desert, 1 the glacier, 2 volcanic, 3 forest);
 //!                        --pit-cam watches the first of the --craters from above it
+//!   --digger             free play as the digger (part 4 of docs/specs/09-ground.md);
+//!                        --dig-dive dives it in and bores ahead through the --skip seconds
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
 //! The last five are for the tools (tools/shot.sh): screenshots on a box with no display.
@@ -30,6 +32,7 @@ mod app;
 mod audio;
 mod cockpit;
 mod controls;
+mod digcam;
 mod font;
 mod freecam;
 mod gl;
@@ -73,6 +76,8 @@ fn main() {
         craters: 0,
         place: None,
         pit_cam: false,
+        digger: false,
+        dig_dive: false,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut it = args.iter();
@@ -101,6 +106,8 @@ fn main() {
             "--craters" => a.craters = num(it.next()) as usize,
             "--place" => a.place = Some(num(it.next()) as usize),
             "--pit-cam" => a.pit_cam = true,
+            "--digger" => a.digger = true,
+            "--dig-dive" => (a.digger, a.dig_dive) = (true, true),
             "--demo" => a.demo = true,
             "--watch" => a.watch = Some(1.1),
             "--spectate" => a.spectate = true,

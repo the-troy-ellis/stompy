@@ -554,6 +554,39 @@ impl Audio {
                     }
                 }
             },
+            // The digger boring: a grain of what it's going through, short and quiet, many a second.
+            Sfx::Bore(b) => match b {
+                Bite::Loose => ns.push((0.12, 0.05, 3400., 1800., High, 0.)),
+                Bite::Earth => {
+                    os.push((Sine, 75., 45., 0.1, 0.07, 0.));
+                    ns.push((0.1, 0.05, 500., 150., Low, 0.));
+                }
+                Bite::Rock | Bite::Ore | Bite::Bedrock => {
+                    ns.push((0.04, 0.09, 4200., 2200., Band, 0.));
+                    os.push((Square, 210., 150., 0.04, 0.025, 0.));
+                }
+                Bite::Scrap => {
+                    os.push((Square, 380., 360., 0.06, 0.03, 0.));
+                    ns.push((0.04, 0.05, 2600., 1800., Band, 0.));
+                }
+            },
+            // Settling into a new layer: a clunk.
+            Sfx::Layer => {
+                os.push((Sine, 95., 50., 0.18, 0.22, 0.));
+                os.push((Square, 300., 220., 0.05, 0.04, 0.));
+            }
+            // Up through the roof: a rush of earth rising.
+            Sfx::Burst => {
+                ns.push((0.5, 0.35, 600., 3000., Band, 0.));
+                os.push((Sine, 60., 120., 0.3, 0.25, 0.));
+            }
+            // Landing after it: the biggest thunk it makes, and its shields clacking open.
+            Sfx::Pop => {
+                os.push((Sine, 64., 22., 0.7, 0.55, 0.));
+                ns.push((0.4, 0.4, 900., 50., Low, 0.));
+                os.push((Square, 520., 500., 0.05, 0.05, 0.12));
+                os.push((Square, 610., 590., 0.05, 0.05, 0.18));
+            }
             // Loose ground sliding into a hole: a long soft hiss.
             Sfx::Settle => ns.push((0.9, 0.05, 2600., 900., High, 0.)),
             // Ground cut free coming down: a low rumble and a crunch.

@@ -83,6 +83,12 @@ pub enum Sfx {
     /// A bite out of the ground, by what it bit: a hiss, a thud, a crack, a chime, a clank, a
     /// clang.
     Bite(crate::ground::Bite),
+    /// The digger boring: a grain of what it's going through.
+    Bore(crate::ground::Bite),
+    /// The digger: stepping a layer, bursting out, landing after it (the biggest thunk it makes).
+    Layer,
+    Burst,
+    Pop,
     /// Loose ground sliding into a hole.
     Settle,
     /// Ground cut free falling.
@@ -115,6 +121,10 @@ impl Sfx {
             Sfx::FusionCrack => "fusioncrack",
             Sfx::Fusion => "fusion",
             Sfx::Bite(_) => "bite",
+            Sfx::Bore(_) => "bore",
+            Sfx::Layer => "layer",
+            Sfx::Burst => "burst",
+            Sfx::Pop => "pop",
             Sfx::Settle => "settle",
             Sfx::Collapse => "collapse",
         }
@@ -629,6 +639,9 @@ pub struct Game {
     /// Watching, not playing: the player's mech is parked off the field, nobody targets it, and
     /// the match ends when either side is gone (`state::spectate`).
     pub spectate: bool,
+    /// Playing the digger (docs/specs/09-ground.md, part 4): your mech is parked off the field
+    /// and nobody targets it (`state::dig_mode`).
+    pub digger: Option<crate::digger::Digger>,
     pub guide: Option<Guide>,
     pub m_down: bool,
     pub m_at: f32,
@@ -709,6 +722,6 @@ impl Game {
     }
     /// Whether an AI may take this mech as its target (a parked spectator's is out of it).
     pub fn targetable(&self, id: MechId) -> bool {
-        self.mechs[id].alive && !(self.spectate && id == PLAYER)
+        self.mechs[id].alive && !((self.spectate || self.digger.is_some()) && id == PLAYER)
     }
 }

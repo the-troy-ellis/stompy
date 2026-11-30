@@ -47,12 +47,16 @@ pub struct Scene {
     pub cell: u32,
     /// Model detail: 0 the boxes, 1 or 2 the detailed models where there are some.
     pub detail: u8,
+    /// The digger's placeholder model, built the first time it's needed: the ball (it rolls), a
+    /// shield (one each side), and its eye.
+    digger: Option<[Mesh; 3]>,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
     anims: Vec<Option<Anim>>,
     /// Each thrown or dying mech's ragdoll (drawn only).
     rags: Vec<Option<crate::ragdoll::Ragdoll>>,
 }
 /// A fixed camera instead of the cockpit (the menu's turntable).
+#[derive(Clone, Copy)]
 pub struct Cam {
     pub eye: V3,
     pub at: V3,
@@ -317,6 +321,7 @@ impl Scene {
             detail: 2,
             anims: vec![],
             rags: vec![],
+            digger: None,
         }
     }
     /// Builds a chassis's models the first time it is drawn: the full one and the plain one.
@@ -943,6 +948,66 @@ impl Scene {
             );
         }
     }
+    /// The digger (a placeholder until its look is settled, docs/world.md): a domed ball with two
+    /// dark belts, so you see it roll, and a round shield each side on its axle, flush in the
+    /// dome when it's balled up. Slow on the surface it unfolds: the shields swing out like doors and its eye shows under the dome. A
+    /// scoop swings the shields forward and down.
+    fn draw_digger(&mut self, gl: &mut Gl, d: &stompy_sim::digger::Digger) {
+        use stompy_sim::digger::R;
+        let [ball, shield, eye] = self.digger.get_or_insert_with(|| {
+            let mut b = Builder::default();
+            let (shell, belt, plate) = ([0.78, 0.56, 0.28], [0.2, 0.19, 0.24], [0.5, 0.47, 0.44]);
+            b.sphere(M4::s1(2. * R), shell, 10, 7);
+            b.cyl(M4::s(2. * R * 1.03, 0.8, 2. * R * 1.03), belt, 10, 1.);
+            b.cyl(
+                M4::rx(PI / 2.) * M4::s(2. * R * 1.03, 0.8, 2. * R * 1.03),
+                belt,
+                10,
+                1.,
+            );
+            let ball = b.upload(gl);
+            // A shield: a disc on the axle (x), its slots a darker hub and rim.
+            b.cyl(
+                M4::rz(PI / 2.) * M4::s(1.9 * R, 0.4, 1.9 * R),
+                plate,
+                12,
+                1.,
+            );
+            b.cyl(M4::rz(PI / 2.) * M4::s(0.8 * R, 0.6, 0.8 * R), belt, 8, 1.);
+            let shield = b.upload(gl);
+            b.cube1(M4::s(1.2, 0.5, 0.4), [1., 1., 1.]);
+            let eye = b.upload(gl);
+            [ball, shield, eye]
+        });
+        let sq = d.squash.x * 0.04;
+        let base = M4::t(d.pos.x, d.pos.y, d.pos.z)
+            * M4::ry(d.heading)
+            * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5);
+        let open = smooth(d.open);
+        // The dome lifts a little as it unfolds.
+        gl.draw(
+            ball,
+            &(base * M4::t(0., open * 0.4, 0.) * M4::rx(d.spin)),
+            [1., 1., 1.],
+            0.,
+        );
+        for side in [-1., 1.] {
+            // Balled up, the shields sit flush in the dome's sides, inside its tunnel.
+            let m = base
+                * M4::t(side * lerp(R * 0.62, R + 0.75, open), -open * 0.6, 0.)
+                * M4::ry(side * open * 0.7)
+                * M4::s1(lerp(0.84, 1., open))
+                * M4::rx(-d.swing * 1.2)
+                * M4::rx(d.spin * (1. - open));
+            gl.draw(shield, &m, [1., 1., 1.], 0.);
+        }
+        if open > 0.2 {
+            gl.mode(Mode::Emissive);
+            let m = base * M4::t(0., -R * 0.15, R * 0.92) * M4::s1(open);
+            gl.draw(eye, &m, [1., 0.75, 0.3], 1.);
+            gl.mode(Mode::Lit);
+        }
+    }
     /// Ore seams glinting where the ground cuts them (docs/specs/09-ground.md): small stars in the
     /// ore's own colour, near the eye, on faces turned to it, each twinkling now and then.
     fn draw_glints(&mut self, g: &Game, eye: V3) {
@@ -1211,6 +1276,9 @@ impl Scene {
             if hypot2(m.x - eye.x, m.z - eye.z) <= fog[1] + 30. {
                 self.draw_mech(gl, g, id, false);
             }
+        }
+        if let Some(d) = &g.digger {
+            self.draw_digger(gl, d);
         }
         self.draw_debris(gl, g);
         self.draw_shots(g);

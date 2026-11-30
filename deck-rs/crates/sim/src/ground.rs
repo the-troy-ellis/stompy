@@ -875,6 +875,19 @@ impl Grid {
             }
         }
     }
+    /// Where the ground's surface was before any digging, at (x, z): what depths are measured from.
+    pub fn undug(&self, x: f32, z: f32) -> f32 {
+        let (nx, _, nz) = self.corners();
+        let gx = ((x - self.origin.x) / self.cell).clamp(0., nx as f32 - 1e-3);
+        let gz = ((z - self.origin.z) / self.cell).clamp(0., nz as f32 - 1e-3);
+        let (i, k) = (gx as usize, gz as usize);
+        let (fx, fz) = (gx - i as f32, gz - k as f32);
+        lerp(
+            lerp(self.surface_at(i, k), self.surface_at(i + 1, k), fx),
+            lerp(self.surface_at(i, k + 1), self.surface_at(i + 1, k + 1), fx),
+            fz,
+        )
+    }
     /// The top of the solid ground at (x, z), for feet.
     pub fn height(&self, x: f32, z: f32) -> f32 {
         let (nx, _, nz) = self.corners();
