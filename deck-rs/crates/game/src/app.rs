@@ -396,6 +396,19 @@ pub struct App {
     dig_view: Option<Cam>,
 }
 
+/// The version, and which build: the CI run's number and the commit it was built from
+/// (`tools/build-release.sh` sets them), or LOCAL for a build on your own machine.
+pub fn version() -> String {
+    let v = env!("CARGO_PKG_VERSION");
+    match (option_env!("STOMPY_RUN"), option_env!("STOMPY_BUILD")) {
+        (Some(run), Some(sha)) if !run.is_empty() => {
+            format!("{v}  BUILD {run}  {}", sha.to_uppercase())
+        }
+        (_, Some(sha)) if !sha.is_empty() => format!("{v}  {}", sha.to_uppercase()),
+        _ => format!("{v}  LOCAL"),
+    }
+}
+
 // --- the sim's events, carried out -------------------------------------------------------------------
 impl App {
     fn say(&mut self, text: String, force: bool) {
@@ -481,6 +494,15 @@ impl App {
     /// Free Play's PUNCHERS ONLY, which is developer mode's.
     fn punchers_only(&self) -> bool {
         self.prefs.dev && self.prefs.punchers && !self.digging()
+    }
+    /// In developer mode, which build this is, bottom right of the title and main menu, so a note
+    /// from the Deck can name it.
+    fn version_line(&mut self, w: f32, h: f32, s: f32) {
+        if self.prefs.dev {
+            let v = version();
+            let x = w - 40. * s - Hud::text_w(1.8 * s, &v);
+            self.hud.text(x, h - 40. * s, 1.8 * s, &v, DIM);
+        }
     }
     /// Free Play's DIGGER, developer mode's too: you play the digger, not a mech.
     fn digging(&self) -> bool {
@@ -629,6 +651,7 @@ impl App {
                         AMBER,
                     );
                 }
+                self.version_line(w, h, s);
                 if m.accept || m.any {
                     self.screen = Screen::Main;
                     self.sel = 0;
@@ -647,6 +670,7 @@ impl App {
                 self.nav(m, rows.len());
                 let pad = self.plat.pad_name().to_uppercase();
                 self.hud.text(80. * s, h - 60. * s, 1.8 * s, &pad, DIM);
+                self.version_line(w, h, s);
                 if m.accept {
                     self.click();
                     match names[self.sel] {
@@ -1548,6 +1572,12 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_version_names_the_build() {
+        let v = version();
+        assert!(v.starts_with(env!("CARGO_PKG_VERSION")), "{v}");
+        assert_eq!(v, v.to_uppercase(), "the HUD font is capitals");
+    }
     #[test]
     fn free_play_numbers_step_through_their_lists() {
         assert_eq!(step_in(&FOE_STEPS, 8, 1), 16);

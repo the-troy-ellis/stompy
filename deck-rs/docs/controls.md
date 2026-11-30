@@ -61,6 +61,10 @@ And **DIGGER** (`specs/09-ground.md`, part 4): you play the digger, a
 placeholder ball, instead of a mech. Free play as a sandbox: the enemies
 are there to trip, and it never ends.
 
+In developer mode the title screen and main menu also show the version and
+which build it is, bottom right: the CI run's number and its commit (`0.2.0  BUILD 57
+1A2B3C4`), or LOCAL for a build of your own.
+
 SETTINGS, DEVELOPER MODE turns it all off. A tools run's flags always win
 over these.
 
