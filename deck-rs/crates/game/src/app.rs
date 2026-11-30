@@ -77,6 +77,8 @@ pub struct Prefs {
     pub dev_foe_dist: f32,
     /// A fixed seed for Free Play and battles; 0 is a new one each time.
     pub dev_seed: u32,
+    /// Play on the old height map instead of the diggable ground (to compare, or fall back).
+    pub dev_old_ground: bool,
 }
 impl Default for Prefs {
     fn default() -> Prefs {
@@ -112,6 +114,7 @@ impl Default for Prefs {
             dev_foe: None,
             dev_foe_dist: 40.,
             dev_seed: 0,
+            dev_old_ground: false,
         }
     }
 }
@@ -237,6 +240,7 @@ impl Prefs {
                 "devFoe" => p.dev_foe = (v >= 0.).then(|| (v as usize).min(Ch::N - 1)),
                 "devFoeDist" => p.dev_foe_dist = clamp(v, 20., 300.),
                 "devSeed" => p.dev_seed = v.max(0.) as u32,
+                "devOldGround" => p.dev_old_ground = v != 0.,
                 _ => {}
             }
         }
@@ -257,7 +261,10 @@ impl Prefs {
             self.pad_sens, self.mouse_sens, self.gyro_sens, self.fov, self.volume, b(self.invert_y), idx(&GYROS, self.gyro), b(self.rumble), b(self.reduced_motion),
             self.hud_scale, self.dither, b(self.fullscreen), self.diff.i(), self.chassis.i(), self.mission.map_or(-1, |m| m as i32), self.biome.i(), self.time.i(), self.foes, self.allies, b(self.watch), self.cleared
         );
-        let s = s + &format!("punchers={}\n", b(self.punchers)) + &format!(
+        let s = s
+            + &format!("punchers={}\n", b(self.punchers))
+            + &format!("devOldGround={}\n", b(self.dev_old_ground))
+            + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
             b(self.dev),
             b(self.dev_readout),
@@ -312,6 +319,10 @@ pub struct Args {
     pub cockpit_pose: Option<u8>,
     /// An aware foe of this chassis (selector order), this many metres in front of you (tools).
     pub foe_near: Option<(usize, f32)>,
+    /// Play on the old height map, not the diggable ground (tools).
+    pub old_ground: bool,
+    /// Blast this many craters round you at the start (tools: to look at the dug ground).
+    pub craters: usize,
 }
 /// A line the cockpit voice will say, and when.
 struct Line {
@@ -357,6 +368,8 @@ pub struct App {
     /// and its lines once done.
     ground_wait: u8,
     ground_lines: Vec<String>,
+    /// Craters the tools asked for: when, where, how big.
+    crater_plan: Vec<(f32, V3, f32)>,
 }
 
 // --- the sim's events, carried out -------------------------------------------------------------------
@@ -462,6 +475,8 @@ impl App {
         self.scene.cockpit_pose = if on { p.dev_pose } else { None };
     }
     fn start(&mut self) {
+        // The diggable ground, unless developer mode asks for the old one.
+        self.g.grid_ground = !(self.prefs.dev && self.prefs.dev_old_ground);
         let seed = match self.prefs.dev_seed {
             n if self.prefs.dev && n > 0 => n,
             _ => (self.plat.now() * 7919.) as u32 + 13,
@@ -891,6 +906,15 @@ impl App {
                         },
                     ),
                     (
+                        "GROUND",
+                        if p.dev_old_ground {
+                            "OLD (NOTHING DIGS)"
+                        } else {
+                            "NEW (DIGGABLE)"
+                        }
+                        .into(),
+                    ),
+                    (
                         "GROUND TEST",
                         if self.ground_wait > 0 {
                             "RUNNING".into()
@@ -956,11 +980,12 @@ impl App {
                         }
                         6 => p.dev_foe_dist = clamp(p.dev_foe_dist + d * 10., 20., 300.),
                         7 => p.dev_seed = (p.dev_seed as i32 + di).clamp(0, 999) as u32,
+                        8 => p.dev_old_ground = !p.dev_old_ground,
                         _ => {}
                     }
                     self.apply_dev();
                 }
-                if m.accept && self.sel == 8 && self.ground_wait == 0 {
+                if m.accept && self.sel == 9 && self.ground_wait == 0 {
                     self.click();
                     self.ground_wait = 2;
                 }
@@ -1141,6 +1166,7 @@ impl App {
             quit: false,
             ground_wait: 0,
             ground_lines: crate::groundbench::last(),
+            crater_plan: vec![],
         };
         // Developer mode's options first, then any the command line gives.
         app.apply_dev();
@@ -1164,6 +1190,7 @@ impl App {
         }
         if a.free || a.battle.is_some() {
             app.prefs.mission = None;
+            app.g.grid_ground = !a.old_ground;
             let seed = if a.seed != 0 { a.seed } else { 7 };
             if let Some((allies, foes)) = a.battle {
                 start_battle(
@@ -1196,6 +1223,18 @@ impl App {
             }
             if let Some((k, d)) = a.foe_near {
                 place_foe(&mut app.g, k, d);
+            }
+            for i in 0..a.craters {
+                // OOPS BUTTON pits ahead, one every half second of play (so they're dug while the
+                // ground is being drawn), the first a big one.
+                let p = app.g.p();
+                let (yaw, x, z) = (p.yaw, p.x, p.z);
+                let a = yaw + (i as f32 - a.craters as f32 / 2.) * 0.3;
+                let d = 40. + 14. * (i % 3) as f32;
+                let (cx, cz) = (x + a.sin() * d, z + a.cos() * d);
+                let r = if i == 0 { 9. } else { 6. };
+                app.crater_plan
+                    .push((0.3 + i as f32 * 0.5, v3(cx, 0., cz), r));
             }
             // The tools' mockup of LONG LARRY's scope: zoomed in.
             if a.cockpit_pose == Some(13) {
@@ -1258,6 +1297,12 @@ impl App {
                 if zoom_pressed(&self.raw) {
                     self.g.zoom = !self.g.zoom;
                 }
+                let now_t = self.g.time;
+                for (_, at, r) in self.crater_plan.iter().filter(|c| c.0 <= now_t) {
+                    let at = v3(at.x, self.g.ter.height(at.x, at.z), at.z);
+                    stompy_sim::dig::crater(&mut self.g, at, *r);
+                }
+                self.crater_plan.retain(|c| c.0 > now_t);
                 acc += dt;
                 let mut n = 0;
                 let t_sim = self.plat.now();

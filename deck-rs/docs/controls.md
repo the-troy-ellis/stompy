@@ -43,6 +43,8 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
 - TEST FOE and TEST FOE AT: an aware foe of that kind, that far in front
   of you at the start.
 - SEED: a fixed seed for Free Play and battles, or a new one each time.
+- GROUND: NEW (diggable, the default) or OLD (the height map, nothing
+  digs), for the next match.
 - GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,
   part 1); the lines show on the screen and are saved as
   `~/.config/stompy-rs/ground-test.txt`. It takes a few seconds.

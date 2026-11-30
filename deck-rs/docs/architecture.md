@@ -130,8 +130,11 @@ offline or on any failure it runs what it has (docs/deck-setup.md).
   **One exception, the owner's** (2026-11-28): a mech thrown by a wrecking
   ball skids when it lands, and its feet slide with it until the shove dies
   down (`Mech::skid`); then they plant again.
-- **Ground queries match the mesh.** `Terrain::height` and
-  `build_terrain_chunk` use the same triangle split.
+- **Ground queries match the mesh.** On the old height map,
+  `Terrain::height` and `build_terrain_chunk` use the same triangle split.
+  On the diggable ground (`specs/09-ground.md`) the height comes from the
+  same corner densities the surface is drawn from, within a fraction of a
+  cell (a test walks on it).
 - **Mechs are vertical cylinders** for hits. Sections are routed by height
   and lateral offset in torso space.
 - **Melt belongs to the target**, shared by every beam on it.

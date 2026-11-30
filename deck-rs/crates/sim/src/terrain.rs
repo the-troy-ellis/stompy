@@ -1,6 +1,10 @@
 //! The ground: a grid of 24 m cells with value-noise heights and a flat
 //! landing zone round the start. `height` samples the same triangle split as
 //! the mesh, so mechs stand exactly on what is drawn (an invariant).
+//!
+//! With a grid (`with_grid`, docs/specs/09-ground.md) the height map is only where the ground
+//! starts: the grid answers every question about it from then on, and can be dug.
+use crate::ground::Grid;
 use crate::math::*;
 
 pub const CELL: f32 = 24.;
@@ -19,6 +23,8 @@ pub struct Terrain {
     pub bz: f32,
     pub hs: Vec<f32>,
     pub seed: u32,
+    /// The diggable ground, when the game plays on it.
+    pub grid: Option<Box<Grid>>,
 }
 fn hashf(i: i32, j: i32, seed: u32) -> f32 {
     let s = (i as f32 * 127.1 + j as f32 * 311.7 + seed as f32 * 74.7).sin() * 43758.547;
@@ -46,6 +52,7 @@ impl Terrain {
             bz: hz - EDGE,
             hs: vec![0.; (NX + 1) * (NZ + 1)],
             seed,
+            grid: None,
         };
         if !flat {
             for j in 0..=NZ {
@@ -69,7 +76,32 @@ impl Terrain {
         let w = self.nx + 1;
         self.hs[j * w + i] = h;
     }
+    /// The diggable ground made from this height map (4 m cells over the whole map), to play on.
+    pub fn with_grid(mut self) -> Terrain {
+        let g = Grid::from_terrain(&self, 4., self.hx * 2., 24.);
+        self.grid = Some(Box::new(g));
+        self
+    }
+    /// Digs out everything within `r` of the segment from `a` to `b`, if the ground can be dug,
+    /// and lets what that cut free fall. Returns the corners changed and the pieces that fell.
+    pub fn dig(&mut self, a: V3, b: V3, r: f32) -> (usize, Vec<(V3, f32)>) {
+        let Some(g) = &mut self.grid else {
+            return (0, vec![]);
+        };
+        let n = g.carve(a, b, r);
+        if n == 0 {
+            return (0, vec![]);
+        }
+        let (lo, hi) = (
+            v3(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)) - v3(r, r, r),
+            v3(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)) + v3(r, r, r),
+        );
+        (n, g.drop_islands(lo, hi))
+    }
     pub fn height(&self, x: f32, z: f32) -> f32 {
+        if let Some(g) = &self.grid {
+            return g.height(x, z);
+        }
         let gx = clamp((x + self.hx) / CELL, 0., self.nx as f32 - 1e-4);
         let gz = clamp((z + self.hz) / CELL, 0., self.nz as f32 - 1e-4);
         let (i, j) = (gx as usize, gz as usize);
@@ -88,6 +120,9 @@ impl Terrain {
     }
     /// Where a ray first meets the ground: the distance along it. Marches, then bisects.
     pub fn ray(&self, o: V3, d: V3, max_t: f32) -> Option<f32> {
+        if let Some(g) = &self.grid {
+            return g.ray(o, d, max_t);
+        }
         if !(max_t > 0.) || !o.is_finite() || !d.is_finite() {
             return None;
         }

@@ -32,9 +32,15 @@ pub struct Scene {
     fx: Vec<Mesh>,
     sky: Mesh,
     ground: Vec<(Mesh, V3)>,
-    world: Option<(u32, Biome)>,
+    /// What the drawn ground was built for: the seed, the place, and whether it's the diggable
+    /// ground (and which one: its address, as a new match makes a new one).
+    world: Option<(u32, Biome, usize)>,
+    /// The diggable ground's chunks, when the game plays on it (docs/specs/09-ground.md).
+    pub grid_gfx: Option<crate::groundgfx::GridGfx>,
     inst: Vec<f32>,
     right: V3,
+    /// Where the camera looks this frame (for skipping ground behind it).
+    look: V3,
     up: V3,
     jitter: f32,
     /// The dither's cell in pixels (0: smooth), from SETTINGS.
@@ -301,8 +307,10 @@ impl Scene {
             sky: build_sky(gl),
             ground: vec![],
             world: None,
+            grid_gfx: None,
             inst: Vec::with_capacity(20 * MAX_PARTS),
             right: v3(1., 0., 0.),
+            look: v3(0., 0., 1.),
             up: v3(0., 1., 0.),
             jitter: 0.,
             cell: 2,
@@ -353,13 +361,30 @@ impl Scene {
         }
         gl.mode(Mode::Lit);
     }
-    fn load_world(&mut self, gl: &Gl, g: &Game) {
-        let key = (g.ter.seed, g.biome);
+    fn load_world(&mut self, gl: &Gl, g: &Game, eye: V3) {
+        let grid_at = g
+            .ter
+            .grid
+            .as_deref()
+            .map_or(0, |gr| gr as *const _ as usize);
+        let key = (g.ter.seed, g.biome, grid_at);
+        let paint = crate::surface::Paint::of(&PALS[g.biome.i()]);
         if self.world == Some(key) {
+            if let (Some(gfx), Some(gr)) = (&mut self.grid_gfx, g.ter.grid.as_deref()) {
+                gfx.update(gl, gr, paint, eye);
+            }
             return;
         }
         for (m, _) in self.ground.drain(..) {
             gl.free(m);
+        }
+        if let Some(old) = self.grid_gfx.take() {
+            old.free(gl);
+        }
+        if let Some(gr) = g.ter.grid.as_deref() {
+            self.grid_gfx = Some(crate::groundgfx::GridGfx::new(gl, gr, paint, eye));
+            self.world = Some(key);
+            return;
         }
         let w = g.ter.hx * 2. / TER_CHUNKS as f32;
         for cz in 0..TER_CHUNKS {
@@ -921,6 +946,11 @@ impl Scene {
     fn draw_world(&mut self, gl: &mut Gl, g: &Game, eye: V3, fog_far: f32) {
         let half = g.ter.hx / TER_CHUNKS as f32;
         gl.world(true);
+        if let Some(gfx) = &self.grid_gfx {
+            for m in gfx.visible(eye, self.look, fog_far) {
+                gl.draw_plain(m, &M4::ID);
+            }
+        }
         for (m, c) in &self.ground {
             let (dx, dz) = (
                 ((c.x - eye.x).abs() - half).max(0.),
@@ -1031,6 +1061,7 @@ impl Scene {
         self.eye = eye;
         self.cockpit_guns.clear();
         self.right = dir.cross(up).norm();
+        self.look = dir;
         self.up = self.right.cross(dir).norm();
         let fog = fog_of(g);
         gl.begin(w, h, g.pal.hor);
@@ -1124,7 +1155,7 @@ impl Scene {
             Some(c) => (c.eye, (c.at - c.eye).norm(), v3(0., 1., 0.), c.fov),
             None => self.cockpit(g, fov_deg),
         };
-        self.load_world(gl, g);
+        self.load_world(gl, g, eye);
         let vp = self.setup(gl, g, eye, dir, up, fov, w, h);
         let fog = fog_of(g);
         self.draw_world(gl, g, eye, fog[1]);
