@@ -120,7 +120,12 @@ Runtime 3 SDK container (glibc 2.31, older than any SteamOS 3), then the
 package and its SHA-256 replace the `deck-rs-latest` pre-release. On the Deck,
 `tools/stompy-launch.sh` compares that checksum with the installed one,
 downloads and verifies a new build, swaps it in whole and starts the game;
-offline or on any failure it runs what it has (docs/deck-setup.md).
+offline or on any failure it runs what it has (docs/deck-setup.md). The
+repository is private: the launcher fetches through the GitHub API with a
+read-only token kept on the Deck (`~/.config/stompy-rs/github-token`). CI runs
+the Rust checks on pull requests and on main, and the deprecated web
+version's workflows only when something outside `deck-rs/` changes, to stay
+within a private repository's Actions minutes.
 
 ## Invariants you must not break
 

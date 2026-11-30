@@ -6,13 +6,47 @@ Desktop mode you never leave Game mode: every push to `main` that passes CI
 becomes the next build, and the launcher installs it the next time you start
 the game.
 
+## The repository is private: the Deck's key
+
+The repository is private (the owner, 2026-11-30), so the Deck needs a key to
+fetch the game: a read-only GitHub token, kept on the Deck and nowhere else.
+The launcher sends it when it asks for a new build. Make it once:
+
+1. **On GitHub** (any computer): your picture, Settings, Developer settings,
+   Personal access tokens, **Fine-grained tokens**, Generate new token.
+   - Name it "Stompy Deck".
+   - Expiration: as long as you're comfortable with. When it runs out, the
+     Deck keeps playing the build it has and stops updating until you make
+     a new one (below).
+   - Repository access: **Only select repositories**, `the-troy-ellis/stompy`.
+   - Permissions, Repository permissions: **Contents: Read-only** (Metadata
+     read-only comes with it). Nothing else.
+   - Generate it and copy it. Don't paste it into a chat or a file in the
+     repository.
+2. **On the Deck,** in Desktop mode, in Konsole, save it where the launcher
+   looks (typed or pasted at the prompt, it isn't shown):
+
+   ```
+   mkdir -p ~/.config/stompy-rs
+   read -r -s -p "Token: " T && printf '%s' "$T" > ~/.config/stompy-rs/github-token && unset T
+   chmod 600 ~/.config/stompy-rs/github-token
+   ```
+
+When it expires, the launcher says `no update check (offline, or the token is
+wrong or expired)` (in a terminal; in Game mode it just plays the build it
+has). Make a new one and repeat step 2.
+
 ## Installing on the Deck (once, in Desktop mode)
 
-1. Switch to Desktop mode and open Konsole. Fetch the launcher:
+1. Switch to Desktop mode and open Konsole. Save the key (above), then fetch
+   the launcher with it:
 
    ```
    mkdir -p ~/Games/stompy-rs
-   curl -fsSL https://raw.githubusercontent.com/the-troy-ellis/stompy/main/deck-rs/tools/stompy-launch.sh -o ~/Games/stompy-rs/stompy-launch.sh
+   curl -fsSL -H "Authorization: Bearer $(cat ~/.config/stompy-rs/github-token)" \
+     -H "Accept: application/vnd.github.raw" \
+     https://api.github.com/repos/the-troy-ellis/stompy/contents/deck-rs/tools/stompy-launch.sh \
+     -o ~/Games/stompy-rs/stompy-launch.sh
    chmod +x ~/Games/stompy-rs/stompy-launch.sh
    ```
 2. In Steam: Games, "Add a Non-Steam Game to My Library", Browse, set the file
@@ -22,8 +56,8 @@ the game.
 3. Switch back to Game mode and start it. The first start downloads the game.
 
 From then on, each start checks GitHub for a newer build (for at most five
-seconds), downloads it if there is one (about 2 MB), checks its SHA-256, and
-swaps it in whole. Offline, or if anything fails, it runs the build it already
+seconds) with the key, downloads it if there is one (about 2 MB), checks its
+SHA-256, and swaps it in whole. Offline, or if anything fails, it runs the build it already
 has. The game lives in `~/.local/share/stompy-rs`; the settings stay in
 `~/.config/stompy-rs/settings.txt`.
 
@@ -32,7 +66,7 @@ has. The game lives in `~/.local/share/stompy-rs`; the settings stay in
 - **To pass the game arguments**, add them after `%command%`, for example
   `%command% --debug`.
 - **The launcher doesn't update itself.** It is small and should rarely
-  change; if it does, repeat step 1.
+  change; if it does, repeat step 1 (the `curl` line).
 
 ### If you're an agent on the Deck
 
@@ -42,9 +76,15 @@ Don't use `sudo` or `pacman`, and don't run `steamos-readonly disable`.
 
 1. **Fetch the launcher and run its first install:**
 
+   The repository is private: the owner saves the read-only key first (see
+   "The repository is private" above; never ask for it in chat, and never
+   write it anywhere but `~/.config/stompy-rs/github-token`). Then:
+
    ```sh
    mkdir -p ~/Games/stompy-rs && cd ~/Games/stompy-rs
-   curl -fsSL -o stompy-launch.sh https://raw.githubusercontent.com/the-troy-ellis/stompy/main/deck-rs/tools/stompy-launch.sh
+   curl -fsSL -H "Authorization: Bearer $(cat ~/.config/stompy-rs/github-token)" \
+     -H "Accept: application/vnd.github.raw" -o stompy-launch.sh \
+     https://api.github.com/repos/the-troy-ellis/stompy/contents/deck-rs/tools/stompy-launch.sh
    chmod +x stompy-launch.sh
    ./stompy-launch.sh --window --shot 120 /tmp/stompy-check.ppm
    ```
@@ -68,7 +108,9 @@ Runtime 3 ("sniper") SDK container, whose glibc 2.31 is older than any
 SteamOS 3, using `tools/build-release.sh`, and replaces the GitHub release
 tagged `deck-rs-latest` (a pre-release, so it never shows as the repository's
 latest release). The checksum file is also the version: a different checksum
-is a new build.
+is a new build. The launcher finds the release's files through the GitHub API
+with the key and downloads them from there; without a key it tries the public
+download address, which works only while the repository is public.
 
 ## Build
 

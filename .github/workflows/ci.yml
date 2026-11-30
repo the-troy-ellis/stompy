@@ -1,8 +1,12 @@
 name: CI
+# The web version's checks (deprecated, docs/README): only when something outside deck-rs/
+# changes, so the Rust game's PRs don't spend the private repository's Actions minutes on them.
 on:
   pull_request:
+    paths: ['**', '!deck-rs/**', '!.github/workflows/deck-rs.yml']
   push:
     branches: [main]
+    paths: ['**', '!deck-rs/**', '!.github/workflows/deck-rs.yml']
 jobs:
   check:
     runs-on: ubuntu-latest
