@@ -39,10 +39,12 @@ and the few words on screen keep the board-book voice.
   tunnels it rolls through become tubes it can shoot through** later.
   **Played in third person** (the owner: it "lends itself to the controls
   and tunneling visibility better"), unlike the fighting demigods' cockpits.
-  **Underground it holds its depth** while the stick steers, and **A and B
-  change the depth** (the owner): A shallower, B deeper; a tap steps one
-  layer (about 4 m), a hold keeps rising or sinking; A at the shallowest
-  depth bursts it out of the ground.
+  **Underground it holds its depth** while the stick steers, and **the
+  right stick tilts its digging up or down** (the owner, 2026-11-30, after
+  playing; first it was A and B a layer a tap: "the digging depth should be
+  controlled by the right joystick instead of the a and b buttons so you
+  have finer control of the angles"). Digging up through the surface brings
+  it out; A bursts it straight out from any depth.
   **The cultists use its tubes to harvest ore** (the owner): they carry
   ore home through them, so shooting through a tube at speed can squish
   your own cultists by accident. An honour, and a gatherer fewer.

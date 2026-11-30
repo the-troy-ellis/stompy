@@ -1455,7 +1455,7 @@ fn slowpoke_is_lifted_less_lands_on_its_feet_and_its_feet_slide_with_it() {
 }
 
 // --- the digger (docs/specs/09-ground.md, part 4) ---------------------------------------------
-use stompy_sim::digger::{depth_of, Did, Phase};
+use stompy_sim::digger::{depth_at, Did, Phase, PITCH_MAX};
 
 /// Free play on the fine ground, playing the digger.
 fn dig_game(seed: u32) -> Game {
@@ -1528,37 +1528,50 @@ fn the_digger_rolls_on_the_surface_and_hops() {
     assert_eq!(g.state, State::Play);
 }
 
-#[test]
-fn the_digger_holds_its_depth_steps_a_layer_a_tap_and_bursts_out_from_the_shallowest() {
-    let mut g = dig_game(6);
-    // Full ahead with the buckets out (RT held).
-    let go = Input {
+/// The right stick tilted up (+) or down (-), with the stick full ahead and the buckets out.
+fn bore(pitch: f32) -> Input {
+    Input {
         thr: 1.,
         energy: true,
+        pitch,
         ..input()
-    };
-    let did = tap(&mut g, b, &go, 150);
+    }
+}
+
+#[test]
+fn the_right_stick_tilts_its_digging_and_centred_it_holds_its_depth() {
+    let mut g = dig_game(6);
+    let depth = |g: &Game| depth_at(g, dg(g).pos);
+    // B with the buckets out dives it in.
+    let did = tap(&mut g, b, &bore(0.), 30);
     assert!(did.contains(&Did::Dive));
-    let depth = |g: &Game| {
-        let d = dg(g);
-        g.ter.undug(d.pos.x, d.pos.z) - d.pos.y
-    };
     assert_eq!(dg(&g).phase, Phase::Under);
+    // Tilted down, it digs down.
+    let d0 = depth(&g);
+    steps(&mut g, &bore(-0.5), 90);
+    let d1 = depth(&g);
+    assert!(d1 > d0 + 3., "down: {d0} to {d1}");
+    // Centred, level: it holds its depth while it bores on.
+    steps(&mut g, &bore(0.), 30);
+    let d2 = depth(&g);
+    steps(&mut g, &bore(0.), 120);
     assert!(
-        (depth(&g) - depth_of(1)).abs() < 0.8,
-        "holds layer 1: {}",
+        (depth(&g) - d2).abs() < 0.6,
+        "holds its depth: {d2} to {}",
         depth(&g)
     );
-    // A tap of B: one layer down.
-    let did = tap(&mut g, b, &go, 90);
-    assert_eq!(did, vec![Did::Layer(2)]);
-    assert!((depth(&g) - depth_of(2)).abs() < 0.8, "{}", depth(&g));
-    // Holding B keeps sinking.
-    let mut hold = go;
-    hold.centre = true;
-    steps(&mut g, &hold, 60);
-    assert!(dg(&g).layer >= 4, "{}", dg(&g).layer);
-    steps(&mut g, &go, 90);
+    // Full down: as steep as it goes, and a little at a time the way the stick goes (finer
+    // than a layer a tap).
+    let mut was = dg(&g).pitch;
+    for _ in 0..40 {
+        update(&mut g, &bore(-1.), DT);
+        let p = dg(&g).pitch;
+        assert!(p <= was && was - p < 0.06, "eases: {was} to {p}");
+        was = p;
+    }
+    assert!((dg(&g).pitch + PITCH_MAX).abs() < 0.01);
+    steps(&mut g, &bore(-1.), 60);
+    assert!(depth(&g) > d2 + 6.);
     // It bored a tunnel behind it, under a roof.
     let back = dg(&g).trail[dg(&g).trail.len() - 6];
     assert!(!g.ter.grid.as_deref().unwrap().solid(back));
@@ -1566,17 +1579,26 @@ fn the_digger_holds_its_depth_steps_a_layer_a_tap_and_bursts_out_from_the_shallo
         g.ter.height(back.x, back.z) > back.y + 4.,
         "under the ground"
     );
-    // A taps back up, a layer each, and from the shallowest it bursts out.
-    for _ in 0..12 {
-        if dg(&g).layer == 1 {
+    // Tilted up, it digs up and comes out through the surface, and rolls on.
+    let mut did = vec![];
+    for _ in 0..900 {
+        update(&mut g, &bore(1.), DT);
+        did.extend(dg(&g).last);
+        if did.contains(&Did::Out) {
             break;
         }
-        tap(&mut g, a, &go, 20);
     }
-    assert_eq!(dg(&g).layer, 1);
-    // Out, then let go of everything: it lands.
-    let mut did = tap(&mut g, a, &go, 0);
-    for _ in 0..240 {
+    assert!(did.contains(&Did::Out), "out through the top: {did:?}");
+    assert!(!did.contains(&Did::Burst));
+    steps(&mut g, &Input { thr: 1., ..input() }, 120);
+    assert_eq!(dg(&g).phase, Phase::Rolling);
+    assert!(!dg(&g).roofed(&g));
+    // Back in, deep; A bursts it straight up and out from any depth.
+    tap(&mut g, b, &bore(0.), 10);
+    steps(&mut g, &bore(-1.), 150);
+    assert!(depth(&g) > 12., "{}", depth(&g));
+    let mut did = tap(&mut g, a, &bore(0.), 0);
+    for _ in 0..300 {
         update(&mut g, &input(), DT);
         did.extend(dg(&g).last);
     }
@@ -1590,7 +1612,7 @@ fn the_digger_holds_its_depth_steps_a_layer_a_tap_and_bursts_out_from_the_shallo
 }
 
 #[test]
-fn rolling_hard_into_a_bank_dives_it_in() {
+fn rolling_into_a_bank_with_the_buckets_out_digs_in_and_up_and_out_on_top() {
     let mut g = dig_game(7);
     // A trench across its way, 8 m deep with steep sides: it drops in, rolls across and meets
     // the far side, a bank.
@@ -1603,18 +1625,19 @@ fn rolling_hard_into_a_bank_dives_it_in() {
             g.ter.dig(v3(p.x, y + 2., p.z), v3(p.x, y - 5., p.z), 3.);
         }
     }
-    // Full ahead with the buckets out (RT held).
-    let go = Input {
-        thr: 1.,
-        energy: true,
-        ..input()
-    };
-    let mut dived = false;
-    for _ in 0..360 {
+    // Full ahead with the buckets out (RT held), the stick tilted up a little.
+    let go = bore(0.5);
+    let (mut dived, mut out) = (false, false);
+    for _ in 0..900 {
         update(&mut g, &go, DT);
         dived |= dg(&g).last == Some(Did::Dive);
+        out |= dived && dg(&g).last == Some(Did::Out);
+        if out {
+            break;
+        }
     }
     assert!(dived, "it went in at the far bank");
+    assert!(out, "and dug up it and out on top");
 }
 
 #[test]
@@ -1661,11 +1684,10 @@ fn the_bucket_wheel_spins_as_it_digs_and_the_arms_lower_it_to_dig_down_and_raise
     assert!(dg(&g).wheel_v > 5.);
     assert!(dg(&g).lift.x < 0., "lowered to bite");
     steps(&mut g, &input(), 60);
-    // Diving and sinking with the buckets out: lowered, spinning.
+    // Diving and digging down with the buckets out: lowered, spinning.
     let dig = Input { energy: true, ..go };
     tap(&mut g, b, &dig, 10);
-    let mut hold = dig;
-    hold.centre = true;
+    let hold = bore(-1.);
     let mut low: f32 = 0.;
     for _ in 0..40 {
         update(&mut g, &hold, DT);
@@ -1674,9 +1696,8 @@ fn the_bucket_wheel_spins_as_it_digs_and_the_arms_lower_it_to_dig_down_and_raise
     assert!(low < -0.4, "lowered to dig down: {low}");
     assert!(dg(&g).wheel_v > 3., "spinning as it bores");
     steps(&mut g, &dig, 60);
-    // Rising: raised.
-    let mut up = dig;
-    up.jets = true;
+    // Digging up: raised.
+    let up = bore(1.);
     let mut high: f32 = -1.;
     for _ in 0..40 {
         update(&mut g, &up, DT);
@@ -1696,9 +1717,10 @@ fn with_the_buckets_in_it_rolls_along_its_tunnel_without_digging() {
     // Without the buckets out, B doesn't dive it in.
     let did = tap(&mut g, b, &input(), 30);
     assert!(!did.contains(&Did::Dive));
-    // Buckets out: dive and bore 60 m or so at layer 2.
+    // Buckets out: dive and bore 60 m or so, down a little and then level.
     tap(&mut g, b, &dig, 30);
-    tap(&mut g, b, &dig, 200);
+    steps(&mut g, &bore(-0.5), 40);
+    steps(&mut g, &dig, 160);
     assert_eq!(dg(&g).phase, Phase::Under);
     let end = dg(&g).pos;
     let fwd = dg(&g).fwd();
@@ -1731,7 +1753,7 @@ fn with_the_buckets_in_it_rolls_along_its_tunnel_without_digging() {
     assert!((dg(&g).pos - end).dot(fwd) < -8., "rolled back down it");
     assert!(dg(&g).roofed(&g), "still in it");
     assert_eq!(sfx_count(&g, "bore"), 0);
-    // Buckets out again: it bores on from the layer it's at.
+    // Buckets out again: it bores on from where it is.
     steps(&mut g, &dig, 30);
     assert_eq!(dg(&g).phase, Phase::Under);
     assert!(sfx_count(&g, "bore") > 0);
@@ -1759,12 +1781,8 @@ fn dug_straight_down_it_digs_its_way_back_up_and_out() {
     let fw = Input { thr: 1., ..input() };
     steps(&mut g, &fw, 120);
     assert!(dg(&g).pos.y < o.y - 4.);
-    // Buckets out and pushing on: it digs up the wall and out.
-    let dig = Input {
-        thr: 1.,
-        energy: true,
-        ..input()
-    };
+    // Buckets out, pushing on, the right stick tilted up: it digs up the wall and out.
+    let dig = bore(1.);
     let mut out = false;
     for _ in 0..600 {
         update(&mut g, &dig, DT);
@@ -1795,10 +1813,10 @@ fn the_digger_is_slowest_digging_quicker_rolling_and_quickest_in_its_tunnels() {
     // Rolling on the surface.
     let mut g = dig_game(12);
     let surface = top(&mut g, &go);
-    // Digging: down two layers, into the earth, and boring on.
+    // Digging: down into the earth, and boring on level.
     let mut g = dig_game(12);
     tap(&mut g, b, &dig, 30);
-    tap(&mut g, b, &dig, 30);
+    steps(&mut g, &bore(-0.6), 40);
     let digging = top(&mut g, &dig);
     // Rolling through a long straight tunnel of its own, 10 m down, buckets in.
     let mut g = dig_game(12);
@@ -1824,9 +1842,9 @@ fn it_rides_its_tubes_round_every_bend_at_speed_and_out_of_the_mouth() {
         energy: true,
         ..input()
     };
-    // Dive, down a layer, and bore a winding tunnel.
+    // Dive, down a way, and bore a winding tunnel.
     tap(&mut g, b, &dig, 30);
-    tap(&mut g, b, &dig, 30);
+    steps(&mut g, &bore(-0.5), 30);
     for k in 0..6 {
         let turn = if k % 2 == 0 { 0.6 } else { -0.6 };
         steps(&mut g, &Input { turn, ..dig }, 60);
@@ -1913,6 +1931,99 @@ fn at_a_junction_the_stick_picks_the_way() {
     );
     let left = ride(1.);
     assert!(left.x > 10., "off to the side: {left:?}");
+}
+
+#[test]
+fn a_tube_through_a_dug_out_cavity_lets_it_go_and_it_rolls_free() {
+    // The owner, 2026-11-30: "if you dig out an open space underground, then the pipe becomes an
+    // invisible road you roll back and forth around in the pattern you dug it out in".
+    let mut g = dig_game(15);
+    let d = dg(&g).clone();
+    let y = g.ter.undug(d.pos.x, d.pos.z) - 14.;
+    let o = v3(d.pos.x, y, d.pos.z);
+    // A tunnel 30 m ahead (+z), then a cavity 32 m across, dug out back and forth: one tube
+    // the whole way, zigzagging through the cavity.
+    let mut path: Vec<V3> = (0..=15).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
+    path.extend((1..=16).map(|k| o + v3((k as f32 * 0.6).sin() * 10., 0., 30. + k as f32 * 2.)));
+    for w in path.windows(2) {
+        g.ter.dig(w[0], w[1], 3.);
+    }
+    for x in -8..=8 {
+        let x = x as f32 * 2.;
+        g.ter.dig(o + v3(x, 0., 30.), o + v3(x, 0., 64.), 3.5);
+    }
+    g.tubes.list.push(path);
+    let dd = g.digger.as_mut().unwrap();
+    (dd.pos, dd.heading, dd.vel) = (o - v3(0., 0.8, 0.), 0., V3::ZERO);
+    let go = Input { thr: 1., ..input() };
+    let (mut rode, mut let_go, mut caught_again) = (false, false, false);
+    for _ in 0..300 {
+        update(&mut g, &go, DT);
+        let d = dg(&g);
+        let z = d.pos.z - o.z;
+        if z < 26. {
+            rode |= d.rail.is_some();
+        }
+        if z > 34. && d.rail.is_none() {
+            let_go = true;
+        }
+        caught_again |= let_go && d.rail.is_some();
+        assert_ne!(d.phase, Phase::Under);
+    }
+    assert!(rode, "it rides the tunnel");
+    assert!(let_go, "the tube lets it go in the cavity");
+    assert!(!caught_again, "and doesn't catch it again in there");
+}
+
+#[test]
+fn a_tube_catches_it_from_off_to_the_side_and_keeps_its_speed() {
+    // The owner, 2026-11-30: "It should feel like a pinball machine where the ball smoothly
+    // flys through existing tunnels."
+    use stompy_sim::digger::{R, ROLL_R};
+    let mut g = dig_game(16);
+    let d = dg(&g).clone();
+    let o = d.pos;
+    // A tunnel's mouth 20 m ahead (+z) on the surface, going down into the ground.
+    let mouth = o + v3(0., R - ROLL_R, 20.);
+    let path: Vec<V3> = (0..=30)
+        .map(|k| mouth + v3(0., -0.42, 1.).norm() * (k as f32 * 2.))
+        .collect();
+    for w in path.windows(2) {
+        g.ter.dig(w[0], w[1], 3.);
+    }
+    g.tubes.list.push(path);
+    // Rolling at it fast, 2 m off its line and a little across it.
+    let dd = g.digger.as_mut().unwrap();
+    dd.pos = o + v3(2.2, 0., 0.);
+    dd.heading = -0.06;
+    dd.vel = dd.fwd() * 16.;
+    let go = Input { thr: 1., ..input() };
+    let mut caught = None;
+    for f in 0..180 {
+        let (p0, v0) = (dg(&g).pos, dg(&g).vel.len());
+        update(&mut g, &go, DT);
+        let d = dg(&g);
+        assert!(
+            (d.pos - p0).len() < 0.8,
+            "never snaps: {} at frame {f}",
+            (d.pos - p0).len()
+        );
+        if caught.is_none() && d.rail.is_some() {
+            caught = Some(f);
+            assert!(
+                d.vel.len() > v0 * 0.9,
+                "keeps its speed: {v0} to {}",
+                d.vel.len()
+            );
+        }
+    }
+    assert!(caught.is_some(), "the tube caught it");
+    let d = dg(&g);
+    assert!(
+        d.rail.is_some() && d.pos.z - o.z > 30. && d.pos.y < o.y - 5.,
+        "and in and down it went: {:?}",
+        d.pos - o
+    );
 }
 
 #[test]

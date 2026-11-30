@@ -4,9 +4,10 @@
 //! and a ring of buckets round the ball when it digs. For the sim it is still a
 //! ball 6 m across. Its digging is engaged by holding RT, which puts the buckets out (the owner):
 //! with them in, it rolls along its own tunnels without cutting into the ground round them. It
-//! rolls freely on the surface and in its tunnels, dives in, holds a depth underground while the stick steers (A rises a layer, B sinks one; a
-//! hold keeps going), bursts out from the shallowest, bores a tunnel 6 m across as it goes, and
-//! on the surface scoops bites that chain in a rhythm. Its only attack: ground that gives way
+//! rolls freely on the surface and in its tunnels, digs in, bores a tunnel 6 m across as it goes
+//! at the angle the right stick tilts it to (centred, level: it holds its depth), comes out where
+//! it digs up through the surface or bursts straight up on A, and on the surface scoops bites that
+//! chain in a rhythm. Its only attack: ground that gives way
 //! under a demigod knocks it down.
 //!
 //! Played in free play in place of your mech, which is parked off the field (`state::dig_mode`).
@@ -28,13 +29,20 @@ pub const R: f32 = 3.;
 pub const ROLL_R: f32 = 2.2;
 /// How fast the buckets go out and in (a share a second).
 const BUCKETS: f32 = 6.;
-/// A layer is about 4 m; the shallowest holds its middle 6 m down, the deepest 50 m (bedrock is
-/// at 60).
-pub const LAYER: f32 = 4.;
-pub const LAYERS: i32 = 12;
-/// A press held this long keeps stepping, a layer every `REPEAT`.
-pub const HOLD: f32 = 0.3;
-pub const REPEAT: f32 = 0.28;
+/// Its digging angle (the owner, 2026-11-30: "the digging depth should be controlled by the
+/// right joystick ... so you have finer control of the angles"): the stick's full tilt digs this
+/// steep (66°), up or down; centred, level. How fast the angle follows the stick (radians a
+/// second), so its tunnels bend rather than kink.
+pub const PITCH_MAX: f32 = 1.15;
+const PITCH_RATE: f32 = 2.2;
+/// On the ground with the buckets out, the stick tilted down past this digs it in at that angle.
+const PITCH_IN: f32 = -0.3;
+/// Diving in on B, it goes in this steeply and this fast until it's this deep (or for at most
+/// `DIVE_T`), so it's under a roof before it takes the stick's angle.
+const DIVE_PITCH: f32 = -0.9;
+const DIVE_SPEED: f32 = 12.;
+const DIVE_DEPTH: f32 = 6.;
+const DIVE_T: f32 = 1.2;
 const GRAV: f32 = 18.;
 /// Its speeds, slowest to fastest (the owner): digging, rolling on the surface, rolling through
 /// its tunnels, so the tunnels are the quickest way about.
@@ -54,16 +62,13 @@ const TUNNEL_MAX: f32 = 42.;
 const TUNNEL_DRAG: f32 = 0.06;
 /// How fast it swings its rolling round to where it faces (its grip).
 const GRIP: f32 = 3.5;
-/// Rolling into a bank at this speed dives it in; hitting a steep one this hard does too.
-const DIVE_SPEED: f32 = 13.;
+/// Hitting a steep bank this hard with the buckets out digs it in.
 const DIVE_HIT: f32 = 8.;
 /// Boring underground: its top speed (43 km/h, less through earth and rock), how fast it gets
 /// there, how fast it turns.
 const BORE_MAX: f32 = 12.;
 const BORE_ACC: f32 = 9.;
 const BORE_TURN: f32 = 1.7;
-/// Digging up out of a pit or up a bank: its crawl speed through earth.
-const CLIMB: f32 = 7.;
 /// Bursting out: how hard it's thrown up.
 const BURST_UP: f32 = 15.;
 /// A hop on A, on the surface.
@@ -75,9 +80,9 @@ pub const CHAIN_MAX: u32 = 4;
 const TRAIL_STEP: f32 = 1.5;
 const TRAIL_N: usize = 24;
 
-/// The middle of layer `k`, metres under where the surface was.
-pub fn depth_of(k: i32) -> f32 {
-    2. + LAYER * k as f32
+/// How deep a point is: metres under where the surface was.
+pub fn depth_at(g: &Game, p: V3) -> f32 {
+    g.ter.undug(p.x, p.z) - p.y
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,7 +91,7 @@ pub enum Phase {
     Rolling,
     /// In the air: a hop, a lip, bursting out, dropping into a tunnel.
     Air,
-    /// Boring underground with its buckets out, holding a layer.
+    /// Boring underground with its buckets out, at the angle the right stick tilts it to.
     Under,
 }
 
@@ -98,8 +103,14 @@ pub struct Digger {
     /// Where it faces, a yaw like a mech's: forward is (sin, cos).
     pub heading: f32,
     pub phase: Phase,
-    /// The layer it holds underground (1 the shallowest).
-    pub layer: i32,
+    /// Its digging angle underground, radians up (+) or down (-) from level.
+    pub pitch: f32,
+    /// The mouse's share of the digging angle (it moves it and it stays; the stick's springs
+    /// back), cleared when the buckets go in.
+    pub aim: f32,
+    /// Seconds since it went into the ground, and how long a dive still takes it in steeply.
+    pub under_t: f32,
+    pub diving: f32,
     /// Digging engaged: RT held, the buckets out. Only then does it bore, dive or burst out.
     pub dig: bool,
     /// How far out the buckets are, 0 in to 1 out (drawing).
@@ -111,12 +122,8 @@ pub struct Digger {
     pub wheel: f32,
     pub wheel_v: f32,
     /// How far the arms hold the middle up (+1) or down (-1) from riding height, on a spring: down
-    /// to dig down (diving, sinking, scooping), up to dig up (rising, bursting out).
+    /// to dig down (diving, digging down, scooping), up to dig up (and bursting out).
     pub lift: Spring,
-    /// How long A and B have been held (0 when let go), and the time to the next repeat step.
-    pub hold_a: f32,
-    pub hold_b: f32,
-    pub repeat: f32,
     /// Last frame's A, B and scoop, to see presses.
     pub was: [bool; 3],
     /// The scoop chain: how many, and the time since the last.
@@ -138,24 +145,31 @@ pub struct Digger {
     pub open: f32,
     /// The camera's swing round it from the right stick, radians.
     pub look: f32,
-    /// Digging up into a wall lately (seconds left), for the arms and the wheel.
-    pub climbing: f32,
     /// Riding a tube: where on it (`tube.rs`). None off one.
     pub rail: Option<At>,
+    /// How far it still is off the tube's path, easing to nothing: it glides onto a tube it
+    /// catches rather than snapping (the owner: "like a pinball machine").
+    pub rail_off: V3,
+    /// How far it has ridden through open space on a tube (no walls either side), metres: a tube
+    /// through a dug-out cavity lets it go and it rolls free.
+    pub open_run: f32,
     /// A moment after leaving a tube before it can get on one again (seconds), and after a
     /// junction before it takes another.
     pub rail_cool: f32,
+    /// A moment after coming out of the ground before it digs in again.
+    pub dig_cool: f32,
     pub junction_cool: f32,
     /// Turned round in a tube by holding back, until the stick goes forward again.
     pub turned: bool,
-    /// What it did this frame, for the tests and the HUD: dived, burst out, stepped a layer.
+    /// What it did this frame, for the tests and the HUD: dived in, burst out, came out the top.
     pub last: Option<Did>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Did {
     Dive,
     Burst,
-    Layer(i32),
+    /// Dug up out through the surface.
+    Out,
     Hop,
     Scoop(u32),
     Pop,
@@ -168,16 +182,16 @@ impl Digger {
             vel: V3::ZERO,
             heading,
             phase: Phase::Air,
-            layer: 1,
+            pitch: 0.,
+            aim: 0.,
+            under_t: 0.,
+            diving: 0.,
             dig: false,
             buckets: 0.,
             spin: 0.,
             wheel: 0.,
             wheel_v: 0.,
             lift: Spring::new(60., 0.8),
-            hold_a: 0.,
-            hold_b: 0.,
-            repeat: 0.,
             was: [false; 3],
             chain: 0,
             since_scoop: 9.,
@@ -189,9 +203,11 @@ impl Digger {
             squash: Spring::new(160., 0.35),
             open: 1.,
             look: 0.,
-            climbing: 0.,
             rail: None,
+            rail_off: V3::ZERO,
+            open_run: 0.,
             rail_cool: 0.,
+            dig_cool: 0.,
             junction_cool: 0.,
             turned: false,
             last: None,
@@ -209,10 +225,13 @@ impl Digger {
         g.ter.height(self.pos.x, self.pos.z) > self.pos.y + ROLL_R + 0.5
     }
 }
-/// The layer nearest a point's depth.
-pub fn layer_at(g: &Game, p: V3) -> i32 {
-    let depth = g.ter.undug(p.x, p.z) - p.y;
-    (((depth - 2.) / LAYER).round() as i32).clamp(1, LAYERS)
+/// The digging angle the stick (and the mouse) asks for.
+fn want_pitch(d: &Digger, i: &Input) -> f32 {
+    clamp(
+        clamp(i.pitch, -1., 1.) * PITCH_MAX + d.aim,
+        -PITCH_MAX,
+        PITCH_MAX,
+    )
 }
 
 /// How fast it bores through each material: loose ground is quick, earth steady, rock and ore
@@ -233,7 +252,8 @@ fn me(g: &mut Game, ev: Feel, k: f32) {
 }
 
 /// One frame of the digger under your controls: RT held puts the buckets out, a punch button
-/// scoops, A rises (or hops, or bursts out), B sinks (or dives), the stick steers.
+/// scoops, the right stick tilts its digging up or down, A hops (or bursts out), B dives in, the
+/// left stick steers.
 pub fn step(g: &mut Game, i: &Input, dt: f32) {
     let Some(mut d) = g.digger.take() else {
         return;
@@ -245,6 +265,13 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     // A fresh press of RT, not a hold.
     let engage = i.energy && !d.dig;
     d.dig = i.energy;
+    // The mouse moves the digging angle and it stays there, until the buckets go in.
+    d.aim = if d.dig {
+        clamp(d.aim + i.pitch_by * 1.5, -PITCH_MAX, PITCH_MAX)
+    } else {
+        0.
+    };
+    d.dig_cool = (d.dig_cool - dt).max(0.);
     d.buckets = clamp(
         d.buckets + if d.dig { BUCKETS * dt } else { -BUCKETS * dt },
         0.,
@@ -256,17 +283,13 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
             g.tubes.close(d.pos); // its tube ends where it stopped boring, at the middle
             d.phase = Phase::Air;
         }
-        // Buckets put out in a tunnel: it bores on from the layer it's at. (Held from before, as
-        // when it digs up a wall under its own overhang, it keeps on as it was.)
+        // Buckets put out in a tunnel: it bores on from where it is, at the stick's angle.
         Phase::Rolling | Phase::Air if engage && d.roofed(g) => {
-            d.phase = Phase::Under;
-            d.layer = layer_at(g, d.pos);
-            stepped(g, &mut d);
+            let p = want_pitch(&d, i);
+            dig_in(g, &mut d, p);
         }
         _ => {}
     }
-    d.hold_a = if a { d.hold_a + dt } else { 0. };
-    d.hold_b = if b { d.hold_b + dt } else { 0. };
     d.since_scoop += dt;
     d.swing = (d.swing - dt * 3.).max(0.);
     d.look = clamp(d.look + i.twist * 2. * dt + i.twist_by, -PI, PI);
@@ -276,24 +299,13 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     let prev = d.pos;
     match d.phase {
         Phase::Rolling | Phase::Air => surface(g, &mut d, i, dt, pa, pb, ps),
-        Phase::Under => under(g, &mut d, i, dt, pa, pb),
+        Phase::Under => under(g, &mut d, i, dt, pa),
     }
-    // Repeat steps while A or B is held underground.
-    if d.phase == Phase::Under && (d.hold_a > HOLD || d.hold_b > HOLD) {
-        d.repeat -= dt;
-        if d.repeat <= 0. {
-            d.repeat = REPEAT;
-            if d.hold_a > HOLD {
-                rise(g, &mut d);
-            } else {
-                sink(g, &mut d);
-            }
-        }
-    } else {
-        d.repeat = 0.;
+    if d.phase != Phase::Under {
+        d.pitch = 0.;
     }
-    // Boring (or digging up a wall), its path is recorded as a tube; done, the tube ends.
-    if d.phase == Phase::Under || d.climbing > 0. {
+    // Boring, its path is recorded as a tube; done, the tube ends.
+    if d.phase == Phase::Under {
         g.tubes.bore(d.pos);
     } else if g.tubes.open.is_some() {
         g.tubes.close(d.pos);
@@ -303,10 +315,8 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     let back = d.vel.dot(d.fwd()) < 0.;
     d.spin += if back { -moved } else { moved } / ROLL_R;
     // The bucket wheel: spinning while it bores, a kick with each scoop, slowing to a stop.
-    d.climbing = (d.climbing - dt).max(0.);
     let bore = match d.phase {
-        Phase::Under => 3. + d.speed() * 0.6,
-        _ if d.climbing > 0. => 6.,
+        Phase::Under => 3. + d.vel.len() * 0.6,
         _ if d.dig => 4.,
         _ => 0.,
     };
@@ -318,9 +328,8 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     d.wheel += d.wheel_v * dt;
     // The arms: down to dig down, up to dig up, a little up to ride.
     let lift = match d.phase {
-        Phase::Under => clamp(d.vel.y / 5., -1., 1.) - 0.15,
+        Phase::Under => clamp(d.pitch / PITCH_MAX * 1.2, -1., 1.) - 0.15,
         Phase::Air if d.popped => 1.,
-        _ if d.climbing > 0. => 0.9,
         _ => 0.3 - d.swing * 1.3,
     };
     d.lift.step(dt, lift);
@@ -349,34 +358,30 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
         return;
     }
     let grounded = d.phase == Phase::Rolling;
-    let turn = if grounded || d.climbing > 0. {
-        ROLL_TURN
-    } else {
-        ROLL_TURN * 0.4
-    };
+    let turn = if grounded { ROLL_TURN } else { ROLL_TURN * 0.4 };
     d.heading += clamp(i.turn, -1., 1.) * turn * dt;
     let fwd = d.fwd();
-    // B with the buckets out dives it in, wherever it is on the ground.
-    if grounded && d.dig && pb {
-        dive(g, d);
-        return;
-    }
-    // With the buckets out, pushing into a wall too slowly to dive in (or already digging up
-    // one), it digs up into it: a ramp it crawls up, the bucket wheel raised. The way out of any
-    // pit, and up any bank.
-    let wall = g.ter.solid(d.pos + fwd * (ROLL_R + 1.))
-        || g.ter
-            .solid(d.pos + fwd * (ROLL_R + 0.5) - v3(0., ROLL_R * 0.45, 0.));
-    let slow = d.vel.dot(fwd) < 2. && grounded;
-    // Once climbing, on while there's ground ahead higher than its top (its own ramp clears
-    // what's just in front).
-    let higher = g
-        .ter
-        .solid(d.pos + fwd * (ROLL_R + 2.) + v3(0., ROLL_R, 0.));
-    let go_on = d.climbing > 0. && (wall || higher);
-    if d.dig && i.thr > 0.2 && ((wall && slow) || go_on) {
-        climb(g, d, i, dt);
-        return;
+    // With the buckets out, one way of digging wherever it is (the owner, 2026-11-30: "a bit of
+    // a disconnect with the digging and raising and lowering digging"): B, or the right stick
+    // tilted down, digs it in on the ground; pushing into a wall or bank bores into it at the
+    // stick's angle, up, level or down. Up a bank or out of a pit alike.
+    if d.dig && d.dig_cool <= 0. {
+        let want = want_pitch(d, i);
+        if grounded && pb {
+            dive(g, d);
+            return;
+        }
+        if grounded && want < PITCH_IN {
+            dig_in(g, d, want);
+            return;
+        }
+        let wall = g.ter.solid(d.pos + fwd * (ROLL_R + 1.))
+            || g.ter
+                .solid(d.pos + fwd * (ROLL_R + 0.5) - v3(0., ROLL_R * 0.45, 0.));
+        if wall && i.thr > 0.2 && d.vel.dot(fwd) > -1. {
+            dig_in(g, d, want);
+            return;
+        }
     }
     // In its tunnels it rolls faster than out on the surface.
     let tunnel = d.roofed(g);
@@ -403,12 +408,6 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
         }
         let drag = (1. - drag * dt * if thr == 0. { 2.5 } else { 1. }).max(0.);
         d.vel = v3(d.vel.x * drag, d.vel.y, d.vel.z * drag);
-        // With the buckets out: B, or rolling hard into a bank, dives it in.
-        let bank = g.ter.solid(d.pos + fwd * (ROLL_R + 1.5));
-        if d.dig && (pb || (bank && d.speed() > DIVE_SPEED && d.vel.dot(fwd) > 0.)) {
-            dive(g, d);
-            return;
-        }
         if pa {
             d.vel.y += HOP;
             d.phase = Phase::Air;
@@ -439,8 +438,9 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
         let into = -d.vel.dot(n);
         if into > 0. {
             // Slamming into a steep bank with the buckets out: it goes in.
-            if d.dig && n.y < 0.6 && into > DIVE_HIT {
-                dive(g, d);
+            if d.dig && d.dig_cool <= 0. && n.y < 0.6 && into > DIVE_HIT {
+                let want = want_pitch(d, i);
+                dig_in(g, d, want);
                 return;
             }
             d.vel += n * into;
@@ -481,11 +481,38 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
 const DROP: f32 = R - ROLL_R;
 /// Holding back in a tube brakes this hard before it turns round.
 const TUBE_BRAKE: f32 = 30.;
+/// How far a tube's path catches it from (its middle to the path), like a pinball's lane.
+const CATCH: f32 = 3.5;
+/// How quickly it glides onto a path it caught (a share a second).
+const GLIDE: f32 = 7.;
+/// A tube is only ridden where it is still a tube: it catches the digger only between walls this
+/// far out on both sides, and through more than this of open space on both sides (a dug-out
+/// cavity, not a crossing tunnel or a fork) it lets go.
+const WALL: f32 = R + 1.2;
+const OPEN_RUN: f32 = 7.5;
 
-/// Riding a tube with the buckets in: on its path, round every bend and over every change of
-/// layer, clear of the walls. The stick pushes it along where it faces (downhill it goes faster);
+/// How many sides of a tube at `p` going `t` have a wall close by: 2 in a tunnel, 1 at a fork, 0
+/// in a crossing or out in a dug-out cavity.
+fn walls(g: &Game, p: V3, t: V3) -> u32 {
+    let h = v3(t.x, 0., t.z);
+    let side = if h.len() > 0.2 {
+        v3(-h.z, 0., h.x).norm()
+    } else {
+        v3(1., 0., 0.)
+    };
+    let wall = |s: f32| {
+        let q = p + side * (s * WALL);
+        g.ter.solid(q) || g.ter.solid(q + v3(0., 1.5, 0.))
+    };
+    wall(1.) as u32 + wall(-1.) as u32
+}
+
+/// Riding a tube with the buckets in: on its path, round every bend and up and down, clear of the
+/// walls. It catches the digger from a little way off and keeps its speed, gliding onto the path
+/// like a pinball into a lane. The stick pushes it along where it faces (downhill it goes faster);
 /// held back, it brakes and turns round. At a junction the stick picks the way. At a dead end it
-/// stops; out of a mouth it launches. A hops it off. Returns whether it's riding.
+/// stops; out of a mouth it launches. Out into a dug-out cavity it lets go and the digger rolls
+/// free. A hops it off. Returns whether it's riding.
 fn ride(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) -> bool {
     d.rail_cool = (d.rail_cool - dt).max(0.);
     d.junction_cool = (d.junction_cool - dt).max(0.);
@@ -494,20 +521,31 @@ fn ride(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) -> bool {
         return false;
     }
     let centre = d.pos + v3(0., DROP, 0.);
+    let caught = d.rail.is_none();
     let at = match d.rail {
         Some(a) => a,
         None => {
             if d.rail_cool > 0. {
                 return false;
             }
-            // Onto one: in a tunnel near its path, or rolling into its mouth along it.
+            // Onto one: in a tunnel near its path, or rolling into its mouth along it; only where
+            // it is still a tube (walls both sides), or out in the open by its mouth.
             let roofed = d.roofed(g);
             let vel = d.vel;
             let tubes = &g.tubes;
             let pick = tubes
-                .near(centre, 2.)
+                .near(centre, CATCH)
                 .into_iter()
                 .filter(|(a, _)| roofed || vel.dot(tubes.along(*a)).abs() > 3.)
+                .filter(|(a, _)| {
+                    let p = tubes.point(*a);
+                    walls(g, p, tubes.along(*a)) == 2
+                        || (!roofed && {
+                            let pts = &tubes.list[a.tube];
+                            let (s, e) = (pts[0], *pts.last().unwrap());
+                            (p - s).len().min((p - e).len()) < 6.
+                        })
+                })
                 .min_by(|x, y| x.1.total_cmp(&y.1));
             match pick {
                 Some((a, _)) => a,
@@ -515,6 +553,25 @@ fn ride(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) -> bool {
             }
         }
     };
+    if caught {
+        // It glides onto the path from where it is, and keeps its speed: all of it along the
+        // tube, unless it came in nearly across it.
+        let t = g.tubes.along(at);
+        let along = d.vel.dot(t);
+        let all = d.vel.len();
+        let sp = if along.abs() > 0.3 * all {
+            along.signum() * all
+        } else {
+            along
+        };
+        d.vel = t * sp;
+        d.rail_off = centre - g.tubes.point(at);
+        d.open_run = 0.;
+        if all > 4. {
+            d.squash.kick(1.);
+            me(g, Feel::Layer, 0.25);
+        }
+    }
     if pa {
         d.rail = None;
         d.rail_cool = 0.5;
@@ -639,7 +696,22 @@ fn ride(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) -> bool {
             sp = 0.;
         }
     }
-    d.pos = p - v3(0., DROP, 0.);
+    // Out into open space (a cavity it dug out, not a tunnel crossing): the tube lets it go.
+    let roofed = g.ter.height(p.x, p.z) > p.y + R;
+    if roofed && walls(g, p, t) == 0 {
+        d.open_run += (sp * dt).abs();
+        if d.open_run > OPEN_RUN {
+            d.rail = None;
+            d.rail_cool = 0.4;
+            d.vel = t * sp;
+            d.phase = Phase::Air;
+            return false;
+        }
+    } else {
+        d.open_run = 0.;
+    }
+    d.rail_off = d.rail_off * (1. - GLIDE * dt).max(0.);
+    d.pos = p - v3(0., DROP, 0.) + d.rail_off;
     d.vel = t * sp;
     // It faces the way it's going (not while held back: that's turning round).
     if thr >= 0. && sp.abs() > 1. {
@@ -654,38 +726,6 @@ fn ride(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) -> bool {
     true
 }
 
-/// Digging up out of a pit or up a bank: each frame a bite ahead and up, and a crawl along it at
-/// a pace set by what's ahead.
-fn climb(g: &mut Game, d: &mut Digger, i: &Input, dt: f32) {
-    let fwd = d.fwd();
-    let up = (fwd * 2. + v3(0., 1.6, 0.)).norm();
-    let ahead = g.ter.material(d.pos + fwd * (ROLL_R + 1.));
-    if ahead != Mat::Air {
-        d.mat = ahead;
-    }
-    let speed = CLIMB * bore_speed(ahead) * clamp(i.thr, 0., 1.);
-    let (n, _) = g.ter.dig(d.pos + up * 0.5, d.pos + up * 2.5, R);
-    if n > 0 {
-        replant(g, d.pos, R + 3., true);
-    }
-    d.vel = up * speed;
-    d.pos += d.vel * dt;
-    // Kept out of the ground it's crawling over.
-    for _ in 0..3 {
-        let Some((push, _)) = g.ter.contact(d.pos, ROLL_R) else {
-            break;
-        };
-        d.pos += push;
-    }
-    d.climbing = 0.3;
-    d.grain -= dt * 1.5;
-    if d.grain <= 0. && n > 0 {
-        d.grain = 0.14;
-        let bite = d.mat.bite();
-        g.sfx(Sfx::Bore(bite), None);
-        me(g, bite_feel(bite), 0.25);
-    }
-}
 fn land(g: &mut Game, d: &mut Digger, into: f32) {
     if d.popped {
         d.popped = false;
@@ -711,48 +751,37 @@ fn dust_ring(g: &mut Game, at: V3, n: usize) {
     }
 }
 
-/// Into the ground: earth sprays where it goes in, and it holds the shallowest layer.
+/// A dive on B: earth sprays where it goes in, and it goes in steeply until it's under a roof
+/// before it takes the stick's angle.
 fn dive(g: &mut Game, d: &mut Digger) {
-    // Its tube starts at the mouth, where it goes in.
-    g.tubes.close(d.pos);
-    g.tubes.bore(d.pos + v3(0., R - ROLL_R, 0.));
-    d.rail = None;
     let at = d.pos - v3(0., R * 0.5, 0.) + d.fwd() * R;
     crater_by(g, at, R + 0.5, true);
+    dig_in(g, d, DIVE_PITCH);
+    d.diving = DIVE_T;
+    d.vel = d.vel.norm() * d.vel.len().max(8.);
+    d.squash.kick(2.);
+}
+/// It starts boring, at `pitch`: its tube starts here, and it carries its speed in.
+fn dig_in(g: &mut Game, d: &mut Digger, pitch: f32) {
+    g.tubes.close(d.pos);
+    g.tubes.bore(d.pos + v3(0., DROP, 0.));
+    d.rail = None;
     d.phase = Phase::Under;
-    d.layer = 1;
-    d.vel.y = d.vel.y.min(-6.);
-    // In at a slope, never straight down, so its tube's mouth can be ridden out of.
+    d.pitch = pitch;
+    d.under_t = 0.;
+    d.diving = 0.;
     let fwd = d.fwd();
-    if d.vel.dot(fwd) < 6. {
-        d.vel = v3(fwd.x * 6., d.vel.y, fwd.z * 6.);
-    }
+    let dir = fwd * pitch.cos() + v3(0., pitch.sin(), 0.);
+    let sp = clamp(d.vel.dot(fwd), 3., BORE_MAX * 1.6);
+    d.vel = dir * sp;
     d.last = Some(Did::Dive);
     d.squash.kick(4.);
+    let bite = g.ter.material(d.pos + dir * (R + 0.6)).bite();
+    g.sfx(Sfx::Bore(bite), None);
+    me(g, Feel::Layer, 0.8);
 }
-/// A rises a layer; from the shallowest it bursts out.
-fn rise(g: &mut Game, d: &mut Digger) {
-    if d.layer <= 1 {
-        burst(g, d);
-    } else {
-        d.layer -= 1;
-        stepped(g, d);
-    }
-}
-/// B sinks a layer, down to the deepest.
-fn sink(g: &mut Game, d: &mut Digger) {
-    if d.layer < LAYERS {
-        d.layer += 1;
-        stepped(g, d);
-    }
-}
-fn stepped(g: &mut Game, d: &mut Digger) {
-    d.last = Some(Did::Layer(d.layer));
-    d.squash.kick(3.);
-    me(g, Feel::Layer, 1.);
-    g.sfx(Sfx::Layer, None);
-}
-/// Out of the ground: up through the roof with a spray of what was over it.
+/// Out of the ground on A, from any depth: straight up through the roof with a spray of what was
+/// over it.
 fn burst(g: &mut Game, d: &mut Digger) {
     let top = g.ter.height(d.pos.x, d.pos.z);
     // Its tube ends up the chimney, at the mouth on top.
@@ -771,21 +800,32 @@ fn burst(g: &mut Game, d: &mut Digger) {
     g.sfx(Sfx::Burst, None);
 }
 
-/// Underground: it holds its layer while the stick steers, and bores as it goes.
-fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool) {
+/// Underground: it bores the way it faces, tilted up or down by the right stick (level when it's
+/// centred, so it holds its depth), while the left stick steers and pushes. A bursts it straight
+/// up and out. Digging up through the surface, it comes out; into open space with nothing to dig,
+/// it falls.
+fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
     if pa {
-        rise(g, d);
-        if d.phase != Phase::Under {
-            return;
-        }
+        burst(g, d);
+        return;
     }
-    if pb {
-        sink(g, d);
-    }
+    d.under_t += dt;
+    d.diving = if depth_at(g, d.pos) < DIVE_DEPTH {
+        (d.diving - dt).max(0.)
+    } else {
+        0.
+    };
     d.heading += clamp(i.turn, -1., 1.) * BORE_TURN * dt;
+    // The angle follows the stick, a little behind, so the tunnel bends; a dive goes in steeply.
+    let mut want = want_pitch(d, i);
+    if d.diving > 0. {
+        want = want.min(DIVE_PITCH);
+    }
+    d.pitch += clamp(want - d.pitch, -PITCH_RATE * dt, PITCH_RATE * dt);
     let fwd = d.fwd();
+    let dir = fwd * d.pitch.cos() + v3(0., d.pitch.sin(), 0.);
     // What's ahead sets the pace.
-    let ahead = g.ter.material(d.pos + fwd * (R + 0.6));
+    let ahead = g.ter.material(d.pos + dir * (R + 0.6));
     if ahead != d.mat && ahead == Mat::Ore {
         g.sfx(Sfx::Bite(Bite::Ore), None); // the reveal
     }
@@ -794,12 +834,14 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool) {
     }
     let thr = clamp(i.thr, -1., 1.);
     let top = BORE_MAX * bore_speed(ahead);
-    let want = if thr >= 0. {
+    let want = if d.diving > 0. {
+        DIVE_SPEED
+    } else if thr >= 0. {
         thr * top
     } else {
         thr * top * 0.35
     };
-    let sp = d.vel.x * fwd.x + d.vel.z * fwd.z;
+    let sp = d.vel.dot(dir);
     // Momentum carries: it eases to the stick's speed, slower to shed it than to gain it.
     let rate = if want.abs() > sp.abs() {
         BORE_ACC
@@ -807,10 +849,7 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool) {
         BORE_ACC * 0.6
     };
     let sp = sp + clamp(want - sp, -rate * dt, rate * dt);
-    // Holding its layer: a stiff spring to the depth under where the surface was.
-    let want_y = g.ter.undug(d.pos.x, d.pos.z) - depth_of(d.layer);
-    let vy = d.vel.y + ((want_y - d.pos.y) * 16. - d.vel.y * 8.) * dt;
-    d.vel = v3(fwd.x * sp, vy, fwd.z * sp);
+    d.vel = dir * sp;
     let from = d.pos;
     d.pos += d.vel * dt;
     // Boring: the tunnel behind it, and ground that gives way over anyone standing on it.
@@ -830,10 +869,27 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool) {
             if bite == Bite::Rock { 0.35 } else { 0.2 },
         );
     }
-    // Out in the open (it bored into a pit dug deeper than it, with nothing over it and the
-    // floor well below): it falls.
-    if g.ter.height(d.pos.x, d.pos.z) < d.pos.y - R - 1.2 {
+    // Ground it's digging into: ahead the way it's going, or straight ahead (up the side of a
+    // pit, it bores up the wall in front of it).
+    let solid_ahead = g.ter.solid(d.pos + dir * (R + 0.6)) || g.ter.solid(d.pos + fwd * (R + 0.6));
+    // Out the top: open sky over it and nothing left in front to dig.
+    let sky = g.ter.height(d.pos.x, d.pos.z) < d.pos.y + 0.5;
+    if sky && !solid_ahead && d.pitch > 0.15 && d.under_t > 0.3 {
+        // Dug up through the surface: out it comes, with what it was carrying.
         d.phase = Phase::Air;
+        d.vel += v3(0., 3., 0.);
+        d.dig_cool = 0.5;
+        d.rail_cool = 0.6;
+        d.last = Some(Did::Out);
+        d.squash.kick(3.);
+        crater_by(g, d.pos - v3(0., R * 0.5, 0.), R, true);
+        me(g, Feel::Pop, 0.5);
+        g.sfx(Sfx::Land(0.5), None);
+    } else if !solid_ahead && !g.ter.solid(d.pos - v3(0., R + 1., 0.)) && d.diving <= 0. {
+        // Out into open space, nothing ahead to dig and nothing under it (a pit, a cliff): it
+        // falls.
+        d.phase = Phase::Air;
+        d.dig_cool = 0.3;
     }
 }
 

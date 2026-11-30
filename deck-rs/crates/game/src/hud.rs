@@ -701,24 +701,19 @@ fn flashes(h: &mut Hud, gl: &mut Gl, g: &Game, shutdown: bool) {
         h.flush(gl, 0.3);
     }
 }
-/// Watching a battle: no cockpit, only the two sides, the clock, the controls and the readout.
-/// The digger's instruments: what it is, its speed, and a gauge of the layers down the right
-/// side with where it is on it; a scoop chain's count while it lasts.
+/// The digger's instruments: what it is, its speed, and a depth gauge down the right side with
+/// where it is on it and, boring, its digging angle; a scoop chain's count while it lasts.
 fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o: &HudOpts) {
-    use stompy_sim::digger::{depth_of, layer_at, Phase, LAYERS};
+    use stompy_sim::digger::{depth_at, Phase, PITCH_MAX};
+    use stompy_sim::ground::DIG_DEPTH;
     let s = (o.scale * h.h / 800.).max(0.5);
     h.text(16. * s, 14. * s, 2. * s, DIGGER_NAME, DIM);
-    let kph = format!("{} KPH", (d.speed() * 3.6).round() as i32);
+    let kph = format!("{} KPH", (d.vel.len() * 3.6).round() as i32);
     h.text(16. * s, h.h - 40. * s, 2.5 * s, &kph, GREEN);
-    // The gauge: the surface, then every layer down.
-    let (x, y0, step) = (h.w - 60. * s, 120. * s, 34. * s);
-    // Boring, the layer it holds; rolling along a tunnel, the one it's in.
+    // The gauge: the surface, then down to the bottom, a tick every 10 m.
+    let (x, y0, tall) = (h.w - 60. * s, 120. * s, 210. * s);
+    // Boring, or rolling along a tunnel: how deep it is.
     let under = d.phase == Phase::Under || d.roofed(g);
-    let layer = if d.phase == Phase::Under {
-        d.layer
-    } else {
-        layer_at(g, d.pos)
-    };
     h.text(x - 30. * s, y0 - 24. * s, 1.6 * s, "UP", DIM);
     h.rect(
         x - 14. * s,
@@ -727,16 +722,40 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
         3. * s,
         if under { DIM } else { GREEN },
     );
-    for k in 1..=LAYERS {
-        let y = y0 + k as f32 * step * 0.5;
-        let here = under && k == layer;
-        let w = if here { 28. } else { 12. } * s;
-        h.rect(x - w / 2., y, w, 2. * s, if here { AMBER } else { DIM });
+    h.rect(x - 1. * s, y0, 2. * s, tall, DIM);
+    for k in 1..=(DIG_DEPTH / 10.) as i32 {
+        let y = y0 + k as f32 * 10. / DIG_DEPTH * tall;
+        h.rect(x - 6. * s, y, 12. * s, 2. * s, DIM);
     }
     if under {
-        let y = y0 + layer as f32 * step * 0.5;
-        let m = format!("{} M", depth_of(layer).round() as i32);
+        let depth = clamp(depth_at(g, d.pos), 0., DIG_DEPTH);
+        let y = y0 + depth / DIG_DEPTH * tall;
+        h.rect(x - 14. * s, y, 28. * s, 2. * s, AMBER);
+        let m = format!("{} M", depth.round() as i32);
         h.text(x - 90. * s, y - 6. * s, 2. * s, &m, AMBER);
+        // Boring, its digging angle: a line the way it's going, up or down.
+        if d.phase == Phase::Under {
+            let (l, a) = (22. * s, d.pitch);
+            let (cx, cy) = (x + 22. * s, y + 1. * s);
+            h.line(
+                cx - a.cos() * l * 0.3,
+                cy + a.sin() * l * 0.3,
+                cx + a.cos() * l,
+                cy - a.sin() * l,
+                2.5 * s,
+                AMBER,
+            );
+            let deg = (d.pitch.to_degrees()).round() as i32;
+            let full = (PITCH_MAX.to_degrees()).round() as i32;
+            let ang = if deg == 0 {
+                "LEVEL".to_string()
+            } else if deg > 0 {
+                format!("UP {}", deg.min(full))
+            } else {
+                format!("DOWN {}", (-deg).min(full))
+            };
+            h.text(x - 90. * s, y + 12. * s, 1.6 * s, &ang, AMBER);
+        }
     }
     if d.dig {
         h.text(16. * s, 34. * s, 2. * s, "DIGGING", AMBER);
@@ -752,14 +771,15 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
         );
     }
     let keys = if o.pad {
-        "LEFT STICK ROLL   RT DIG   A UP   B DOWN   R4 SCOOP   RIGHT STICK LOOK"
+        "LEFT STICK ROLL   RT DIG   RIGHT STICK ANGLE AND LOOK   A HOP OR OUT   B DIVE   R4 SCOOP"
     } else {
-        "WASD ROLL   LEFT CLICK DIG   SPACE UP   C DOWN   E SCOOP   MOUSE LOOK"
+        "WASD ROLL   LEFT CLICK DIG   MOUSE ANGLE AND LOOK   SPACE HOP OR OUT   C DIVE   E SCOOP"
     };
     h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
     readout(h, g, o, s);
     h.flush(gl, 1.);
 }
+/// Watching a battle: no cockpit, only the two sides, the clock, the controls and the readout.
 fn watch_hud(h: &mut Hud, gl: &mut Gl, g: &Game, o: &HudOpts) {
     let s = (o.scale * h.h / 800.).max(0.5);
     h.text(16. * s, 14. * s, 2. * s, "WATCH", DIM);
