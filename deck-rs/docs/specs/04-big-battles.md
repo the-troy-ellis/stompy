@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | parts 1 to 3 built (2026-11-28): sides fight sides, drawing in batches with less detail far off, a battle in Free Play with a readout. Part 4 if the Deck's numbers want it. **Deck check: open: the owner's table below.** |
+| Status | parts 1 to 3 built (2026-11-28): sides fight sides, drawing in batches with less detail far off, a battle in Free Play with a readout. **Deck check: done** (2026-11-30): 256 mechs hold 90 fps on the Deck, so part 4 waits. |
 | Milestone | P2, the engine (`../parity.md`) |
 | Depends on | the browser version's `specs/34-big-fights.md` and `35-bigger-maps.md` for what it learned |
 
@@ -119,9 +119,18 @@ Unit types (the owner: still to be decided) change the sums: a small cheap
 unit can be many, a big one fewer. The table above is per mech of today's
 kinds.
 
+## On the Deck (the owner, 2026-11-30)
+
+A battle of **256 mechs**, on the diggable ground (`09-ground.md`, part 2):
+**mostly locked at 90 fps, a couple of dips to 88**, the drawing about 1.2
+to 1.5 ms a frame (the readout's DRAW, the CPU's share). The display runs
+at 90 Hz, so the frame follows it; the sim still steps at a fixed 1/60.
+That is the cap (`MAX_MECHS`), so part 4 isn't needed yet.
+
 ## Acceptance criteria
 
 1. Two armies fight each other (test: `two_armies_fight_each_other_not_just_the_player`).
 2. The crowd test runs and prints the table (`--ignored`).
 3. On the Deck: the number of mechs at which 60 still holds in a battle,
-   recorded here. **Deck check: open.**
+   recorded here. **Deck check: done** (2026-11-30): 256, the cap, holds
+   90.

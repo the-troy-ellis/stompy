@@ -412,6 +412,9 @@ default.
   | Triangles | 24,000 | 69,000 |
 
   Before the squares it was 751 draws and 420,000 triangles.
+- **On the Deck** (the owner, 2026-11-30): a battle of 256 mechs on the
+  new ground, mostly locked at 90 fps with a couple of dips to 88, the
+  drawing about 1.2 to 1.5 ms a frame. (Which GROUND DETAIL: to confirm.)
 - **DEVELOPER, GROUND DETAIL: 4 M or 2 M** (the owner, 2026-11-30: "Yes add
   the 2m switch"; `--fine-ground` for the tools). The whole map at 2 m:
   the simple way to fine dug ground, to see whether the Deck holds it
