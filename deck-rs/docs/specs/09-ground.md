@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed (2026-11-29; the owner: "write the ground spec", after talking it through). **Part 1 (measure) built** (the owner: "Start part 1"), numbers below; the Deck's to come. **Deck check: open.** |
+| Status | Proposed (2026-11-29; the owner: "write the ground spec", after talking it through). **Part 1 (measure) built**, measured on the Deck (2026-11-30). **Part 2 (the grid under play) built** (the owner: "Start part 2"). **Deck check: open** for part 2. |
 | Milestone | P2, the engine, part 3 (`../parity.md`) |
 | Depends on | the browser version's `specs/18-voxel-ground.md`, `27-fine-dig.md` and `29-ground-4m.md` for what they learned; `04-big-battles.md` (the ground's budget, the dig table); `06-knockdown.md` (falling into a pit); `07-crowd.md` (cultists in the tubes); `08-buildings.md` (streets and plots); `../world.md` (the digger) |
 
@@ -298,6 +298,23 @@ The diggable ground standing alone. It is not what the game plays on yet:
   and a shaft, at 4 m and 2 m, drawn from the file; the tube shows in a
   cutaway, the strata in the shaft.
 
+**On the Deck** (the owner's run, 2026-11-30; 8 threads), against the build
+machine:
+
+| | Deck | Build machine |
+|---|---|---|
+| A chunk's redraw | 0.31 ms, worst 0.64 | 0.21 to 0.28 |
+| Boring at full speed, redraw a frame | 1.6 ms, worst 3.3 | 1.0, worst 2.2 |
+| A 6 m crater | 2.0 ms, worst 5.4 | 1.1 to 1.3, worst 3.6 |
+| 2 m boring | 1.65 ms, worst 3.5 | 1.4 to 1.7, worst 8 |
+| Sight rays | 10.5 µs each | about the same |
+| The grid at load | 1.8 s | 1.1 to 1.4 s |
+| Memory | 16.4 MB | the same |
+
+The Deck is about 1.3 to 1.5 times slower a core. Averages fit; the worst
+frames (3.3 ms boring, 5.4 ms a crater) are over the ground's 3 ms. So the
+rebuilding goes on worker threads (part 2). Fine 2 m ground is affordable.
+
 **On the build machine** (one core about the Deck's; two runs, the range):
 
 | | 4 m |
@@ -337,6 +354,93 @@ The diggable ground standing alone. It is not what the game plays on yet:
 - **The Deck's numbers decide it**: they go in this table from the
   owner's run.
 
+## Part 2, as built: the grid under play
+
+The owner: "Start part 2". The game now plays on the diggable ground by
+default.
+
+- **The ground is still one type.** `Terrain` keeps its height map as where
+  the ground starts, and holds the grid (`Terrain::with_grid`, 4 m over the
+  whole map). `height` and `ray` answer from the grid, so feet, the gait,
+  jets, sight, shots, the AI and the ragdolls all work on it unchanged.
+- **`Game::grid_ground`** is kept when a match starts, like the difficulty.
+  The game turns it on, and the tests turn it on where they need it.
+- **The grid, faster:**
+  - a corner's layer is worked out only when asked (from where it is), so
+    the grid at load went from 1.1 s to 25 ms on the build machine;
+  - a chunk's rebuild went from 0.25 to 0.14 ms;
+  - the ray strides over open ground by half its height above the top of
+    the ground, then bisects for the surface: three times faster.
+- **Craters** (`crates/sim/src/dig.rs`). Only big weapons dig: the browser
+  version's approved table, for the owner to adjust.
+  - BIG BONKER 3.5 m and ANGRY ZAPPER 4 m, where the shell lands.
+  - The OOPS BUTTON's pulse, 6 m, under the mech it kills.
+  - A mech's death blast, 5 m by its size and at most 7 m, under it.
+  - The rest scorch, as before.
+  - Clods of the ground fly out.
+  - Feet over the hole drop straight down onto what's left (feet never
+    slide), and a mech over it falls in under gravity and lands with the
+    landing's feel.
+  - On the old height map nothing digs.
+- **Falling ground** (`Grid::drop_islands`). After a dig, a box round it
+  (grown two cells) is flooded from its sides and floor through solid
+  corners. Whatever isn't reached is cut free: it's removed and falls as
+  debris with a thump. Bounded by the box; a box over 48 cells a side is
+  skipped.
+- **Drawing it** (`crates/game/src/groundgfx.rs`). The ground is drawn in
+  256 m squares, one draw each:
+  - **Near the eye** (within 280 m), in full detail. Each chunk's surface
+    is built on worker threads (up to 4) from a copy of its corners, and
+    joined into the square's mesh.
+  - **Further out,** a light mesh of the top of the ground on a 16 m step
+    (a crater still shows as a dip), a metre low so the seams tuck under.
+  - Each frame it compares every chunk's version with what it drew and
+    sends the changed ones off. A square is drawn again when any of its
+    chunks comes back; one a frame behind is drawn while the newest is on
+    its way.
+  - At load, the near squares are built across the threads at once, so
+    nothing pops in. Detail is dropped for squares that move out past 440 m.
+  - It's in the old ground's colours, by height and slope, with a little
+    grain. Earth is darker, rock and bedrock darker still, so a crater's
+    walls read.
+- **On the build machine** (software GL; the Deck's to measure), the same
+  view:
+
+  | | Old ground | New ground |
+  |---|---|---|
+  | Draws a frame | 52 | 79 |
+  | Triangles | 24,000 | 69,000 |
+
+  Before the squares it was 751 draws and 420,000 triangles.
+- **DEVELOPER, GROUND DETAIL: 4 M or 2 M** (the owner, 2026-11-30: "Yes add
+  the 2m switch"; `--fine-ground` for the tools). The whole map at 2 m:
+  the simple way to fine dug ground, to see whether the Deck holds it
+  before building 2 m only where dug.
+  - Memory and load go up (about 32 MB; a fraction of a second).
+  - Squares stay 256 m, so the draws are the same.
+  - Near triangles about three times as many: 203,000 against 70,000 in
+    the same view on the build machine.
+  - If the frame holds on the Deck it may be all the fine ground needs;
+    if not, 2 m only where dug (the spec's plan) comes next.
+  - A test walks on it and digs a crater: a deep middle, a rim near the
+    old surface.
+- **DEVELOPER, GROUND: NEW or OLD**, to compare or fall back (`--old-ground`
+  for the tools). `--craters N` blasts N craters ahead of you during the
+  first seconds of play, to look at.
+- **Tests:**
+  - feet stand on the new ground while walking and never slide;
+  - only the big guns dig, and a cannon shell scorches;
+  - a mech over a new crater falls in and lands, and on the old ground
+    nothing digs;
+  - ground cut free falls;
+  - the fast ray agrees with the old one;
+  - dug ground is watertight across chunks (no edge left open).
+- **Not yet:**
+  - the AI's way round obstacles (open ground and craters don't need it;
+    tunnels will);
+  - the overhang rule (only ground cut wholly free falls);
+  - a wreck's ammunition digging.
+
 ## Parts
 
 Each its own PR, played before the next:
@@ -344,7 +448,7 @@ Each its own PR, played before the next:
 1. **Measure** (built, above). The grid and the mesher standing alone, with
    a tool that bores and blasts on a timer. Timed on the build machine; the
    Deck's run is open.
-2. **The grid replaces the height map.**
+2. **The grid replaces the height map** (built, above).
    - The same hills (cut into cells, a little more faceted).
    - Feet, sight, shots and the AI on it.
    - Big weapons' craters; falling ground.

@@ -43,19 +43,21 @@ impl Mat {
     }
 }
 
-/// A chunk's corners: densities and materials.
-#[derive(Clone)]
+/// A chunk's corners: densities, and materials laid down over the natural layers (paving), if any.
+/// The natural layers are worked out from where a corner is, so they cost nothing to store.
+#[derive(Clone, Debug)]
 pub struct Corners {
     pub d: Box<[i8; CH3]>,
-    pub m: Box<[u8; CH3]>,
+    pub m: Option<Box<[u8; CH3]>>,
 }
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum Chunk {
     Empty,
     Solid,
     Mixed(Corners),
 }
 
+#[derive(Clone, Debug)]
 pub struct Grid {
     pub cell: f32,
     /// Where corner (0, 0, 0) is.
@@ -73,7 +75,61 @@ pub struct Grid {
     /// Chunks whose drawn surface needs rebuilding.
     pub dirty: Vec<usize>,
     dirty_flag: Vec<bool>,
+    /// Each chunk's version: it goes up every time the chunk changes, so whatever draws it can
+    /// tell what is out of date without asking the sim to keep a list for it.
+    pub ver: Vec<u32>,
     pub seed: u32,
+}
+/// What a chunk's drawn surface is made from, copied out so it can be drawn on another thread:
+/// its corners' densities and one more each side (and one more past the far side), (CH + 3)³
+/// from one corner before the chunk, and the undug surface's height over those columns.
+#[derive(Clone, Debug)]
+pub struct MeshJob {
+    pub id: usize,
+    pub ver: u32,
+    pub d: Vec<i8>,
+    pub surf: Vec<f32>,
+    /// Where its first corner is (one before the chunk's own).
+    pub base: V3,
+    pub cell: f32,
+    pub seed: u32,
+}
+impl MeshJob {
+    /// The natural layer at a point inside the job's corners.
+    pub fn layer_at(&self, p: V3) -> Mat {
+        let n = CH + 3;
+        let gx = ((p.x - self.base.x) / self.cell).clamp(0., n as f32 - 1.001);
+        let gz = ((p.z - self.base.z) / self.cell).clamp(0., n as f32 - 1.001);
+        let (i, k) = (gx as usize, gz as usize);
+        let (fx, fz) = (gx - i as f32, gz - k as f32);
+        let t = |i: usize, k: usize| self.surf[k * n + i];
+        let s = lerp(
+            lerp(t(i, k), t(i + 1, k), fx),
+            lerp(t(i, k + 1), t(i + 1, k + 1), fx),
+            fz,
+        );
+        layer(s - p.y, p, self.seed)
+    }
+}
+/// The natural layer `depth` metres under the undug surface at `p`: sand, then earth, then rock,
+/// with ore seams through the earth and rock, and bedrock from 60 m down.
+pub fn layer(depth: f32, p: V3, seed: u32) -> Mat {
+    if depth >= DIG_DEPTH {
+        return Mat::Bedrock;
+    }
+    let wobble = (noise3(p.x / 37., 0., p.z / 37., seed) - 0.5) * 4.;
+    if depth < 3. + wobble * 0.5 {
+        return Mat::Sand;
+    }
+    let seam = noise3(p.x / 40., p.y / 11., p.z / 40., seed ^ 0x5eed);
+    if depth > 8. && seam > 0.78 {
+        return Mat::Ore;
+    }
+    if depth < 22. + wobble {
+        Mat::Earth
+    } else {
+        Mat::Rock
+    }
 }
 
 fn hash3(i: i32, j: i32, k: i32, seed: u32) -> f32 {
@@ -131,6 +187,7 @@ impl Grid {
             surface,
             dirty: vec![],
             dirty_flag: vec![false; ncx * ncy * ncz],
+            ver: vec![0; ncx * ncy * ncz],
             seed: ter.seed,
         };
         // A chunk is empty above the highest surface in its columns, solid below the lowest, and
@@ -193,23 +250,7 @@ impl Grid {
             lerp(self.surface_at(i, k + 1), self.surface_at(i + 1, k + 1), fx),
             fz,
         );
-        let depth = s - p.y;
-        if depth >= DIG_DEPTH {
-            return Mat::Bedrock;
-        }
-        let wobble = (noise3(p.x / 37., 0., p.z / 37., self.seed) - 0.5) * 4.;
-        if depth < 3. + wobble * 0.5 {
-            return Mat::Sand;
-        }
-        let seam = noise3(p.x / 40., p.y / 11., p.z / 40., self.seed ^ 0x5eed);
-        if depth > 8. && seam > 0.78 {
-            return Mat::Ore;
-        }
-        if depth < 22. + wobble {
-            Mat::Earth
-        } else {
-            Mat::Rock
-        }
+        layer(s - p.y, p, self.seed)
     }
     /// The undug ground's density at a corner: how far under the surface, in density units.
     fn density_at(&self, i: usize, j: usize, k: usize) -> i8 {
@@ -219,21 +260,40 @@ impl Grid {
     }
     fn make(&self, cx: usize, cy: usize, cz: usize) -> Corners {
         let mut d = Box::new([0i8; CH3]);
-        let mut m = Box::new([0u8; CH3]);
         for y in 0..CH {
             for z in 0..CH {
                 for x in 0..CH {
                     let (i, j, k) = (cx * CH + x, cy * CH + y, cz * CH + z);
-                    let n = (y * CH + z) * CH + x;
-                    d[n] = self.density_at(i, j, k);
-                    m[n] = self.material_at(i, j, k) as u8;
+                    d[(y * CH + z) * CH + x] = self.density_at(i, j, k);
                 }
             }
         }
-        Corners { d, m }
+        Corners { d, m: None }
     }
     pub fn pos(&self, i: usize, j: usize, k: usize) -> V3 {
         self.origin + v3(i as f32, j as f32, k as f32) * self.cell
+    }
+    /// A corner's density alone (cheap: no material worked out); outside the grid, solid below and
+    /// empty above.
+    #[inline]
+    pub fn dens(&self, i: i32, j: i32, k: i32) -> i8 {
+        let (nx, ny, nz) = self.corners();
+        if j < 0 {
+            return 127;
+        }
+        if j >= ny as i32 {
+            return -127;
+        }
+        let (i, j, k) = (
+            i.clamp(0, nx as i32 - 1) as usize,
+            j as usize,
+            k.clamp(0, nz as i32 - 1) as usize,
+        );
+        match &self.chunks[self.id(i / CH, j / CH, k / CH)] {
+            Chunk::Empty => -127,
+            Chunk::Solid => 127,
+            Chunk::Mixed(c) => c.d[((j % CH) * CH + k % CH) * CH + i % CH],
+        }
     }
     /// A corner's density and material; outside the grid, solid below and empty above.
     pub fn get(&self, i: i32, j: i32, k: i32) -> (i8, Mat) {
@@ -255,7 +315,11 @@ impl Grid {
             Chunk::Solid => (127, self.material_at(i, j, k)),
             Chunk::Mixed(c) => {
                 let n = ((j % CH) * CH + k % CH) * CH + i % CH;
-                (c.d[n], Mat::from_u8(c.m[n]))
+                let m = match &c.m {
+                    Some(m) if m[n] != 0 => Mat::from_u8(m[n]),
+                    _ => self.material_at(i, j, k),
+                };
+                (c.d[n], m)
             }
         }
     }
@@ -266,7 +330,7 @@ impl Grid {
         let (fi, fj, fk) = (q.x.floor(), q.y.floor(), q.z.floor());
         let (i, j, k) = (fi as i32, fj as i32, fk as i32);
         let (u, v, w) = (q.x - fi, q.y - fj, q.z - fk);
-        let d = |a: i32, b: i32, c: i32| self.get(i + a, j + b, k + c).0 as f32;
+        let d = |a: i32, b: i32, c: i32| self.dens(i + a, j + b, k + c) as f32;
         let x00 = lerp(d(0, 0, 0), d(1, 0, 0), u);
         let x10 = lerp(d(0, 1, 0), d(1, 1, 0), u);
         let x01 = lerp(d(0, 0, 1), d(1, 0, 1), u);
@@ -277,6 +341,7 @@ impl Grid {
         self.density(p) > 0.
     }
     fn mark(&mut self, id: usize) {
+        self.ver[id] = self.ver[id].wrapping_add(1);
         if !self.dirty_flag[id] {
             self.dirty_flag[id] = true;
             self.dirty.push(id);
@@ -335,7 +400,8 @@ impl Grid {
                         let c = self.make(cx, cy, cz);
                         self.chunks[id] = Chunk::Mixed(c);
                     }
-                    let (origin, cell) = (self.origin, self.cell);
+                    let (origin, cell, w) = (self.origin, self.cell, nx + 1);
+                    let surface = &self.surface;
                     let Chunk::Mixed(c) = &mut self.chunks[id] else {
                         continue;
                     };
@@ -356,10 +422,11 @@ impl Grid {
                                     continue;
                                 }
                                 let n = (y * CH + z) * CH + x;
-                                if c.m[n] == Mat::Bedrock as u8 {
+                                let p = origin + v3(i as f32, j as f32, k as f32) * cell;
+                                // Bedrock holds.
+                                if surface[k.min(w - 1) * w + i.min(w - 1)] - p.y >= DIG_DEPTH {
                                     continue;
                                 }
-                                let p = origin + v3(i as f32, j as f32, k as f32) * cell;
                                 let t = ((p - a).dot(ab) / l2).clamp(0., 1.);
                                 let dist = (p - (a + ab * t)).len();
                                 // Inside the bite is empty, by how far inside.
@@ -402,9 +469,9 @@ impl Grid {
             for i in i0..=i1 {
                 let mut h = self.origin.y;
                 for j in (0..ny).rev() {
-                    let (d, _) = self.get(i as i32, j as i32, k as i32);
+                    let d = self.dens(i as i32, j as i32, k as i32);
                     if d > 0 {
-                        let (d1, _) = self.get(i as i32, j as i32 + 1, k as i32);
+                        let d1 = self.dens(i as i32, j as i32 + 1, k as i32);
                         let t = d as f32 / (d as f32 - d1 as f32).max(1e-3);
                         h = self.origin.y + (j as f32 + t.clamp(0., 1.)) * self.cell;
                         break;
@@ -429,17 +496,164 @@ impl Grid {
             fz,
         )
     }
-    /// Where a ray first meets solid ground, stepping through the cells (sight, shots).
+    /// Where a ray first meets solid ground (sight, shots). Nothing solid is ever above the top of
+    /// the ground, so while the ray is well over it, it strides ahead by half its height over the
+    /// top; under it, it steps half a cell at a time through the corners.
     pub fn ray(&self, o: V3, d: V3, max_t: f32) -> Option<f32> {
-        let step = self.cell * 0.5;
+        if !(max_t > 0.) || !o.is_finite() || !d.is_finite() {
+            return None;
+        }
+        let fine = self.cell * 0.5;
         let mut t = 0.;
         while t <= max_t {
-            if self.solid(o + d * t) {
-                return Some(t);
+            let p = o + d * t;
+            let over = p.y - self.height(p.x, p.z);
+            if over > self.cell {
+                if d.y > 0. && p.y > self.origin.y + (self.corners().1 as f32) * self.cell {
+                    return None; // climbing out over everything
+                }
+                t += (over * 0.5).max(fine);
+                continue;
             }
-            t += step;
+            if self.solid(p) {
+                // Back up to the last empty point and bisect for the surface.
+                let (mut lo, mut hi) = ((t - fine).max(0.), t);
+                for _ in 0..6 {
+                    let mid = (lo + hi) * 0.5;
+                    if self.solid(o + d * mid) {
+                        hi = mid;
+                    } else {
+                        lo = mid;
+                    }
+                }
+                return Some(hi);
+            }
+            t += fine;
         }
         None
+    }
+    /// A chunk's corners and the surface over them, copied out for drawing on another thread.
+    pub fn job(&self, id: usize) -> MeshJob {
+        let (cx, cy, cz) = self.chunk_of(id);
+        let n = CH + 3;
+        let mut d = Vec::with_capacity(n * n * n);
+        for y in 0..n {
+            for z in 0..n {
+                for x in 0..n {
+                    d.push(self.dens(
+                        (cx * CH + x) as i32 - 1,
+                        (cy * CH + y) as i32 - 1,
+                        (cz * CH + z) as i32 - 1,
+                    ));
+                }
+            }
+        }
+        let mut surf = Vec::with_capacity(n * n);
+        for z in 0..n {
+            for x in 0..n {
+                let (i, k) = (
+                    (cx * CH + x).saturating_sub(1),
+                    (cz * CH + z).saturating_sub(1),
+                );
+                surf.push(self.surface_at(i, k));
+            }
+        }
+        MeshJob {
+            id,
+            ver: self.ver[id],
+            d,
+            surf,
+            base: self.pos(cx * CH, cy * CH, cz * CH) - v3(1., 1., 1.) * self.cell,
+            cell: self.cell,
+            seed: self.seed,
+        }
+    }
+    /// Ground cut free from the land, round a dig between `lo` and `hi`: any solid corner inside
+    /// that box (grown by two cells) that can't be reached from the box's sides or floor through
+    /// solid corners. Removed, and returned as pieces (where, how big) to fall as debris. Bounded
+    /// by the box, so it costs little; a box too big to check is skipped.
+    pub fn drop_islands(&mut self, lo: V3, hi: V3) -> Vec<(V3, f32)> {
+        let (nx, ny, nz) = self.corners();
+        let ix =
+            |v: f32, o: f32, n: usize| (((v - o) / self.cell).floor().max(0.) as usize).min(n - 1);
+        let (i0, j0, k0) = (
+            ix(lo.x, self.origin.x, nx).saturating_sub(2),
+            ix(lo.y, self.origin.y, ny).saturating_sub(2),
+            ix(lo.z, self.origin.z, nz).saturating_sub(2),
+        );
+        let (i1, j1, k1) = (
+            (ix(hi.x, self.origin.x, nx) + 2).min(nx - 1),
+            (ix(hi.y, self.origin.y, ny) + 2).min(ny - 1),
+            (ix(hi.z, self.origin.z, nz) + 2).min(nz - 1),
+        );
+        let (w, h, dd) = (i1 - i0 + 1, j1 - j0 + 1, k1 - k0 + 1);
+        if w * h * dd > 48 * 48 * 48 {
+            return vec![];
+        }
+        let at = |x: usize, y: usize, z: usize| (y * dd + z) * w + x;
+        let solid: Vec<bool> = (0..w * h * dd)
+            .map(|n| {
+                let (x, z, y) = (n % w, (n / w) % dd, n / (w * dd));
+                self.dens((i0 + x) as i32, (j0 + y) as i32, (k0 + z) as i32) > 0
+            })
+            .collect();
+        // Flood from the box's sides and floor (not its top: ground there is above the dig).
+        let mut held = vec![false; w * h * dd];
+        let mut stack = vec![];
+        for y in 0..h {
+            for z in 0..dd {
+                for x in 0..w {
+                    let edge = x == 0 || z == 0 || y == 0 || x == w - 1 || z == dd - 1;
+                    let n = at(x, y, z);
+                    if edge && solid[n] {
+                        held[n] = true;
+                        stack.push((x, y, z));
+                    }
+                }
+            }
+        }
+        while let Some((x, y, z)) = stack.pop() {
+            let mut go = |x: usize, y: usize, z: usize| {
+                let n = at(x, y, z);
+                if solid[n] && !held[n] {
+                    held[n] = true;
+                    stack.push((x, y, z));
+                }
+            };
+            if x > 0 {
+                go(x - 1, y, z);
+            }
+            if x + 1 < w {
+                go(x + 1, y, z);
+            }
+            if y > 0 {
+                go(x, y - 1, z);
+            }
+            if y + 1 < h {
+                go(x, y + 1, z);
+            }
+            if z > 0 {
+                go(x, y, z - 1);
+            }
+            if z + 1 < dd {
+                go(x, y, z + 1);
+            }
+        }
+        // What wasn't reached is loose: carve it out, a corner at a time, as pieces.
+        let mut pieces = vec![];
+        for y in 0..h {
+            for z in 0..dd {
+                for x in 0..w {
+                    let n = at(x, y, z);
+                    if solid[n] && !held[n] {
+                        let p = self.pos(i0 + x, j0 + y, k0 + z);
+                        self.carve(p, p, self.cell * 0.75);
+                        pieces.push((p, self.cell));
+                    }
+                }
+            }
+        }
+        pieces
     }
     /// What is stored: chunks of corners, and their bytes.
     pub fn memory(&self) -> (usize, usize) {
@@ -543,6 +757,53 @@ mod tests {
         let top = g.height(0., 0.);
         let t = g.ray(v3(0., top + 50., 0.), v3(0., -1., 0.), 200.).unwrap();
         assert!((t - 50.).abs() < 3., "{t}");
+    }
+    #[test]
+    fn ground_cut_free_falls() {
+        let mut g = small();
+        let top = g.height(0., 0.);
+        // A ring trench round a column, then a slab cut under it: the column is loose.
+        for k in 0..24 {
+            let a = k as f32 / 24. * TAU;
+            let (x, z) = (a.cos() * 9., a.sin() * 9.);
+            g.carve(v3(x, top + 2., z), v3(x, top - 16., z), 2.5);
+        }
+        for z in -4..=4 {
+            let z = z as f32 * 2.;
+            g.carve(v3(-10., top - 15., z), v3(10., top - 15., z), 2.5);
+        }
+        assert!(g.solid(v3(0., top - 6., 0.)), "standing, until checked");
+        let pieces = g.drop_islands(v3(-12., top - 20., -12.), v3(12., top + 2., 12.));
+        assert!(!pieces.is_empty());
+        assert!(!g.solid(v3(0., top - 6., 0.)), "fallen");
+        // Ground still joined to the land stays.
+        assert!(g.solid(v3(20., top - 6., 0.)));
+        assert!(g
+            .drop_islands(v3(-12., top - 20., -12.), v3(12., top + 2., 12.))
+            .is_empty());
+    }
+    #[test]
+    fn a_ray_strides_over_open_ground_and_finds_a_hill() {
+        let g = Grid::from_terrain(&Terrain::new(3, false), 4., 2304., 40.);
+        let ter = Terrain::new(3, false);
+        // Rays the old ground and the new agree on, near enough.
+        let mut agree = 0;
+        for k in 0..40 {
+            let a = k as f32 / 40. * TAU;
+            let o = v3(
+                a.cos() * 300.,
+                ter.height(a.cos() * 300., a.sin() * 300.) + 10.,
+                a.sin() * 300.,
+            );
+            let d = v3(-a.cos(), -0.03, -a.sin()).norm();
+            let (old, new) = (ter.ray(o, d, 800.), g.ray(o, d, 800.));
+            match (old, new) {
+                (Some(x), Some(y)) if (x - y).abs() < 12. => agree += 1,
+                (None, None) => agree += 1,
+                _ => {}
+            }
+        }
+        assert!(agree >= 36, "{agree} of 40");
     }
     #[test]
     fn memory_follows_the_surface() {

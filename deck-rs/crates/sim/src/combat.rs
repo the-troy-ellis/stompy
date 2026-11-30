@@ -333,6 +333,12 @@ pub fn step_dying(g: &mut Game, dt: f32) {
             explode(g, c, true);
             let off = v3(g.rng.range(-3., 3.), 2., g.rng.range(-3., 3.));
             explode(g, c + off, false);
+            // The death blast digs under it, by its size.
+            let (feet, s) = {
+                let m = &g.mechs[id];
+                (v3(m.x, m.y, m.z), m.ch.scale)
+            };
+            crate::dig::crater(g, feet, crate::dig::death_radius(s));
             for sec in [Sec::LA, Sec::RA] {
                 if g.mechs[id].hp[sec.i()] > 0. {
                     g.mechs[id].hp[sec.i()] = 0.;
@@ -685,6 +691,10 @@ pub fn step_shots(g: &mut Game, dt: f32) {
             }
             if s.kind == WKind::Missile {
                 blast(g, h.point, s.dmg, s.owner, h.mech);
+            }
+            // Only the big guns dig where they land.
+            if let Some(r) = crate::dig::dig_radius(s.wpn) {
+                crate::dig::crater(g, h.point, r);
             }
             explode(g, h.point, false);
         } else {

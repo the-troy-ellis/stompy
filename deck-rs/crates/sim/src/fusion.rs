@@ -201,6 +201,11 @@ pub fn update_pulses(g: &mut Game, dt: f32) {
                 particle(g, p, v, life, size, [0.95, 0.85, 1.], PKind::Fire, 0.);
             }
             g.sfx(Sfx::Fusion, Some(pu.b));
+            // The pulse digs a pit where it lands, under the mech it killed.
+            let at = v3(pu.b.x, g.ter.height(pu.b.x, pu.b.z), pu.b.z);
+            if let Some(r) = crate::dig::dig_radius(Wpn::Fusion) {
+                crate::dig::crater(g, at, r);
+            }
             if g.mechs[pu.target].alive {
                 g.mechs[pu.target].hp[Sec::T.i()] = 0.;
                 destroy(g, pu.target, Some(pu.shooter));
