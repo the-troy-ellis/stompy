@@ -265,6 +265,7 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
         skid: 0.,
         last_arm: Sec::RA,
         last_hit: None,
+        kill_t: -1e6,
         jet: JetState::default(),
         push: [0., 0.],
         squash: Spring::default(),

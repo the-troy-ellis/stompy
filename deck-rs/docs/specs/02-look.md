@@ -212,3 +212,38 @@ breathing slowly, flickering when struck, dark when shut down or dead (the
 digger's stay teal). Drawn on the detailed models (not far away or at
 DETAIL 0), an effect, so its own light. A test keeps each on its face.
 
+### Expressive (the owner, 2026-11-30)
+
+"Can we animate the pupils to make them expressive since we have a bit of
+mood for each mech?" Each demigod's face (`crates/game/src/pupil.rs`) works
+out its mood the way its cockpit does (`cockpit::mood_for`), from what can be
+read of it from outside: firing in the last half second, a target it's
+watching, a kill a beat ago (the sim now keeps each mech's `kill_t`), a big
+hit (its armour dropped, or it's staggered), standing still and quiet, how
+much torso is left, knocked down. Its pupils show it:
+
+| Mood | The pupils |
+|---|---|
+| At rest | Open, their own size; they wander (SKEDADDLE's dart, SLOWPOKE's drift, BIG TROUBLE's twitch). |
+| Fighting | A squint, a little narrowed. |
+| A lock | Focusing: smaller. |
+| A beat after a kill | Squeezed up from below, wide: a smile in the eyes. |
+| Standing about | Heavy-lidded, drooping, wide. |
+| Close to destroyed | Wide open, pinpricks, looking up, trembling. |
+| A big hit | Clamped nearly shut, shaking. |
+
+- **The heat squints them,** as it does the cockpit's eye.
+- **They look at what it's fighting:** across and up or down within each eye,
+  far along PURPLE PUNCHER's slit and SLOWPOKE's visor, up and down LONG
+  LARRY's.
+- **They blink** every few seconds, each demigod on its own beat (not in
+  pain).
+- **Each eases to a new look at its own pace:** SLOWPOKE's slowly,
+  SKEDADDLE's quickly.
+- `--cockpit-pose 5` to `10` force a mood on every face, for the tools'
+  mockups.
+
+Subtle, but for pain and being close to destroyed, as the cockpits are. A
+test runs a mech through a target to its side, a big hit, nearly destroyed,
+a kill and standing about, and checks its face each time.
+

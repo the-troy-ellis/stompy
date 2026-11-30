@@ -41,9 +41,27 @@ pub const BARRY_EYE: [f32; 3] = [0., 2.98, 1.13];
 /// - LONG LARRY: one tall narrow slit in its tall visor, a marksman's;
 /// - BIG TROUBLE: one, low and off-centre in its porthole under the cocked lid, twitching now
 ///   and then.
-pub fn pupils(ch: Ch, t: f32, seed: f32) -> Vec<M4> {
+///
+/// `look` is the face's expression (`pupil.rs`): it opens and squints them, sizes them, moves
+/// their gaze within each one's eye (far along PURPLE PUNCHER's slit and SLOWPOKE's visor, up
+/// and down LONG LARRY's), trembles them, and lets them wander.
+pub fn pupils(ch: Ch, t: f32, seed: f32, look: &crate::pupil::Look) -> Vec<M4> {
     use std::f32::consts::FRAC_PI_2;
-    let disc = |at: M4, w: f32, h: f32| at * M4::rx(FRAC_PI_2) * M4::s(w, 1., h);
+    let l = look;
+    let shake = |k: f32| {
+        (
+            (t * 41. + seed + k).sin() * 0.018 * l.shake,
+            (t * 37. + seed * 2. + k).cos() * 0.014 * l.shake,
+        )
+    };
+    // A pupil at `at` (in the frame `f`), `w` by `h`, its gaze reaching `rx` across and `ry` up.
+    let disc = |f: M4, at: V3, w: f32, h: f32, rx: f32, ry: f32, k: f32| {
+        let (sx, sy) = shake(k);
+        let p = at + v3(l.dx * rx + sx, l.dy * ry + sy, 0.);
+        f * M4::t(p.x, p.y, p.z)
+            * M4::rx(FRAC_PI_2)
+            * M4::s(w * l.size, 1., (h * l.size * l.open).max(0.004))
+    };
     // A step to somewhere new every so often: which step it's on, and how far into it.
     let hop = |t: f32, every: f32, k: f32| {
         let n = (t / every + k).floor();
@@ -57,38 +75,72 @@ pub fn pupils(ch: Ch, t: f32, seed: f32) -> Vec<M4> {
             lerp(h(n - 1., k + 3.1), h(n, k + 3.1), f),
         )
     };
+    let id = M4::ID;
     match ch {
         Ch::Kestrel => {
             let e = BARRY_EYE;
-            vec![disc(t3(e[0], e[1], e[2] - 0.045), 0.32, 0.32)]
+            vec![disc(
+                id,
+                v3(e[0], e[1], e[2] - 0.045),
+                0.32,
+                0.32,
+                0.08,
+                0.06,
+                0.,
+            )]
         }
         Ch::Puncher => [-0.2, 0.2]
-            .map(|x| disc(t3(x, 1.8, 1.585), 0.11, 0.105))
-            .to_vec(),
+            .into_iter()
+            .map(|x| disc(id, v3(x, 1.8, 1.585), 0.11, 0.105, 0.6, 0.03, x))
+            .collect(),
         Ch::Jackal => [-0.17f32, 0.17]
             .into_iter()
             .enumerate()
             .map(|(k, x)| {
                 let (dx, dy) = hop(t, 0.55 + 0.2 * k as f32, k as f32 * 0.37);
-                let (x, y) = (x + dx * 0.12, dy * 0.08);
+                let (x, y) = (
+                    x + dx * 0.12 * l.wander + l.dx * 0.08,
+                    dy * 0.08 * l.wander + l.dy * 0.05,
+                );
                 // On the dome's face, wherever it has darted to.
                 let f = (1. - (x / 0.5).powi(2) - (y / 0.275).powi(2)).max(0.);
-                disc(t3(x, 2.2 + y, 1.07 + 0.425 * f.sqrt()), 0.1, 0.1)
+                let at = v3(x, 2.2 + y, 1.07 + 0.425 * f.sqrt());
+                let look = crate::pupil::Look {
+                    dx: 0.,
+                    dy: 0.,
+                    ..*l
+                };
+                let (sx, sy) = shake(k as f32);
+                M4::t(at.x + sx, at.y + sy, at.z)
+                    * M4::rx(FRAC_PI_2)
+                    * M4::s(
+                        0.1 * look.size,
+                        1.,
+                        (0.1 * look.size * look.open).max(0.004),
+                    )
             })
             .collect(),
         Ch::Warden => {
-            let drift = (t * 0.35 + seed).sin() * 0.25;
-            vec![disc(t3(drift, 0.93, 1.335), 0.3, 0.085)]
+            let drift = (t * 0.35 + seed).sin() * 0.25 * l.wander;
+            vec![disc(id, v3(drift, 0.93, 1.335), 0.3, 0.085, 0.4, 0.04, 0.)]
         }
-        Ch::Sniper1 => vec![disc(t3(0., 2.58, 1.245), 0.06, 0.24)],
+        Ch::Sniper1 => vec![disc(id, v3(0., 2.58, 1.245), 0.06, 0.24, 0.03, 0.18, 0.)],
         Ch::Light1 => {
             let (dx, dy) = hop(t, 1.7, 0.);
-            let twitch = if dx.abs() > 0.3 { dx * 0.08 } else { 0. };
+            let twitch = if dx.abs() > 0.3 {
+                dx * 0.08 * l.wander
+            } else {
+                0.
+            };
             let eye = t3(0., 1.15, 0.05) * M4::rx(0.18) * t3(0.15, 0.55, 1.05);
             vec![disc(
-                eye * t3(-0.05 + twitch, -0.05 + dy * 0.03, 0.155),
+                eye,
+                v3(-0.05 + twitch, -0.05 + dy * 0.03 * l.wander, 0.155),
                 0.1,
                 0.1,
+                0.06,
+                0.05,
+                0.,
             )]
         }
     }
@@ -2738,7 +2790,7 @@ mod pupils_test {
         ] {
             let g = geo_for(ch);
             for t in [0., 0.7, 3.3, 9.1] {
-                let ps = pupils(ch, t, 2.);
+                let ps = pupils(ch, t, 2., &crate::pupil::Look::default());
                 assert_eq!(ps.len(), n, "{ch:?}");
                 for m in &ps {
                     let at = m.apply(V3::ZERO);
@@ -2753,7 +2805,11 @@ mod pupils_test {
             }
         }
         // SKEDADDLE's dart about.
-        let (a, b) = (pupils(Ch::Jackal, 0.1, 2.), pupils(Ch::Jackal, 5.3, 2.));
+        let rest = crate::pupil::Look::default();
+        let (a, b) = (
+            pupils(Ch::Jackal, 0.1, 2., &rest),
+            pupils(Ch::Jackal, 5.3, 2., &rest),
+        );
         assert!((a[0].apply(V3::ZERO) - b[0].apply(V3::ZERO)).len() > 0.005);
     }
 }

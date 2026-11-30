@@ -170,6 +170,9 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
         g.m_down = false;
     }
     begin_death(g, id);
+    if let Some(s) = src {
+        g.mechs[s].kill_t = g.time; // its eyes look pleased a beat after
+    }
     if id == PLAYER {
         let foe_shutdown = g.mechs.iter().any(|e| e.team != 0 && e.alive && e.shutdown);
         g.death = DeathInfo {

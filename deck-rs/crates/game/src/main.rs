@@ -44,6 +44,7 @@ mod look;
 mod mesh;
 mod models;
 mod platform;
+mod pupil;
 mod ragdoll;
 mod scene;
 mod surface;

@@ -407,6 +407,9 @@ pub struct Mech {
     pub skid: f32,
     pub last_arm: Sec,
     pub last_hit: Option<HitBy>,
+    /// When it last destroyed another mech (the game's time; very negative if never): its eyes
+    /// look pleased a beat after.
+    pub kill_t: f32,
     pub jet: JetState,
     pub push: [f32; 2],
     pub squash: Spring,

@@ -47,6 +47,8 @@ pub struct Scene {
     pub cell: u32,
     /// Model detail: 0 the boxes, 1 or 2 the detailed models where there are some.
     pub detail: u8,
+    /// Each mech's face (`pupil.rs`): its mood and how its pupils show it, by index.
+    faces: Vec<Option<crate::pupil::Face>>,
     /// The digger's model, built the first time it's needed (`models::digger`).
     digger: Option<DiggerMeshes>,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
@@ -360,6 +362,7 @@ impl Scene {
             anims: vec![],
             rags: vec![],
             digger: None,
+            faces: vec![],
         }
     }
     /// Builds a chassis's models the first time it is drawn: the full one and the plain one.
@@ -538,6 +541,15 @@ impl Scene {
             &self.parts[ch]
         };
         let p = p.as_ref().unwrap();
+        // Its face: the mood, and how its pupils show it (`pupil.rs`).
+        let seed = id as f32 * 1.37;
+        if self.faces.len() <= id {
+            self.faces.resize(id + 1, None);
+        }
+        let face = self.faces[id].get_or_insert_with(|| crate::pupil::Face::new(seed));
+        let forced = self.cockpit_pose.and_then(crate::cockpit::Mood::pose);
+        face.tick(g, id, seed, forced);
+        let look = face.look;
         let b = &mut self.batch;
         if !arms_only {
             b.part(
@@ -554,7 +566,7 @@ impl Scene {
                 // the heat, breathing slowly, flickering when struck, dark when it's shut down or
                 // dead.
                 if let Some((col, k)) = eye_glow(m, g.time) {
-                    for at in crate::models::pupils(m.key(), g.time, id as f32 * 1.37) {
+                    for at in crate::models::pupils(m.key(), g.time, seed, &look) {
                         b.fx(Fx::Disc, true, &(tb * at), col.map(|c| c * k), k);
                     }
                 }
