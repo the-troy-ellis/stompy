@@ -209,8 +209,8 @@ design". So every demigod's eye has a glowing teal pupil, in its own style
 
 All glow as BARRY's does: teal at rest, through orange to red with the heat,
 breathing slowly, flickering when struck, dark when shut down or dead (the
-digger's stay teal). Drawn on the detailed models (not far away or at
-DETAIL 0), an effect, so its own light. A test keeps each on its face.
+digger's stay teal). An effect, so its own light. A test keeps each on its
+face.
 
 ### Expressive (the owner, 2026-11-30)
 
@@ -246,4 +246,14 @@ much torso is left, knocked down. Its pupils show it:
 Subtle, but for pain and being close to destroyed, as the cockpits are. A
 test runs a mech through a target to its side, a big hit, nearly destroyed,
 a kill and standing about, and checks its face each time.
+
+**By distance** (the owner: "mechs far enough away can just be unanimated
+teal dots. But the eyes should be animated and expressive when close enough
+to see"):
+- **within 60 m** (times the demigod's size), expressive as above;
+- **further off,** still teal dots at their rest places: no mood worked out
+  (a big battle's distant mechs cost nothing), no wandering, breathing or
+  heat colour. Drawn at least about a pixel and a half across, so the
+  glint carries even on the plain far models past 120 m;
+- shut down or dead, dark at any distance.
 

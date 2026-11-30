@@ -72,6 +72,10 @@ fn fx_mesh(s: &Scene, k: Fx) -> &Mesh {
 /// Past this distance a mech is drawn with its plain model and no drawn-only motion: at 120 m
 /// it is a few dozen pixels tall.
 const LOD_FAR: f32 = 120.;
+/// Within this of the eye (times its size) a demigod's pupils are expressive; further off, still
+/// teal dots, drawn at least this wide a metre away (about a pixel and a half on the Deck).
+const FACE_NEAR: f32 = 60.;
+const DOT_MIN: f32 = 0.0022;
 /// The cockpit's own guns: their scale, and where the shoulders sit from the eye (sideways, up,
 /// forward): outside the window, so each barrel reaches in from behind the frame and its back end
 /// never shows (the owner, 2026-11-28: the arms floated, attached to nothing).
@@ -541,15 +545,25 @@ impl Scene {
             &self.parts[ch]
         };
         let p = p.as_ref().unwrap();
-        // Its face: the mood, and how its pupils show it (`pupil.rs`).
+        // Its face: close enough to see, the mood and how its pupils show it (`pupil.rs`);
+        // further off, its pupils are still teal dots, and its mood isn't worked out at all.
         let seed = id as f32 * 1.37;
-        if self.faces.len() <= id {
-            self.faces.resize(id + 1, None);
-        }
-        let face = self.faces[id].get_or_insert_with(|| crate::pupil::Face::new(seed));
-        let forced = self.cockpit_pose.and_then(crate::cockpit::Mood::pose);
-        face.tick(g, id, seed, forced);
-        let look = face.look;
+        let dist = (m.pos() - self.eye).len();
+        let near_face = !far && self.detail > 0 && dist < FACE_NEAR * m.ch.scale;
+        let look = if near_face {
+            if self.faces.len() <= id {
+                self.faces.resize(id + 1, None);
+            }
+            let face = self.faces[id].get_or_insert_with(|| crate::pupil::Face::new(seed));
+            let forced = self.cockpit_pose.and_then(crate::cockpit::Mood::pose);
+            face.tick(g, id, seed, forced);
+            face.look
+        } else {
+            crate::pupil::Look {
+                wander: 0.,
+                ..Default::default()
+            }
+        };
         let b = &mut self.batch;
         if !arms_only {
             b.part(
@@ -559,15 +573,23 @@ impl Scene {
                 &(base * M4::t(0., geo.hip, 0.) * M4::ry(m.hip_yaw)),
             );
             b.part(ch, lod, Slot::Torso, &tb);
-            if !far && self.detail > 0 {
-                // The demigods' signature: a glowing teal pupil (or two), each in its own style
-                // (`models::pupils`; the owner, 2026-11-30). BARRY's sits behind his iris, so it
-                // shows as a hexagon of light. Pale and cool at rest, through orange to red with
-                // the heat, breathing slowly, flickering when struck, dark when it's shut down or
-                // dead.
-                if let Some((col, k)) = eye_glow(m, g.time) {
-                    for at in crate::models::pupils(m.key(), g.time, seed, &look) {
+            // The demigods' signature: a glowing teal pupil (or two), each in its own style
+            // (`models::pupils`; the owner, 2026-11-30). BARRY's sits behind his iris, so it shows
+            // as a hexagon of light. Close enough to see, they're expressive: pale and cool at
+            // rest, through orange to red with the heat, breathing slowly, flickering when
+            // struck. Further off, plain teal dots, still, kept a pixel or two across so the
+            // glint carries. Dark when it's shut down or dead.
+            if let Some((col, k)) = eye_glow(m, g.time) {
+                let t = if near_face { g.time } else { 0. };
+                for at in crate::models::pupils(m.key(), t, seed, &look) {
+                    if near_face {
                         b.fx(Fx::Disc, true, &(tb * at), col.map(|c| c * k), k);
+                    } else {
+                        // How wide it is drawn, and wider if that would be under a pixel or two.
+                        let r = v3(at.0[0], at.0[1], at.0[2]).len() * m.ch.scale;
+                        let grow = (dist * DOT_MIN / r.max(1e-3)).max(1.);
+                        let dot = tb * at * M4::s(grow, 1., grow);
+                        b.fx(Fx::Disc, true, &dot, PUPIL, 1.);
                     }
                 }
             }
