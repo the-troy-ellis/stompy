@@ -48,8 +48,8 @@ pub struct Scene {
     /// Model detail: 0 the boxes, 1 or 2 the detailed models where there are some.
     pub detail: u8,
     /// The digger's model, built the first time it's needed: a ride wheel (one each side), the
-    /// bucket wheel, the cab, and its eye.
-    digger: Option<[Mesh; 4]>,
+    /// bucket wheel, a bucket (eight round it), the cab, and its eye.
+    digger: Option<[Mesh; 5]>,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
     anims: Vec<Option<Anim>>,
     /// Each thrown or dying mech's ragdoll (drawn only).
@@ -949,12 +949,13 @@ impl Scene {
         }
     }
     /// The digger (the owner's look, 2026-11-30): a strip-mining bucket wheel in the middle,
-    /// eight buckets with teeth round it, spinning as it digs; two big wheels it rides on, one
+    /// eight buckets with teeth round it that go out to dig (RT) and in to roll, spinning as it
+    /// digs; two big wheels it rides on, one
     /// each side; arms from their hubs to the bucket wheel's axle that raise it (digging up) and
     /// lower it into the ground (digging down); a small cab behind and over the wheel with its
     /// eye. Placeholder shapes and colours, in the parts the owner described.
     fn draw_digger(&mut self, gl: &mut Gl, d: &stompy_sim::digger::Digger) {
-        use stompy_sim::digger::{R, RIDE};
+        use stompy_sim::digger::{RIDE, ROLL_R};
         const YELLOW: [f32; 3] = [0.86, 0.64, 0.18];
         const STEEL: [f32; 3] = [0.32, 0.31, 0.35];
         const RUBBER: [f32; 3] = [0.15, 0.14, 0.17];
@@ -977,27 +978,20 @@ impl Scene {
             }
             b.cyl(M4::rz(PI / 2.) * M4::s(1.3, 0.7, 1.3), YELLOW, 8, 1.);
             let ride = b.upload(gl);
-            // The bucket wheel: a steel disc, a hub, eight buckets round its rim, each with
-            // three teeth on its leading edge.
+            // The bucket wheel: a steel disc and a hub; its buckets are drawn on their own, as
+            // they go out and in.
             b.cyl(M4::rz(PI / 2.) * M4::s(4.4, 1.1, 4.4), STEEL, 16, 1.);
             b.cyl(M4::rz(PI / 2.) * M4::s(1.2, 1.5, 1.2), YELLOW, 8, 1.);
-            for k in 0..8 {
-                let a = k as f32 / 8. * TAU;
-                let r = M4::rx(a);
-                b.cube(
-                    r * M4::t(0., 2.4, 0.) * M4::s(1.45, 1., 1.1),
-                    YELLOW,
-                    1.1,
-                    1.3,
-                );
-                for t in [-0.45, 0., 0.45] {
-                    b.cube1(
-                        r * M4::t(t, 2.85, -0.58) * M4::s(0.2, 0.45, 0.2),
-                        [0.72, 0.72, 0.75],
-                    );
-                }
-            }
             let wheel = b.upload(gl);
+            // A bucket, out along +y from its seat: three teeth on its leading edge.
+            b.cube(M4::s(1.45, 1., 1.1), YELLOW, 1.1, 1.3);
+            for t in [-0.45, 0., 0.45] {
+                b.cube1(
+                    M4::t(t, 0.45, -0.58) * M4::s(0.2, 0.45, 0.2),
+                    [0.72, 0.72, 0.75],
+                );
+            }
+            let bucket = b.upload(gl);
             // The cab: two bearings on the axle, posts up and back, and the cab over the back
             // of the wheel.
             for x in [-0.85, 0.85] {
@@ -1017,9 +1011,9 @@ impl Scene {
             let cab = b.upload(gl);
             b.cube1(M4::s(1.3, 0.4, 0.2), [1., 1., 1.]);
             let eye = b.upload(gl);
-            [ride, wheel, cab, eye]
+            [ride, wheel, bucket, cab, eye]
         });
-        let [ride, wheel, cab, eye] = &meshes;
+        let [ride, wheel, bucket, cab, eye] = &meshes;
         let sq = d.squash.x * 0.04;
         let base = M4::t(d.pos.x, d.pos.y, d.pos.z)
             * M4::ry(d.heading)
@@ -1027,7 +1021,7 @@ impl Scene {
         // The ride wheels' hubs, and the bucket wheel's axle the arms hold up or down: forward of
         // the hubs and over them, so the bucket wheel is the big middle of it; at full lift down
         // its buckets reach a metre into the ground.
-        let hub_y = RIDE - R;
+        let hub_y = RIDE - ROLL_R;
         let axle = v3(0., hub_y + 0.85 + d.lift.x, 0.9);
         for side in [-1., 1.] {
             let hub = v3(side * 1.65, hub_y, 0.);
@@ -1047,7 +1041,19 @@ impl Scene {
             );
         }
         let at = base * M4::t(axle.x, axle.y, axle.z);
-        gl.draw(wheel, &(at * M4::rx(-d.wheel)), [1., 1., 1.], 0.);
+        let spun = at * M4::rx(-d.wheel);
+        gl.draw(wheel, &spun, [1., 1., 1.], 0.);
+        // The buckets: out round the rim when digging, drawn in flush with it when not, so it
+        // rolls its tunnels clear of their walls.
+        let out = smooth(d.buckets);
+        for k in 0..8 {
+            let a = k as f32 / 8. * TAU;
+            let m = spun
+                * M4::rx(a)
+                * M4::t(0., lerp(1.75, 2.4, out), 0.)
+                * M4::s(1., lerp(0.55, 1., out), 1.);
+            gl.draw(bucket, &m, [1., 1., 1.], 0.);
+        }
         gl.draw(cab, &at, [1., 1., 1.], 0.);
         gl.mode(Mode::Emissive);
         gl.draw(eye, &(at * M4::t(0., 2.3, -1.48)), [1., 0.75, 0.3], 1.);

@@ -89,10 +89,11 @@ Third person. Your mech is parked off the field and nobody targets it.
 
 | Pad | Keys and mouse | On the surface | Underground |
 |---|---|---|---|
-| Left stick | W A S D | Roll: up pushes, sideways turns. Downhill is faster; let go and it stops and opens up. | Steer: up bores ahead, sideways turns. |
-| A | Space | Hop. | Up a layer (a tap a layer, a hold keeps rising); from the shallowest, burst out. |
-| B | C | Dive in (rolling hard into a bank does too). | Down a layer (a tap a layer, a hold keeps sinking). |
-| RT, R4, L4 | Left button, E | Scoop: a bite ahead and down, or straight down standing still. Pressed in rhythm they chain, bigger each time, up to four. | |
+| RT held | Left button held | The buckets out: digging engaged. | Bores, holding a layer. Let go and the buckets go in: it drops onto the tunnel's floor and rolls along its tunnels without cutting into them, stopping at solid ground. Held again in a tunnel, it bores on from the layer it's at. |
+| Left stick | W A S D | Roll: up pushes, sideways turns. Downhill is faster; let go and it stops. | The same: steer as it bores, or roll along a tunnel. |
+| A | Space | Hop. | Boring: up a layer (a tap a layer, a hold keeps rising); from the shallowest, burst out. In a tunnel: hop. |
+| B | C | With the buckets out, dive in (rolling hard into a bank does too). | Boring: down a layer (a tap a layer, a hold keeps sinking). |
+| R4, L4, right stick click | E | Scoop: a bite ahead and down, or straight down standing still. Pressed in rhythm they chain, bigger each time, up to four. | |
 | Right stick, or the gyro | The mouse | Swing the camera round; let go and it comes back behind. | The same. |
 
 A pit or a caved-in tunnel under a demigod knocks it down.

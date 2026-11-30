@@ -542,6 +542,59 @@ impl Grid {
     pub fn solid(&self, p: V3) -> bool {
         self.density(p) > 0.
     }
+    /// A ball of radius `r` at `p` against the ground, dug or not, from any side (the floor and
+    /// walls of a tunnel as much as the surface): how far to push it out, and the ground's normal
+    /// there; none if it's clear. It tests points round the ball for solid ground (what's solid
+    /// is what's drawn), takes the normal from the ones inside, and finds how far along it the
+    /// ball must go to be clear.
+    pub fn contact(&self, p: V3, r: f32) -> Option<(V3, V3)> {
+        let mut dirs = [V3::ZERO; 26];
+        let mut n = 0;
+        for x in -1..=1 {
+            for y in -1..=1 {
+                for z in -1..=1 {
+                    if (x, y, z) != (0, 0, 0) {
+                        dirs[n] = v3(x as f32, y as f32, z as f32).norm();
+                        n += 1;
+                    }
+                }
+            }
+        }
+        // The ball's shell, and a smaller one inside it for ground deep in.
+        let inside = |c: V3| {
+            dirs.iter()
+                .flat_map(|d| [*d * r, *d * (r * 0.5)])
+                .chain([V3::ZERO])
+                .any(|d| self.solid(c + d))
+        };
+        let mut sum = V3::ZERO;
+        for d in &dirs {
+            for k in [1., 0.5] {
+                if self.solid(p + *d * (r * k)) {
+                    sum += *d * k;
+                }
+            }
+        }
+        if sum.len() < 1e-5 {
+            return None;
+        }
+        let n = sum.norm() * -1.;
+        // How far out along it: the least push that clears every point, by halves; at most a
+        // fifth of the ball a time, so a ball pinched on both sides isn't thrown about.
+        let (mut lo, mut hi) = (0., r * 0.2);
+        if inside(p + n * hi) {
+            return Some((n * hi, n));
+        }
+        for _ in 0..7 {
+            let mid = (lo + hi) * 0.5;
+            if inside(p + n * mid) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        Some((n * hi, n))
+    }
     fn mark(&mut self, id: usize) {
         self.ver[id] = self.ver[id].wrapping_add(1);
         if !self.dirty_flag[id] {

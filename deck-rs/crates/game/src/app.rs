@@ -1340,8 +1340,10 @@ impl App {
                 }
                 if a.dig_dive {
                     // B once it's down on the ground dives it in; then full ahead, curving gently.
-                    let dive = (0.5..0.52).contains(&t);
+                    // (and B again a moment later: a layer down, out of the sand).
+                    let dive = (0.5..0.52).contains(&t) || (1.2..1.22).contains(&t);
                     (i.centre, i.thr, i.turn) = (dive, 1., if t > 1. { 0.3 } else { 0. });
+                    i.energy = t > 0.3; // the buckets out
                 }
                 update(&mut app.g, &i, 1. / 60.);
                 app.g.events.clear();

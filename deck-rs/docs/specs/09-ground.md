@@ -544,9 +544,9 @@ digger can't fight, so it never ends. The controls are in
   - it launches off lips;
   - let go and it slows; slow, it unfolds and stands, even on a slope;
   - A hops.
-- **Diving in.** B on the ground, or rolling into a bank fast enough
-  (13 m/s with the ground 3.5 m higher just ahead), or slamming into a
-  steep one. Earth sprays where it goes in.
+- **Diving in** (with the buckets out, below). B on the ground, or rolling
+  into a bank fast enough (13 m/s with solid ground just ahead), or
+  slamming into a steep one. Earth sprays where it goes in.
 - **Underground it holds a layer** (the middle of layer *k* is 2 + 4*k* m
   under where the surface was, 1 to 12, so 6 m to 50 m; bedrock is at 60).
   - The stick steers: it eases to the stick's speed, slower to lose it than
@@ -563,7 +563,7 @@ digger can't fight, so it never ends. The controls are in
   top speed of 72 km/h, and its own tunnel 1.15. Grains of boring sound
   and rumble in the material's own voice, quicker the faster it goes; rock
   judders hardest. Coming into an ore seam chimes.
-- **Scooping** (RT): a bite with the shields ahead and down, or straight
+- **Scooping** (a punch button): a bite with the shields ahead and down, or straight
   down when standing (pits). Pressed again 0.12 to 0.75 s after the last
   they chain, each bite bigger (2.7 m to 4.2 m) up to four, with a lunge
   into it when moving; mashing faster doesn't count. It still scoops
@@ -598,6 +598,32 @@ digger can't fight, so it never ends. The controls are in
     up** (rising a layer, bursting out); riding, it's held a little up.
     The arms are on a spring.
   The first version's ball with shields is gone.
+- **Digging is engaged** (the owner, 2026-11-30: "there should be a way to
+  engage the digging, ie extend the buckets on the wheel. This would allow
+  for rolling down the tunnels without digging into adjacent dirt").
+  - **RT held puts the buckets out**; let go and they go in. Only with them
+    out does it bore, dive (B, or rolling hard into a bank) or burst out.
+  - **Buckets in, underground,** it drops onto its tunnel's floor and rolls
+    along its tunnels like on the surface (gravity, momentum, the stick),
+    without cutting into them, and stops at solid ground.
+  - **RT held again in a tunnel:** it bores on from the layer nearest where
+    it is.
+  - The buckets slide out round the rim and in flush with it; the HUD says
+    DIGGING while they're out.
+  - **Scoops moved to the punch buttons** (R4, L4, the right stick's click;
+    E on the keyboard), so engaging the buckets on the surface doesn't also
+    bite.
+  - **Rolling is now against the ground itself** (`Grid::contact`), not the
+    height map: points round the ball are tested for solid ground (so what
+    it touches is what's drawn), the normal comes from the ones inside, and
+    it's pushed out by halves. So it rolls on the floor and walls of a
+    tunnel, into a tunnel's mouth, and down into pits. Rolling, its middle
+    rides 2.2 m off the ground, well inside the 3 m tunnels it bores (their
+    walls come in a little on the 2 m grid). It can get stuck in a pit
+    about its own size: A hops out, or the buckets and B dive.
+  - Underground the camera sits straight behind it (back up the tunnel's
+    slope where it changed layer), pulled in short of any ground in the
+    way.
 - **The HUD:** its name, its speed, a gauge of the layers down the right
   with its depth, a scoop chain's count, and the keys.
 - **Feel rows:** `pop`, `layer` and `burst`, all under the wrecking ball's.
@@ -615,7 +641,10 @@ digger can't fight, so it never ends. The controls are in
   - scoops chain in rhythm (1, 2, 3, 4) and start again when too slow, and
     a pit under a demigod knocks it down;
   - the bucket wheel spins as it digs, and the arms lower it to dig down
-    and raise it to dig up.
+    and raise it to dig up;
+  - without the buckets out B doesn't dive it in; with them in, underground,
+    it rolls along its tunnel without digging, stops at the end, sits still
+    on the floor, rolls back down it, and bores on when they go out again.
 - **Not yet:**
   - see-through ground between the camera and the digger at a bend (the
     camera follows the tunnel, so it's rarely needed);

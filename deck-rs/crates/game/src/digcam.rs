@@ -1,6 +1,6 @@
 //! The digger's camera (docs/specs/09-ground.md, part 4): third person. On the surface it trails
-//! behind and above; underground it follows inside the tunnel just bored, which is open space,
-//! so it sees the digger ahead. The right stick swings it round; the ground's thunks shake it.
+//! behind and above; underground it sits behind it inside the tunnel, which is open space, pulled
+//! in short of any ground in the way, so it sees the digger ahead. The right stick swings it round; the ground's thunks shake it.
 use crate::scene::Cam;
 use stompy_sim::digger::{Digger, Phase, R};
 use stompy_sim::math::*;
@@ -22,24 +22,28 @@ impl DigCam {
     pub fn update(&mut self, g: &Game, d: &Digger, dt: f32) -> Cam {
         let yaw = d.heading + d.look;
         let back = v3(yaw.sin(), 0., yaw.cos());
-        let (eye, at, k) = if d.phase == Phase::Under {
-            // Back along the trail, inside the tunnel.
-            let mut q = d.pos;
-            let mut left = TUNNEL_BACK;
-            for p in d.trail.iter().rev() {
-                let l = (*p - q).len();
-                if l >= left {
-                    q = q + (*p - q) * (left / l);
-                    left = 0.;
+        let (eye, at, k) = if d.phase == Phase::Under || d.roofed(g) {
+            // Inside the tunnel (boring, or rolling along one): straight behind, pulled in short
+            // of the first ground in the way, so it stays in the open space round the digger.
+            let from = d.pos + v3(0., R * 0.3, 0.);
+            // Back the way the tunnel came (it slopes where it changed layer), if the trail
+            // behind is that way; else level.
+            let trail = d.trail.iter().rev().find(|p| (**p - d.pos).len() > 6.);
+            let dir = match trail {
+                Some(p) if (*p - d.pos).norm().dot(back * -1.) > 0.5 => (*p - d.pos).norm(),
+                _ => back * -1.,
+            };
+            let mut eye = from;
+            let mut t = 0.;
+            while t < TUNNEL_BACK {
+                t += 0.5;
+                let p = from + dir * t;
+                if g.ter.solid(p + v3(0., 0.6, 0.)) || g.ter.solid(p - v3(0., 0.6, 0.)) {
                     break;
                 }
-                left -= l;
-                q = *p;
+                eye = from + dir * (t - 0.4).max(0.);
             }
-            if left > 0. {
-                q = d.pos - back * TUNNEL_BACK; // not far enough bored yet: straight behind
-            }
-            (q + v3(0., R * 0.35, 0.), d.pos + d.fwd() * 4., 8.)
+            (eye, d.pos + d.fwd() * 4., 8.)
         } else {
             let want = d.pos - back * BACK + v3(0., UP, 0.);
             let floor = g.ter.height(want.x, want.z) + 2.;
