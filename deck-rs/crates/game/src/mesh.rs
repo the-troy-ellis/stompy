@@ -340,6 +340,79 @@ pub struct MechParts {
     pub toe_len: f32,
     pub knee: Option<crate::models::Piston>,
     pub ankle: Option<crate::models::Piston>,
+    /// How far below the foot's own origin its sole reaches (toes flat included): the foot is
+    /// drawn that much above the ground, so it stands on it (bug 3: they sank into it).
+    pub sole: f32,
+}
+/// Where a line along x through (y, z) crosses what's been built: every x.
+fn hits(b: &Builder, y: f32, z: f32) -> Vec<f32> {
+    let mut out = vec![];
+    for t in b.d.chunks(27) {
+        let (a, p, c) = (
+            v3(t[0], t[1], t[2]),
+            v3(t[9], t[10], t[11]),
+            v3(t[18], t[19], t[20]),
+        );
+        let d = (p.y - a.y) * (c.z - a.z) - (c.y - a.y) * (p.z - a.z);
+        if d.abs() < 1e-9 {
+            continue;
+        }
+        let u = ((y - a.y) * (c.z - a.z) - (c.y - a.y) * (z - a.z)) / d;
+        let v = ((p.y - a.y) * (z - a.z) - (y - a.y) * (p.z - a.z)) / d;
+        if u >= 0. && v >= 0. && u + v <= 1. {
+            out.push(a.x + u * (p.x - a.x) + v * (c.x - a.x));
+        }
+    }
+    out
+}
+/// How far a shoulder's joint reaches into the body (negative: a gap), on each side: along the
+/// shoulder's line, the arm's inner edge (it hangs at `arm_x` either side) against the body's
+/// outer edge.
+pub fn shoulder_overlap(torso: &Builder, arm: &Builder, g: &Geo) -> [f32; 2] {
+    let reach = |side: f32| {
+        hits(torso, g.arm_y, 0.)
+            .into_iter()
+            .map(|x| x * side)
+            .fold(0., f32::max)
+    };
+    let a = hits(arm, 0., 0.);
+    let (lo, hi) = (
+        a.iter().cloned().fold(f32::MAX, f32::min),
+        a.iter().cloned().fold(f32::MIN, f32::max),
+    );
+    if a.is_empty() {
+        return [0.; 2];
+    }
+    [reach(1.) - (g.arm_x + lo), reach(-1.) - (g.arm_x - hi)]
+}
+/// The shoulders sunk into the body (bug 5: on some, the joint only grazed the body or hung
+/// clear of it, and read as floating): where a joint reaches less than this far into the body, a
+/// socket runs from inside the body out into the joint. Drawing only: the arms hang where the
+/// sim has them.
+pub const SOCKET_IN: f32 = 0.2;
+pub fn socket(torso: &mut Builder, arm: &Builder, g: &Geo, col: [f32; 3]) {
+    let over = shoulder_overlap(torso, arm, g);
+    for (k, side) in [1f32, -1.].into_iter().enumerate() {
+        if over[k] >= SOCKET_IN {
+            continue;
+        }
+        let edge = hits(torso, g.arm_y, 0.)
+            .into_iter()
+            .map(|x| x * side)
+            .fold(0., f32::max);
+        let joint = edge - over[k]; // the arm's inner edge
+        torso.rod(
+            v3(side * (edge - 0.35).max(0.), g.arm_y, 0.),
+            v3(side * (joint + 0.3), g.arm_y, 0.),
+            0.75,
+            10,
+            col,
+        );
+    }
+}
+/// The lowest point of what's been built (the sole of a foot).
+pub fn low(b: &Builder) -> f32 {
+    b.d.chunks(9).map(|v| v[1]).fold(0., f32::min)
 }
 fn t(x: f32, y: f32, z: f32) -> M4 {
     M4::t(x, y, z)
@@ -381,7 +454,15 @@ pub fn build_mech_parts(gl: &Gl, ch: Ch, detail: u8, team: u8) -> MechParts {
         Ch::Light1 => crate::models::trouble,
     };
     if detail > 0 {
-        let d = model(detail, paint);
+        let mut d = model(detail, paint);
+        // The shoulders sunk into the body (bug 5).
+        socket(&mut d.torso, &d.arm, &geo_for(ch), mulc(paint, 0.55));
+        // The sole: the foot's lowest point, or a toe's lying flat at its knuckle.
+        p.sole = d
+            .toes
+            .iter()
+            .map(|h| h[1] + low(&d.toe1).min(low(&d.toe2)))
+            .fold(low(&d.foot), f32::min);
         for (slot, mut b) in [
             (&mut p.hip, d.hip),
             (&mut p.uleg, d.uleg),
@@ -416,7 +497,7 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
     let (col, dark, acc) = (paint, mulc(paint, 0.55), c.acc);
     let mut b = Builder::default();
     let (l1, l2) = (g.l1, g.l2);
-    let (hip, uleg, lleg, foot) = match c.legs {
+    let (hip, uleg, lleg, foot, sole) = match c.legs {
         Legs::Forward => {
             let (k2, w) = (l2 / 2.5, g.girth);
             b.cube1(s(2.6 * w, 0.9 * w, 1.6 * w), dark);
@@ -443,7 +524,8 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
                 0.8,
                 0.8,
             );
-            (hip, uleg, lleg, b.upload(gl))
+            let sole = low(&b);
+            (hip, uleg, lleg, b.upload(gl), sole)
         }
         // Bird legs: an armoured thigh, a slimmer shin with a ram, a three-toed claw with a spur.
         Legs::Reverse => {
@@ -475,7 +557,8 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
                 );
             }
             b.cube(t(0., -0.32, -0.6) * s(0.3, 0.3, 0.9), dark, 0.7, 0.8);
-            (hip, uleg, lleg, b.upload(gl))
+            let sole = low(&b);
+            (hip, uleg, lleg, b.upload(gl), sole)
         }
         // A low armoured hull on four bowed legs: a thigh, a tapering shin, a broad pad of a foot.
         Legs::Quad => {
@@ -495,7 +578,8 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
             ball(&mut b, v3(0., -l2, 0.), 0.8, dark);
             let lleg = b.upload(gl);
             b.cube(t(0., -0.17, 0.) * s(1.15, 0.35, 1.15), dark, 0.75, 0.75);
-            (hip, uleg, lleg, b.upload(gl))
+            let sole = low(&b);
+            (hip, uleg, lleg, b.upload(gl), sole)
         }
     };
     b.cube1(s(0.9, 0.12, 0.7), col);
@@ -505,7 +589,7 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
         b.cube1(t(at[0], at[1], at[2]) * s(w, w, len), dark);
         barrel = Some(b.upload(gl));
     };
-    let (torso, arm) = match c.style {
+    let (mut torso, arm) = match c.style {
         // The mech from the sketch: square torso, domed cockpit, missile pods on the shoulders.
         Style::Reverse => {
             b.cube(t(0., 1.3, 0.) * s(3.2, 2.6, 2.4), col, 0.95, 0.95);
@@ -528,10 +612,10 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
                 }
             }
             b.cube1(t(0., 1.0, -1.35) * s(2., 1.6, 0.5), dark);
-            let torso = b.upload(gl);
+            let torso = std::mem::take(&mut b);
             b.cube1(t(0., -0.6, 0.1) * s(0.95, 1.8, 1.15), col);
             hinge(&mut b, v3(0., 0.15, 0.), 1.45, 1.2, dark);
-            let arm = b.upload(gl);
+            let arm = std::mem::take(&mut b);
             barrel_part(&mut b, [0., -1.15, 1.45], 0.38, 2.3);
             (torso, arm)
         }
@@ -548,10 +632,10 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
                     );
                 }
             }
-            let torso = b.upload(gl);
+            let torso = std::mem::take(&mut b);
             b.cube1(t(0., -0.35, 0.2) * s(0.8, 1.1, 1.6), col);
             hinge(&mut b, V3::ZERO, 1.1, 0.9, dark);
-            let arm = b.upload(gl);
+            let arm = std::mem::take(&mut b);
             barrel_part(&mut b, [0., -0.5, 1.6], 0.36, 2.4);
             (torso, arm)
         }
@@ -576,10 +660,10 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
                     );
                 }
             }
-            let torso = b.upload(gl);
+            let torso = std::mem::take(&mut b);
             b.cube1(t(0., -0.55, 0.1) * s(1.35, 1.5, 1.45), col);
             hinge(&mut b, v3(0., 0.15, 0.), 1.8, 1.6, dark);
-            let arm = b.upload(gl);
+            let arm = std::mem::take(&mut b);
             b.cube(t(0., -1.75, 0.3) * s(1.65, 1.5, 1.7), acc, 0.95, 0.95);
             for i in 0..4 {
                 b.cube1(
@@ -598,10 +682,10 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
             b.cube(t(0., 2.3, -0.25) * s(0.28, 0.6, 1.3), acc, 0.6, 0.7);
             b.cube1(t(0., 0.9, -1.15) * s(1.4, 1.2, 0.4), dark);
             b.cube1(t(-0.7, 0.8, 1.2) * s(0.22, 0.22, 0.9), dark);
-            let torso = b.upload(gl);
+            let torso = std::mem::take(&mut b);
             b.cube1(t(0., -0.45, 0.05) * s(0.7, 1.2, 0.85), col);
             hinge(&mut b, v3(0., 0.1, 0.), 1.05, 0.9, dark);
-            let arm = b.upload(gl);
+            let arm = std::mem::take(&mut b);
             barrel_part(&mut b, [0., -0.85, 1.1], 0.3, 1.6);
             (torso, arm)
         }
@@ -614,10 +698,10 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
             b.cube1(t(0.7, 4.0, -0.3) * s(0.55, 0.55, 0.1), acc);
             b.cube1(t(0., 1.0, -1.3) * s(1.8, 1.4, 0.5), dark);
             b.cube1(t(-0.9, 1.3, 1.3) * s(0.25, 0.25, 0.7), dark);
-            let torso = b.upload(gl);
+            let torso = std::mem::take(&mut b);
             b.cube1(t(0., -0.55, 0.1) * s(0.8, 1.6, 1.0), col);
             hinge(&mut b, v3(0., 0.15, 0.), 1.3, 1.05, acc);
-            let arm = b.upload(gl);
+            let arm = std::mem::take(&mut b);
             barrel_part(&mut b, [0., -1.0, 1.5], 0.34, 2.4);
             (torso, arm)
         }
@@ -627,14 +711,18 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
             b.cube1(t(1.25, 2.85, -0.2) * s(1.15, 0.7, 1.6), acc);
             b.cube1(t(-1.25, 2.85, -0.2) * s(1.15, 0.7, 1.6), acc);
             b.cube1(t(0., 1.0, -1.5) * s(2., 1.6, 0.6), dark);
-            let torso = b.upload(gl);
+            let torso = std::mem::take(&mut b);
             b.cube1(t(0., -0.6, 0.1) * s(0.95, 1.8, 1.15), col);
             hinge(&mut b, v3(0., 0.15, 0.), 1.5, 1.25, acc);
-            let arm = b.upload(gl);
+            let arm = std::mem::take(&mut b);
             barrel_part(&mut b, [0., -1.15, 1.45], 0.38, 2.3);
             (torso, arm)
         }
     };
+    // The shoulders sunk into the body (bug 5).
+    socket(&mut torso, &arm, &g, dark);
+    let (torso, mut arm) = (torso.upload(gl), arm);
+    let arm = arm.upload(gl);
     // A wreck: a flattened, scorched torso and hip, lying there.
     let (dim, dk) = (mulc(col, 0.5), mulc(col, 0.35));
     b.cube(t(0., 0.9, 0.) * s(3.4, 1.6, 3.0), dim, 0.8, 0.8);
@@ -660,6 +748,7 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
         toe_len: 0.,
         knee: None,
         ankle: None,
+        sole,
     }
 }
 

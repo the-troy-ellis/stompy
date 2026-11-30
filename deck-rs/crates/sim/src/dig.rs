@@ -148,6 +148,13 @@ pub fn crater_by(g: &mut Game, at: V3, r: f32, trips: bool) {
 /// Feet over ground that moved go straight onto it again, down or up (feet never slide). With
 /// `trips`, a demigod whose planted feet dropped `digger::TRIP` or more goes down.
 pub fn replant(g: &mut Game, at: V3, reach: f32, trips: bool) {
+    // A burn on ground that was dug away or slid goes with it (bug 4: one laid by a blast was
+    // left floating over the crater dug under it).
+    let ter = &g.ter;
+    g.scorch.retain(|s| {
+        hypot2(s.x - at.x, s.z - at.z) > reach + s.r || (ter.height(s.x, s.z) - s.y).abs() < 0.3
+    });
+    g.scorch_at = g.scorch_at.min(g.scorch.len().saturating_sub(1));
     let mut fell = vec![];
     let Game { ter, mechs, .. } = g;
     for (id, m) in mechs.iter_mut().enumerate() {

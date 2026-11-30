@@ -1914,3 +1914,28 @@ fn at_a_junction_the_stick_picks_the_way() {
     let left = ride(1.);
     assert!(left.x > 10., "off to the side: {left:?}");
 }
+
+#[test]
+fn a_burn_lies_on_the_ground_even_from_a_death_in_the_air() {
+    // Bug 4: a mech that exploded jumping left its burn floating in the air.
+    let mut g = flat_game(Ch::Kestrel, 7);
+    let e = foe(&mut g, Ch::Kestrel, 0., 40., PI);
+    g.mechs[e].y += 12.;
+    g.mechs[e].air = true;
+    let c = center_of(&g.mechs[e]);
+    damage(&mut g, e, c, 500., Some(PLAYER), false, false);
+    steps(&mut g, &input(), 400);
+    assert!(!g.scorch.is_empty(), "it left a burn");
+    for s in &g.scorch {
+        let h = g.ter.height(s.x, s.z);
+        assert!((s.y - h).abs() < 0.05, "on the ground: {} over {h}", s.y);
+    }
+    // And a crater dug under a burn takes the burn with it.
+    let mut g = grid_game(3);
+    let (x, z) = (g.p().x + 40., g.p().z);
+    stompy_sim::effects::scorch(&mut g, x, z, 4.);
+    assert_eq!(g.scorch.len(), 1);
+    let y = g.ter.height(x, z);
+    stompy_sim::dig::crater(&mut g, v3(x, y, z), 6.);
+    assert!(g.scorch.is_empty(), "gone with its ground");
+}

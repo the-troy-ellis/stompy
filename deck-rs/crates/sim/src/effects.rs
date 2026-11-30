@@ -216,7 +216,10 @@ pub fn hit_sparks(g: &mut Game, who: MechId, p: V3, sec: Sec, amt: f32) {
     }
 }
 /// A burn on the ground. Small blasts leave no mark (a volley of ten would tile the ground).
-pub fn scorch(g: &mut Game, x: f32, z: f32, r: f32, y: f32) {
+/// The burn is laid on the ground where it is, whatever height the blast was at (bug 4: a mech
+/// that died in the air left its burn floating there).
+pub fn scorch(g: &mut Game, x: f32, z: f32, r: f32) {
+    let y = g.ter.height(x, z);
     if r < 3.
         || g.scorch
             .iter()
@@ -247,7 +250,7 @@ pub fn explode(g: &mut Game, p: V3, big: bool) {
             PKind::Shock,
             0.,
         );
-        scorch(g, p.x, p.z, if big { 4.5 } else { 1.8 }, gy);
+        scorch(g, p.x, p.z, if big { 4.5 } else { 1.8 });
     }
     for _ in 0..n {
         let r = &mut g.rng;

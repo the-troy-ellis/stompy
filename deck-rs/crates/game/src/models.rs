@@ -2656,3 +2656,35 @@ mod tests {
         assert!((5000..12000).contains(&b), "level 2: {b}");
     }
 }
+#[cfg(test)]
+mod shoulders {
+    use super::*;
+    use crate::mesh::{shoulder_overlap, socket, SOCKET_IN};
+    /// Bug 5: on some demigods the shoulder joints only grazed the body or hung clear of it.
+    #[test]
+    fn every_demigods_shoulders_reach_into_its_body() {
+        type Model = fn(u8, [f32; 3]) -> Parts;
+        let models: [(Ch, Model); 6] = [
+            (Ch::Kestrel, barry),
+            (Ch::Jackal, skedaddle),
+            (Ch::Puncher, puncher),
+            (Ch::Warden, slowpoke),
+            (Ch::Sniper1, larry),
+            (Ch::Light1, trouble),
+        ];
+        for (ch, f) in models {
+            for level in [1, 2] {
+                let g = geo_for(ch);
+                let mut p = f(level, [0.5, 0.5, 0.5]);
+                let before = shoulder_overlap(&p.torso, &p.arm, &g);
+                socket(&mut p.torso, &p.arm, &g, STEEL);
+                let after = shoulder_overlap(&p.torso, &p.arm, &g);
+                println!("{ch:?} {level}: {before:?} -> {after:?}");
+                assert!(
+                    after.iter().all(|o| *o >= SOCKET_IN - 1e-3),
+                    "{ch:?} {level}: {after:?}"
+                );
+            }
+        }
+    }
+}

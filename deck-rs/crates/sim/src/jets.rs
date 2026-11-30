@@ -49,7 +49,7 @@ fn blast_ring(g: &mut Game, p: V3, c: f32, s: f32) {
             0.,
         );
     }
-    scorch(g, p.x, p.z, (2.2 + 3.2 * c) * s, gy);
+    scorch(g, p.x, p.z, (2.2 + 3.2 * c) * s);
     let low = PALS[g.biome.i()].low;
     let n = (18. + 30. * c) as i32;
     for i in 0..n {

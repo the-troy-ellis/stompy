@@ -764,7 +764,7 @@ impl Scene {
                     let fwd = v3(sn, 0., c);
                     let z = (fwd - up * fwd.dot(up)).norm();
                     let x = up.cross(z);
-                    let at = ankle - up * ((geo.ankle - 0.2) * sc);
+                    let at = ankle - up * ((geo.ankle + p.sole) * sc);
                     M4([
                         x.x * sc,
                         x.y * sc,
@@ -785,7 +785,8 @@ impl Scene {
                     ])
                 }
                 None => {
-                    M4::t(ankle.x, ankle.y - geo.ankle * sc + 0.2 * sc, ankle.z)
+                    // Its sole on the ground under the foot's point (bug 3).
+                    M4::t(ankle.x, ankle.y - (geo.ankle + p.sole) * sc, ankle.z)
                         * M4::ry(m.feet[i].yaw)
                         * M4::rx(roll)
                         * M4::s1(sc)

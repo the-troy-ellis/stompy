@@ -371,7 +371,7 @@ pub fn step_dying(g: &mut Game, dt: f32) {
                     let m = &g.mechs[id];
                     (m.x, m.y, m.z, m.ch.scale)
                 };
-                scorch(g, x, z, 5. * s, y);
+                scorch(g, x, z, 5. * s);
                 g.sfx(Sfx::Boom { big: false }, Some(v3(x, y, z)));
                 let m = &mut g.mechs[id];
                 if id == PLAYER {
