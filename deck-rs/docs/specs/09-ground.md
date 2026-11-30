@@ -576,16 +576,34 @@ digger can't fight, so it never ends. The controls are in
   and 6.5 m up, never under the ground. Underground, 10 m back along the
   trail it bored, inside the tunnel. The right stick swings it round, and
   it comes back behind when let go. The thunks drop and shake it.
-- **The placeholder model.** A domed ball with two dark belts, so you see
-  it roll. A round shield each side sits flush in the dome when it's balled
-  up. Slow on the surface it unfolds: the dome lifts, the shields swing out
-  like doors, and its eye shows. A scoop swings the shields forward and
-  down. Not its look: that's still to settle (`../world.md`).
+- **The model** (the owner, 2026-11-30, after playing the first version:
+  "the center of the sphere should look like a strip mining wheel... It
+  digs by spinning that wheel and scooping. The two arms are the wheels it
+  rides on that raise or lower the center body to dig up or down").
+  Placeholder shapes in those parts:
+  - **the bucket wheel** in the middle, the biggest part, forward of and
+    over the ride wheels: a steel disc with eight yellow buckets, three
+    teeth on each;
+  - **two ride wheels**, one each side, fat tyres with lugs (so you see them
+    turn) and yellow hubs;
+  - **an arm** from each ride wheel's hub to the bucket wheel's axle;
+  - **a small cab** over the back of the wheel, with its eye.
+
+  For the sim it is still a ball 6 m across, so all the movement is as
+  before. What the new look brings:
+  - **the bucket wheel spins** as it bores (faster the faster it goes) and
+    with each scoop (harder in a chain), and runs down when it stops;
+  - **the arms lower it to dig down** (diving, sinking, each scoop drops it
+    into the bite, up to a metre into the ground) **and raise it to dig
+    up** (rising a layer, bursting out); riding, it's held a little up.
+    The arms are on a spring.
+  The first version's ball with shields is gone.
 - **The HUD:** its name, its speed, a gauge of the layers down the right
   with its depth, a scoop chain's count, and the keys.
 - **Feel rows:** `pop`, `layer` and `burst`, all under the wrecking ball's.
 - **For the tools:** `--digger` plays free play as it; `--dig-dive` dives
-  it in and bores ahead through the `--skip` seconds.
+  it in and bores ahead through the `--skip` seconds; `--dig-view A` looks
+  at it from A radians round from its nose.
 - **Tests:**
   - it rolls on the surface, hops and comes down, stops and opens up when
     let go; your parked mech can't be targeted, and the sandbox doesn't
@@ -595,12 +613,15 @@ digger can't fight, so it never ends. The controls are in
     the shallowest, landing with `pop`;
   - rolling hard into a bank dives it in;
   - scoops chain in rhythm (1, 2, 3, 4) and start again when too slow, and
-    a pit under a demigod knocks it down.
+    a pit under a demigod knocks it down;
+  - the bucket wheel spins as it digs, and the arms lower it to dig down
+    and raise it to dig up.
 - **Not yet:**
   - see-through ground between the camera and the digger at a bend (the
     camera follows the tunnel, so it's rarely needed);
   - rock that cracks before it breaks;
-  - its look and its name (DIGGER is a placeholder);
+  - its name (DIGGER is a placeholder), and its look past placeholder
+    shapes;
   - enemies that come after it: nobody targets it yet;
   - tubes: recording its paths and shooting along them is part 5.
 

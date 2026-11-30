@@ -47,9 +47,9 @@ pub struct Scene {
     pub cell: u32,
     /// Model detail: 0 the boxes, 1 or 2 the detailed models where there are some.
     pub detail: u8,
-    /// The digger's placeholder model, built the first time it's needed: the ball (it rolls), a
-    /// shield (one each side), and its eye.
-    digger: Option<[Mesh; 3]>,
+    /// The digger's model, built the first time it's needed: a ride wheel (one each side), the
+    /// bucket wheel, the cab, and its eye.
+    digger: Option<[Mesh; 4]>,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
     anims: Vec<Option<Anim>>,
     /// Each thrown or dying mech's ragdoll (drawn only).
@@ -948,65 +948,111 @@ impl Scene {
             );
         }
     }
-    /// The digger (a placeholder until its look is settled, docs/world.md): a domed ball with two
-    /// dark belts, so you see it roll, and a round shield each side on its axle, flush in the
-    /// dome when it's balled up. Slow on the surface it unfolds: the shields swing out like doors and its eye shows under the dome. A
-    /// scoop swings the shields forward and down.
+    /// The digger (the owner's look, 2026-11-30): a strip-mining bucket wheel in the middle,
+    /// eight buckets with teeth round it, spinning as it digs; two big wheels it rides on, one
+    /// each side; arms from their hubs to the bucket wheel's axle that raise it (digging up) and
+    /// lower it into the ground (digging down); a small cab behind and over the wheel with its
+    /// eye. Placeholder shapes and colours, in the parts the owner described.
     fn draw_digger(&mut self, gl: &mut Gl, d: &stompy_sim::digger::Digger) {
-        use stompy_sim::digger::R;
-        let [ball, shield, eye] = self.digger.get_or_insert_with(|| {
+        use stompy_sim::digger::{R, RIDE};
+        const YELLOW: [f32; 3] = [0.86, 0.64, 0.18];
+        const STEEL: [f32; 3] = [0.32, 0.31, 0.35];
+        const RUBBER: [f32; 3] = [0.15, 0.14, 0.17];
+        let meshes = self.digger.take().unwrap_or_else(|| {
             let mut b = Builder::default();
-            let (shell, belt, plate) = ([0.78, 0.56, 0.28], [0.2, 0.19, 0.24], [0.5, 0.47, 0.44]);
-            b.sphere(M4::s1(2. * R), shell, 10, 7);
-            b.cyl(M4::s(2. * R * 1.03, 0.8, 2. * R * 1.03), belt, 10, 1.);
+            // A ride wheel: a fat tyre on the x axle with lugs round it (so it reads turning)
+            // and a yellow hub.
             b.cyl(
-                M4::rx(PI / 2.) * M4::s(2. * R * 1.03, 0.8, 2. * R * 1.03),
-                belt,
-                10,
+                M4::rz(PI / 2.) * M4::s(2. * RIDE, 0.6, 2. * RIDE),
+                RUBBER,
+                14,
                 1.,
             );
-            let ball = b.upload(gl);
-            // A shield: a disc on the axle (x), its slots a darker hub and rim.
-            b.cyl(
-                M4::rz(PI / 2.) * M4::s(1.9 * R, 0.4, 1.9 * R),
-                plate,
-                12,
-                1.,
-            );
-            b.cyl(M4::rz(PI / 2.) * M4::s(0.8 * R, 0.6, 0.8 * R), belt, 8, 1.);
-            let shield = b.upload(gl);
-            b.cube1(M4::s(1.2, 0.5, 0.4), [1., 1., 1.]);
+            for k in 0..12 {
+                let a = k as f32 / 12. * TAU;
+                b.cube1(
+                    M4::rx(a) * M4::t(0., RIDE, 0.) * M4::s(0.66, 0.3, 0.45),
+                    [0.27, 0.26, 0.3],
+                );
+            }
+            b.cyl(M4::rz(PI / 2.) * M4::s(1.3, 0.7, 1.3), YELLOW, 8, 1.);
+            let ride = b.upload(gl);
+            // The bucket wheel: a steel disc, a hub, eight buckets round its rim, each with
+            // three teeth on its leading edge.
+            b.cyl(M4::rz(PI / 2.) * M4::s(4.4, 1.1, 4.4), STEEL, 16, 1.);
+            b.cyl(M4::rz(PI / 2.) * M4::s(1.2, 1.5, 1.2), YELLOW, 8, 1.);
+            for k in 0..8 {
+                let a = k as f32 / 8. * TAU;
+                let r = M4::rx(a);
+                b.cube(
+                    r * M4::t(0., 2.4, 0.) * M4::s(1.45, 1., 1.1),
+                    YELLOW,
+                    1.1,
+                    1.3,
+                );
+                for t in [-0.45, 0., 0.45] {
+                    b.cube1(
+                        r * M4::t(t, 2.85, -0.58) * M4::s(0.2, 0.45, 0.2),
+                        [0.72, 0.72, 0.75],
+                    );
+                }
+            }
+            let wheel = b.upload(gl);
+            // The cab: two bearings on the axle, posts up and back, and the cab over the back
+            // of the wheel.
+            for x in [-0.85, 0.85] {
+                b.cyl(
+                    M4::t(x, 0., 0.) * M4::rz(PI / 2.) * M4::s(1.3, 0.25, 1.3),
+                    YELLOW,
+                    8,
+                    1.,
+                );
+                b.cube1(
+                    M4::t(x, 1.25, -1.1) * M4::rx(-0.75) * M4::s(0.3, 2.9, 0.35),
+                    YELLOW,
+                );
+            }
+            b.bbox(M4::t(0., 2.25, -2.2), v3(2., 1.1, 1.4), 0.15, 0.85, YELLOW);
+            b.cube1(M4::t(0., 2.95, -2.2) * M4::s(2.1, 0.12, 1.5), STEEL);
+            let cab = b.upload(gl);
+            b.cube1(M4::s(1.3, 0.4, 0.2), [1., 1., 1.]);
             let eye = b.upload(gl);
-            [ball, shield, eye]
+            [ride, wheel, cab, eye]
         });
+        let [ride, wheel, cab, eye] = &meshes;
         let sq = d.squash.x * 0.04;
         let base = M4::t(d.pos.x, d.pos.y, d.pos.z)
             * M4::ry(d.heading)
             * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5);
-        let open = smooth(d.open);
-        // The dome lifts a little as it unfolds.
-        gl.draw(
-            ball,
-            &(base * M4::t(0., open * 0.4, 0.) * M4::rx(d.spin)),
-            [1., 1., 1.],
-            0.,
-        );
+        // The ride wheels' hubs, and the bucket wheel's axle the arms hold up or down: forward of
+        // the hubs and over them, so the bucket wheel is the big middle of it; at full lift down
+        // its buckets reach a metre into the ground.
+        let hub_y = RIDE - R;
+        let axle = v3(0., hub_y + 0.85 + d.lift.x, 0.9);
         for side in [-1., 1.] {
-            // Balled up, the shields sit flush in the dome's sides, inside its tunnel.
-            let m = base
-                * M4::t(side * lerp(R * 0.62, R + 0.75, open), -open * 0.6, 0.)
-                * M4::ry(side * open * 0.7)
-                * M4::s1(lerp(0.84, 1., open))
-                * M4::rx(-d.swing * 1.2)
-                * M4::rx(d.spin * (1. - open));
-            gl.draw(shield, &m, [1., 1., 1.], 0.);
+            let hub = v3(side * 1.65, hub_y, 0.);
+            gl.draw(
+                ride,
+                &(base * M4::t(hub.x, hub.y, hub.z) * M4::rx(d.spin)),
+                [1., 1., 1.],
+                0.,
+            );
+            // The arm: from the ride wheel's hub to the end of the bucket wheel's axle.
+            let end = v3(side * 0.95, axle.y, axle.z);
+            gl.draw(
+                fx_mesh(self, Fx::Rod),
+                &(base * rod_mat(hub + v3(side * -0.1, 0., 0.), end, 0.5)),
+                YELLOW,
+                0.,
+            );
         }
-        if open > 0.2 {
-            gl.mode(Mode::Emissive);
-            let m = base * M4::t(0., -R * 0.15, R * 0.92) * M4::s1(open);
-            gl.draw(eye, &m, [1., 0.75, 0.3], 1.);
-            gl.mode(Mode::Lit);
-        }
+        let at = base * M4::t(axle.x, axle.y, axle.z);
+        gl.draw(wheel, &(at * M4::rx(-d.wheel)), [1., 1., 1.], 0.);
+        gl.draw(cab, &at, [1., 1., 1.], 0.);
+        gl.mode(Mode::Emissive);
+        gl.draw(eye, &(at * M4::t(0., 2.3, -1.48)), [1., 0.75, 0.3], 1.);
+        gl.mode(Mode::Lit);
+        self.digger = Some(meshes);
     }
     /// Ore seams glinting where the ground cuts them (docs/specs/09-ground.md): small stars in the
     /// ore's own colour, near the eye, on faces turned to it, each twinkling now and then.

@@ -46,11 +46,13 @@ and the few words on screen keep the board-book voice.
   **The cultists use its tubes to harvest ore** (the owner): they carry
   ore home through them, so shooting through a tube at speed can squish
   your own cultists by accident. An honour, and a gatherer fewer.
-  **Rolling is free on the surface** (the owner). **Its look** (the owner's
-  reference picture, a beetle-like robot that rolls up): a domed carapace,
-  two big round slotted shields on its arms that close with the dome into
-  the ball, a crouched stance on short clawed legs, the eye under the dome.
-  Ours, in our look, not a copy.
+  **Rolling is free on the surface** (the owner).
+  **Its look** (the owner, 2026-11-30, after playing the first version;
+  it replaces the rolling beetle): the middle is **a strip-mining bucket
+  wheel**, the kind on the giant excavators, and it **digs by spinning that
+  wheel and scooping**. **The two arms are the wheels it rides on**, and
+  they **raise or lower the middle to dig up or down**. Ours, in our look,
+  not a copy.
 - **The builder and the buildings** (the owner). A **builder** demigod
   puts up the buildings; the **buildings make tiny robots**. So the whole
   loop: the digger reveals ore, the tiny robots gather it and bring it

@@ -342,6 +342,8 @@ pub struct Args {
     /// Free play as the digger (tools); and dive it in and bore ahead through the skip.
     pub digger: bool,
     pub dig_dive: bool,
+    /// Look at the digger from this many radians round from its nose (tools).
+    pub dig_view: Option<f32>,
 }
 /// A line the cockpit voice will say, and when.
 struct Line {
@@ -394,6 +396,8 @@ pub struct App {
     /// The digger's camera, and where it looks from this frame.
     dig_cam: crate::digcam::DigCam,
     dig_view: Option<Cam>,
+    /// The tools' look at the digger from round it.
+    dig_orbit: Option<f32>,
 }
 
 /// The version, and which build: the CI run's number and the commit it was built from
@@ -1235,6 +1239,7 @@ impl App {
             pit_cam: None,
             dig_cam: Default::default(),
             dig_view: None,
+            dig_orbit: None,
         };
         // Developer mode's options first, then any the command line gives.
         app.apply_dev();
@@ -1295,6 +1300,7 @@ impl App {
             }
             if a.digger {
                 dig_mode(&mut app.g);
+                app.dig_orbit = a.dig_view;
             }
             if let Some((k, d)) = a.foe_near {
                 place_foe(&mut app.g, k, d);
@@ -1416,7 +1422,17 @@ impl App {
                     self.sim_ms += (ms - self.sim_ms) * 0.1;
                 }
                 self.dig_view = match &self.g.digger {
-                    Some(d) => Some(self.dig_cam.update(&self.g, d, dt as f32)),
+                    Some(d) => Some(match self.dig_orbit {
+                        Some(a) => {
+                            let y = d.heading + a;
+                            Cam {
+                                eye: d.pos + v3(y.sin() * 13., 3.5, y.cos() * 13.),
+                                at: d.pos - v3(0., 0.8, 0.),
+                                fov: 0.9,
+                            }
+                        }
+                        None => self.dig_cam.update(&self.g, d, dt as f32),
+                    }),
                     None => {
                         self.dig_cam = Default::default();
                         None
