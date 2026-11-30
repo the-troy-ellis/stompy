@@ -663,6 +663,31 @@ digger can't fight, so it never ends. The controls are in
 - **The HUD:** its name, its speed, a gauge of the layers down the right
   with its depth, a scoop chain's count, and the keys.
 - **Feel rows:** `pop`, `layer` and `burst`, all under the wrecking ball's.
+- **Riding its tunnels** (the owner: "Movement still isn't satisfying. It
+  gets caught up in the tunnels"). Rolling a ball through a winding,
+  sloping tunnel against its faceted walls lost speed at every touch (10
+  to 17 m/s of the 34 it could do, bouncing). So the tubes came early
+  (`crates/sim/src/tube.rs`):
+  - **its path is recorded** as it bores (or digs up a wall), a point every
+    2 m down the tunnel's middle, from the mouth it dived in by to where it
+    stopped or burst out;
+  - **with the buckets in, it rides that path:** on the tunnel's floor
+    down its middle, round every bend and over every change of layer,
+    touching no wall. Up pushes it along where it faces at the tunnels'
+    speed; downhill it goes faster, uphill slower; it faces the way it's
+    going, so the camera follows;
+  - **held back, it brakes, then turns round** to go the other way;
+  - **at a junction** (another tube close by) the stick's sideways picks
+    the way: straight on, or off to that side; at a tube's end it carries
+    on along one that goes on from it;
+  - **at a dead end it stops; out of a mouth it launches** (a dive now
+    always goes in at a slope, so mouths are rideable); A hops it off;
+    where sand has caved in over the path, it stops short;
+  - it gets on in a tunnel near its path, or rolling into a mouth along it;
+    a moment after bursting out or hopping off it won't, so it lands.
+
+  Through the same winding tunnel it now goes flat out (over 30 m/s) and
+  never drops under 12.
 - **For the tools:** `--digger` plays free play as it; `--dig-dive` dives
   it in and bores ahead through the `--skip` seconds; `--dig-view A` looks
   at it from A radians round from its nose.
@@ -684,7 +709,12 @@ digger can't fight, so it never ends. The controls are in
   - dug straight down (two chains of scoops), it stays over the pit, can't
     roll out, and digs its way up and out with the buckets out;
   - it's slowest digging, quicker rolling on the surface, and quickest
-    rolling through its tunnels (at least 1.4 times the surface).
+    rolling through its tunnels (at least 1.4 times the surface);
+  - its path is recorded as a tube; with the buckets in it rides it round
+    every bend at over 30 m/s without dropping under 12, digging nothing,
+    and launches out of the mouth it went in by;
+  - at a junction, the stick straight on goes straight on and to the side
+    takes the branch.
 - **Not yet:**
   - see-through ground between the camera and the digger at a bend (the
     camera follows the tunnel, so it's rarely needed);
@@ -692,7 +722,9 @@ digger can't fight, so it never ends. The controls are in
   - its name (DIGGER is a placeholder), and its look past placeholder
     shapes;
   - enemies that come after it: nobody targets it yet;
-  - tubes: recording its paths and shooting along them is part 5.
+  - the rest of tubes (part 5): linings, lamps, their own whoosh, and
+    the cultists in them. Recording the paths and riding them came early
+    (below).
 
 ## Parts
 
@@ -710,7 +742,8 @@ Each its own PR, played before the next:
    part 5, with the tubes.
 4. **The digger** (built, above). A placeholder model: roll, dive, hold a
    depth, pop out, dig, pits; the third-person camera.
-5. **Tubes.** Recorded paths, shooting through, junctions, linings.
+5. **Tubes.** Recorded paths, shooting through, junctions (begun early with
+   the digger, below), linings.
 6. **Streets and plots**, with the cities (`08-buildings.md`).
 
 ## Ask

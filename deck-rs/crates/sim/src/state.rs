@@ -48,6 +48,7 @@ impl Game {
             grid_fine: false,
             spectate: false,
             digger: None,
+            tubes: Default::default(),
             guide: None,
             m_down: false,
             m_at: 0.,
