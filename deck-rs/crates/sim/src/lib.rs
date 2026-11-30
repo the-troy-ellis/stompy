@@ -33,6 +33,7 @@ pub mod melee;
 pub mod missiles;
 pub mod state;
 pub mod terrain;
+pub mod tube;
 pub mod update;
 pub mod voice;
 

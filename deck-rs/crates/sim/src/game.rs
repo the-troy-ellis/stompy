@@ -407,6 +407,9 @@ pub struct Mech {
     pub skid: f32,
     pub last_arm: Sec,
     pub last_hit: Option<HitBy>,
+    /// When it last destroyed another mech (the game's time; very negative if never): its eyes
+    /// look pleased a beat after.
+    pub kill_t: f32,
     pub jet: JetState,
     pub push: [f32; 2],
     pub squash: Spring,
@@ -642,6 +645,8 @@ pub struct Game {
     /// Playing the digger (docs/specs/09-ground.md, part 4): your mech is parked off the field
     /// and nobody targets it (`state::dig_mode`).
     pub digger: Option<crate::digger::Digger>,
+    /// Every tunnel's path (`tube.rs`): what the digger rides through them.
+    pub tubes: crate::tube::Tubes,
     pub guide: Option<Guide>,
     pub m_down: bool,
     pub m_at: f32,

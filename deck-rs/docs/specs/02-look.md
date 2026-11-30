@@ -188,3 +188,72 @@ cut out (no blending), drawn in the place's ramp. Building them needs the
 3. Screenshots of the four places at dusk, before and after, in the PR.
 4. On the Deck: 60 held in Free Play with eight foes, DITHER on CHUNKY.
    **Deck check: open.**
+
+## The demigods' pupils
+
+The owner (2026-11-30): "I want the mechs to have the teal pupil that barry
+has, its going to be the signature look, but the style can differ from mech
+to mech", and "some might have more than one pupil if it works with the
+design". So every demigod's eye has a glowing teal pupil, in its own style
+(`models::pupils`):
+
+| Demigod | Pupils |
+|---|---|
+| BARRY | One: a hexagon of light behind his iris (the blades in front make the shape). |
+| PURPLE PUNCHER | Two small round ones close together in its wide slit, under the brow. |
+| SKEDADDLE | Two in its glass dome that dart about, each on its own, nervy as its lamps. |
+| SLOWPOKE | One wide letterbox across its visor, drifting slowly side to side. |
+| LONG LARRY | One tall narrow slit in its tall visor, a marksman's. |
+| BIG TROUBLE | One, low and off-centre in its porthole under the cocked lid, twitching now and then. |
+| The digger | Two, under its domed head. |
+
+All glow as BARRY's does: teal at rest, through orange to red with the heat,
+breathing slowly, flickering when struck, dark when shut down or dead (the
+digger's stay teal). An effect, so its own light. A test keeps each on its
+face.
+
+### Expressive (the owner, 2026-11-30)
+
+"Can we animate the pupils to make them expressive since we have a bit of
+mood for each mech?" Each demigod's face (`crates/game/src/pupil.rs`) works
+out its mood the way its cockpit does (`cockpit::mood_for`), from what can be
+read of it from outside: firing in the last half second, a target it's
+watching, a kill a beat ago (the sim now keeps each mech's `kill_t`), a big
+hit (its armour dropped, or it's staggered), standing still and quiet, how
+much torso is left, knocked down. Its pupils show it:
+
+| Mood | The pupils |
+|---|---|
+| At rest | Open, their own size; they wander (SKEDADDLE's dart, SLOWPOKE's drift, BIG TROUBLE's twitch). |
+| Fighting | A squint, a little narrowed. |
+| A lock | Focusing: smaller. |
+| A beat after a kill | Squeezed up from below, wide: a smile in the eyes. |
+| Standing about | Heavy-lidded, drooping, wide. |
+| Close to destroyed | Wide open, pinpricks, looking up, trembling. |
+| A big hit | Clamped nearly shut, shaking. |
+
+- **The heat squints them,** as it does the cockpit's eye.
+- **They look at what it's fighting:** across and up or down within each eye,
+  far along PURPLE PUNCHER's slit and SLOWPOKE's visor, up and down LONG
+  LARRY's.
+- **They blink** every few seconds, each demigod on its own beat (not in
+  pain).
+- **Each eases to a new look at its own pace:** SLOWPOKE's slowly,
+  SKEDADDLE's quickly.
+- `--cockpit-pose 5` to `10` force a mood on every face, for the tools'
+  mockups.
+
+Subtle, but for pain and being close to destroyed, as the cockpits are. A
+test runs a mech through a target to its side, a big hit, nearly destroyed,
+a kill and standing about, and checks its face each time.
+
+**By distance** (the owner: "mechs far enough away can just be unanimated
+teal dots. But the eyes should be animated and expressive when close enough
+to see"):
+- **within 60 m** (times the demigod's size), expressive as above;
+- **further off,** still teal dots at their rest places: no mood worked out
+  (a big battle's distant mechs cost nothing), no wandering, breathing or
+  heat colour. Drawn at least about a pixel and a half across, so the
+  glint carries even on the plain far models past 120 m;
+- shut down or dead, dark at any distance.
+

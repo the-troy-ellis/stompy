@@ -595,28 +595,38 @@ digger can't fight, so it never ends. The controls are in
   "the center of the sphere should look like a strip mining wheel... It
   digs by spinning that wheel and scooping. The two arms are the wheels it
   rides on that raise or lower the center body to dig up or down").
-  Then (the owner: "The digger needs to be more sphere like. It should
-  roll but the center buckets spin"). Placeholder shapes:
-  - **a sphere 4.4 m across that rolls:** its two halves are domes on the
-    axle (the wheels it rides on), in panels of two tones so you see them
-    turn;
-  - **the bucket wheel round its middle,** between the halves, spinning on
-    its own: a steel disc with eight yellow buckets, three teeth on each,
-    that sit flush in the sphere when they're in and stand out round it
-    when it digs;
-  - **a steel hub on each side's pole,** with a lamp, that doesn't turn.
-
-  The first try (big ride wheels either side, the bucket wheel forward and
-  over them, arms, and a cab) wasn't round enough.
+  Then a sphere of two rolling halves with the bucket wheel round its
+  middle (the owner: "more sphere like... roll but the center buckets
+  spin"); then an armadillo, which was "too animal like". Now (the owner,
+  with a photo of the rolling robot that's the reference: "Robot that
+  curls up into a ball except with the center having pop up scoops that
+  spin and dig"), and then (the owner: "more detail so it is on par with
+  the other demigods, it doesn't have to be white"). Built like them
+  (`models::digger`: bevelled plates, joint drums, pistons, rivets, vents;
+  about 11,300 triangles at full detail, 6,000 at medium, a test keeps it
+  on the others' budget), in its side's paint with hazard-orange trim and
+  lit eyes:
+  - **standing** (slow on open ground, not digging): upright on two crouched
+    legs with big flat feet, stepping as it walks; a domed head with a
+    crest, a brow over two lit eyes, a jaw and cheek vents; its body is the
+    bucket wheel, armour ridges round its rim, held in a frame (bearings,
+    a vented backpack, the neck); its arms (shoulder drums, elbows, a
+    piston each) out to the sides holding two big round shields, flattened
+    to discs, ribbed with a hub boss and bolts; armoured thighs with knee
+    drums, shins with guards and pistons, flat feet with three toes;
+  - **curled** (past 18 km/h, digging, scooping, riding a tunnel or
+    underground): the shields close in as the ball's two sides, slotted and
+    two-tone so you see them roll; the bucket wheel is the band round its
+    middle, with **scoops that pop up, spin and dig** (RT) and lie flush
+    when it rolls (each scoop a tapered bucket with cheek plates, a hinge
+    and three teeth); the head, frame, arms and legs tuck away.
 
   For the sim it is still a ball 6 m across, so all the movement is as
   before. What the new look brings:
   - **the bucket wheel spins** as it bores (faster the faster it goes) and
     with each scoop (harder in a chain), and runs down when it stops;
-  - **the arms inside lower it to dig down** (diving, sinking, each scoop
-    drops it into the bite) **and raise it to dig up** (rising a layer,
-    bursting out, climbing); riding, it's held a little up. The arms are on
-    a spring.
+  - **the arms lower the buckets to dig down and raise them to dig up**
+    (kept in the sim, `lift`; the armadillo doesn't show them yet).
   The first version's ball with shields is gone.
 - **Digging is engaged** (the owner, 2026-11-30: "there should be a way to
   engage the digging, ie extend the buckets on the wheel. This would allow
@@ -663,6 +673,31 @@ digger can't fight, so it never ends. The controls are in
 - **The HUD:** its name, its speed, a gauge of the layers down the right
   with its depth, a scoop chain's count, and the keys.
 - **Feel rows:** `pop`, `layer` and `burst`, all under the wrecking ball's.
+- **Riding its tunnels** (the owner: "Movement still isn't satisfying. It
+  gets caught up in the tunnels"). Rolling a ball through a winding,
+  sloping tunnel against its faceted walls lost speed at every touch (10
+  to 17 m/s of the 34 it could do, bouncing). So the tubes came early
+  (`crates/sim/src/tube.rs`):
+  - **its path is recorded** as it bores (or digs up a wall), a point every
+    2 m down the tunnel's middle, from the mouth it dived in by to where it
+    stopped or burst out;
+  - **with the buckets in, it rides that path:** on the tunnel's floor
+    down its middle, round every bend and over every change of layer,
+    touching no wall. Up pushes it along where it faces at the tunnels'
+    speed; downhill it goes faster, uphill slower; it faces the way it's
+    going, so the camera follows;
+  - **held back, it brakes, then turns round** to go the other way;
+  - **at a junction** (another tube close by) the stick's sideways picks
+    the way: straight on, or off to that side; at a tube's end it carries
+    on along one that goes on from it;
+  - **at a dead end it stops; out of a mouth it launches** (a dive now
+    always goes in at a slope, so mouths are rideable); A hops it off;
+    where sand has caved in over the path, it stops short;
+  - it gets on in a tunnel near its path, or rolling into a mouth along it;
+    a moment after bursting out or hopping off it won't, so it lands.
+
+  Through the same winding tunnel it now goes flat out (over 30 m/s) and
+  never drops under 12.
 - **For the tools:** `--digger` plays free play as it; `--dig-dive` dives
   it in and bores ahead through the `--skip` seconds; `--dig-view A` looks
   at it from A radians round from its nose.
@@ -684,7 +719,12 @@ digger can't fight, so it never ends. The controls are in
   - dug straight down (two chains of scoops), it stays over the pit, can't
     roll out, and digs its way up and out with the buckets out;
   - it's slowest digging, quicker rolling on the surface, and quickest
-    rolling through its tunnels (at least 1.4 times the surface).
+    rolling through its tunnels (at least 1.4 times the surface);
+  - its path is recorded as a tube; with the buckets in it rides it round
+    every bend at over 30 m/s without dropping under 12, digging nothing,
+    and launches out of the mouth it went in by;
+  - at a junction, the stick straight on goes straight on and to the side
+    takes the branch.
 - **Not yet:**
   - see-through ground between the camera and the digger at a bend (the
     camera follows the tunnel, so it's rarely needed);
@@ -692,7 +732,9 @@ digger can't fight, so it never ends. The controls are in
   - its name (DIGGER is a placeholder), and its look past placeholder
     shapes;
   - enemies that come after it: nobody targets it yet;
-  - tubes: recording its paths and shooting along them is part 5.
+  - the rest of tubes (part 5): linings, lamps, their own whoosh, and
+    the cultists in them. Recording the paths and riding them came early
+    (below).
 
 ## Parts
 
@@ -710,7 +752,8 @@ Each its own PR, played before the next:
    part 5, with the tubes.
 4. **The digger** (built, above). A placeholder model: roll, dive, hold a
    depth, pop out, dig, pits; the third-person camera.
-5. **Tubes.** Recorded paths, shooting through, junctions, linings.
+5. **Tubes.** Recorded paths, shooting through, junctions (begun early with
+   the digger, below), linings.
 6. **Streets and plots**, with the cities (`08-buildings.md`).
 
 ## Ask

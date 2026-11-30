@@ -1720,12 +1720,14 @@ fn with_the_buckets_in_it_rolls_along_its_tunnel_without_digging() {
         update(&mut g, &input(), DT);
         assert!((dg(&g).pos.y - y0).abs() < 0.3, "{} {y0}", dg(&g).pos.y);
     }
-    // Back along it: it rolls the length of its tunnel without cutting into the walls.
+    // Back along it (held back it turns round, then ahead): it rolls the length of its
+    // tunnel without cutting into the walls.
     let back = Input {
         thr: -1.,
         ..input()
     };
-    steps(&mut g, &back, 90);
+    steps(&mut g, &back, 30);
+    steps(&mut g, &coast, 90);
     assert!((dg(&g).pos - end).dot(fwd) < -8., "rolled back down it");
     assert!(dg(&g).roofed(&g), "still in it");
     assert_eq!(sfx_count(&g, "bore"), 0);
@@ -1813,4 +1815,127 @@ fn the_digger_is_slowest_digging_quicker_rolling_and_quickest_in_its_tunnels() {
         "digging {digging:.1}, surface {surface:.1}, tunnel {tunnel:.1} m/s"
     );
     assert!(tunnel > surface * 1.4, "the tunnels are much the quickest");
+}
+#[test]
+fn it_rides_its_tubes_round_every_bend_at_speed_and_out_of_the_mouth() {
+    let mut g = dig_game(13);
+    let dig = Input {
+        thr: 1.,
+        energy: true,
+        ..input()
+    };
+    // Dive, down a layer, and bore a winding tunnel.
+    tap(&mut g, b, &dig, 30);
+    tap(&mut g, b, &dig, 30);
+    for k in 0..6 {
+        let turn = if k % 2 == 0 { 0.6 } else { -0.6 };
+        steps(&mut g, &Input { turn, ..dig }, 60);
+    }
+    assert_eq!(g.tubes.list.len(), 1, "its path, recorded");
+    assert!(g.tubes.list[0].len() > 20);
+    // Buckets in: it gets on its tube and stops at the dead end.
+    steps(&mut g, &input(), 60);
+    assert!(dg(&g).rail.is_some(), "on its tube");
+    assert!(dg(&g).speed() < 0.5, "stopped at the dead end");
+    g.events.clear();
+    // Held back: it turns round. Then full ahead, back the way it came.
+    steps(
+        &mut g,
+        &Input {
+            thr: -1.,
+            ..input()
+        },
+        30,
+    );
+    let go = Input { thr: 1., ..input() };
+    let (mut top, mut slow_after_1s) = (0f32, f32::MAX);
+    let mut out = false;
+    for f in 0..400 {
+        update(&mut g, &go, DT);
+        let d = dg(&g);
+        top = top.max(d.vel.len());
+        if (60..150).contains(&f) {
+            slow_after_1s = slow_after_1s.min(d.vel.len());
+        }
+        if d.rail.is_none() && !d.roofed(&g) {
+            out = true;
+            break;
+        }
+    }
+    assert!(top > 30., "flat out through the bends: {top}");
+    assert!(
+        slow_after_1s > 12.,
+        "never caught on a wall: {slow_after_1s}"
+    );
+    assert!(out, "out of the mouth it went in by");
+    assert_eq!(sfx_count(&g, "bore"), 0, "the ride digs nothing");
+}
+
+#[test]
+fn at_a_junction_the_stick_picks_the_way() {
+    let ride = |turn: f32| {
+        let mut g = dig_game(14);
+        let d = dg(&g).clone();
+        let y = g.ter.undug(d.pos.x, d.pos.z) - 12.;
+        let o = v3(d.pos.x, y, d.pos.z);
+        // A stem 40 m straight ahead (+z), then straight on, or off to the left (+x).
+        let stem: Vec<V3> = (0..=20).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
+        let on: Vec<V3> = (20..=45).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
+        let off: Vec<V3> = (0..=20)
+            .map(|k| {
+                let a = k as f32 / 20. * 1.2;
+                o + v3(0., 0., 40.) + v3((1. - a.cos()) * 34., 0., a.sin() * 34.)
+            })
+            .collect();
+        for path in [&stem, &on, &off] {
+            for w in path.windows(2) {
+                g.ter.dig(w[0], w[1], 3.);
+            }
+            g.tubes.list.push(path.clone());
+        }
+        let dd = g.digger.as_mut().unwrap();
+        (dd.pos, dd.heading, dd.vel) = (o - v3(0., 0.8, 0.), 0., V3::ZERO);
+        steps(
+            &mut g,
+            &Input {
+                thr: 1.,
+                turn,
+                ..input()
+            },
+            240,
+        );
+        dg(&g).pos - o
+    };
+    let straight = ride(0.);
+    assert!(
+        straight.x.abs() < 3. && straight.z > 60.,
+        "straight on: {straight:?}"
+    );
+    let left = ride(1.);
+    assert!(left.x > 10., "off to the side: {left:?}");
+}
+
+#[test]
+fn a_burn_lies_on_the_ground_even_from_a_death_in_the_air() {
+    // Bug 4: a mech that exploded jumping left its burn floating in the air.
+    let mut g = flat_game(Ch::Kestrel, 7);
+    let e = foe(&mut g, Ch::Kestrel, 0., 40., PI);
+    g.mechs[e].y += 12.;
+    g.mechs[e].air = true;
+    let c = center_of(&g.mechs[e]);
+    damage(&mut g, e, c, 500., Some(PLAYER), false, false);
+    steps(&mut g, &input(), 400);
+    assert!(!g.scorch.is_empty(), "it left a burn");
+    for s in &g.scorch {
+        let h = g.ter.height(s.x, s.z);
+        assert!((s.y - h).abs() < 0.05, "on the ground: {} over {h}", s.y);
+    }
+    // And a crater dug under a burn takes the burn with it.
+    let mut g = grid_game(3);
+    let (x, z) = (g.p().x + 40., g.p().z);
+    stompy_sim::effects::scorch(&mut g, x, z, 4.);
+    assert_eq!(g.scorch.len(), 1);
+    let y = g.ter.height(x, z);
+    stompy_sim::dig::crater(&mut g, v3(x, y, z), 6.);
+    assert!(g.scorch.is_empty(), "gone with its ground");
 }

@@ -170,6 +170,9 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
         g.m_down = false;
     }
     begin_death(g, id);
+    if let Some(s) = src {
+        g.mechs[s].kill_t = g.time; // its eyes look pleased a beat after
+    }
     if id == PLAYER {
         let foe_shutdown = g.mechs.iter().any(|e| e.team != 0 && e.alive && e.shutdown);
         g.death = DeathInfo {
@@ -371,7 +374,7 @@ pub fn step_dying(g: &mut Game, dt: f32) {
                     let m = &g.mechs[id];
                     (m.x, m.y, m.z, m.ch.scale)
                 };
-                scorch(g, x, z, 5. * s, y);
+                scorch(g, x, z, 5. * s);
                 g.sfx(Sfx::Boom { big: false }, Some(v3(x, y, z)));
                 let m = &mut g.mechs[id];
                 if id == PLAYER {

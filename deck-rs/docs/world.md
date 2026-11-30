@@ -53,8 +53,13 @@ and the few words on screen keep the board-book voice.
   wheel and scooping**. **The two arms are the wheels it rides on**, and
   they **raise or lower the middle to dig up or down**. And (the owner,
   after seeing it): **more sphere-like: it rolls, but the middle buckets
-  spin**. So a ball whose two halves are the wheels, the bucket wheel
-  round its middle. Ours, in our look, not a copy.
+  spin**. Then, after an armadillo try (the owner: "No. That is too animal
+  like. This bionicle i told you about is the inspo. Robot that curls up
+  into a ball except with the center having pop up scoops that spin and
+  dig"): **a robot like the rolling reference**, upright on two crouched
+  legs, a domed head, arms out holding two big round shields; it curls up
+  into a ball, the shields its sides, and **the middle of the ball has pop
+  up scoops that spin and dig**. Ours, in our look, not a copy.
   **Its tunnels are the fastest way about** (the owner): slowest digging,
   then rolling on the surface, fastest rolling through its tunnels.
 - **The builder and the buildings** (the owner). A **builder** demigod

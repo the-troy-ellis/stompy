@@ -363,3 +363,73 @@ mod tests {
         assert!(down > 0 && sideways > 0, "{down} {sideways}");
     }
 }
+#[cfg(test)]
+mod stale {
+    use super::*;
+    use stompy_sim::terrain::Terrain;
+    /// Digging bit by bit and redrawing only the chunks the grid marks leaves every chunk drawn
+    /// as a fresh drawing of the whole would (nothing left over from before: no cracks).
+    #[test]
+    fn redrawing_only_marked_chunks_matches_drawing_everything() {
+        let mut g = Grid::from_terrain(&Terrain::new(3, false), 2., 192., 30.);
+        let (mut m, mut s) = (Mesher::default(), Surface::default());
+        let mut drawn: Vec<Vec<f32>> = vec![vec![]; g.chunks()];
+        for id in 0..g.chunks() {
+            if g.is_mixed(id) {
+                m.mesh(&g, id, &mut s);
+                drawn[id] = s.data.clone();
+            }
+        }
+        g.take_dirty(V3::ZERO);
+        let top = g.height(0., 0.);
+        // A winding bore through chunk corners, some craters, and the settling after.
+        let mut prev = v3(-70., top - 10., -3.);
+        for k in 0..80 {
+            let t = k as f32 * 1.7;
+            let p = v3(
+                -70. + t,
+                top - 10. + (t * 0.08).sin() * 6.,
+                (t * 0.05).sin() * 20.,
+            );
+            g.carve(prev, p, 3.);
+            prev = p;
+            if k % 20 == 0 {
+                let c = v3(p.x + 5., g.height(p.x + 5., p.z), p.z);
+                g.carve(c, c, 5.);
+            }
+            // Small bites right on chunk edges and corners (chunks are 32 m at 2 m).
+            let e = 32. * (k % 5) as f32 - 64.;
+            let b = v3(
+                e + (k % 3) as f32 - 1.,
+                top - 4. - (k % 7) as f32 * 2.,
+                e * 0.5 - 0.5 * (k % 2) as f32,
+            );
+            g.carve(b, b, 1.3 + (k % 4) as f32 * 0.3);
+            for _ in 0..3 {
+                g.settle();
+            }
+            for id in g.take_dirty(V3::ZERO) {
+                m.mesh(&g, id, &mut s);
+                drawn[id] = s.data.clone();
+            }
+        }
+        let mut stale = vec![];
+        for id in 0..g.chunks() {
+            let fresh = if g.is_mixed(id) {
+                m.mesh(&g, id, &mut s);
+                s.data.clone()
+            } else {
+                vec![]
+            };
+            if fresh != drawn[id] {
+                stale.push(id);
+            }
+        }
+        assert!(
+            stale.is_empty(),
+            "{} chunks left stale: {:?}",
+            stale.len(),
+            &stale[..stale.len().min(8)]
+        );
+    }
+}

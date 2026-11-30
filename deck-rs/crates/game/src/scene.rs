@@ -47,9 +47,10 @@ pub struct Scene {
     pub cell: u32,
     /// Model detail: 0 the boxes, 1 or 2 the detailed models where there are some.
     pub detail: u8,
-    /// The digger's model, built the first time it's needed: its two halves, the bucket wheel, a
-    /// bucket (eight round it), a hub and its lamp (one each side).
-    digger: Option<[Mesh; 6]>,
+    /// Each mech's face (`pupil.rs`): its mood and how its pupils show it, by index.
+    faces: Vec<Option<crate::pupil::Face>>,
+    /// The digger's model, built the first time it's needed (`models::digger`).
+    digger: Option<DiggerMeshes>,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
     anims: Vec<Option<Anim>>,
     /// Each thrown or dying mech's ragdoll (drawn only).
@@ -71,6 +72,10 @@ fn fx_mesh(s: &Scene, k: Fx) -> &Mesh {
 /// Past this distance a mech is drawn with its plain model and no drawn-only motion: at 120 m
 /// it is a few dozen pixels tall.
 const LOD_FAR: f32 = 120.;
+/// Within this of the eye (times its size) a demigod's pupils are expressive; further off, still
+/// teal dots, drawn at least this wide a metre away (about a pixel and a half on the Deck).
+const FACE_NEAR: f32 = 60.;
+const DOT_MIN: f32 = 0.0022;
 /// The cockpit's own guns: their scale, and where the shoulders sit from the eye (sideways, up,
 /// forward): outside the window, so each barrel reaches in from behind the frame and its back end
 /// never shows (the owner, 2026-11-28: the arms floated, attached to nothing).
@@ -174,12 +179,14 @@ fn piston(b: &mut Batch, a: V3, z: V3, pi: &crate::models::Piston, sc: f32, dark
 }
 /// The colour and brightness of the glow behind a mech's iris now, or None when it's dark (shut
 /// down, dying or dead).
+/// The demigods' pupils at rest: teal.
+const PUPIL: [f32; 3] = [0.5, 1., 0.88];
 fn eye_glow(m: &Mech, time: f32) -> Option<([f32; 3], f32)> {
     if !m.alive || m.shutdown || m.dying.is_some() {
         return None;
     }
     let h = (m.heat / 100.).clamp(0., 1.);
-    let (cool, warm, hot) = ([0.5, 1., 0.88], [1., 0.55, 0.15], [1., 0.18, 0.08]);
+    let (cool, warm, hot) = (PUPIL, [1., 0.55, 0.15], [1., 0.18, 0.08]);
     let mix = |a: [f32; 3], b: [f32; 3], t: f32| [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
     let col = if h < 0.6 {
         mix(cool, warm, smooth(h / 0.6))
@@ -294,6 +301,43 @@ enum Kicked {
     Arm(f32),
     Pod(usize),
 }
+/// The digger's parts, uploaded.
+struct DiggerMeshes {
+    shield: [Mesh; 2],
+    wheel: Mesh,
+    scoop: Mesh,
+    frame: Mesh,
+    head: Mesh,
+    arm: [Mesh; 2],
+    thigh: Mesh,
+    shin: Mesh,
+    foot: Mesh,
+    eye: Mesh,
+}
+/// A limb built down -y one unit from its top joint, laid from `a` down to `b`, sideways (x)
+/// kept as near level as it can be, its thickness scaled by `k`.
+fn limb(a: V3, b: V3, k: f32) -> M4 {
+    let y = a - b; // its local -y runs from a to b
+    let yn = y.norm();
+    let x = (v3(1., 0., 0.) - yn * yn.x).norm();
+    let z = x.cross(yn);
+    let (x, z) = (x * k, z * k);
+    M4([
+        x.x, x.y, x.z, 0., y.x, y.y, y.z, 0., z.x, z.y, z.z, 0., a.x, a.y, a.z, 1.,
+    ])
+}
+/// A part built along x from its origin, `len` long toward `side` (-1 its -x), laid from `a`
+/// to `b`, up kept as near up as it can be, its thickness scaled by `k`.
+fn along_x(a: V3, b: V3, len: f32, side: f32, k: f32) -> M4 {
+    let x = (b - a) * (side / len);
+    let xn = x.norm();
+    let y = (v3(0., 1., 0.) - xn * xn.y).norm();
+    let z = xn.cross(y);
+    let (y, z) = (y * k, z * k);
+    M4([
+        x.x, x.y, x.z, 0., y.x, y.y, y.z, 0., z.x, z.y, z.z, 0., a.x, a.y, a.z, 1.,
+    ])
+}
 fn inst_mat(p: V3, yaw: f32, tumble: f32, size: f32) -> M4 {
     M4::t(p.x, p.y, p.z) * M4::ry(yaw) * M4::rx(tumble) * M4::s1(size)
 }
@@ -322,6 +366,7 @@ impl Scene {
             anims: vec![],
             rags: vec![],
             digger: None,
+            faces: vec![],
         }
     }
     /// Builds a chassis's models the first time it is drawn: the full one and the plain one.
@@ -500,6 +545,25 @@ impl Scene {
             &self.parts[ch]
         };
         let p = p.as_ref().unwrap();
+        // Its face: close enough to see, the mood and how its pupils show it (`pupil.rs`);
+        // further off, its pupils are still teal dots, and its mood isn't worked out at all.
+        let seed = id as f32 * 1.37;
+        let dist = (m.pos() - self.eye).len();
+        let near_face = !far && self.detail > 0 && dist < FACE_NEAR * m.ch.scale;
+        let look = if near_face {
+            if self.faces.len() <= id {
+                self.faces.resize(id + 1, None);
+            }
+            let face = self.faces[id].get_or_insert_with(|| crate::pupil::Face::new(seed));
+            let forced = self.cockpit_pose.and_then(crate::cockpit::Mood::pose);
+            face.tick(g, id, seed, forced);
+            face.look
+        } else {
+            crate::pupil::Look {
+                wander: 0.,
+                ..Default::default()
+            }
+        };
         let b = &mut self.batch;
         if !arms_only {
             b.part(
@@ -509,19 +573,24 @@ impl Scene {
                 &(base * M4::t(0., geo.hip, 0.) * M4::ry(m.hip_yaw)),
             );
             b.part(ch, lod, Slot::Torso, &tb);
-            if m.key() == Ch::Kestrel && !far && self.detail > 0 {
-                // A glow behind BARRY's iris, between the lens and the blades, so it shows as a
-                // hexagon of light (the owner, 2026-11-29). Pale and cool at rest, through
-                // orange to red with the heat, breathing slowly, flickering when struck, dark
-                // when it's shut down or dead.
-                if let Some((col, k)) = eye_glow(m, g.time) {
-                    use crate::models::BARRY_EYE;
-                    let e = BARRY_EYE;
-                    let at = tb
-                        * M4::t(e[0], e[1], e[2] - 0.045)
-                        * M4::rx(std::f32::consts::FRAC_PI_2)
-                        * M4::s(0.32, 1., 0.32);
-                    b.fx(Fx::Disc, true, &at, col.map(|c| c * k), k);
+            // The demigods' signature: a glowing teal pupil (or two), each in its own style
+            // (`models::pupils`; the owner, 2026-11-30). BARRY's sits behind his iris, so it shows
+            // as a hexagon of light. Close enough to see, they're expressive: pale and cool at
+            // rest, through orange to red with the heat, breathing slowly, flickering when
+            // struck. Further off, plain teal dots, still, kept a pixel or two across so the
+            // glint carries. Dark when it's shut down or dead.
+            if let Some((col, k)) = eye_glow(m, g.time) {
+                let t = if near_face { g.time } else { 0. };
+                for at in crate::models::pupils(m.key(), t, seed, &look) {
+                    if near_face {
+                        b.fx(Fx::Disc, true, &(tb * at), col.map(|c| c * k), k);
+                    } else {
+                        // How wide it is drawn, and wider if that would be under a pixel or two.
+                        let r = v3(at.0[0], at.0[1], at.0[2]).len() * m.ch.scale;
+                        let grow = (dist * DOT_MIN / r.max(1e-3)).max(1.);
+                        let dot = tb * at * M4::s(grow, 1., grow);
+                        b.fx(Fx::Disc, true, &dot, PUPIL, 1.);
+                    }
                 }
             }
             if p.pods.is_some() {
@@ -728,7 +797,7 @@ impl Scene {
                     let fwd = v3(sn, 0., c);
                     let z = (fwd - up * fwd.dot(up)).norm();
                     let x = up.cross(z);
-                    let at = ankle - up * ((geo.ankle - 0.2) * sc);
+                    let at = ankle - up * ((geo.ankle + p.sole) * sc);
                     M4([
                         x.x * sc,
                         x.y * sc,
@@ -749,7 +818,8 @@ impl Scene {
                     ])
                 }
                 None => {
-                    M4::t(ankle.x, ankle.y - geo.ankle * sc + 0.2 * sc, ankle.z)
+                    // Its sole on the ground under the foot's point (bug 3).
+                    M4::t(ankle.x, ankle.y - (geo.ankle + p.sole) * sc, ankle.z)
                         * M4::ry(m.feet[i].yaw)
                         * M4::rx(roll)
                         * M4::s1(sc)
@@ -948,117 +1018,115 @@ impl Scene {
             );
         }
     }
-    /// The digger (the owner's look, 2026-11-30): a sphere that rolls, its two halves domes on
-    /// the axle (the wheels it rides on), two-tone so you see them turn; between them, round its
-    /// middle, the bucket wheel, spinning on its own: its buckets sit flush in the sphere when
-    /// they're in and stand out round it, teeth first, when it digs (RT). The arms inside lower
-    /// the bucket wheel to dig down and raise it to dig up. A lamp on each side's hub, which
-    /// doesn't turn. Placeholder shapes and colours.
+    /// The digger (the owner's look, 2026-11-30, after the rolling robot in their photo; its
+    /// parts in `models::digger`, as detailed as the other demigods', in its side's paint): a
+    /// robot that curls up into a ball. Standing, it's upright on two crouched legs with big flat
+    /// feet, a domed head with lit eyes, its body the bucket wheel held in a frame, and its arms
+    /// out to the sides holding two big round shields. Curled, the shields close in as the ball's
+    /// two sides (they roll), the bucket wheel is the band round its middle with scoops that pop
+    /// up, spin and dig (RT), and the head, frame, arms and legs tuck away.
     fn draw_digger(&mut self, gl: &mut Gl, d: &stompy_sim::digger::Digger) {
-        use stompy_sim::digger::ROLL_R;
-        const YELLOW: [f32; 3] = [0.86, 0.64, 0.18];
-        const OCHRE: [f32; 3] = [0.6, 0.42, 0.13];
-        const STEEL: [f32; 3] = [0.32, 0.31, 0.35];
-        // Where the halves meet the band: the band is this wide each side of the middle.
-        const BAND: f32 = 0.72;
+        use crate::models::{DIG_ARM, DIG_EYES};
         let meshes = self.digger.take().unwrap_or_else(|| {
-            let mut b = Builder::default();
-            let r = ROLL_R;
-            // A half: the sphere from its pole on the axle (x) in to the band, in panels of two
-            // tones, closed by a steel face next to the band.
-            let half = |b: &mut Builder, side: f32| {
-                let (n, bands) = (14, 5);
-                let top = (BAND / r).acos(); // the angle from the pole where it meets the band
-                let at = |j: usize, i: usize| {
-                    let t = top * j as f32 / bands as f32;
-                    let a = i as f32 / n as f32 * TAU;
-                    v3(
-                        side * r * t.cos(),
-                        r * t.sin() * a.cos(),
-                        r * t.sin() * a.sin(),
-                    )
-                };
-                let ctr = V3::ZERO;
-                for j in 0..bands {
-                    for i in 0..n {
-                        let col = if (i + j) % 2 == 0 { YELLOW } else { OCHRE };
-                        let (p, q, s, t) = (at(j, i), at(j, i + 1), at(j + 1, i + 1), at(j + 1, i));
-                        if j == 0 {
-                            b.tri(p, s, t, col, Some(ctr), false);
-                        } else {
-                            b.quad(p, q, s, t, col, ctr);
-                        }
-                    }
-                }
-                let face = v3(side * BAND, 0., 0.);
-                for i in 0..n {
-                    b.tri(
-                        face,
-                        at(bands, i),
-                        at(bands, i + 1),
-                        STEEL,
-                        Some(v3(side * r, 0., 0.)),
-                        false,
-                    );
-                }
-            };
-            half(&mut b, -1.);
-            let left = b.upload(gl);
-            half(&mut b, 1.);
-            let right = b.upload(gl);
-            // The bucket wheel's disc and hub; its buckets are drawn on their own.
-            b.cyl(
-                M4::rz(PI / 2.) * M4::s(3.6, 2. * BAND - 0.1, 3.6),
-                STEEL,
-                16,
-                1.,
-            );
-            b.cyl(M4::rz(PI / 2.) * M4::s(1.1, 2. * BAND, 1.1), YELLOW, 8, 1.);
-            let wheel = b.upload(gl);
-            // A bucket, out along +y from its seat: three teeth on its leading edge.
-            b.cube(M4::s(1.25, 0.8, 0.9), YELLOW, 1.1, 1.3);
-            for t in [-0.4, 0., 0.4] {
-                b.cube1(
-                    M4::t(t, 0.38, -0.48) * M4::s(0.18, 0.4, 0.18),
-                    [0.72, 0.72, 0.75],
-                );
+            let mut p = crate::models::digger(self.detail.max(1), crate::look::paint(0));
+            let up = |b: &mut Builder| b.upload(gl);
+            let mut eye = Builder::default();
+            eye.cube1(M4::s(0.4, 0.28, 0.08), [1., 1., 1.]);
+            DiggerMeshes {
+                shield: [up(&mut p.shield[0]), up(&mut p.shield[1])],
+                wheel: up(&mut p.wheel),
+                scoop: up(&mut p.scoop),
+                frame: up(&mut p.frame),
+                head: up(&mut p.head),
+                arm: [up(&mut p.arm[0]), up(&mut p.arm[1])],
+                thigh: up(&mut p.thigh),
+                shin: up(&mut p.shin),
+                foot: up(&mut p.foot),
+                eye: up(&mut eye),
             }
-            let bucket = b.upload(gl);
-            // A side's hub: a steel plate on the pole, and its lamp.
-            b.cyl(M4::rz(PI / 2.) * M4::s(1.5, 0.16, 1.5), STEEL, 10, 1.);
-            let hub = b.upload(gl);
-            b.cyl(M4::rz(PI / 2.) * M4::s(0.6, 0.1, 0.6), [1., 1., 1.], 8, 1.);
-            let lamp = b.upload(gl);
-            [left, right, wheel, bucket, hub, lamp]
         });
-        let [left, right, wheel, bucket, hub, lamp] = &meshes;
+        let m = &meshes;
+        let one = [1., 1., 1.];
         let sq = d.squash.x * 0.04;
         let base = M4::t(d.pos.x, d.pos.y, d.pos.z)
             * M4::ry(d.heading)
             * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5);
-        // The halves roll.
-        let rolled = base * M4::rx(d.spin);
-        gl.draw(left, &rolled, [1., 1., 1.], 0.);
-        gl.draw(right, &rolled, [1., 1., 1.], 0.);
-        // The bucket wheel, lowered or raised by the arms, spinning on its own.
-        let spun = base * M4::t(0., d.lift.x * 0.55, 0.) * M4::rx(-d.wheel);
-        gl.draw(wheel, &spun, [1., 1., 1.], 0.);
+        // How curled: 1 a ball, 0 standing; and how much it stands.
+        let c = smooth(1. - d.open);
+        let w = 1. - c;
+        // Where the shields' grips are standing, and the shoulders.
+        let grip = |side: f32| v3(side * 1.95, 0.25, 0.15);
+        let shoulder = |side: f32| v3(side * 0.65, 0.6, -0.05);
+        // The shields: the ball's sides, rolling; standing, out on its arms, flattened to discs.
+        let roll = wrap(d.spin) * c;
+        for (k, side) in [-1f32, 1.].into_iter().enumerate() {
+            let at = grip(side) * w;
+            let sm = base
+                * M4::t(at.x, at.y, at.z)
+                * M4::rx(roll)
+                * M4::s(lerp(0.32, 1., c), lerp(0.8, 1., c), lerp(0.8, 1., c));
+            gl.draw(&m.shield[k], &sm, one, 0.);
+        }
+        // The bucket wheel: the band round the ball, or its body standing; it spins as it digs,
+        // and the arms lower it to dig down and raise it to dig up.
+        let body = base
+            * M4::t(0., lerp(0.1, d.lift.x * 0.55, c), 0.)
+            * M4::s1(lerp(0.72, 1., c))
+            * M4::rx(-d.wheel);
+        gl.draw(&m.wheel, &body, one, 0.);
         let out = smooth(d.buckets);
         for k in 0..8 {
             let a = k as f32 / 8. * TAU;
-            let m = spun
+            let sm = body
                 * M4::rx(a)
-                * M4::t(0., lerp(1.75, 2.5, out), 0.)
+                * M4::t(0., lerp(1.75, 2.45, out), 0.)
                 * M4::s(1., lerp(0.5, 1., out), 1.);
-            gl.draw(bucket, &m, [1., 1., 1.], 0.);
+            gl.draw(&m.scoop, &sm, one, 0.);
         }
-        // The hubs and their lamps don't turn.
-        for side in [-1., 1.] {
-            let at = base * M4::t(side * (ROLL_R + 0.02), 0., 0.);
-            gl.draw(hub, &at, [1., 1., 1.], 0.);
+        if w > 0.02 {
+            // The frame round the wheel, the head on its neck, its eyes lit.
+            gl.draw(
+                &m.frame,
+                &(base * M4::t(0., 0.1, 0.) * M4::s1(w * 0.85)),
+                one,
+                0.,
+            );
+            let hm = base * M4::t(0., 1.75 * w, 0.4 * w) * M4::rx(0.12) * M4::s1(w);
+            gl.draw(&m.head, &hm, one, 0.);
+            // Its two teal pupils, the demigods' signature.
             gl.mode(Mode::Emissive);
-            gl.draw(lamp, &(at * M4::t(side * 0.1, 0., 0.)), [1., 0.75, 0.3], 1.);
+            for x in [-DIG_EYES[0], DIG_EYES[0]] {
+                gl.draw(
+                    &m.eye,
+                    &(hm * M4::t(x, DIG_EYES[1], DIG_EYES[2])),
+                    PUPIL,
+                    1.,
+                );
+            }
             gl.mode(Mode::Lit);
+            // The arms, out to the shields' grips.
+            for (k, side) in [-1f32, 1.].into_iter().enumerate() {
+                let (a, b) = (shoulder(side) * w, grip(side) * w);
+                gl.draw(
+                    &m.arm[k],
+                    &(base * along_x(a, b, DIG_ARM, side, w)),
+                    one,
+                    0.,
+                );
+            }
+            // The legs, crouched, stepping as it walks.
+            let step = d.spin * 1.3;
+            for (side, ph) in [(-1., 0.), (1., PI)] {
+                let swing = (step + ph).sin() * 0.4;
+                let lift = (step + ph).cos().max(0.) * 0.35;
+                let hip = v3(side * 0.75, -0.55, 0.) * w;
+                let knee = v3(side * 0.9, -1.25, 0.5 + swing * 0.8) * w;
+                let ankle = v3(side * 0.85, -1.85 + lift, -0.1 + swing * 1.2) * w;
+                gl.draw(&m.thigh, &(base * limb(hip, knee, w)), one, 0.);
+                gl.draw(&m.shin, &(base * limb(knee, ankle, w)), one, 0.);
+                let fm = base * M4::t(ankle.x, ankle.y, ankle.z) * M4::s1(w);
+                gl.draw(&m.foot, &fm, one, 0.);
+            }
         }
         self.digger = Some(meshes);
     }
