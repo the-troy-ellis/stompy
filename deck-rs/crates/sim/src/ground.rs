@@ -609,6 +609,25 @@ impl Grid {
             self.dirty.push(id);
         }
     }
+    /// Marks every chunk whose drawn surface reads a corner in the box from `lo` to `hi`: a
+    /// chunk's drawing reads one corner before it and two past it, so its neighbours (diagonal
+    /// ones too) are marked when the box reaches their edges.
+    fn mark_box(&mut self, lo: [usize; 3], hi: [usize; 3]) {
+        let n = [self.ncx, self.ncy, self.ncz];
+        let range = |a: usize| {
+            // Chunk c reads corners c*CH - 1 to c*CH + CH + 1.
+            let first = (lo[a] + 1).saturating_sub(CH + 2).div_ceil(CH);
+            let last = ((hi[a] + 1) / CH).min(n[a] - 1);
+            first..=last
+        };
+        for cy in range(1) {
+            for cz in range(2) {
+                for cx in range(0) {
+                    self.mark(self.id(cx, cy, cz));
+                }
+            }
+        }
+    }
     /// The chunks to rebuild, nearest first, and forgets them.
     pub fn take_dirty(&mut self, near: V3) -> Vec<usize> {
         let mut v = std::mem::take(&mut self.dirty);
@@ -653,6 +672,8 @@ impl Grid {
         let mut changed = 0;
         // Corners that were solid and now are not: what's round them may slide in.
         let mut opened = vec![];
+        // The box of corners that changed: every chunk whose drawing reads one is redrawn.
+        let (mut clo, mut chi) = ([usize::MAX; 3], [0usize; 3]);
         for cy in j0 / CH..=(j1.min(ny - 1)) / CH {
             for cz in k0 / CH..=(k1.min(nz - 1)) / CH {
                 for cx in i0 / CH..=(i1.min(nx - 1)) / CH {
@@ -669,7 +690,6 @@ impl Grid {
                     let Chunk::Mixed(c) = &mut self.chunks[id] else {
                         continue;
                     };
-                    let mut touched = false;
                     for y in 0..CH {
                         let j = cy * CH + y;
                         if j < j0 || j > j1 {
@@ -701,28 +721,17 @@ impl Grid {
                                     }
                                     c.d[n] = carved;
                                     changed += 1;
-                                    touched = true;
+                                    clo = [clo[0].min(i), clo[1].min(j), clo[2].min(k)];
+                                    chi = [chi[0].max(i), chi[1].max(j), chi[2].max(k)];
                                 }
                             }
-                        }
-                    }
-                    if touched {
-                        self.mark(id);
-                        // A chunk's drawn surface also reads its neighbours' first corners.
-                        if cx > 0 {
-                            self.mark(self.id(cx - 1, cy, cz));
-                        }
-                        if cy > 0 {
-                            self.mark(self.id(cx, cy - 1, cz));
-                        }
-                        if cz > 0 {
-                            self.mark(self.id(cx, cy, cz - 1));
                         }
                     }
                 }
             }
         }
         if changed > 0 {
+            self.mark_box(clo, chi);
             self.retop(i0, k0, i1.min(nx - 1), k1.min(nz - 1));
             self.wake(&opened, (a + b) * 0.5);
         }
