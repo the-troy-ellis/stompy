@@ -580,23 +580,28 @@ digger can't fight, so it never ends. The controls are in
   "the center of the sphere should look like a strip mining wheel... It
   digs by spinning that wheel and scooping. The two arms are the wheels it
   rides on that raise or lower the center body to dig up or down").
-  Placeholder shapes in those parts:
-  - **the bucket wheel** in the middle, the biggest part, forward of and
-    over the ride wheels: a steel disc with eight yellow buckets, three
-    teeth on each;
-  - **two ride wheels**, one each side, fat tyres with lugs (so you see them
-    turn) and yellow hubs;
-  - **an arm** from each ride wheel's hub to the bucket wheel's axle;
-  - **a small cab** over the back of the wheel, with its eye.
+  Then (the owner: "The digger needs to be more sphere like. It should
+  roll but the center buckets spin"). Placeholder shapes:
+  - **a sphere 4.4 m across that rolls:** its two halves are domes on the
+    axle (the wheels it rides on), in panels of two tones so you see them
+    turn;
+  - **the bucket wheel round its middle,** between the halves, spinning on
+    its own: a steel disc with eight yellow buckets, three teeth on each,
+    that sit flush in the sphere when they're in and stand out round it
+    when it digs;
+  - **a steel hub on each side's pole,** with a lamp, that doesn't turn.
+
+  The first try (big ride wheels either side, the bucket wheel forward and
+  over them, arms, and a cab) wasn't round enough.
 
   For the sim it is still a ball 6 m across, so all the movement is as
   before. What the new look brings:
   - **the bucket wheel spins** as it bores (faster the faster it goes) and
     with each scoop (harder in a chain), and runs down when it stops;
-  - **the arms lower it to dig down** (diving, sinking, each scoop drops it
-    into the bite, up to a metre into the ground) **and raise it to dig
-    up** (rising a layer, bursting out); riding, it's held a little up.
-    The arms are on a spring.
+  - **the arms inside lower it to dig down** (diving, sinking, each scoop
+    drops it into the bite) **and raise it to dig up** (rising a layer,
+    bursting out, climbing); riding, it's held a little up. The arms are on
+    a spring.
   The first version's ball with shields is gone.
 - **Digging is engaged** (the owner, 2026-11-30: "there should be a way to
   engage the digging, ie extend the buckets on the wheel. This would allow

@@ -1,7 +1,7 @@
 //! The digger (docs/specs/09-ground.md, part 4): the demigod that can't really fight and is all
-//! about satisfying movement (the owner). Its look (the owner, 2026-11-30): a strip-mining bucket
-//! wheel in the middle, which digs by spinning and scooping, between two big wheels it rides on;
-//! the arms from them raise and lower the middle to dig up or down. For the sim it is still a
+//! about satisfying movement (the owner). Its look (the owner, 2026-11-30): a sphere that rolls,
+//! its two halves the wheels it rides on, with a strip-mining bucket wheel round its middle that
+//! spins on its own to dig, lowered to dig down and raised to dig up. For the sim it is still a
 //! ball 6 m across. Its digging is engaged by holding RT, which puts the buckets out (the owner):
 //! with them in, it rolls along its own tunnels without cutting into the ground round them. It
 //! rolls freely on the surface and in its tunnels, dives in, holds a depth underground while the stick steers (A rises a layer, B sinks one; a
@@ -21,8 +21,6 @@ use crate::spring::Spring;
 
 /// The ball's radius: its tunnel is 6 m across.
 pub const R: f32 = 3.;
-/// The wheels it rides on: their radius.
-pub const RIDE: f32 = 2.;
 /// How far its middle rides off the ground when rolling (its ride wheels' reach): well under a
 /// tunnel's radius, so it rolls along its tunnels clear of the roof and walls (a tunnel's walls on
 /// the 2 m grid come in a little from the 3 m it bores).
@@ -94,7 +92,7 @@ pub struct Digger {
     pub dig: bool,
     /// How far out the buckets are, 0 in to 1 out (drawing).
     pub buckets: f32,
-    /// The ride wheels' turn about their axle, for drawing.
+    /// The ball's turn about its axle as it rolls (its two halves), for drawing.
     pub spin: f32,
     /// The bucket wheel's turn, and how fast it turns (radians a second): it spins as it bores
     /// and with each scoop.
@@ -270,7 +268,7 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     // The ride wheels turn with the ground covered.
     let moved = hypot2(d.pos.x - prev.x, d.pos.z - prev.z);
     let back = d.vel.dot(d.fwd()) < 0.;
-    d.spin += if back { -moved } else { moved } / RIDE;
+    d.spin += if back { -moved } else { moved } / ROLL_R;
     // The bucket wheel: spinning while it bores, a kick with each scoop, slowing to a stop.
     d.climbing = (d.climbing - dt).max(0.);
     let bore = match d.phase {
