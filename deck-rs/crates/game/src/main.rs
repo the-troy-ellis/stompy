@@ -14,6 +14,8 @@
 //!   --record N K dir     save frames N to N+K-1 as dir/0000.ppm and on, then exit (clips)
 //!   --old-ground         play on the old height map, not the diggable ground; --ground-4m at 4 m;
 //!                        --craters N blasts N craters ahead of you during the first seconds
+//!   --place N            free play in place N (0 the desert, 1 the glacier, 2 volcanic, 3 forest);
+//!                        --pit-cam watches the first of the --craters from above it
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
 //! The last five are for the tools (tools/shot.sh): screenshots on a box with no display.
@@ -69,6 +71,8 @@ fn main() {
         old_ground: false,
         coarse_ground: false,
         craters: 0,
+        place: None,
+        pit_cam: false,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut it = args.iter();
@@ -95,6 +99,8 @@ fn main() {
             "--old-ground" => a.old_ground = true,
             "--ground-4m" => a.coarse_ground = true,
             "--craters" => a.craters = num(it.next()) as usize,
+            "--place" => a.place = Some(num(it.next()) as usize),
+            "--pit-cam" => a.pit_cam = true,
             "--demo" => a.demo = true,
             "--watch" => a.watch = Some(1.1),
             "--spectate" => a.spectate = true,

@@ -80,6 +80,13 @@ pub enum Sfx {
     Lock,
     FusionCrack,
     Fusion,
+    /// A bite out of the ground, by what it bit: a hiss, a thud, a crack, a chime, a clank, a
+    /// clang.
+    Bite(crate::ground::Bite),
+    /// Loose ground sliding into a hole.
+    Settle,
+    /// Ground cut free falling.
+    Collapse,
 }
 impl Sfx {
     pub fn kind(&self) -> &'static str {
@@ -107,6 +114,9 @@ impl Sfx {
             Sfx::Lock => "lock",
             Sfx::FusionCrack => "fusioncrack",
             Sfx::Fusion => "fusion",
+            Sfx::Bite(_) => "bite",
+            Sfx::Settle => "settle",
+            Sfx::Collapse => "collapse",
         }
     }
 }

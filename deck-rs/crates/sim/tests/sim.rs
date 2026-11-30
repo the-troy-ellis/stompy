@@ -862,6 +862,111 @@ fn a_mech_over_a_new_crater_falls_in() {
     stompy_sim::dig::crater(&mut old, v3(5., h, 5.), 7.);
     assert_eq!(old.ter.height(5., 5.), h);
 }
+fn bites(g: &Game) -> Vec<stompy_sim::ground::Bite> {
+    g.events
+        .iter()
+        .filter_map(|e| match e {
+            Event::Sfx {
+                sfx: Sfx::Bite(b), ..
+            } => Some(*b),
+            _ => None,
+        })
+        .collect()
+}
+#[test]
+fn a_crater_sounds_and_feels_like_what_it_bit() {
+    use stompy_sim::ground::Bite;
+    let mut g = grid_game(10);
+    g.events.clear();
+    let (x, z) = (g.p().x + 30., g.p().z);
+    let top = g.ter.height(x, z);
+    stompy_sim::dig::crater(&mut g, v3(x, top, z), 4.);
+    assert_eq!(bites(&g), vec![Bite::Loose], "the desert's sand hisses");
+    assert!(g.shake > 0., "felt from 30 m");
+    // Deep down it's rock (or a seam in it).
+    g.events.clear();
+    stompy_sim::dig::crater(&mut g, v3(x, top - 36., z), 4.);
+    assert!(matches!(bites(&g)[..], [Bite::Rock | Bite::Ore]));
+    // Far off, heard but not felt.
+    let mut g = grid_game(10);
+    g.shake = 0.;
+    let (fx, fz) = (g.p().x + 400., g.p().z);
+    let ftop = g.ter.height(fx, fz);
+    stompy_sim::dig::crater(&mut g, v3(fx, ftop, fz), 4.);
+    assert_eq!(bites(&g).len(), 1);
+    assert_eq!(g.shake, 0.);
+}
+#[test]
+fn each_place_digs_its_own_layers() {
+    use stompy_sim::ground::{Bite, Mat};
+    for (place, top, under) in [
+        (Biome::Ice, Mat::Snow, Mat::Ice),
+        (Biome::Volcanic, Mat::Ash, Mat::Basalt),
+        (Biome::Forest, Mat::Earth, Mat::Earth),
+    ] {
+        let mut g = Game::new(4);
+        g.grid_ground = true;
+        start_free_play(
+            &mut g,
+            place,
+            TimeOfDay::Day,
+            Weather::Clear,
+            0,
+            4,
+            Ch::Kestrel,
+            Diff::Normal,
+            false,
+        );
+        let (x, z) = (g.p().x + 30., g.p().z);
+        let h = g.ter.height(x, z);
+        assert_eq!(g.ter.material(v3(x, h - 0.6, z)), top, "{place:?}");
+        assert_eq!(g.ter.material(v3(x, h - 4.5, z)), under, "{place:?}");
+        g.events.clear();
+        stompy_sim::dig::crater(&mut g, v3(x, h, z), 4.);
+        let loose = top.loose();
+        assert_eq!(bites(&g) == vec![Bite::Loose], loose, "{place:?}");
+    }
+}
+#[test]
+fn sand_slumps_into_a_crater_and_feet_on_it_follow_it_down() {
+    // On the fine ground (the game's own), where the sand is a cell or two deep.
+    let mut g = Game::new(10);
+    (g.grid_ground, g.grid_fine) = (true, true);
+    start_free_play(
+        &mut g,
+        Biome::Dusk,
+        TimeOfDay::Dusk,
+        Weather::Clear,
+        0,
+        10,
+        Ch::Kestrel,
+        Diff::Normal,
+        false,
+    );
+    let j = new_mech(&mut g, Ch::Kestrel, 1, 80., 80., 0.).unwrap();
+    g.mechs[j].ai.still = true;
+    steps(&mut g, &input(), 30);
+    // A crater beside it, its rim under the mech's feet.
+    let (mx, mz) = (g.mechs[j].x, g.mechs[j].z);
+    let at = v3(mx + 6.5, g.ter.height(mx + 6.5, mz), mz);
+    stompy_sim::dig::crater(&mut g, at, 5.);
+    let grid = |g: &Game| g.ter.grid.as_deref().unwrap().settling();
+    assert!(grid(&g) > 0, "the sand starts to slide");
+    g.events.clear();
+    for _ in 0..240 {
+        update(&mut g, &input(), DT);
+        for f in g.mechs[j].feet.iter().filter(|f| !f.lifted) {
+            let h = g.ter.height(f.pos.x, f.pos.z);
+            assert!(
+                (f.pos.y - h).abs() < 0.05,
+                "a planted foot on the ground: {} {h}",
+                f.pos.y
+            );
+        }
+    }
+    assert!(sfx_count(&g, "settle") > 0, "it hissed");
+    assert_eq!(grid(&g), 0, "and settled");
+}
 #[test]
 fn missions_start_with_their_foes() {
     for (k, m) in MISSIONS.iter().enumerate().filter(|(_, m)| m.playable) {

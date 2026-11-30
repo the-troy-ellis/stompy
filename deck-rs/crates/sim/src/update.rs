@@ -236,6 +236,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     step_particles(g, dt);
     step_debris(g, dt);
     step_wrecks(g, dt);
+    crate::dig::settle(g);
     g.msgs.retain_mut(|m| {
         m.t -= dt;
         m.t > 0.

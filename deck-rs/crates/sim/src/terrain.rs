@@ -4,7 +4,8 @@
 //!
 //! With a grid (`with_grid`, docs/specs/09-ground.md) the height map is only where the ground
 //! starts: the grid answers every question about it from then on, and can be dug.
-use crate::ground::Grid;
+use crate::data::Biome;
+use crate::ground::{Grid, Mat};
 use crate::math::*;
 
 pub const CELL: f32 = 24.;
@@ -77,11 +78,19 @@ impl Terrain {
         self.hs[j * w + i] = h;
     }
     /// The diggable ground made from this height map (`cell` metres a corner over the whole map:
-    /// 4, or 2 for the fine ground), to play on.
-    pub fn with_grid(mut self, cell: f32) -> Terrain {
-        let g = Grid::from_terrain(&self, cell, self.hx * 2., 24.);
+    /// 4, or 2 for the fine ground), in the place's layers, to play on.
+    pub fn with_grid(mut self, cell: f32, place: Biome) -> Terrain {
+        let g = Grid::from_terrain(&self, cell, self.hx * 2., 24.).in_place(place);
         self.grid = Some(Box::new(g));
         self
+    }
+    /// One step of loose ground settling after digs (`Grid::settle`).
+    pub fn settle(&mut self) -> Vec<crate::ground::Settled> {
+        self.grid.as_mut().map_or(vec![], |g| g.settle())
+    }
+    /// What the ground is made of at `p` (Air off the diggable ground, or where nothing is solid).
+    pub fn material(&self, p: V3) -> Mat {
+        self.grid.as_ref().map_or(Mat::Air, |g| g.material_near(p))
     }
     /// Digs out everything within `r` of the segment from `a` to `b`, if the ground can be dug,
     /// and lets what that cut free fall. Returns the corners changed and the pieces that fell.

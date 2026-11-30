@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed (2026-11-29; the owner: "write the ground spec", after talking it through). **Part 1 (measure) built**, measured on the Deck (2026-11-30). **Part 2 (the grid under play) built** (the owner: "Start part 2"). **Deck check: open** for part 2. |
+| Status | Proposed (2026-11-29; the owner: "write the ground spec", after talking it through). **Part 1 (measure) built**, measured on the Deck (2026-11-30). **Part 2 (the grid under play) built** (the owner: "Start part 2"), played on the Deck. **Part 3 (materials and layers) built** (the owner, 2026-11-30: "Go ahead and do different materials next"). **Deck check: open** for part 3. |
 | Milestone | P2, the engine, part 3 (`../parity.md`) |
 | Depends on | the browser version's `specs/18-voxel-ground.md`, `27-fine-dig.md` and `29-ground-4m.md` for what they learned; `04-big-battles.md` (the ground's budget, the dig table); `06-knockdown.md` (falling into a pit); `07-crowd.md` (cultists in the tubes); `08-buildings.md` (streets and plots); `../world.md` (the digger) |
 
@@ -448,6 +448,86 @@ default.
   - the overhang rule (only ground cut wholly free falls);
   - a wreck's ammunition digging.
 
+## Part 3, as built: materials and layers
+
+The owner: "Go ahead and do different materials next."
+
+- **Each place has its own layers** (`ground::layer`), all with bedrock
+  60 m down:
+
+  | Place | From the top down | Ore seams |
+  |---|---|---|
+  | The desert | sand (about 3 m), earth to about 22 m, rock | through the earth and rock, from 8 m |
+  | The glacier | snow (about 2.5 m), ice to about 18 m, rock | fewer, in the rock only |
+  | The volcanic plain | ash (about 2 m), basalt to about 30 m, rock | rich, from 5 m |
+  | The forest | earth, a 3 m layer of old scrap about 7 m down, earth, rock | through the earth and rock, from 10 m |
+
+  Each layer's floor wanders a few metres, so cuts aren't ruled lines.
+  Snow, ash and sand are **loose**; the rest hold.
+- **Told by how light or dark it is** (`ground::tint`), in the place's ramp:
+  loose ground is the surface's own colour, earth darker, ice a little
+  darker than snow, old scrap darker than earth, rock darker still, basalt
+  darker than rock, bedrock the darkest, ore a little brighter than its rock.
+- **Strata.** Earth, ice, scrap, rock and basalt are drawn in bands about
+  2.5 m thick that wander a little (`ground::band`), alternately 15% lighter
+  and darker, so a pit's walls show stripes down to the floor.
+- **Ore glints.** The mesher keeps a point on every face that cuts a seam.
+  Within 140 m, on faces turned to the eye, each flares now and then as a
+  small star in the ore's own colour, at its own beat (an effect, so its
+  own paint; at most 400 a frame).
+- **Loose ground slumps** (`Grid::settle`, fifteen times a second). A loose
+  corner with nothing under it falls a cell; one with nothing beside it and
+  under that side slides down that way. So:
+  - a crater's rim in sand slides in to about 45° and the sand lies in the
+    bowl (it keeps its colour: a corner can carry a material laid over the
+    natural layers);
+  - a tunnel through sand caves in to a trench; one through earth stays a
+    tube.
+
+  Only the corners next to what a dig emptied, and next to what then moved,
+  are looked at, so it costs what moves: 0.16 ms a step after 20 craters at
+  once on the build machine (worst 0.57). Feet on ground that moved go
+  straight onto it again, up or down (feet never slide).
+- **A bite feels like what it bit.** A crater samples what it's about to
+  take and plays its row and sound, felt by distance (gone at 150 m):
+
+  | Bite | Row | Sound | Clods |
+  |---|---|---|---|
+  | Loose (sand, snow, ash) | `biteSand` | a soft hiss | a spray of small ones |
+  | Earth | `biteEarth` | a thud | clods |
+  | Rock, ice, basalt | `biteRock` | a crack, then chips | fewer, bigger chips |
+  | An ore seam | `biteOre` | rock's crack and a bright chime | chips and sparks in the ore's colour |
+  | Bedrock | `biteBedrock` | a dull clank | chips |
+  | Old scrap | `biteScrap` | a clang and a rattle | clods |
+
+  Clods are the material's colour. Ground cut free comes down with
+  `collapse` and a low rumble; sand starting to slide hisses softly with
+  `settle`.
+- **The measurements** gained a line: the sand settling after the craters
+  (`--ground-test`).
+- **For the tools:** `--place N` plays free play in place N, and
+  `--pit-cam` watches the first of the `--craters` from above it. Every
+  other crater digs the first one deeper, so its walls show the layers.
+- **Tests:**
+  - each place has its own layers, with richer seams on the volcanic plain
+    than on the glacier;
+  - a hole in sand slumps and one in rock stands;
+  - a tunnel through sand caves in and one through earth holds;
+  - a crater sounds and feels like what it bit, and far off it's heard but
+    not felt;
+  - each place digs its own layers in play;
+  - sand slumps into a crater and the feet on it follow it down;
+  - a cut through an ore seam glints and one through earth doesn't;
+  - a cut face shows bands, and each layer down is darker.
+- **Not yet:**
+  - rock that cracks before it breaks: that's the digger's bites (part 4);
+    craters break it at once;
+  - the reclaiming: it takes back tunnels, so it comes with the tubes
+    (part 5);
+  - fine 2 m patches: the whole map is 2 m now, so there's nothing to
+    settle back;
+  - paving: with the streets (part 6).
+
 ## Parts
 
 Each its own PR, played before the next:
@@ -459,8 +539,9 @@ Each its own PR, played before the next:
    - The same hills (cut into cells, a little more faceted).
    - Feet, sight, shots and the AI on it.
    - Big weapons' craters; falling ground.
-3. **Materials and layers.** The ramp bands, ore seams that glint, sand that
-   slumps, the bite feel rows, fine patches, the reclaiming.
+3. **Materials and layers** (built, above). The ramp bands, ore seams that
+   glint, sand that slumps, the bite feel rows. The reclaiming moves to
+   part 5, with the tubes.
 4. **The digger.** A placeholder model: roll, dive, hold a depth, pop out,
    dig, pits; the third-person camera.
 5. **Tubes.** Recorded paths, shooting through, junctions, linings.
@@ -497,7 +578,7 @@ Each its own PR, played before the next:
    - only big weapons and diggers dig, at their radii;
    - cut-free ground falls;
    - a tunnel through sand caves into a trench and one through earth becomes
-     a tube;
+     a tube (built);
    - the digger holds its depth, steps a layer per tap and bursts out from
      the shallowest;
    - a tube's path carries it end to end and picks branches;

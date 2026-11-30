@@ -1,5 +1,5 @@
-//! The diggable ground (docs/specs/09-ground.md), part 1: standing alone, to be measured before
-//! anything is built on it. Not yet the ground the game plays on (`terrain.rs` still is).
+//! The diggable ground (docs/specs/09-ground.md): measured alone in part 1, played on since part
+//! 2 (`terrain.rs` wraps it), its materials and layers in part 3.
 //!
 //! A grid of corners `cell` metres apart, each with a density (above zero is solid, the surface
 //! is where it crosses zero, in 1/64ths of a cell) and a material. Stored in chunks of `CH`
@@ -7,6 +7,7 @@
 //! from where it is when needed, so memory follows what has been dug and what the surface
 //! crosses. Bites carve spheres and capsules; a ray steps through the cells; the top of each
 //! column is kept for feet. Deterministic, no dependencies.
+use crate::data::Biome;
 use crate::math::*;
 use crate::terrain::Terrain;
 
@@ -17,6 +18,11 @@ const CH3: usize = CH * CH * CH;
 const UNIT: f32 = 64.;
 /// How far under the surface bedrock begins (the owner: start with 60 m).
 pub const DIG_DEPTH: f32 = 60.;
+/// Loose ground settling (sand, snow, ash): the most corners waiting to be looked at in a step
+/// (past that, the rest are left as they are), and how close a dig must be to the last one to
+/// count as the same slide (for its sound).
+const SETTLE_MAX: usize = 40_000;
+const SETTLE_SAME: f32 = 12.;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -28,6 +34,16 @@ pub enum Mat {
     Ore = 4,
     Bedrock = 5,
     Paving = 6,
+    /// The glacier's top layer, loose like sand.
+    Snow = 7,
+    /// Under the glacier's snow, hard like rock.
+    Ice = 8,
+    /// The volcanic plain's top layer, loose like sand.
+    Ash = 9,
+    /// The volcanic plain's dark rock.
+    Basalt = 10,
+    /// A layer of old scrap under the forest's earth.
+    Scrap = 11,
 }
 impl Mat {
     pub fn from_u8(v: u8) -> Mat {
@@ -38,8 +54,71 @@ impl Mat {
             4 => Mat::Ore,
             5 => Mat::Bedrock,
             6 => Mat::Paving,
+            7 => Mat::Snow,
+            8 => Mat::Ice,
+            9 => Mat::Ash,
+            10 => Mat::Basalt,
+            11 => Mat::Scrap,
             _ => Mat::Air,
         }
+    }
+    /// Loose: slumps back into a hole and won't hold a tunnel's roof.
+    pub fn loose(self) -> bool {
+        matches!(self, Mat::Sand | Mat::Snow | Mat::Ash)
+    }
+    /// How a bite into it sounds and feels: loose ground hisses, earth thuds, rock and its kin
+    /// crack, ore chimes, bedrock clanks, scrap clangs.
+    pub fn bite(self) -> Bite {
+        match self {
+            Mat::Sand | Mat::Snow | Mat::Ash | Mat::Air => Bite::Loose,
+            Mat::Earth => Bite::Earth,
+            Mat::Rock | Mat::Ice | Mat::Basalt | Mat::Paving => Bite::Rock,
+            Mat::Ore => Bite::Ore,
+            Mat::Bedrock => Bite::Bedrock,
+            Mat::Scrap => Bite::Scrap,
+        }
+    }
+    /// Cut faces of it show strata: bands along the ramp.
+    pub fn banded(self) -> bool {
+        matches!(
+            self,
+            Mat::Earth | Mat::Rock | Mat::Ice | Mat::Basalt | Mat::Scrap
+        )
+    }
+}
+/// The kinds of bite, each with its own sound and feel row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bite {
+    Loose,
+    Earth,
+    Rock,
+    Ore,
+    Bedrock,
+    Scrap,
+}
+/// A material's colour, from the place's ground colours: `top` is the surface's own colour there
+/// (by height and slope), `rock` and `mid` the place's. On the place's ramp a material is told by
+/// how light or dark it is: loose ground is the surface's own, earth darker, rock darker still,
+/// bedrock darkest, ore a little brighter than its rock, paving light. `band` is the stratum it is
+/// in, so a cut face shows bands.
+pub fn tint(mat: Mat, top: [f32; 3], rock: [f32; 3], mid: [f32; 3], band: i32) -> [f32; 3] {
+    let mix = |a: [f32; 3], b: [f32; 3], t: f32| [0, 1, 2].map(|k| lerp(a[k], b[k], t));
+    let c = match mat {
+        Mat::Sand | Mat::Snow | Mat::Ash | Mat::Air => top,
+        Mat::Earth => mix(top, rock, 0.3).map(|v| v * 0.78),
+        Mat::Ice => mix(top, rock, 0.2).map(|v| v * 0.86),
+        Mat::Scrap => mix(top, rock, 0.6).map(|v| v * 0.55),
+        Mat::Rock => rock.map(|v| v * 0.9),
+        Mat::Basalt => rock.map(|v| v * 0.62),
+        Mat::Ore => rock.map(|v| v * 1.3),
+        Mat::Bedrock => rock.map(|v| v * 0.4),
+        Mat::Paving => mid.map(|v| v * 1.08),
+    };
+    if mat.banded() {
+        let k = if band.rem_euclid(2) == 0 { 1.15 } else { 0.86 };
+        c.map(|v| v * k)
+    } else {
+        c
     }
 }
 
@@ -79,6 +158,41 @@ pub struct Grid {
     /// tell what is out of date without asking the sim to keep a list for it.
     pub ver: Vec<u32>,
     pub seed: u32,
+    /// The place, for its layers.
+    pub place: Biome,
+    /// Loose ground settling after digs: the corners that might move next step, each with the
+    /// slide it belongs to.
+    loose: Vec<Loose>,
+    slides: Vec<Slide>,
+    /// Settling steps run, to turn which way loose ground tries first, and to name slides.
+    steps: u32,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Loose {
+    // In this order, so sorting goes bottom up.
+    j: i32,
+    k: i32,
+    i: i32,
+    slide: u32,
+}
+/// One dig's ground settling.
+#[derive(Clone, Copy, Debug)]
+struct Slide {
+    id: u32,
+    at: V3,
+    /// Whether it has moved yet.
+    moving: bool,
+}
+/// A slide of loose ground that moved in a settling step.
+#[derive(Clone, Copy, Debug)]
+pub struct Settled {
+    /// Round what moved: its low and high points.
+    pub lo: V3,
+    pub hi: V3,
+    /// How many corners moved.
+    pub moved: usize,
+    /// Its first step that moved, since the dig that started it.
+    pub first: bool,
 }
 /// What a chunk's drawn surface is made from, copied out so it can be drawn on another thread:
 /// its corners' densities and one more each side (and one more past the far side), (CH + 3)³
@@ -93,10 +207,15 @@ pub struct MeshJob {
     pub base: V3,
     pub cell: f32,
     pub seed: u32,
+    pub place: Biome,
+    /// Materials laid over the natural layers (fallen sand, paving) at the same corners as `d`, 0
+    /// for none; empty when there are none at all.
+    pub m: Vec<u8>,
 }
 impl MeshJob {
-    /// The natural layer at a point inside the job's corners.
-    pub fn layer_at(&self, p: V3) -> Mat {
+    /// The natural layer at a point inside the job's corners, and how deep under the undug
+    /// surface it is.
+    pub fn layer_at(&self, p: V3) -> (Mat, f32) {
         let n = CH + 3;
         let gx = ((p.x - self.base.x) / self.cell).clamp(0., n as f32 - 1.001);
         let gz = ((p.z - self.base.z) / self.cell).clamp(0., n as f32 - 1.001);
@@ -108,28 +227,82 @@ impl MeshJob {
             lerp(t(i, k + 1), t(i + 1, k + 1), fx),
             fz,
         );
-        layer(s - p.y, p, self.seed)
+        (layer(s - p.y, p, self.seed, self.place), s - p.y)
+    }
+    /// The material laid over the natural layers at job corner (x, y, z), if any.
+    pub fn laid(&self, x: usize, y: usize, z: usize) -> Option<Mat> {
+        let n = CH + 3;
+        match self.m.get((y * n + z) * n + x) {
+            Some(&v) if v != 0 => Some(Mat::from_u8(v)),
+            _ => None,
+        }
     }
 }
-/// The natural layer `depth` metres under the undug surface at `p`: sand, then earth, then rock,
-/// with ore seams through the earth and rock, and bedrock from 60 m down.
-pub fn layer(depth: f32, p: V3, seed: u32) -> Mat {
+/// The natural layer `depth` metres under the undug surface at `p`, by the place's recipe, with
+/// bedrock from 60 m down everywhere:
+/// - the desert: sand, then earth, then rock, ore seams through the earth and rock;
+/// - the glacier: snow, then ice, then rock, fewer seams and only in the rock;
+/// - the volcanic plain: ash, then basalt, then rock, rich seams;
+/// - the forest: earth, a layer of old scrap, earth again, then rock.
+pub fn layer(depth: f32, p: V3, seed: u32, place: Biome) -> Mat {
     if depth >= DIG_DEPTH {
         return Mat::Bedrock;
     }
     let wobble = (noise3(p.x / 37., 0., p.z / 37., seed) - 0.5) * 4.;
-    if depth < 3. + wobble * 0.5 {
-        return Mat::Sand;
-    }
     let seam = noise3(p.x / 40., p.y / 11., p.z / 40., seed ^ 0x5eed);
-    if depth > 8. && seam > 0.78 {
-        return Mat::Ore;
+    match place {
+        Biome::Dusk => {
+            if depth < 3. + wobble * 0.5 {
+                Mat::Sand
+            } else if depth > 8. && seam > 0.78 {
+                Mat::Ore
+            } else if depth < 22. + wobble {
+                Mat::Earth
+            } else {
+                Mat::Rock
+            }
+        }
+        Biome::Ice => {
+            if depth < 2.5 + wobble * 0.5 {
+                Mat::Snow
+            } else if depth < 18. + wobble {
+                Mat::Ice
+            } else if seam > 0.81 {
+                Mat::Ore
+            } else {
+                Mat::Rock
+            }
+        }
+        Biome::Volcanic => {
+            if depth < 2. + wobble * 0.4 {
+                Mat::Ash
+            } else if depth > 5. && seam > 0.72 {
+                Mat::Ore
+            } else if depth < 30. + wobble {
+                Mat::Basalt
+            } else {
+                Mat::Rock
+            }
+        }
+        Biome::Forest => {
+            let scrap = 7. + wobble * 0.7;
+            if depth > scrap && depth < scrap + 3. {
+                Mat::Scrap
+            } else if depth > 10. && seam > 0.78 {
+                Mat::Ore
+            } else if depth < 22. + wobble {
+                Mat::Earth
+            } else {
+                Mat::Rock
+            }
+        }
     }
-    if depth < 22. + wobble {
-        Mat::Earth
-    } else {
-        Mat::Rock
-    }
+}
+/// Which stratum a point `depth` metres down is in: bands about 2.5 m thick that wander a little,
+/// so a cut face shows bands.
+pub fn band(depth: f32, p: V3, seed: u32) -> i32 {
+    let w = (noise3(p.x / 23., 0.5, p.z / 23., seed ^ 0xba2d) - 0.5) * 1.6;
+    ((depth + w) / 2.5).floor() as i32
 }
 
 fn hash3(i: i32, j: i32, k: i32, seed: u32) -> f32 {
@@ -189,6 +362,10 @@ impl Grid {
             dirty_flag: vec![false; ncx * ncy * ncz],
             ver: vec![0; ncx * ncy * ncz],
             seed: ter.seed,
+            place: Biome::Dusk,
+            loose: vec![],
+            slides: vec![],
+            steps: 0,
         };
         // A chunk is empty above the highest surface in its columns, solid below the lowest, and
         // made of corners where the surface crosses it.
@@ -232,8 +409,13 @@ impl Grid {
         let w = self.ncx * CH + 1;
         self.surface[k.min(w - 1) * w + i.min(w - 1)]
     }
-    /// The undug ground's material at a corner, by depth under the surface: sand, then earth,
-    /// then rock, with ore seams through the earth and rock, and bedrock from 60 m down.
+    /// The same ground in another place's layers.
+    pub fn in_place(mut self, place: Biome) -> Grid {
+        self.place = place;
+        self
+    }
+    /// The undug ground's material at a corner, by depth under the surface, in the place's
+    /// layers (`layer`).
     pub fn material_at(&self, i: usize, j: usize, k: usize) -> Mat {
         self.material_at_point(self.pos(i, j, k))
     }
@@ -250,7 +432,27 @@ impl Grid {
             lerp(self.surface_at(i, k + 1), self.surface_at(i + 1, k + 1), fx),
             fz,
         );
-        layer(s - p.y, p, self.seed)
+        layer(s - p.y, p, self.seed, self.place)
+    }
+    /// What the ground is made of at `p`: what was laid there (fallen sand, paving) if the nearest
+    /// solid corner has it, else the natural layer if `p` is in solid ground, else the nearest
+    /// solid corner's; Air if none of the eight round it is solid.
+    pub fn material_near(&self, p: V3) -> Mat {
+        let q = (p - self.origin) * (1. / self.cell);
+        let (i, j, k) = (q.x.floor() as i32, q.y.floor() as i32, q.z.floor() as i32);
+        let mut best = (f32::MAX, Mat::Air, 0u8);
+        for b in 0..8 {
+            let (a, bb, c) = (i + (b & 1), j + ((b >> 2) & 1), k + ((b >> 1) & 1));
+            let (d, m) = self.get(a, bb, c);
+            let dist = (v3(a as f32, bb as f32, c as f32) - q).len();
+            if d > 0 && dist < best.0 {
+                best = (dist, m, self.laid(a, bb, c));
+            }
+        }
+        if best.2 == 0 && self.solid(p) {
+            return self.material_at_point(p);
+        }
+        best.1
     }
     /// The undug ground's density at a corner: how far under the surface, in density units.
     fn density_at(&self, i: usize, j: usize, k: usize) -> i8 {
@@ -389,6 +591,8 @@ impl Grid {
         let ab = b - a;
         let l2 = ab.dot(ab).max(1e-9);
         let mut changed = 0;
+        // Corners that were solid and now are not: what's round them may slide in.
+        let mut opened = vec![];
         for cy in j0 / CH..=(j1.min(ny - 1)) / CH {
             for cz in k0 / CH..=(k1.min(nz - 1)) / CH {
                 for cx in i0 / CH..=(i1.min(nx - 1)) / CH {
@@ -432,6 +636,9 @@ impl Grid {
                                 // Inside the bite is empty, by how far inside.
                                 let carved = ((dist - r) / cell * UNIT).clamp(-127., 127.) as i8;
                                 if carved < c.d[n] {
+                                    if c.d[n] > 0 && carved <= 0 {
+                                        opened.push((i as i32, j as i32, k as i32));
+                                    }
                                     c.d[n] = carved;
                                     changed += 1;
                                     touched = true;
@@ -457,8 +664,195 @@ impl Grid {
         }
         if changed > 0 {
             self.retop(i0, k0, i1.min(nx - 1), k1.min(nz - 1));
+            self.wake(&opened, (a + b) * 0.5);
         }
         changed
+    }
+    /// The corners next to and over `opened` (corners just emptied) may slide in: they are looked
+    /// at next step, as part of the slide round `at` (the last one, if it was close).
+    fn wake(&mut self, opened: &[(i32, i32, i32)], at: V3) {
+        let slide = match self.slides.last_mut() {
+            Some(s) if (s.at - at).len() < SETTLE_SAME => {
+                s.at = at;
+                s.id
+            }
+            _ => {
+                let id = self
+                    .steps
+                    .wrapping_mul(64)
+                    .wrapping_add(self.slides.len() as u32);
+                self.slides.push(Slide {
+                    id,
+                    at,
+                    moving: false,
+                });
+                id
+            }
+        };
+        for &e in opened {
+            self.near_hole(e, slide);
+        }
+        self.tidy();
+    }
+    /// The corners that could slide into `e` now that it's empty: over it, over its sides, and
+    /// beside it (into the corner under `e`).
+    fn near_hole(&mut self, e: (i32, i32, i32), slide: u32) {
+        const NEAR: [(i32, i32, i32); 9] = [
+            (0, 1, 0),
+            (1, 1, 0),
+            (-1, 1, 0),
+            (0, 1, 1),
+            (0, 1, -1),
+            (1, 0, 0),
+            (-1, 0, 0),
+            (0, 0, 1),
+            (0, 0, -1),
+        ];
+        if self.loose.len() >= SETTLE_MAX {
+            return;
+        }
+        for (di, dj, dk) in NEAR {
+            let (i, j, k) = (e.0 + di, e.1 + dj, e.2 + dk);
+            if self.dens(i, j, k) > 0 {
+                self.loose.push(Loose { j, k, i, slide });
+            }
+        }
+    }
+    /// In order (bottom up), once each, and the slides with nothing left forgotten.
+    fn tidy(&mut self) {
+        self.loose.sort_unstable();
+        self.loose
+            .dedup_by(|a, b| (a.i, a.j, a.k) == (b.i, b.j, b.k));
+        let loose = &self.loose;
+        self.slides
+            .retain(|s| loose.iter().any(|l| l.slide == s.id));
+    }
+    /// How many slides of loose ground are still settling.
+    pub fn settling(&self) -> usize {
+        self.slides.len()
+    }
+    /// One step of loose ground settling (sand, snow, ash; run a few times a second): a loose
+    /// corner with nothing under it falls a cell, and one with nothing beside and under the side
+    /// slides down that way, so holes in loose ground slump to a slope and tunnels through it
+    /// cave in. Only the corners round what was dug or moved are looked at, so it costs what
+    /// moves. Returns each slide that moved.
+    pub fn settle(&mut self) -> Vec<Settled> {
+        const SIDES: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
+        self.steps = self.steps.wrapping_add(1);
+        let now = std::mem::take(&mut self.loose);
+        let (nx, ny, nz) = self.corners();
+        let mut out: Vec<(u32, [i32; 3], [i32; 3], usize)> = vec![];
+        for l in now {
+            let (i, j, k) = (l.i, l.j, l.k);
+            if j < 1 || i < 0 || k < 0 || i >= nx as i32 || k >= nz as i32 || j >= ny as i32 {
+                continue;
+            }
+            let d = self.dens(i, j, k);
+            if d <= 0 {
+                continue;
+            }
+            let to = if self.dens(i, j - 1, k) <= 0 {
+                Some((i, j - 1, k))
+            } else {
+                let turn = (self.steps as i32 + i + k).rem_euclid(4) as usize;
+                (0..4).map(|r| SIDES[(r + turn) % 4]).find_map(|(di, dk)| {
+                    let (si, sk) = (i + di, k + dk);
+                    let fits = si >= 0 && sk >= 0 && si < nx as i32 && sk < nz as i32;
+                    (fits && self.dens(si, j, sk) <= 0 && self.dens(si, j - 1, sk) <= 0)
+                        .then_some((si, j - 1, sk))
+                })
+            };
+            let Some(to) = to else {
+                continue;
+            };
+            let m = self.get(i, j, k).1;
+            if !m.loose() {
+                continue;
+            }
+            let left = self.dens(to.0, to.1, to.2);
+            self.set(to, d.clamp(24, 64), m as u8);
+            self.set((i, j, k), left.clamp(-64, -24), 0);
+            for c in [(i as usize, k as usize), (to.0 as usize, to.2 as usize)] {
+                self.retop(c.0, c.1, c.0, c.1);
+            }
+            // It may fall further; what was round it may follow.
+            if self.loose.len() < SETTLE_MAX {
+                self.loose.push(Loose {
+                    j: to.1,
+                    k: to.2,
+                    i: to.0,
+                    slide: l.slide,
+                });
+            }
+            self.near_hole((i, j, k), l.slide);
+            let p = [i, j, k];
+            match out.iter_mut().find(|o| o.0 == l.slide) {
+                Some(o) => {
+                    o.1 = [0, 1, 2].map(|a| o.1[a].min(p[a] - 1));
+                    o.2 = [0, 1, 2].map(|a| o.2[a].max(p[a] + 1));
+                    o.3 += 1;
+                }
+                None => out.push((l.slide, p.map(|v| v - 1), p.map(|v| v + 1), 1)),
+            }
+        }
+        self.tidy();
+        let pos = |g: &Grid, c: [i32; 3]| {
+            g.pos(
+                c[0].max(0) as usize,
+                c[1].max(0) as usize,
+                c[2].max(0) as usize,
+            )
+        };
+        out.iter()
+            .map(|&(id, lo, hi, moved)| {
+                let first = match self.slides.iter_mut().find(|s| s.id == id) {
+                    Some(s) => !std::mem::replace(&mut s.moving, true),
+                    None => false,
+                };
+                Settled {
+                    lo: pos(self, lo),
+                    hi: pos(self, hi),
+                    moved,
+                    first,
+                }
+            })
+            .collect()
+    }
+    /// Sets one corner's density and laid material (0: the natural layer), and marks every chunk
+    /// whose drawn surface reads it.
+    fn set(&mut self, c: (i32, i32, i32), d: i8, m: u8) {
+        let (i, j, k) = (c.0 as usize, c.1 as usize, c.2 as usize);
+        let (cx, cy, cz) = (i / CH, j / CH, k / CH);
+        let id = self.id(cx, cy, cz);
+        if !matches!(self.chunks[id], Chunk::Mixed(_)) {
+            let c = self.make(cx, cy, cz);
+            self.chunks[id] = Chunk::Mixed(c);
+        }
+        let Chunk::Mixed(c) = &mut self.chunks[id] else {
+            return;
+        };
+        let n = ((j % CH) * CH + k % CH) * CH + i % CH;
+        c.d[n] = d;
+        if m != 0 || c.m.is_some() {
+            c.m.get_or_insert_with(|| Box::new([0u8; CH3]))[n] = m;
+        }
+        // A chunk's drawn surface reads one corner before it and two past it.
+        let near = |v: usize, c: usize, n: usize| {
+            let lo = if v % CH <= 1 { c.saturating_sub(1) } else { c };
+            let hi = if v % CH == CH - 1 {
+                (c + 1).min(n - 1)
+            } else {
+                c
+            };
+            lo..=hi
+        };
+        for y in near(j, cy, self.ncy) {
+            for z in near(k, cz, self.ncz) {
+                for x in near(i, cx, self.ncx) {
+                    self.mark(self.id(x, y, z));
+                }
+            }
+        }
     }
     /// The top of the solid ground in the columns from (i0, k0) to (i1, k1): the highest corner
     /// with solid under it, where the density crosses zero.
@@ -548,6 +942,24 @@ impl Grid {
                 }
             }
         }
+        let mut m = Vec::with_capacity(n * n * n);
+        let mut any = false;
+        for y in 0..n {
+            for z in 0..n {
+                for x in 0..n {
+                    let v = self.laid(
+                        (cx * CH + x) as i32 - 1,
+                        (cy * CH + y) as i32 - 1,
+                        (cz * CH + z) as i32 - 1,
+                    );
+                    any |= v != 0;
+                    m.push(v);
+                }
+            }
+        }
+        if !any {
+            m.clear();
+        }
         let mut surf = Vec::with_capacity(n * n);
         for z in 0..n {
             for x in 0..n {
@@ -566,6 +978,24 @@ impl Grid {
             base: self.pos(cx * CH, cy * CH, cz * CH) - v3(1., 1., 1.) * self.cell,
             cell: self.cell,
             seed: self.seed,
+            place: self.place,
+            m,
+        }
+    }
+    /// The material laid at a corner over the natural layers (fallen sand, paving), 0 for none.
+    fn laid(&self, i: i32, j: i32, k: i32) -> u8 {
+        let (nx, ny, nz) = self.corners();
+        if j < 0 || j >= ny as i32 {
+            return 0;
+        }
+        let (i, j, k) = (
+            i.clamp(0, nx as i32 - 1) as usize,
+            j as usize,
+            k.clamp(0, nz as i32 - 1) as usize,
+        );
+        match &self.chunks[self.id(i / CH, j / CH, k / CH)] {
+            Chunk::Mixed(Corners { m: Some(m), .. }) => m[((j % CH) * CH + k % CH) * CH + i % CH],
+            _ => 0,
         }
     }
     /// Ground cut free from the land, round a dig between `lo` and `hi`: any solid corner inside
@@ -804,6 +1234,113 @@ mod tests {
             }
         }
         assert!(agree >= 36, "{agree} of 40");
+    }
+    #[test]
+    fn each_place_has_its_own_layers() {
+        let ter = Terrain::new(3, false);
+        let at = |place: Biome, depth: f32| {
+            let g = Grid::from_terrain(&ter, 4., 256., 40.).in_place(place);
+            let (i, k) = (32, 32);
+            let s = g.surface_at(i, k);
+            let j = ((s - depth - g.origin.y) / g.cell).round() as usize;
+            g.material_at(i, j, k)
+        };
+        assert_eq!(at(Biome::Ice, 0.5), Mat::Snow);
+        assert_eq!(at(Biome::Ice, 10.), Mat::Ice);
+        assert_eq!(at(Biome::Volcanic, 0.5), Mat::Ash);
+        assert!(matches!(at(Biome::Volcanic, 14.), Mat::Basalt | Mat::Ore));
+        assert_eq!(at(Biome::Forest, 0.5), Mat::Earth);
+        for place in [Biome::Dusk, Biome::Ice, Biome::Volcanic, Biome::Forest] {
+            assert_eq!(at(place, 62.), Mat::Bedrock);
+        }
+        // The forest's scrap is a layer somewhere under its earth.
+        let g = Grid::from_terrain(&ter, 2., 256., 40.).in_place(Biome::Forest);
+        let s = g.surface_at(64, 64);
+        let scrap = (0..12).any(|d| {
+            let j = ((s - 5. - d as f32 * 0.5 - g.origin.y) / g.cell).round() as usize;
+            g.material_at(64, j, 64) == Mat::Scrap
+        });
+        assert!(scrap);
+        // The volcanic plain's seams are richer than the glacier's.
+        let ore = |place: Biome| {
+            let g = Grid::from_terrain(&ter, 4., 256., 40.).in_place(place);
+            let mut n = 0;
+            for k in (0..64).step_by(2) {
+                for i in (0..64).step_by(2) {
+                    let s = g.surface_at(i, k);
+                    for d in [20., 26., 32., 38., 44.] {
+                        let j = ((s - d - g.origin.y) / g.cell).round() as usize;
+                        n += (g.material_at(i, j, k) == Mat::Ore) as usize;
+                    }
+                }
+            }
+            n
+        };
+        assert!(ore(Biome::Volcanic) > ore(Biome::Ice) * 2, "rich seams");
+    }
+    /// Settles until nothing moves (or `n` steps).
+    fn settle_all(g: &mut Grid, n: usize) -> usize {
+        let mut moved = 0;
+        for _ in 0..n {
+            moved += g.settle().iter().map(|b| b.moved).sum::<usize>();
+            if g.settling() == 0 {
+                break;
+            }
+        }
+        moved
+    }
+    #[test]
+    fn a_hole_in_sand_slumps_and_one_in_rock_stands() {
+        let ter = Terrain::new(3, false);
+        // A steep shaft in the desert's sand: its rim slides in and fills it part way.
+        let mut g = Grid::from_terrain(&ter, 2., 128., 30.);
+        let top = g.height(0., 0.);
+        g.carve(v3(0., top + 2., 0.), v3(0., top - 2.5, 0.), 5.);
+        let rim = g.height(6., 0.);
+        assert!(g.settling() > 0);
+        let moved = settle_all(&mut g, 200);
+        assert!(moved > 0, "sand slid");
+        assert!(g.height(6., 0.) < rim - 0.5, "the rim slid in");
+        let fallen = (-5..=5).any(|x| {
+            let x = x as f32;
+            let p = v3(x, g.height(x, 0.) - 0.5, 0.);
+            g.material_near(p) == Mat::Sand && p.y < top - 3.5
+        });
+        assert!(fallen, "sand lies in the hole");
+        assert_eq!(g.settling(), 0, "and stops");
+        // The same shaft deep in rock: nothing moves.
+        let mut g = Grid::from_terrain(&ter, 2., 128., 30.);
+        let y = g.height(0., 0.) - 40.;
+        g.carve(v3(0., y + 4., 0.), v3(0., y - 4., 0.), 5.);
+        g.settle();
+        assert_eq!(g.settling(), 0);
+    }
+    #[test]
+    fn a_tunnel_through_sand_caves_in_and_one_through_earth_holds() {
+        let ter = Terrain::new(3, false);
+        let mut g = Grid::from_terrain(&ter, 2., 128., 30.);
+        // Just under the surface, in the sand: the roof falls into a trench.
+        let y = |g: &Grid, x: f32| g.height(x, 0.) - 4.;
+        let (a, b) = (v3(-20., y(&g, -20.), 0.), v3(20., y(&g, 20.), 0.));
+        let top = g.height(0., 0.);
+        g.carve(a, b, 1.5);
+        assert!(!g.solid(v3(0., top - 4., 0.)), "a hole through");
+        assert!(g.solid(v3(0., top - 0.6, 0.)), "under a roof of sand");
+        assert!(g.material_near(v3(0., top - 1.5, 0.)).loose());
+        settle_all(&mut g, 200);
+        assert!(g.height(0., 0.) < top - 1., "the roof fell in: a trench");
+        // Deeper, in the earth: a tube that holds.
+        let mut g = Grid::from_terrain(&ter, 2., 128., 30.);
+        let y = |g: &Grid, x: f32| g.height(x, 0.) - 12.;
+        let (a, b) = (v3(-20., y(&g, -20.), 0.), v3(20., y(&g, 20.), 0.));
+        let top = g.height(0., 0.);
+        g.carve(a, b, 3.);
+        settle_all(&mut g, 200);
+        assert!(!g.solid(v3(0., y(&g, 0.), 0.)), "still open");
+        assert!(
+            (g.height(0., 0.) - top).abs() < 0.5,
+            "the surface is as it was"
+        );
     }
     #[test]
     fn memory_follows_the_surface() {

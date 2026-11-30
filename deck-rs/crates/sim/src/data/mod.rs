@@ -1074,7 +1074,8 @@ pub const KNUCKLES_MULT: f32 = 1.5;
 keyed!(/// Every event that is felt.
     Feel { Step, NearStep, Blastoff, Land, FireAc, FireGauss, FireMg, FireBolt, Bolt, FireLrm, Hit, Shutdown, Restart,
         SectionLost, Death, Explosion, Punch, Punched, Stomp, Whiff, Blast, FusionFire, Wrecked,
-        Knocked, Heave, Up });
+        Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteOre, BiteBedrock, BiteScrap, Collapse,
+        Settle });
 /// One row: each column multiplied by the event's intensity.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeelRow {
@@ -1173,6 +1174,23 @@ pub static FEEL: [FeelRow; Feel::N] = [
     fr(0.35, 0., 0.15, 0., 0., 0.12, 0.3, 0.45, 0., 0.5, 60., 0.),
     // up: on its feet again, the feet planting.
     fr(0.7, 0., 0.3, 0., 0., 0.3, 0.5, 1.0, 0.2, 3., 120., 0.),
+    // The ground's bites (docs/specs/09-ground.md), each felt from where you stand: k = 1 - d / 150.
+    // biteSand: loose ground (sand, snow, ash), soft, a big spray.
+    fr(0.1, 0., 0.15, 0., 0., 0., 0.05, 0.2, 0., 4., 15., 0.),
+    // biteEarth: a thud.
+    fr(0.3, 0., 0.3, 0., 0., 0., 0.15, 0.5, 0., 2., 30., 0.),
+    // biteRock: a crack, sharper (rock, ice, basalt, paving).
+    fr(0.35, 0., 0.5, 0., 0., 0., 0.2, 0.55, 0., 1., 40., 0.),
+    // biteOre: rock's crack and the reveal, a glint of white.
+    fr(0.35, 0., 0.5, 0., 0.06, 0., 0.2, 0.55, 0., 1., 45., 0.),
+    // biteBedrock: a dull clank; it doesn't give.
+    fr(0.45, 0., 0.35, 0., 0., 0., 0.3, 0.7, 0., 0., 55., 0.),
+    // biteScrap: a clang in the forest's old scrap.
+    fr(0.3, 0., 0.35, 0., 0., 0., 0.2, 0.45, 0., 1., 35., 0.),
+    // collapse: ground cut free coming down.
+    fr(0.5, 0., 0.7, 0., 0., 0., 0.3, 0.9, 0.2, 4., 70., 0.),
+    // settle: loose ground sliding into a hole, more heard than felt.
+    fr(0., 0., 0.06, 0., 0., 0., 0., 0.15, 0., 1., 12., 0.),
 ];
 pub fn feel_row(e: Feel) -> &'static FeelRow {
     &FEEL[e.i()]

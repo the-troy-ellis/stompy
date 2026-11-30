@@ -330,6 +330,10 @@ pub struct Args {
     pub coarse_ground: bool,
     /// Blast this many craters round you at the start (tools: to look at the dug ground).
     pub craters: usize,
+    /// Free play in this place (tools: to look at its layers).
+    pub place: Option<usize>,
+    /// Watch the first crater from above it (tools).
+    pub pit_cam: bool,
 }
 /// A line the cockpit voice will say, and when.
 struct Line {
@@ -377,6 +381,8 @@ pub struct App {
     ground_lines: Vec<String>,
     /// Craters the tools asked for: when, where, how big.
     crater_plan: Vec<(f32, V3, f32)>,
+    /// The tools' camera over the first crater.
+    pit_cam: Option<V3>,
 }
 
 // --- the sim's events, carried out -------------------------------------------------------------------
@@ -1181,6 +1187,7 @@ impl App {
             ground_wait: 0,
             ground_lines: crate::groundbench::last(),
             crater_plan: vec![],
+            pit_cam: None,
         };
         // Developer mode's options first, then any the command line gives.
         app.apply_dev();
@@ -1201,6 +1208,9 @@ impl App {
         if let Some(k) = a.mech {
             app.sel = k % Ch::N;
             app.prefs.chassis = MECH_ORDER[app.sel];
+        }
+        if let Some(k) = a.place {
+            app.prefs.biome = Biome::ALL[k % Biome::N];
         }
         if a.free || a.battle.is_some() {
             app.prefs.mission = None;
@@ -1239,17 +1249,27 @@ impl App {
             if let Some((k, d)) = a.foe_near {
                 place_foe(&mut app.g, k, d);
             }
+            let pit_cam = a.pit_cam;
             for i in 0..a.craters {
                 // OOPS BUTTON pits ahead, one every half second of play (so they're dug while the
-                // ground is being drawn), the first a big one.
+                // ground is being drawn), the first a big one; every other one digs that first
+                // pit deeper, so its walls show the layers.
                 let p = app.g.p();
                 let (yaw, x, z) = (p.yaw, p.x, p.z);
-                let a = yaw + (i as f32 - a.craters as f32 / 2.) * 0.3;
-                let d = 40. + 14. * (i % 3) as f32;
+                let k = if i % 2 == 1 { 0 } else { i };
+                let a = yaw + (k as f32 - a.craters as f32 / 2.) * 0.3;
+                let d = 40. + 14. * (k % 3) as f32;
                 let (cx, cz) = (x + a.sin() * d, z + a.cos() * d);
-                let r = if i == 0 { 9. } else { 6. };
+                let (r, down) = match (i, i % 2) {
+                    (0, _) => (9., 0.),
+                    (_, 1) => (9., 6. * (i / 2 + 1) as f32),
+                    _ => (6., 0.),
+                };
                 app.crater_plan
-                    .push((0.3 + i as f32 * 0.5, v3(cx, 0., cz), r));
+                    .push((0.3 + i as f32 * 0.5, v3(cx, -down, cz), r));
+                if i == 0 && pit_cam {
+                    app.pit_cam = Some(v3(cx, 0., cz));
+                }
             }
             // The tools' mockup of LONG LARRY's scope: zoomed in.
             if a.cockpit_pose == Some(13) {
@@ -1314,7 +1334,8 @@ impl App {
                 }
                 let now_t = self.g.time;
                 for (_, at, r) in self.crater_plan.iter().filter(|c| c.0 <= now_t) {
-                    let at = v3(at.x, self.g.ter.height(at.x, at.z), at.z);
+                    // Its depth is under the ground where it was planned.
+                    let at = v3(at.x, self.g.ter.height(at.x, at.z) + at.y, at.z);
                     stompy_sim::dig::crater(&mut self.g, at, *r);
                 }
                 self.crater_plan.retain(|c| c.0 > now_t);
@@ -1377,6 +1398,19 @@ impl App {
                     at: c.pos + c.dir(),
                     fov: self.prefs.fov * PI / 180.,
                 });
+                let pit = self.pit_cam.map(|c| {
+                    let y = self
+                        .g
+                        .ter
+                        .height(c.x + 30., c.z + 30.)
+                        .max(self.g.ter.height(c.x, c.z));
+                    Cam {
+                        eye: v3(c.x + 24., y + 26., c.z + 24.),
+                        at: v3(c.x, y - 14., c.z),
+                        fov: 1.0,
+                    }
+                });
+                let free = free.or(pit);
                 let cam = free.or(self.watch.map(|from| {
                     let p = self.g.p();
                     let (a, r, up) = (p.yaw + from, 24. * p.ch.scale, 5.5 * p.ch.scale);

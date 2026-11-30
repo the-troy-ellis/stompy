@@ -298,11 +298,8 @@ fn reset(g: &mut Game, seed: u32, biome: Biome, time: TimeOfDay, weather: Weathe
     g.pal = pal_at(biome, time);
     g.ter = Terrain::new(seed, flat);
     if grid {
-        g.ter = std::mem::replace(&mut g.ter, Terrain::new(seed, true)).with_grid(if fine {
-            2.
-        } else {
-            4.
-        });
+        let cell = if fine { 2. } else { 4. };
+        g.ter = std::mem::replace(&mut g.ter, Terrain::new(seed, true)).with_grid(cell, biome);
     }
 }
 fn polar(bearing: f32, dist: f32) -> (f32, f32) {

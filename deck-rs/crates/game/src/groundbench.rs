@@ -99,6 +99,32 @@ fn craters(g: &mut Grid, n: usize, r: f32, rng: &mut Rng, out: &mut Vec<String>)
     ));
 }
 
+/// Loose ground settling after the digs so far: each step's cost (the game runs one every fourth
+/// frame) and its redraw, until it stops.
+fn settling(g: &mut Grid, out: &mut Vec<String>) {
+    let (mut m, mut s) = (Mesher::default(), Surface::default());
+    let (mut steps, mut redraw, mut moved) = (vec![], vec![], 0);
+    while g.settling() > 0 && steps.len() < 200 {
+        let t = Instant::now();
+        moved += g.settle().iter().map(|b| b.moved).sum::<usize>();
+        steps.push(ms(t));
+        let t = Instant::now();
+        remesh(g, &mut m, &mut s, V3::ZERO);
+        redraw.push(ms(t));
+    }
+    let (sm, sw) = spread(&steps);
+    let (rm, rw) = spread(&redraw);
+    out.push(format!(
+        "  SAND SETTLING: {} STEPS, {} CORNERS MOVED, {:.2} MS A STEP (WORST {:.2}), REDRAW {:.2} (WORST {:.2})",
+        steps.len(),
+        moved,
+        sm,
+        sw,
+        rm,
+        rw
+    ));
+}
+
 /// The measurements, as lines to show and save.
 pub fn run() -> Vec<String> {
     let mut out = vec![];
@@ -150,6 +176,7 @@ pub fn run() -> Vec<String> {
     let mut rng = Rng::new(11);
     craters(&mut g, 30, 6., &mut rng, &mut out);
     craters(&mut g, 30, 3.5, &mut rng, &mut out);
+    settling(&mut g, &mut out);
     let t = Instant::now();
     let mut hits = 0;
     for _ in 0..2000 {
@@ -185,6 +212,7 @@ pub fn run() -> Vec<String> {
     ));
     bore(&mut f, 8., 20., 3., &mut out, "BORING AT 2 M");
     craters(&mut f, 20, 6., &mut rng, &mut out);
+    settling(&mut f, &mut out);
     out
 }
 

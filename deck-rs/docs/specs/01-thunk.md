@@ -37,7 +37,10 @@ fireAc, fireGauss, fireMg, fireBolt, bolt, fireLrm, hit (k = damage / 10 by
 section: legs 1.2, torso 1, arms 0.7), shutdown (the sag), restart (the
 overshoot), sectionLost, death, explosion (by distance), punch, punched,
 stomp, whiff, blast (the push), fusionFire, wrecked, knocked (the slam of a
-knockdown), heave (a press of the mash), up (on its feet again).
+knockdown), heave (a press of the mash), up (on its feet again), and the
+ground's (`09-ground.md`, felt by distance, gone at 150 m): biteSand,
+biteEarth, biteRock, biteOre, biteBedrock, biteScrap, collapse (ground cut
+free coming down), settle (sand starting to slide).
 
 ## The rumble
 
