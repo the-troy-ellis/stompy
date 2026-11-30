@@ -575,10 +575,17 @@ impl Grid {
                 }
             }
         }
-        if sum.len() < 1e-5 {
+        let buried = self.solid(p);
+        if sum.len() < 1e-5 && !buried {
             return None;
         }
-        let n = sum.norm() * -1.;
+        // Ground all round it (buried: loose ground slid in on top of it) pushes it up and out;
+        // otherwise away from the ground it touches.
+        let n = if sum.len() < 0.3 * r.max(1.) && buried {
+            v3(0., 1., 0.)
+        } else {
+            sum.norm() * -1.
+        };
         // How far out along it: the least push that clears every point, by halves; at most a
         // fifth of the ball a time, so a ball pinched on both sides isn't thrown about.
         let (mut lo, mut hi) = (0., r * 0.2);

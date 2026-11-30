@@ -1733,3 +1733,45 @@ fn with_the_buckets_in_it_rolls_along_its_tunnel_without_digging() {
     assert_eq!(dg(&g).phase, Phase::Under);
     assert!(sfx_count(&g, "bore") > 0);
 }
+#[test]
+fn dug_straight_down_it_digs_its_way_back_up_and_out() {
+    use stompy_sim::digger::ROLL_R;
+    let mut g = dig_game(11);
+    let o = dg(&g).pos;
+    // Two chains of scoops straight down where it stands: a pit deeper than it is tall.
+    for _ in 0..2 {
+        for _ in 0..4 {
+            tap(&mut g, scoop, &input(), 20);
+        }
+        steps(&mut g, &input(), 60);
+    }
+    let d = dg(&g).clone();
+    assert!(d.pos.y < o.y - 6., "down a pit: {} from {}", d.pos.y, o.y);
+    assert!(
+        hypot2(d.pos.x - o.x, d.pos.z - o.z) < 3.,
+        "straight down, not off sideways"
+    );
+    assert!(!d.roofed(&g), "open to the sky");
+    // Rolling alone can't climb out of it.
+    let fw = Input { thr: 1., ..input() };
+    steps(&mut g, &fw, 120);
+    assert!(dg(&g).pos.y < o.y - 4.);
+    // Buckets out and pushing on: it digs up the wall and out.
+    let dig = Input {
+        thr: 1.,
+        energy: true,
+        ..input()
+    };
+    let mut out = false;
+    for _ in 0..600 {
+        update(&mut g, &dig, DT);
+        let d = dg(&g);
+        let h = g.ter.undug(d.pos.x, d.pos.z);
+        if d.pos.y > h + ROLL_R - 1. && hypot2(d.pos.x - o.x, d.pos.z - o.z) > 8. {
+            out = true;
+            break;
+        }
+    }
+    assert!(out, "out on the surface again");
+    assert!(sfx_count(&g, "bore") > 0, "it dug its way");
+}

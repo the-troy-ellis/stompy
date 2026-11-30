@@ -619,8 +619,24 @@ digger can't fight, so it never ends. The controls are in
     it's pushed out by halves. So it rolls on the floor and walls of a
     tunnel, into a tunnel's mouth, and down into pits. Rolling, its middle
     rides 2.2 m off the ground, well inside the 3 m tunnels it bores (their
-    walls come in a little on the 2 m grid). It can get stuck in a pit
-    about its own size: A hops out, or the buckets and B dive.
+    walls come in a little on the 2 m grid).
+- **Getting out of what it dug** (the owner: "the digger gets stuck in some
+  areas, for instance if you dig straight down").
+  - **Digging up:** with the buckets out, pushing the stick into a wall too
+    slowly to dive (a pit's side, a bank) digs a ramp up into it at about
+    40° and crawls up it, the bucket wheel raised. It keeps on while there's
+    ground ahead higher than it, so it comes out over the top: from a pit
+    14 m deep, in about five seconds.
+  - **Straight down stays straight down:** a scoop goes ahead only when the
+    stick is pushed. Before, the speed of falling into its own pit turned
+    the rest of a chain into lunges that tunnelled forward and down, too
+    steep to roll back up.
+  - **Holding RT doesn't switch to boring:** only a fresh press of RT in a
+    tunnel starts it boring a layer, so digging up under its own overhang
+    keeps climbing.
+  - **B with the buckets out dives anywhere on the ground,** pit or not.
+  - **Buried** (loose ground slid in all round it), it's pushed up and out
+    rather than through the ground.
   - Underground the camera sits straight behind it (back up the tunnel's
     slope where it changed layer), pulled in short of any ground in the
     way.
@@ -644,7 +660,9 @@ digger can't fight, so it never ends. The controls are in
     and raise it to dig up;
   - without the buckets out B doesn't dive it in; with them in, underground,
     it rolls along its tunnel without digging, stops at the end, sits still
-    on the floor, rolls back down it, and bores on when they go out again.
+    on the floor, rolls back down it, and bores on when they go out again;
+  - dug straight down (two chains of scoops), it stays over the pit, can't
+    roll out, and digs its way up and out with the buckets out.
 - **Not yet:**
   - see-through ground between the camera and the digger at a bend (the
     camera follows the tunnel, so it's rarely needed);

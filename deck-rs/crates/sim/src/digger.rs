@@ -52,6 +52,8 @@ const DIVE_HIT: f32 = 8.;
 const BORE_MAX: f32 = 20.;
 const BORE_ACC: f32 = 9.;
 const BORE_TURN: f32 = 1.7;
+/// Digging up out of a pit or up a bank: its crawl speed through earth.
+const CLIMB: f32 = 7.;
 /// Bursting out: how hard it's thrown up.
 const BURST_UP: f32 = 15.;
 /// A hop on A, on the surface.
@@ -126,6 +128,8 @@ pub struct Digger {
     pub open: f32,
     /// The camera's swing round it from the right stick, radians.
     pub look: f32,
+    /// Digging up into a wall lately (seconds left), for the arms and the wheel.
+    pub climbing: f32,
     /// What it did this frame, for the tests and the HUD: dived, burst out, stepped a layer.
     pub last: Option<Did>,
 }
@@ -167,6 +171,7 @@ impl Digger {
             squash: Spring::new(160., 0.35),
             open: 1.,
             look: 0.,
+            climbing: 0.,
             last: None,
         }
     }
@@ -215,6 +220,8 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     let (a, b, scoop) = (i.jets, i.centre, i.punch);
     let (pa, pb, ps) = (a && !d.was[0], b && !d.was[1], scoop && !d.was[2]);
     d.was = [a, b, scoop];
+    // A fresh press of RT, not a hold.
+    let engage = i.energy && !d.dig;
     d.dig = i.energy;
     d.buckets = clamp(
         d.buckets + if d.dig { BUCKETS * dt } else { -BUCKETS * dt },
@@ -224,8 +231,9 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     match d.phase {
         // Buckets in: it stops boring and drops onto its tunnel's floor.
         Phase::Under if !d.dig => d.phase = Phase::Air,
-        // Buckets out in a tunnel: it bores on from the layer it's at.
-        Phase::Rolling | Phase::Air if d.dig && d.roofed(g) => {
+        // Buckets put out in a tunnel: it bores on from the layer it's at. (Held from before, as
+        // when it digs up a wall under its own overhang, it keeps on as it was.)
+        Phase::Rolling | Phase::Air if engage && d.roofed(g) => {
             d.phase = Phase::Under;
             d.layer = layer_at(g, d.pos);
             stepped(g, &mut d);
@@ -264,8 +272,10 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     let back = d.vel.dot(d.fwd()) < 0.;
     d.spin += if back { -moved } else { moved } / RIDE;
     // The bucket wheel: spinning while it bores, a kick with each scoop, slowing to a stop.
+    d.climbing = (d.climbing - dt).max(0.);
     let bore = match d.phase {
         Phase::Under => 3. + d.speed() * 0.6,
+        _ if d.climbing > 0. => 6.,
         _ if d.dig => 4.,
         _ => 0.,
     };
@@ -279,6 +289,7 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     let lift = match d.phase {
         Phase::Under => clamp(d.vel.y / 5., -1., 1.) - 0.15,
         Phase::Air if d.popped => 1.,
+        _ if d.climbing > 0. => 0.9,
         _ => 0.3 - d.swing * 1.3,
     };
     d.lift.step(dt, lift);
@@ -298,9 +309,35 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
 /// off lips, rolling along the floor and walls of its tunnels.
 fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool, ps: bool) {
     let grounded = d.phase == Phase::Rolling;
-    let turn = if grounded { ROLL_TURN } else { ROLL_TURN * 0.4 };
+    let turn = if grounded || d.climbing > 0. {
+        ROLL_TURN
+    } else {
+        ROLL_TURN * 0.4
+    };
     d.heading += clamp(i.turn, -1., 1.) * turn * dt;
     let fwd = d.fwd();
+    // B with the buckets out dives it in, wherever it is on the ground.
+    if grounded && d.dig && pb {
+        dive(g, d);
+        return;
+    }
+    // With the buckets out, pushing into a wall too slowly to dive in (or already digging up
+    // one), it digs up into it: a ramp it crawls up, the bucket wheel raised. The way out of any
+    // pit, and up any bank.
+    let wall = g.ter.solid(d.pos + fwd * (ROLL_R + 1.))
+        || g.ter
+            .solid(d.pos + fwd * (ROLL_R + 0.5) - v3(0., ROLL_R * 0.45, 0.));
+    let slow = d.vel.dot(fwd) < 2. && grounded;
+    // Once climbing, on while there's ground ahead higher than its top (its own ramp clears
+    // what's just in front).
+    let higher = g
+        .ter
+        .solid(d.pos + fwd * (ROLL_R + 2.) + v3(0., ROLL_R, 0.));
+    let go_on = d.climbing > 0. && (wall || higher);
+    if d.dig && i.thr > 0.2 && ((wall && slow) || go_on) {
+        climb(g, d, i, dt);
+        return;
+    }
     if grounded {
         // The stick pushes along where it faces, up to a speed; downhill it goes faster still.
         let thr = clamp(i.thr, -1., 1.);
@@ -391,6 +428,38 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     if d.phase == Phase::Rolling && i.thr == 0. && d.open > 0.5 {
         let k = (1. - 8. * dt).max(0.);
         d.vel = v3(d.vel.x * k, d.vel.y, d.vel.z * k);
+    }
+}
+/// Digging up out of a pit or up a bank: each frame a bite ahead and up, and a crawl along it at
+/// a pace set by what's ahead.
+fn climb(g: &mut Game, d: &mut Digger, i: &Input, dt: f32) {
+    let fwd = d.fwd();
+    let up = (fwd * 2. + v3(0., 1.6, 0.)).norm();
+    let ahead = g.ter.material(d.pos + fwd * (ROLL_R + 1.));
+    if ahead != Mat::Air {
+        d.mat = ahead;
+    }
+    let speed = CLIMB * bore_speed(ahead) * clamp(i.thr, 0., 1.);
+    let (n, _) = g.ter.dig(d.pos + up * 0.5, d.pos + up * 2.5, R);
+    if n > 0 {
+        replant(g, d.pos, R + 3., true);
+    }
+    d.vel = up * speed;
+    d.pos += d.vel * dt;
+    // Kept out of the ground it's crawling over.
+    for _ in 0..3 {
+        let Some((push, _)) = g.ter.contact(d.pos, ROLL_R) else {
+            break;
+        };
+        d.pos += push;
+    }
+    d.climbing = 0.3;
+    d.grain -= dt * 1.5;
+    if d.grain <= 0. && n > 0 {
+        d.grain = 0.14;
+        let bite = d.mat.bite();
+        g.sfx(Sfx::Bore(bite), None);
+        me(g, bite_feel(bite), 0.25);
     }
 }
 fn land(g: &mut Game, d: &mut Digger, into: f32) {
@@ -547,7 +616,9 @@ fn scoop(g: &mut Game, d: &mut Digger, i: &Input) {
     d.wheel_v += 7. + 2. * d.chain as f32;
     let r = 2.2 + 0.5 * d.chain as f32;
     let fwd = d.fwd();
-    let moving = i.thr > 0.2 || d.speed() > 4.;
+    // Ahead only when the stick says so: falling into its own pit doesn't turn a chain
+    // straight down into one that tunnels forward.
+    let moving = i.thr > 0.2;
     let at = if moving {
         d.pos + fwd * (R + r * 0.5) - v3(0., R * 0.7, 0.)
     } else {

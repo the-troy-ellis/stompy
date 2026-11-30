@@ -89,7 +89,7 @@ Third person. Your mech is parked off the field and nobody targets it.
 
 | Pad | Keys and mouse | On the surface | Underground |
 |---|---|---|---|
-| RT held | Left button held | The buckets out: digging engaged. | Bores, holding a layer. Let go and the buckets go in: it drops onto the tunnel's floor and rolls along its tunnels without cutting into them, stopping at solid ground. Held again in a tunnel, it bores on from the layer it's at. |
+| RT held | Left button held | The buckets out: digging engaged. Pushing the stick into a wall (a pit's side, a bank) it digs up it and crawls out over the top. | Bores, holding a layer. Let go and the buckets go in: it drops onto the tunnel's floor and rolls along its tunnels without cutting into them, stopping at solid ground. Held again in a tunnel, it bores on from the layer it's at. |
 | Left stick | W A S D | Roll: up pushes, sideways turns. Downhill is faster; let go and it stops. | The same: steer as it bores, or roll along a tunnel. |
 | A | Space | Hop. | Boring: up a layer (a tap a layer, a hold keeps rising); from the shallowest, burst out. In a tunnel: hop. |
 | B | C | With the buckets out, dive in (rolling hard into a bank does too). | Boring: down a layer (a tap a layer, a hold keeps sinking). |
