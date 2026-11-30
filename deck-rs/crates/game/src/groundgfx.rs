@@ -18,8 +18,12 @@ use std::sync::{Arc, Mutex};
 use stompy_sim::ground::{Grid, Mat, MeshJob, CH};
 use stompy_sim::math::*;
 
-/// Chunk columns a square side.
-const SQ: usize = 4;
+/// A square's side in metres; its chunk columns a side follow from the grid's cell (4 at 4 m,
+/// 8 at 2 m).
+const SQ_M: f32 = 256.;
+fn sq_of(grid: &Grid) -> usize {
+    ((SQ_M / (CH as f32 * grid.cell)).round() as usize).max(1)
+}
 /// Within this of the eye a square is drawn in detail; past `FAR` its detail is let go.
 const NEAR: f32 = 280.;
 const FAR: f32 = 440.;
@@ -53,6 +57,8 @@ pub struct GridGfx {
     squares: Vec<Square>,
     /// Squares along x, and the grid's chunks along x: to find a chunk's square.
     nsx: usize,
+    /// Chunk columns a square side.
+    sq: usize,
     ncx: usize,
     ncz: usize,
     /// Each chunk's surface as last built, and the version it was built from (near squares only).
@@ -73,7 +79,7 @@ fn square_ver(grid: &Grid, sq: &Square) -> u64 {
 /// The far mesh of a square: the top of the ground on a 16 m step.
 fn far_mesh(gl: &Gl, grid: &Grid, sq: &Square, paint: &Paint) -> Option<Mesh> {
     let (cx, _, cz) = grid.chunk_of(sq.chunks[0]);
-    let side = (SQ * CH) as f32 * grid.cell;
+    let side = (sq_of(grid) * CH) as f32 * grid.cell;
     let o = grid.pos(cx * CH, 0, cz * CH);
     let n = (side / STEP) as usize;
     let h = |i: usize, k: usize| {
@@ -130,20 +136,21 @@ impl GridGfx {
                 })
             })
             .collect();
-        let (nsx, nsz) = (grid.ncx.div_ceil(SQ), grid.ncz.div_ceil(SQ));
+        let sq = sq_of(grid);
+        let (nsx, nsz) = (grid.ncx.div_ceil(sq), grid.ncz.div_ceil(sq));
         let mut squares = Vec::with_capacity(nsx * nsz);
         for sz in 0..nsz {
             for sx in 0..nsx {
                 let mut chunks = vec![];
                 for cy in 0..grid.ncy {
-                    for cz in sz * SQ..((sz + 1) * SQ).min(grid.ncz) {
-                        for cx in sx * SQ..((sx + 1) * SQ).min(grid.ncx) {
+                    for cz in sz * sq..((sz + 1) * sq).min(grid.ncz) {
+                        for cx in sx * sq..((sx + 1) * sq).min(grid.ncx) {
                             chunks.push((cy * grid.ncz + cz) * grid.ncx + cx);
                         }
                     }
                 }
                 let (cx, _, cz) = grid.chunk_of(chunks[0]);
-                let half = (SQ * CH) as f32 * grid.cell * 0.5;
+                let half = (sq * CH) as f32 * grid.cell * 0.5;
                 let c = grid.pos(cx * CH, 0, cz * CH) + v3(half, 0., half);
                 let centre = v3(c.x, grid.height(c.x, c.z), c.z);
                 squares.push(Square {
@@ -160,6 +167,7 @@ impl GridGfx {
         let mut gfx = GridGfx {
             squares,
             nsx,
+            sq,
             ncx: grid.ncx,
             ncz: grid.ncz,
             data: HashMap::new(),
@@ -221,7 +229,7 @@ impl GridGfx {
     }
     fn square_of(&self, id: usize) -> usize {
         let (cx, cz) = (id % self.ncx, (id / self.ncx) % self.ncz);
-        (cz / SQ) * self.nsx + cx / SQ
+        (cz / self.sq) * self.nsx + cx / self.sq
     }
     /// Once a frame: which squares are near, the work for the threads, and what they finished.
     pub fn update(&mut self, gl: &Gl, grid: &Grid, paint: Paint, eye: V3) {

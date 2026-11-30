@@ -614,6 +614,8 @@ pub struct Game {
     /// Play on the diggable ground (docs/specs/09-ground.md), not the old height map. Kept when a
     /// match starts, like the difficulty.
     pub grid_ground: bool,
+    /// The diggable ground at 2 m, not 4 (DEVELOPER, GROUND DETAIL). Kept the same way.
+    pub grid_fine: bool,
     /// Watching, not playing: the player's mech is parked off the field, nobody targets it, and
     /// the match ends when either side is gone (`state::spectate`).
     pub spectate: bool,

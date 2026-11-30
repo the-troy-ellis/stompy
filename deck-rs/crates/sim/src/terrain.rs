@@ -76,9 +76,10 @@ impl Terrain {
         let w = self.nx + 1;
         self.hs[j * w + i] = h;
     }
-    /// The diggable ground made from this height map (4 m cells over the whole map), to play on.
-    pub fn with_grid(mut self) -> Terrain {
-        let g = Grid::from_terrain(&self, 4., self.hx * 2., 24.);
+    /// The diggable ground made from this height map (`cell` metres a corner over the whole map:
+    /// 4, or 2 for the fine ground), to play on.
+    pub fn with_grid(mut self, cell: f32) -> Terrain {
+        let g = Grid::from_terrain(&self, cell, self.hx * 2., 24.);
         self.grid = Some(Box::new(g));
         self
     }

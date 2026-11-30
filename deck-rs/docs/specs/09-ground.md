@@ -412,6 +412,18 @@ default.
   | Triangles | 24,000 | 69,000 |
 
   Before the squares it was 751 draws and 420,000 triangles.
+- **DEVELOPER, GROUND DETAIL: 4 M or 2 M** (the owner, 2026-11-30: "Yes add
+  the 2m switch"; `--fine-ground` for the tools). The whole map at 2 m:
+  the simple way to fine dug ground, to see whether the Deck holds it
+  before building 2 m only where dug.
+  - Memory and load go up (about 32 MB; a fraction of a second).
+  - Squares stay 256 m, so the draws are the same.
+  - Near triangles about three times as many: 203,000 against 70,000 in
+    the same view on the build machine.
+  - If the frame holds on the Deck it may be all the fine ground needs;
+    if not, 2 m only where dug (the spec's plan) comes next.
+  - A test walks on it and digs a crater: a deep middle, a rim near the
+    old surface.
 - **DEVELOPER, GROUND: NEW or OLD**, to compare or fall back (`--old-ground`
   for the tools). `--craters N` blasts N craters ahead of you during the
   first seconds of play, to look at.

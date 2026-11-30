@@ -766,6 +766,37 @@ fn on_the_diggable_ground_feet_stand_on_it_and_never_slide() {
     assert!(hypot2(g.p().x, g.p().z) > 40., "it walked");
 }
 #[test]
+fn the_fine_ground_is_2_m_and_digs_rounder() {
+    let mut g = Game::new(8);
+    g.grid_ground = true;
+    g.grid_fine = true;
+    start_free_play(
+        &mut g,
+        Biome::Dusk,
+        TimeOfDay::Dusk,
+        Weather::Clear,
+        0,
+        8,
+        Ch::Kestrel,
+        Diff::Normal,
+        false,
+    );
+    assert_eq!(g.ter.grid.as_ref().unwrap().cell, 2.);
+    let walk = Input { thr: 1., ..input() };
+    for _ in 0..60 * 4 {
+        update(&mut g, &walk, DT);
+        for f in g.p().feet.iter().take(2).filter(|f| !f.lifted) {
+            assert!((f.pos.y - g.ter.height(f.pos.x, f.pos.z)).abs() < 0.4);
+        }
+    }
+    // A crater's middle is deep, its rim near the old surface.
+    let at = v3(70., 0., 70.);
+    let top = g.ter.height(at.x, at.z);
+    stompy_sim::dig::crater(&mut g, v3(at.x, top, at.z), 6.);
+    assert!(top - g.ter.height(at.x, at.z) > 4.5);
+    assert!((top - g.ter.height(at.x + 7.5, at.z)).abs() < 1.5);
+}
+#[test]
 fn only_the_big_guns_dig() {
     use stompy_sim::dig::dig_radius;
     for w in [Wpn::Fusion, Wpn::Ppc, Wpn::Gauss] {

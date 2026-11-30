@@ -45,6 +45,7 @@ impl Game {
             zoom: false,
             reduced_motion: false,
             grid_ground: false,
+            grid_fine: false,
             spectate: false,
             guide: None,
             m_down: false,
@@ -285,18 +286,23 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
 }
 
 fn reset(g: &mut Game, seed: u32, biome: Biome, time: TimeOfDay, weather: Weather, flat: bool) {
-    let (reduced, diff, grid) = (g.reduced_motion, g.diff, g.grid_ground);
+    let (reduced, diff, grid, fine) = (g.reduced_motion, g.diff, g.grid_ground, g.grid_fine);
     *g = Game::new(seed);
     g.reduced_motion = reduced;
     g.diff = diff;
     g.grid_ground = grid;
+    g.grid_fine = fine;
     g.biome = biome;
     g.time_of_day = time;
     g.weather = weather;
     g.pal = pal_at(biome, time);
     g.ter = Terrain::new(seed, flat);
     if grid {
-        g.ter = std::mem::replace(&mut g.ter, Terrain::new(seed, true)).with_grid();
+        g.ter = std::mem::replace(&mut g.ter, Terrain::new(seed, true)).with_grid(if fine {
+            2.
+        } else {
+            4.
+        });
     }
 }
 fn polar(bearing: f32, dist: f32) -> (f32, f32) {
