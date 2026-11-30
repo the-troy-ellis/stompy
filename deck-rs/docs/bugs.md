@@ -13,6 +13,14 @@ under the entry, marked as a note, but changes no code for it.
 | # | What happened | Where | Found |
 |---|---|---|---|
 | 3 | The feet sink too far into the ground. | The Deck | 2026-11-28, build d05813d |
+| 4 | When mechs explode they leave a circle that floats. For instance, if a mech is jumping when it explodes, a floating circle is left in the air. | The Deck, in a battle | 2026-11-30 |
+
+Note on 4 (an agent's look, no code changed): the circle is likely the
+burn mark (`effects::scorch`, a flat disc). A death puts one at the mech's
+own height when it falls (`combat::step_dying`, `scorch(g, x, z, 5. * s,
+y)` with `y` the mech's), so a mech in the air leaves it in the air. On
+the diggable ground a blast's burn is also laid at the ground's height
+before the crater is dug under it, so it can hang over the hole.
 
 ## Fixed
 
