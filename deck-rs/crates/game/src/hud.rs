@@ -705,14 +705,20 @@ fn flashes(h: &mut Hud, gl: &mut Gl, g: &Game, shutdown: bool) {
 /// The digger's instruments: what it is, its speed, and a gauge of the layers down the right
 /// side with where it is on it; a scoop chain's count while it lasts.
 fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o: &HudOpts) {
-    use stompy_sim::digger::{depth_of, Phase, LAYERS};
+    use stompy_sim::digger::{depth_of, layer_at, Phase, LAYERS};
     let s = (o.scale * h.h / 800.).max(0.5);
     h.text(16. * s, 14. * s, 2. * s, DIGGER_NAME, DIM);
     let kph = format!("{} KPH", (d.speed() * 3.6).round() as i32);
     h.text(16. * s, h.h - 40. * s, 2.5 * s, &kph, GREEN);
     // The gauge: the surface, then every layer down.
     let (x, y0, step) = (h.w - 60. * s, 120. * s, 34. * s);
-    let under = d.phase == Phase::Under;
+    // Boring, the layer it holds; rolling along a tunnel, the one it's in.
+    let under = d.phase == Phase::Under || d.roofed(g);
+    let layer = if d.phase == Phase::Under {
+        d.layer
+    } else {
+        layer_at(g, d.pos)
+    };
     h.text(x - 30. * s, y0 - 24. * s, 1.6 * s, "UP", DIM);
     h.rect(
         x - 14. * s,
@@ -723,14 +729,17 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
     );
     for k in 1..=LAYERS {
         let y = y0 + k as f32 * step * 0.5;
-        let here = under && k == d.layer;
+        let here = under && k == layer;
         let w = if here { 28. } else { 12. } * s;
         h.rect(x - w / 2., y, w, 2. * s, if here { AMBER } else { DIM });
     }
     if under {
-        let y = y0 + d.layer as f32 * step * 0.5;
-        let m = format!("{} M", depth_of(d.layer).round() as i32);
+        let y = y0 + layer as f32 * step * 0.5;
+        let m = format!("{} M", depth_of(layer).round() as i32);
         h.text(x - 90. * s, y - 6. * s, 2. * s, &m, AMBER);
+    }
+    if d.dig {
+        h.text(16. * s, 34. * s, 2. * s, "DIGGING", AMBER);
     }
     if d.swing > 0. && d.chain > 1 {
         let c = format!("X{}", d.chain);
@@ -743,9 +752,9 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
         );
     }
     let keys = if o.pad {
-        "LEFT STICK ROLL   A UP   B DOWN   RT SCOOP   RIGHT STICK LOOK"
+        "LEFT STICK ROLL   RT DIG   A UP   B DOWN   R4 SCOOP   RIGHT STICK LOOK"
     } else {
-        "WASD ROLL   SPACE UP   C DOWN   LEFT CLICK SCOOP   MOUSE LOOK"
+        "WASD ROLL   LEFT CLICK DIG   SPACE UP   C DOWN   E SCOOP   MOUSE LOOK"
     };
     h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
     readout(h, g, o, s);

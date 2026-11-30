@@ -11,6 +11,10 @@ if ! command -v cargo >/dev/null 2>&1; then
 fi
 # The version rust-toolchain.toml names (a no-op when cargo isn't rustup's).
 if command -v rustup >/dev/null 2>&1; then rustup toolchain install; fi
+# Which build this is, shown on the title screen in developer mode: the commit, and the CI run's
+# number when CI passes it in (STOMPY_RUN).
+STOMPY_BUILD="${STOMPY_BUILD:-$(git rev-parse --short HEAD 2>/dev/null || true)}"
+export STOMPY_BUILD
 cargo build --release --locked -p stompy
 rm -rf dist && mkdir -p dist/pkg
 cp target/release/stompy dist/pkg/

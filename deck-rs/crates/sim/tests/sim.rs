@@ -1498,8 +1498,9 @@ fn a(i: &mut Input) {
 fn b(i: &mut Input) {
     i.centre = true;
 }
-fn rt(i: &mut Input) {
-    i.energy = true;
+/// A scoop: a punch button (R4, L4, the right stick's click).
+fn scoop(i: &mut Input) {
+    i.punch = true;
 }
 
 #[test]
@@ -1512,7 +1513,7 @@ fn the_digger_rolls_on_the_surface_and_hops() {
     assert!(d.speed() > 10., "it gets rolling: {}", d.speed());
     let h = g.ter.height(d.pos.x, d.pos.z);
     assert!(
-        (d.pos.y - stompy_sim::digger::R - h).abs() < 0.6,
+        (d.pos.y - stompy_sim::digger::ROLL_R - h).abs() < 0.6,
         "on the ground"
     );
     // A hops it, and it comes down again.
@@ -1530,7 +1531,12 @@ fn the_digger_rolls_on_the_surface_and_hops() {
 #[test]
 fn the_digger_holds_its_depth_steps_a_layer_a_tap_and_bursts_out_from_the_shallowest() {
     let mut g = dig_game(6);
-    let go = Input { thr: 1., ..input() };
+    // Full ahead with the buckets out (RT held).
+    let go = Input {
+        thr: 1.,
+        energy: true,
+        ..input()
+    };
     let did = tap(&mut g, b, &go, 150);
     assert!(did.contains(&Did::Dive));
     let depth = |g: &Game| {
@@ -1568,7 +1574,12 @@ fn the_digger_holds_its_depth_steps_a_layer_a_tap_and_bursts_out_from_the_shallo
         tap(&mut g, a, &go, 20);
     }
     assert_eq!(dg(&g).layer, 1);
-    let did = tap(&mut g, a, &go, 240);
+    // Out, then let go of everything: it lands.
+    let mut did = tap(&mut g, a, &go, 0);
+    for _ in 0..240 {
+        update(&mut g, &input(), DT);
+        did.extend(dg(&g).last);
+    }
     assert!(did.contains(&Did::Burst), "{did:?}");
     assert!(
         did.contains(&Did::Pop),
@@ -1585,14 +1596,19 @@ fn rolling_hard_into_a_bank_dives_it_in() {
     // the far side, a bank.
     let d = dg(&g).clone();
     let side = v3(d.fwd().z, 0., -d.fwd().x);
-    let y = d.pos.y - stompy_sim::digger::R;
+    let y = d.pos.y - stompy_sim::digger::ROLL_R;
     for k in 0..8 {
         for w in -6..=6 {
             let p = d.pos + d.fwd() * (24. + k as f32 * 2.) + side * (w as f32 * 2.);
             g.ter.dig(v3(p.x, y + 2., p.z), v3(p.x, y - 5., p.z), 3.);
         }
     }
-    let go = Input { thr: 1., ..input() };
+    // Full ahead with the buckets out (RT held).
+    let go = Input {
+        thr: 1.,
+        energy: true,
+        ..input()
+    };
     let mut dived = false;
     for _ in 0..360 {
         update(&mut g, &go, DT);
@@ -1612,7 +1628,7 @@ fn scoops_chain_in_rhythm_and_a_pit_under_a_demigod_knocks_it_down() {
     // Four scoops in rhythm, straight down where it stands: a chain.
     let mut chain = vec![];
     for _ in 0..4 {
-        chain.extend(tap(&mut g, rt, &input(), 20));
+        chain.extend(tap(&mut g, scoop, &input(), 20));
     }
     let n: Vec<u32> = chain
         .iter()
@@ -1629,6 +1645,133 @@ fn scoops_chain_in_rhythm_and_a_pit_under_a_demigod_knocks_it_down() {
     }
     assert!(down, "the ground gave way under it");
     // Too slow and the chain starts again.
-    tap(&mut g, rt, &input(), 80);
+    tap(&mut g, scoop, &input(), 80);
     assert_eq!(dg(&g).chain, 1);
+}
+
+#[test]
+fn the_bucket_wheel_spins_as_it_digs_and_the_arms_lower_it_to_dig_down_and_raise_it_to_dig_up() {
+    let mut g = dig_game(9);
+    let go = Input { thr: 1., ..input() };
+    steps(&mut g, &go, 30);
+    assert!(dg(&g).wheel_v < 0.5, "riding: the wheel is still");
+    assert!(dg(&g).lift.x > 0., "and held up off the ground");
+    // A scoop kicks it round and drops it into the bite.
+    tap(&mut g, scoop, &input(), 6);
+    assert!(dg(&g).wheel_v > 5.);
+    assert!(dg(&g).lift.x < 0., "lowered to bite");
+    steps(&mut g, &input(), 60);
+    // Diving and sinking with the buckets out: lowered, spinning.
+    let dig = Input { energy: true, ..go };
+    tap(&mut g, b, &dig, 10);
+    let mut hold = dig;
+    hold.centre = true;
+    let mut low: f32 = 0.;
+    for _ in 0..40 {
+        update(&mut g, &hold, DT);
+        low = low.min(dg(&g).lift.x);
+    }
+    assert!(low < -0.4, "lowered to dig down: {low}");
+    assert!(dg(&g).wheel_v > 3., "spinning as it bores");
+    steps(&mut g, &dig, 60);
+    // Rising: raised.
+    let mut up = dig;
+    up.jets = true;
+    let mut high: f32 = -1.;
+    for _ in 0..40 {
+        update(&mut g, &up, DT);
+        high = high.max(dg(&g).lift.x);
+    }
+    assert!(high > 0.3, "raised to dig up: {high}");
+}
+
+#[test]
+fn with_the_buckets_in_it_rolls_along_its_tunnel_without_digging() {
+    let mut g = dig_game(10);
+    let dig = Input {
+        thr: 1.,
+        energy: true,
+        ..input()
+    };
+    // Without the buckets out, B doesn't dive it in.
+    let did = tap(&mut g, b, &input(), 30);
+    assert!(!did.contains(&Did::Dive));
+    // Buckets out: dive and bore 60 m or so at layer 2.
+    tap(&mut g, b, &dig, 30);
+    tap(&mut g, b, &dig, 200);
+    assert_eq!(dg(&g).phase, Phase::Under);
+    let end = dg(&g).pos;
+    let fwd = dg(&g).fwd();
+    // Buckets in: it drops onto the tunnel's floor and stops boring.
+    let coast = Input { thr: 1., ..input() };
+    g.events.clear();
+    steps(&mut g, &coast, 180);
+    assert_ne!(dg(&g).phase, Phase::Under);
+    assert!(dg(&g).roofed(&g), "still in its tunnel");
+    assert_eq!(sfx_count(&g, "bore"), 0, "nothing dug");
+    assert!(
+        (dg(&g).pos - end).dot(fwd) < 1.5,
+        "it stops at the tunnel's end: {}",
+        (dg(&g).pos - end).dot(fwd)
+    );
+    // And sits still on the floor, not bouncing between floor and roof.
+    let y0 = dg(&g).pos.y;
+    for _ in 0..30 {
+        update(&mut g, &input(), DT);
+        assert!((dg(&g).pos.y - y0).abs() < 0.3, "{} {y0}", dg(&g).pos.y);
+    }
+    // Back along it: it rolls the length of its tunnel without cutting into the walls.
+    let back = Input {
+        thr: -1.,
+        ..input()
+    };
+    steps(&mut g, &back, 240);
+    assert!((dg(&g).pos - end).dot(fwd) < -15., "rolled back down it");
+    assert_eq!(sfx_count(&g, "bore"), 0);
+    // Buckets out again: it bores on from the layer it's at.
+    steps(&mut g, &dig, 30);
+    assert_eq!(dg(&g).phase, Phase::Under);
+    assert!(sfx_count(&g, "bore") > 0);
+}
+#[test]
+fn dug_straight_down_it_digs_its_way_back_up_and_out() {
+    use stompy_sim::digger::ROLL_R;
+    let mut g = dig_game(11);
+    let o = dg(&g).pos;
+    // Two chains of scoops straight down where it stands: a pit deeper than it is tall.
+    for _ in 0..2 {
+        for _ in 0..4 {
+            tap(&mut g, scoop, &input(), 20);
+        }
+        steps(&mut g, &input(), 60);
+    }
+    let d = dg(&g).clone();
+    assert!(d.pos.y < o.y - 6., "down a pit: {} from {}", d.pos.y, o.y);
+    assert!(
+        hypot2(d.pos.x - o.x, d.pos.z - o.z) < 3.,
+        "straight down, not off sideways"
+    );
+    assert!(!d.roofed(&g), "open to the sky");
+    // Rolling alone can't climb out of it.
+    let fw = Input { thr: 1., ..input() };
+    steps(&mut g, &fw, 120);
+    assert!(dg(&g).pos.y < o.y - 4.);
+    // Buckets out and pushing on: it digs up the wall and out.
+    let dig = Input {
+        thr: 1.,
+        energy: true,
+        ..input()
+    };
+    let mut out = false;
+    for _ in 0..600 {
+        update(&mut g, &dig, DT);
+        let d = dg(&g);
+        let h = g.ter.undug(d.pos.x, d.pos.z);
+        if d.pos.y > h + ROLL_R - 1. && hypot2(d.pos.x - o.x, d.pos.z - o.z) > 8. {
+            out = true;
+            break;
+        }
+    }
+    assert!(out, "out on the surface again");
+    assert!(sfx_count(&g, "bore") > 0, "it dug its way");
 }

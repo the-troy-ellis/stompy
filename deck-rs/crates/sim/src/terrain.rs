@@ -88,6 +88,32 @@ impl Terrain {
     pub fn settle(&mut self) -> Vec<crate::ground::Settled> {
         self.grid.as_mut().map_or(vec![], |g| g.settle())
     }
+    /// A ball of radius `r` at `p` against the ground: how far to push it out and the ground's
+    /// normal, if it's in (`Grid::contact`; on the old height map, against the top only).
+    pub fn contact(&self, p: V3, r: f32) -> Option<(V3, V3)> {
+        if let Some(g) = &self.grid {
+            return g.contact(p, r);
+        }
+        let h = self.height(p.x, p.z);
+        if p.y - r >= h {
+            return None;
+        }
+        let k = |x: f32, z: f32| self.height(x, z);
+        let n = v3(
+            k(p.x - 1., p.z) - k(p.x + 1., p.z),
+            2.,
+            k(p.x, p.z - 1.) - k(p.x, p.z + 1.),
+        )
+        .norm();
+        Some((v3(0., h + r - p.y, 0.), n))
+    }
+    /// Whether `p` is in solid ground.
+    pub fn solid(&self, p: V3) -> bool {
+        match &self.grid {
+            Some(g) => g.solid(p),
+            None => p.y < self.height(p.x, p.z),
+        }
+    }
     /// Where the surface was before any digging (the height map's own off the diggable ground).
     pub fn undug(&self, x: f32, z: f32) -> f32 {
         match &self.grid {

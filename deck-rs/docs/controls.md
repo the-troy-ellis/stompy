@@ -61,6 +61,10 @@ And **DIGGER** (`specs/09-ground.md`, part 4): you play the digger, a
 placeholder ball, instead of a mech. Free play as a sandbox: the enemies
 are there to trip, and it never ends.
 
+In developer mode the title screen and main menu also show the version and
+which build it is, bottom right: the CI run's number and its commit (`0.2.0  BUILD 57
+1A2B3C4`), or LOCAL for a build of your own.
+
 SETTINGS, DEVELOPER MODE turns it all off. A tools run's flags always win
 over these.
 
@@ -85,10 +89,11 @@ Third person. Your mech is parked off the field and nobody targets it.
 
 | Pad | Keys and mouse | On the surface | Underground |
 |---|---|---|---|
-| Left stick | W A S D | Roll: up pushes, sideways turns. Downhill is faster; let go and it stops and opens up. | Steer: up bores ahead, sideways turns. |
-| A | Space | Hop. | Up a layer (a tap a layer, a hold keeps rising); from the shallowest, burst out. |
-| B | C | Dive in (rolling hard into a bank does too). | Down a layer (a tap a layer, a hold keeps sinking). |
-| RT, R4, L4 | Left button, E | Scoop: a bite ahead and down, or straight down standing still. Pressed in rhythm they chain, bigger each time, up to four. | |
+| RT held | Left button held | The buckets out: digging engaged. Pushing the stick into a wall (a pit's side, a bank) it digs up it and crawls out over the top. | Bores, holding a layer. Let go and the buckets go in: it drops onto the tunnel's floor and rolls along its tunnels without cutting into them, stopping at solid ground. Held again in a tunnel, it bores on from the layer it's at. |
+| Left stick | W A S D | Roll: up pushes, sideways turns. Downhill is faster; let go and it stops. | The same: steer as it bores, or roll along a tunnel. |
+| A | Space | Hop. | Boring: up a layer (a tap a layer, a hold keeps rising); from the shallowest, burst out. In a tunnel: hop. |
+| B | C | With the buckets out, dive in (rolling hard into a bank does too). | Boring: down a layer (a tap a layer, a hold keeps sinking). |
+| R4, L4, right stick click | E | Scoop: a bite ahead and down, or straight down standing still. Pressed in rhythm they chain, bigger each time, up to four. | |
 | Right stick, or the gyro | The mouse | Swing the camera round; let go and it comes back behind. | The same. |
 
 A pit or a caved-in tunnel under a demigod knocks it down.

@@ -342,6 +342,8 @@ pub struct Args {
     /// Free play as the digger (tools); and dive it in and bore ahead through the skip.
     pub digger: bool,
     pub dig_dive: bool,
+    /// Look at the digger from this many radians round from its nose (tools).
+    pub dig_view: Option<f32>,
 }
 /// A line the cockpit voice will say, and when.
 struct Line {
@@ -394,6 +396,21 @@ pub struct App {
     /// The digger's camera, and where it looks from this frame.
     dig_cam: crate::digcam::DigCam,
     dig_view: Option<Cam>,
+    /// The tools' look at the digger from round it.
+    dig_orbit: Option<f32>,
+}
+
+/// The version, and which build: the CI run's number and the commit it was built from
+/// (`tools/build-release.sh` sets them), or LOCAL for a build on your own machine.
+pub fn version() -> String {
+    let v = env!("CARGO_PKG_VERSION");
+    match (option_env!("STOMPY_RUN"), option_env!("STOMPY_BUILD")) {
+        (Some(run), Some(sha)) if !run.is_empty() => {
+            format!("{v}  BUILD {run}  {}", sha.to_uppercase())
+        }
+        (_, Some(sha)) if !sha.is_empty() => format!("{v}  {}", sha.to_uppercase()),
+        _ => format!("{v}  LOCAL"),
+    }
 }
 
 // --- the sim's events, carried out -------------------------------------------------------------------
@@ -481,6 +498,15 @@ impl App {
     /// Free Play's PUNCHERS ONLY, which is developer mode's.
     fn punchers_only(&self) -> bool {
         self.prefs.dev && self.prefs.punchers && !self.digging()
+    }
+    /// In developer mode, which build this is, bottom right of the title and main menu, so a note
+    /// from the Deck can name it.
+    fn version_line(&mut self, w: f32, h: f32, s: f32) {
+        if self.prefs.dev {
+            let v = version();
+            let x = w - 40. * s - Hud::text_w(1.8 * s, &v);
+            self.hud.text(x, h - 40. * s, 1.8 * s, &v, DIM);
+        }
     }
     /// Free Play's DIGGER, developer mode's too: you play the digger, not a mech.
     fn digging(&self) -> bool {
@@ -629,6 +655,7 @@ impl App {
                         AMBER,
                     );
                 }
+                self.version_line(w, h, s);
                 if m.accept || m.any {
                     self.screen = Screen::Main;
                     self.sel = 0;
@@ -647,6 +674,7 @@ impl App {
                 self.nav(m, rows.len());
                 let pad = self.plat.pad_name().to_uppercase();
                 self.hud.text(80. * s, h - 60. * s, 1.8 * s, &pad, DIM);
+                self.version_line(w, h, s);
                 if m.accept {
                     self.click();
                     match names[self.sel] {
@@ -1211,6 +1239,7 @@ impl App {
             pit_cam: None,
             dig_cam: Default::default(),
             dig_view: None,
+            dig_orbit: None,
         };
         // Developer mode's options first, then any the command line gives.
         app.apply_dev();
@@ -1271,6 +1300,7 @@ impl App {
             }
             if a.digger {
                 dig_mode(&mut app.g);
+                app.dig_orbit = a.dig_view;
             }
             if let Some((k, d)) = a.foe_near {
                 place_foe(&mut app.g, k, d);
@@ -1310,8 +1340,10 @@ impl App {
                 }
                 if a.dig_dive {
                     // B once it's down on the ground dives it in; then full ahead, curving gently.
-                    let dive = (0.5..0.52).contains(&t);
+                    // (and B again a moment later: a layer down, out of the sand).
+                    let dive = (0.5..0.52).contains(&t) || (1.2..1.22).contains(&t);
                     (i.centre, i.thr, i.turn) = (dive, 1., if t > 1. { 0.3 } else { 0. });
+                    i.energy = t > 0.3; // the buckets out
                 }
                 update(&mut app.g, &i, 1. / 60.);
                 app.g.events.clear();
@@ -1392,7 +1424,17 @@ impl App {
                     self.sim_ms += (ms - self.sim_ms) * 0.1;
                 }
                 self.dig_view = match &self.g.digger {
-                    Some(d) => Some(self.dig_cam.update(&self.g, d, dt as f32)),
+                    Some(d) => Some(match self.dig_orbit {
+                        Some(a) => {
+                            let y = d.heading + a;
+                            Cam {
+                                eye: d.pos + v3(y.sin() * 13., 3.5, y.cos() * 13.),
+                                at: d.pos - v3(0., 0.8, 0.),
+                                fov: 0.9,
+                            }
+                        }
+                        None => self.dig_cam.update(&self.g, d, dt as f32),
+                    }),
                     None => {
                         self.dig_cam = Default::default();
                         None
@@ -1548,6 +1590,12 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_version_names_the_build() {
+        let v = version();
+        assert!(v.starts_with(env!("CARGO_PKG_VERSION")), "{v}");
+        assert_eq!(v, v.to_uppercase(), "the HUD font is capitals");
+    }
     #[test]
     fn free_play_numbers_step_through_their_lists() {
         assert_eq!(step_in(&FOE_STEPS, 8, 1), 16);

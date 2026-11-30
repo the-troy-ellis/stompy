@@ -544,9 +544,9 @@ digger can't fight, so it never ends. The controls are in
   - it launches off lips;
   - let go and it slows; slow, it unfolds and stands, even on a slope;
   - A hops.
-- **Diving in.** B on the ground, or rolling into a bank fast enough
-  (13 m/s with the ground 3.5 m higher just ahead), or slamming into a
-  steep one. Earth sprays where it goes in.
+- **Diving in** (with the buckets out, below). B on the ground, or rolling
+  into a bank fast enough (13 m/s with solid ground just ahead), or
+  slamming into a steep one. Earth sprays where it goes in.
 - **Underground it holds a layer** (the middle of layer *k* is 2 + 4*k* m
   under where the surface was, 1 to 12, so 6 m to 50 m; bedrock is at 60).
   - The stick steers: it eases to the stick's speed, slower to lose it than
@@ -563,7 +563,7 @@ digger can't fight, so it never ends. The controls are in
   top speed of 72 km/h, and its own tunnel 1.15. Grains of boring sound
   and rumble in the material's own voice, quicker the faster it goes; rock
   judders hardest. Coming into an ore seam chimes.
-- **Scooping** (RT): a bite with the shields ahead and down, or straight
+- **Scooping** (a punch button): a bite with the shields ahead and down, or straight
   down when standing (pits). Pressed again 0.12 to 0.75 s after the last
   they chain, each bite bigger (2.7 m to 4.2 m) up to four, with a lunge
   into it when moving; mashing faster doesn't count. It still scoops
@@ -576,16 +576,76 @@ digger can't fight, so it never ends. The controls are in
   and 6.5 m up, never under the ground. Underground, 10 m back along the
   trail it bored, inside the tunnel. The right stick swings it round, and
   it comes back behind when let go. The thunks drop and shake it.
-- **The placeholder model.** A domed ball with two dark belts, so you see
-  it roll. A round shield each side sits flush in the dome when it's balled
-  up. Slow on the surface it unfolds: the dome lifts, the shields swing out
-  like doors, and its eye shows. A scoop swings the shields forward and
-  down. Not its look: that's still to settle (`../world.md`).
+- **The model** (the owner, 2026-11-30, after playing the first version:
+  "the center of the sphere should look like a strip mining wheel... It
+  digs by spinning that wheel and scooping. The two arms are the wheels it
+  rides on that raise or lower the center body to dig up or down").
+  Placeholder shapes in those parts:
+  - **the bucket wheel** in the middle, the biggest part, forward of and
+    over the ride wheels: a steel disc with eight yellow buckets, three
+    teeth on each;
+  - **two ride wheels**, one each side, fat tyres with lugs (so you see them
+    turn) and yellow hubs;
+  - **an arm** from each ride wheel's hub to the bucket wheel's axle;
+  - **a small cab** over the back of the wheel, with its eye.
+
+  For the sim it is still a ball 6 m across, so all the movement is as
+  before. What the new look brings:
+  - **the bucket wheel spins** as it bores (faster the faster it goes) and
+    with each scoop (harder in a chain), and runs down when it stops;
+  - **the arms lower it to dig down** (diving, sinking, each scoop drops it
+    into the bite, up to a metre into the ground) **and raise it to dig
+    up** (rising a layer, bursting out); riding, it's held a little up.
+    The arms are on a spring.
+  The first version's ball with shields is gone.
+- **Digging is engaged** (the owner, 2026-11-30: "there should be a way to
+  engage the digging, ie extend the buckets on the wheel. This would allow
+  for rolling down the tunnels without digging into adjacent dirt").
+  - **RT held puts the buckets out**; let go and they go in. Only with them
+    out does it bore, dive (B, or rolling hard into a bank) or burst out.
+  - **Buckets in, underground,** it drops onto its tunnel's floor and rolls
+    along its tunnels like on the surface (gravity, momentum, the stick),
+    without cutting into them, and stops at solid ground.
+  - **RT held again in a tunnel:** it bores on from the layer nearest where
+    it is.
+  - The buckets slide out round the rim and in flush with it; the HUD says
+    DIGGING while they're out.
+  - **Scoops moved to the punch buttons** (R4, L4, the right stick's click;
+    E on the keyboard), so engaging the buckets on the surface doesn't also
+    bite.
+  - **Rolling is now against the ground itself** (`Grid::contact`), not the
+    height map: points round the ball are tested for solid ground (so what
+    it touches is what's drawn), the normal comes from the ones inside, and
+    it's pushed out by halves. So it rolls on the floor and walls of a
+    tunnel, into a tunnel's mouth, and down into pits. Rolling, its middle
+    rides 2.2 m off the ground, well inside the 3 m tunnels it bores (their
+    walls come in a little on the 2 m grid).
+- **Getting out of what it dug** (the owner: "the digger gets stuck in some
+  areas, for instance if you dig straight down").
+  - **Digging up:** with the buckets out, pushing the stick into a wall too
+    slowly to dive (a pit's side, a bank) digs a ramp up into it at about
+    40° and crawls up it, the bucket wheel raised. It keeps on while there's
+    ground ahead higher than it, so it comes out over the top: from a pit
+    14 m deep, in about five seconds.
+  - **Straight down stays straight down:** a scoop goes ahead only when the
+    stick is pushed. Before, the speed of falling into its own pit turned
+    the rest of a chain into lunges that tunnelled forward and down, too
+    steep to roll back up.
+  - **Holding RT doesn't switch to boring:** only a fresh press of RT in a
+    tunnel starts it boring a layer, so digging up under its own overhang
+    keeps climbing.
+  - **B with the buckets out dives anywhere on the ground,** pit or not.
+  - **Buried** (loose ground slid in all round it), it's pushed up and out
+    rather than through the ground.
+  - Underground the camera sits straight behind it (back up the tunnel's
+    slope where it changed layer), pulled in short of any ground in the
+    way.
 - **The HUD:** its name, its speed, a gauge of the layers down the right
   with its depth, a scoop chain's count, and the keys.
 - **Feel rows:** `pop`, `layer` and `burst`, all under the wrecking ball's.
 - **For the tools:** `--digger` plays free play as it; `--dig-dive` dives
-  it in and bores ahead through the `--skip` seconds.
+  it in and bores ahead through the `--skip` seconds; `--dig-view A` looks
+  at it from A radians round from its nose.
 - **Tests:**
   - it rolls on the surface, hops and comes down, stops and opens up when
     let go; your parked mech can't be targeted, and the sandbox doesn't
@@ -595,12 +655,20 @@ digger can't fight, so it never ends. The controls are in
     the shallowest, landing with `pop`;
   - rolling hard into a bank dives it in;
   - scoops chain in rhythm (1, 2, 3, 4) and start again when too slow, and
-    a pit under a demigod knocks it down.
+    a pit under a demigod knocks it down;
+  - the bucket wheel spins as it digs, and the arms lower it to dig down
+    and raise it to dig up;
+  - without the buckets out B doesn't dive it in; with them in, underground,
+    it rolls along its tunnel without digging, stops at the end, sits still
+    on the floor, rolls back down it, and bores on when they go out again;
+  - dug straight down (two chains of scoops), it stays over the pit, can't
+    roll out, and digs its way up and out with the buckets out.
 - **Not yet:**
   - see-through ground between the camera and the digger at a bend (the
     camera follows the tunnel, so it's rarely needed);
   - rock that cracks before it breaks;
-  - its look and its name (DIGGER is a placeholder);
+  - its name (DIGGER is a placeholder), and its look past placeholder
+    shapes;
   - enemies that come after it: nobody targets it yet;
   - tubes: recording its paths and shooting along them is part 5.
 

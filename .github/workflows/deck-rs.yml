@@ -35,7 +35,7 @@ jobs:
       # Valve's Steam Runtime 3 (sniper) SDK has glibc 2.31, so the binary runs on every SteamOS 3.
       - name: Build in the Steam Runtime
         run: |
-          docker run --rm -v "$PWD:/src" -w /src/deck-rs registry.gitlab.steamos.cloud/steamrt/sniper/sdk:latest sh -c '
+          docker run --rm -e STOMPY_RUN="$GITHUB_RUN_NUMBER" -v "$PWD:/src" -w /src/deck-rs registry.gitlab.steamos.cloud/steamrt/sniper/sdk:latest sh -c '
             set -e
             git config --global --add safe.directory "*"
             pkg-config --exists sdl2 || (apt-get update && apt-get install -y libsdl2-dev)
