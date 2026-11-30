@@ -7,6 +7,7 @@
 use sdl2::audio::{AudioCallback, AudioDevice, AudioSpecDesired};
 use stompy_sim::beams::{beam_mult, melt_frac, MELT_MAX};
 use stompy_sim::data::*;
+use stompy_sim::ground::Bite;
 use stompy_sim::math::*;
 use stompy_sim::*;
 
@@ -368,6 +369,8 @@ impl Audio {
             Sfx::Fusion => 120.,
             Sfx::Bonker => 80.,
             Sfx::Wreck => 100.,
+            Sfx::Bite(_) | Sfx::Collapse => 140.,
+            Sfx::Settle => 50.,
             _ => 35.,
         };
         let Some((g, pan)) = self.spatial(at, reach) else {
@@ -509,6 +512,87 @@ impl Audio {
                     (Sine, 90., 20., 1.6, 0.5, 0.),
                 ]);
                 ns.push((1.6, 0.6, 700., 40., Low, 0.));
+            }
+            // A bite out of the ground (docs/specs/09-ground.md), by what it bit.
+            Sfx::Bite(b) => match b {
+                // Loose ground: a soft hiss and a spray.
+                Bite::Loose => {
+                    ns.push((0.45, 0.22, 3800., 1200., High, 0.));
+                    ns.push((0.25, 0.12, 500., 120., Low, 0.));
+                }
+                // Earth: a thud.
+                Bite::Earth => {
+                    os.push((Sine, 85., 32., 0.28, 0.3, 0.));
+                    ns.push((0.3, 0.25, 700., 90., Low, 0.));
+                }
+                // Rock: a crack, then chips.
+                Bite::Rock | Bite::Ore => {
+                    ns.push((0.07, 0.35, 5200., 1800., Band, 0.));
+                    os.push((Square, 260., 130., 0.08, 0.06, 0.));
+                    os.push((Sine, 70., 30., 0.25, 0.25, 0.));
+                    for k in 0..4 {
+                        ns.push((0.03, 0.08, 3600., 2400., Band, 0.09 + k as f32 * 0.07));
+                    }
+                    if b == Bite::Ore {
+                        // The reveal: a bright chime over the crack.
+                        os.push((Sine, 1568., 1568., 0.9, 0.05, 0.06));
+                        os.push((Sine, 2349., 2349., 0.7, 0.035, 0.1));
+                    }
+                }
+                // Bedrock: a dull clank; it doesn't give.
+                Bite::Bedrock => {
+                    os.push((Square, 150., 135., 0.22, 0.09, 0.));
+                    os.push((Sine, 52., 40., 0.4, 0.3, 0.));
+                }
+                // Old scrap: a clang and a rattle.
+                Bite::Scrap => {
+                    os.push((Square, 420., 395., 0.2, 0.07, 0.));
+                    os.push((Tri, 655., 640., 0.35, 0.05, 0.02));
+                    os.push((Sine, 80., 35., 0.25, 0.22, 0.));
+                    for k in 0..3 {
+                        ns.push((0.04, 0.07, 2800., 1900., Band, 0.12 + k as f32 * 0.09));
+                    }
+                }
+            },
+            // The digger boring: a grain of what it's going through, short and quiet, many a second.
+            Sfx::Bore(b) => match b {
+                Bite::Loose => ns.push((0.12, 0.05, 3400., 1800., High, 0.)),
+                Bite::Earth => {
+                    os.push((Sine, 75., 45., 0.1, 0.07, 0.));
+                    ns.push((0.1, 0.05, 500., 150., Low, 0.));
+                }
+                Bite::Rock | Bite::Ore | Bite::Bedrock => {
+                    ns.push((0.04, 0.09, 4200., 2200., Band, 0.));
+                    os.push((Square, 210., 150., 0.04, 0.025, 0.));
+                }
+                Bite::Scrap => {
+                    os.push((Square, 380., 360., 0.06, 0.03, 0.));
+                    ns.push((0.04, 0.05, 2600., 1800., Band, 0.));
+                }
+            },
+            // Settling into a new layer: a clunk.
+            Sfx::Layer => {
+                os.push((Sine, 95., 50., 0.18, 0.22, 0.));
+                os.push((Square, 300., 220., 0.05, 0.04, 0.));
+            }
+            // Up through the roof: a rush of earth rising.
+            Sfx::Burst => {
+                ns.push((0.5, 0.35, 600., 3000., Band, 0.));
+                os.push((Sine, 60., 120., 0.3, 0.25, 0.));
+            }
+            // Landing after it: the biggest thunk it makes, and its shields clacking open.
+            Sfx::Pop => {
+                os.push((Sine, 64., 22., 0.7, 0.55, 0.));
+                ns.push((0.4, 0.4, 900., 50., Low, 0.));
+                os.push((Square, 520., 500., 0.05, 0.05, 0.12));
+                os.push((Square, 610., 590., 0.05, 0.05, 0.18));
+            }
+            // Loose ground sliding into a hole: a long soft hiss.
+            Sfx::Settle => ns.push((0.9, 0.05, 2600., 900., High, 0.)),
+            // Ground cut free coming down: a low rumble and a crunch.
+            Sfx::Collapse => {
+                os.push((Sine, 58., 26., 0.6, 0.35, 0.));
+                ns.push((0.6, 0.35, 900., 60., Low, 0.));
             }
         }
         self.with(|s| {

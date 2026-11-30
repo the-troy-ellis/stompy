@@ -3,7 +3,7 @@
 //! edges; one quad round each edge it crosses, flat-shaded. Faceted and chunky, not cubes, not
 //! smooth. CPU only (no GL), so it runs on a worker thread and in the measurements.
 use stompy_sim::data::PalDef;
-use stompy_sim::ground::{Grid, Mat, MeshJob, CH};
+use stompy_sim::ground::{band, tint, Grid, Mat, MeshJob, CH};
 use stompy_sim::math::*;
 
 /// A chunk's drawn surface: 9 floats a vertex (position, normal, colour), three vertices a
@@ -11,6 +11,9 @@ use stompy_sim::math::*;
 #[derive(Default)]
 pub struct Surface {
     pub data: Vec<f32>,
+    /// Where the surface cuts an ore seam: a point on each face of ore and its normal, for the
+    /// glints.
+    pub glints: Vec<[f32; 6]>,
 }
 impl Surface {
     pub fn tris(&self) -> usize {
@@ -25,7 +28,7 @@ pub struct Mesher {
 }
 /// The place's ground colours, as the old ground used them: low, middle and high ground, and rock
 /// on the slopes. The world shader puts them onto the place's ramp by how bright they are, so a
-/// material is told by how light or dark it is (its own bands come with part 3).
+/// material is told by how light or dark it is, and a cut face shows bands.
 #[derive(Clone, Copy, Debug)]
 pub struct Paint {
     pub low: [f32; 3],
@@ -43,9 +46,8 @@ impl Paint {
         }
     }
     /// A face's colour: the old ground's by height and slope, with a little grain, then by what
-    /// it is made of: the sand on top as the old ground was, earth darker, rock and bedrock darker
-    /// still, ore a little brighter than rock, paving light.
-    pub fn face(&self, mat: Mat, at: V3, n: V3) -> [f32; 3] {
+    /// it is made of (`ground::tint`) and the stratum it is in, `band`.
+    pub fn face(&self, mat: Mat, at: V3, n: V3, band: i32) -> [f32; 3] {
         let u = clamp(at.y / 230., 0., 1.);
         let slope = 1. - n.y.abs();
         let h = (at.x * 12.9898 + at.z * 78.233 + at.y * 3.7).sin() * 43758.547;
@@ -57,15 +59,7 @@ impl Paint {
             mix(self.mid, self.high, (u - 0.5) * 2.)
         };
         let top = mix(base, self.rock, smooth((slope - 0.25) / 0.3));
-        let c = match mat {
-            Mat::Sand | Mat::Air => top,
-            Mat::Earth => mix(top, self.rock, 0.3).map(|v| v * 0.72),
-            Mat::Rock => self.rock.map(|v| v * 0.8),
-            Mat::Ore => self.rock.map(|v| v * 1.15),
-            Mat::Bedrock => self.rock.map(|v| v * 0.4),
-            Mat::Paving => self.mid.map(|v| v * 1.08),
-        };
-        c.map(|v| clamp(v * grain, 0., 1.))
+        tint(mat, top, self.rock, self.mid, band).map(|v| clamp(v * grain, 0., 1.))
     }
 }
 impl Mesher {
@@ -77,6 +71,7 @@ impl Mesher {
     /// A chunk's surface from its copied-out corners, into `out`: on any thread.
     pub fn mesh_job(&mut self, job: &MeshJob, paint: &Paint, out: &mut Surface) {
         out.data.clear();
+        out.glints.clear();
         let n = CH + 3; // corners gathered a side, from one before the chunk
         let nc = CH + 1; // cells with a vertex a side: the chunk's and one before it
         let at = |x: usize, y: usize, z: usize| (y * n + z) * n + x;
@@ -131,39 +126,48 @@ impl Mesher {
         }
         // A quad round each crossed edge the chunk owns: edges from its own corners.
         let vid = |x: usize, y: usize, z: usize| self.vert[(y * nc + z) * nc + x];
-        let quad = |q: [i32; 4], solid_first: bool, axis: V3, data: &mut Vec<f32>| {
-            if q.iter().any(|&v| v < 0) {
-                return;
-            }
-            let p = q.map(|v| self.pos[v as usize]);
-            let out = if solid_first { axis } else { axis * -1. };
-            // The natural ground's layer just inside the face, so a layer thinner than a cell
-            // still reads.
-            let centre = (p[0] + p[1] + p[2] + p[3]) * 0.25;
-            let mat = job.layer_at(centre - out * (cell * 0.15));
-            let fnorm = (p[2] - p[0]).cross(p[3] - p[1]);
-            let fnorm = if fnorm.dot(out) < 0. {
-                fnorm * -1.
-            } else {
-                fnorm
-            }
-            .norm();
-            let col = paint.face(mat, centre, fnorm);
-            for tri in [[p[0], p[1], p[2]], [p[0], p[2], p[3]]] {
-                let nrm = (tri[1] - tri[0]).cross(tri[2] - tri[0]);
-                let (a, b, c) = if nrm.dot(out) >= 0. {
-                    (tri[0], tri[1], tri[2])
-                } else {
-                    (tri[0], tri[2], tri[1])
-                };
-                let nn = (b - a).cross(c - a).norm();
-                for v in [a, b, c] {
-                    data.extend_from_slice(&[
-                        v.x, v.y, v.z, nn.x, nn.y, nn.z, col[0], col[1], col[2],
-                    ]);
+        let quad =
+            |q: [i32; 4], solid_first: bool, axis: V3, laid: Option<Mat>, surf: &mut Surface| {
+                if q.iter().any(|&v| v < 0) {
+                    return;
                 }
-            }
-        };
+                let p = q.map(|v| self.pos[v as usize]);
+                let out = if solid_first { axis } else { axis * -1. };
+                // The natural ground's layer just inside the face, so a layer thinner than a cell
+                // still reads.
+                let centre = (p[0] + p[1] + p[2] + p[3]) * 0.25;
+                let inside = centre - out * (cell * 0.15);
+                let (natural, depth) = job.layer_at(inside);
+                // What was laid over the natural layers (fallen sand) shows instead.
+                let mat = laid.unwrap_or(natural);
+                let fnorm = (p[2] - p[0]).cross(p[3] - p[1]);
+                let fnorm = if fnorm.dot(out) < 0. {
+                    fnorm * -1.
+                } else {
+                    fnorm
+                }
+                .norm();
+                let col = paint.face(mat, centre, fnorm, band(depth, inside, job.seed));
+                if mat == Mat::Ore {
+                    let g = centre + fnorm * 0.08;
+                    surf.glints.push([g.x, g.y, g.z, fnorm.x, fnorm.y, fnorm.z]);
+                }
+                let data = &mut surf.data;
+                for tri in [[p[0], p[1], p[2]], [p[0], p[2], p[3]]] {
+                    let nrm = (tri[1] - tri[0]).cross(tri[2] - tri[0]);
+                    let (a, b, c) = if nrm.dot(out) >= 0. {
+                        (tri[0], tri[1], tri[2])
+                    } else {
+                        (tri[0], tri[2], tri[1])
+                    };
+                    let nn = (b - a).cross(c - a).norm();
+                    for v in [a, b, c] {
+                        data.extend_from_slice(&[
+                            v.x, v.y, v.z, nn.x, nn.y, nn.z, col[0], col[1], col[2],
+                        ]);
+                    }
+                }
+            };
         for y in 1..=CH {
             for z in 1..=CH {
                 for x in 1..=CH {
@@ -197,7 +201,12 @@ impl Mesher {
                             ]
                         };
                         let axis = v3(dx as f32, dy as f32, dz as f32);
-                        quad(q, d0 > 0, axis, &mut out.data);
+                        let laid = if d0 > 0 {
+                            job.laid(x, y, z)
+                        } else {
+                            job.laid(x + dx, y + dy, z + dz)
+                        };
+                        quad(q, d0 > 0, axis, laid, out);
                     }
                 }
             }
@@ -284,6 +293,52 @@ mod tests {
             open.len(),
             open.first()
         );
+    }
+    #[test]
+    fn a_cut_through_an_ore_seam_glints_and_one_through_earth_does_not() {
+        let mut g = Grid::from_terrain(&Terrain::new(3, false), 2., 192., 30.);
+        // Find a seam a little way down, and one spot with none.
+        let (mut ore, mut none) = (None, None);
+        for k in (8..88).step_by(3) {
+            for i in (8..88).step_by(3) {
+                let p = g.pos(i, 0, k);
+                let at = v3(p.x, g.height(p.x, p.z) - 12., p.z);
+                let near = (0..12).any(|d| {
+                    let a = d as f32 * TAU / 12.;
+                    g.material_near(at + v3(a.cos() * 3., 0., a.sin() * 3.)) == Mat::Ore
+                });
+                if near && ore.is_none() {
+                    ore = Some(at);
+                } else if !near && g.material_near(at) == Mat::Earth && none.is_none() {
+                    none = Some(at);
+                }
+            }
+        }
+        let glints = |g: &mut Grid, at: V3| {
+            g.take_dirty(V3::ZERO);
+            g.carve(at, at, 4.);
+            let (mut m, mut s) = (Mesher::default(), Surface::default());
+            let mut n = 0;
+            for id in g.take_dirty(V3::ZERO) {
+                m.mesh(g, id, &mut s);
+                n += s.glints.len();
+            }
+            n
+        };
+        assert!(glints(&mut g, ore.expect("a seam")) > 0);
+        assert_eq!(glints(&mut g, none.expect("plain earth")), 0);
+    }
+    #[test]
+    fn a_cut_face_shows_bands() {
+        let p = Paint::of(&stompy_sim::data::PALS[0]);
+        let (at, n) = (v3(0., 10., 0.), v3(1., 0., 0.));
+        let (a, b) = (p.face(Mat::Rock, at, n, 0), p.face(Mat::Rock, at, n, 1));
+        assert!((a[0] - b[0]).abs() > 0.05, "{a:?} {b:?}");
+        // Loose ground has none, and each layer down is darker.
+        assert_eq!(p.face(Mat::Sand, at, n, 0), p.face(Mat::Sand, at, n, 1));
+        let lum = |c: [f32; 3]| c[0] + c[1] + c[2];
+        assert!(lum(p.face(Mat::Sand, at, n, 0)) > lum(p.face(Mat::Earth, at, n, 0)));
+        assert!(lum(p.face(Mat::Earth, at, n, 0)) > lum(p.face(Mat::Bedrock, at, n, 0)));
     }
     #[test]
     fn a_dug_hole_shows_walls_and_a_floor() {

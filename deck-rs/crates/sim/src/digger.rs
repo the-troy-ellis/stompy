@@ -1,0 +1,492 @@
+//! The digger (docs/specs/09-ground.md, part 4): the demigod that can't really fight and is all
+//! about satisfying movement (the owner). A placeholder: a ball that rolls freely on the surface,
+//! dives in, holds a depth underground while the stick steers (A rises a layer, B sinks one; a
+//! hold keeps going), bursts out from the shallowest, bores a tunnel 6 m across as it goes, and
+//! on the surface scoops bites that chain in a rhythm. Its only attack: ground that gives way
+//! under a demigod knocks it down.
+//!
+//! Played in free play in place of your mech, which is parked off the field (`state::dig_mode`).
+use crate::data::*;
+use crate::dig::{bite_feel, crater_by, replant};
+use crate::effects::particle;
+use crate::feel::feel;
+use crate::game::*;
+use crate::ground::{Bite, Mat};
+use crate::math::*;
+use crate::spring::Spring;
+
+/// The ball's radius: its tunnel is 6 m across.
+pub const R: f32 = 3.;
+/// A layer is about 4 m; the shallowest holds its middle 6 m down, the deepest 50 m (bedrock is
+/// at 60).
+pub const LAYER: f32 = 4.;
+pub const LAYERS: i32 = 12;
+/// A press held this long keeps stepping, a layer every `REPEAT`.
+pub const HOLD: f32 = 0.3;
+pub const REPEAT: f32 = 0.28;
+const GRAV: f32 = 18.;
+/// Rolling on the surface: the stick's push, the most it pushes to, how fast it turns, the drag.
+const ROLL_ACC: f32 = 11.;
+const ROLL_PUSH_MAX: f32 = 22.;
+const ROLL_MAX: f32 = 40.;
+const ROLL_TURN: f32 = 2.3;
+const ROLL_DRAG: f32 = 0.18;
+/// How fast it swings its rolling round to where it faces (its grip).
+const GRIP: f32 = 3.5;
+/// Rolling into a bank at this speed dives it in; hitting a steep one this hard does too.
+const DIVE_SPEED: f32 = 13.;
+const DIVE_HIT: f32 = 8.;
+/// Underground: its top speed and how fast it gets there, how fast it turns.
+const BORE_MAX: f32 = 20.;
+const BORE_ACC: f32 = 9.;
+const BORE_TURN: f32 = 1.7;
+/// Bursting out: how hard it's thrown up.
+const BURST_UP: f32 = 15.;
+/// A hop on A, on the surface.
+const HOP: f32 = 8.;
+/// A scoop chains if pressed within this window after the last; at most this many in a chain.
+pub const CHAIN: (f32, f32) = (0.12, 0.75);
+pub const CHAIN_MAX: u32 = 4;
+/// How far the trail's points are apart, and how many it keeps (the camera follows it).
+const TRAIL_STEP: f32 = 1.5;
+const TRAIL_N: usize = 24;
+
+/// The middle of layer `k`, metres under where the surface was.
+pub fn depth_of(k: i32) -> f32 {
+    2. + LAYER * k as f32
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    /// On the surface, rolling or standing.
+    Rolling,
+    /// In the air: a hop, a lip, bursting out.
+    Air,
+    /// Underground, holding a layer.
+    Under,
+}
+
+#[derive(Clone, Debug)]
+pub struct Digger {
+    /// Its middle.
+    pub pos: V3,
+    pub vel: V3,
+    /// Where it faces, a yaw like a mech's: forward is (sin, cos).
+    pub heading: f32,
+    pub phase: Phase,
+    /// The layer it holds underground (1 the shallowest).
+    pub layer: i32,
+    /// The ball's turn about its axle, for drawing.
+    pub spin: f32,
+    /// How long A and B have been held (0 when let go), and the time to the next repeat step.
+    pub hold_a: f32,
+    pub hold_b: f32,
+    pub repeat: f32,
+    /// Last frame's A, B and scoop, to see presses.
+    pub was: [bool; 3],
+    /// The scoop chain: how many, and the time since the last.
+    pub chain: u32,
+    pub since_scoop: f32,
+    /// The scoop's swing, 1 at the bite falling to 0 (drawing).
+    pub swing: f32,
+    /// The time to the next grain of boring sound and rumble.
+    pub grain: f32,
+    /// What it is boring through.
+    pub mat: Mat,
+    /// Where it has been lately, oldest first, a point every 1.5 m (the camera follows it).
+    pub trail: Vec<V3>,
+    /// Thrown up by bursting out: it lands with the biggest thunk it makes.
+    pub popped: bool,
+    /// The body's squash on a spring (drawing).
+    pub squash: Spring,
+    /// How open it is: 0 a ball, 1 unfolded (standing on the surface, slow) (drawing).
+    pub open: f32,
+    /// The camera's swing round it from the right stick, radians.
+    pub look: f32,
+    /// What it did this frame, for the tests and the HUD: dived, burst out, stepped a layer.
+    pub last: Option<Did>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Did {
+    Dive,
+    Burst,
+    Layer(i32),
+    Hop,
+    Scoop(u32),
+    Pop,
+    Land,
+}
+impl Digger {
+    pub fn new(pos: V3, heading: f32) -> Digger {
+        Digger {
+            pos,
+            vel: V3::ZERO,
+            heading,
+            phase: Phase::Air,
+            layer: 1,
+            spin: 0.,
+            hold_a: 0.,
+            hold_b: 0.,
+            repeat: 0.,
+            was: [false; 3],
+            chain: 0,
+            since_scoop: 9.,
+            swing: 0.,
+            grain: 0.,
+            mat: Mat::Air,
+            trail: vec![pos],
+            popped: false,
+            squash: Spring::new(160., 0.35),
+            open: 1.,
+            look: 0.,
+            last: None,
+        }
+    }
+    pub fn fwd(&self) -> V3 {
+        v3(self.heading.sin(), 0., self.heading.cos())
+    }
+    /// Its speed over the ground.
+    pub fn speed(&self) -> f32 {
+        hypot2(self.vel.x, self.vel.z)
+    }
+}
+
+/// The ground's normal at (x, z), from the top of the ground a metre round.
+fn normal(g: &Game, x: f32, z: f32) -> V3 {
+    let h = |x: f32, z: f32| g.ter.height(x, z);
+    v3(h(x - 1., z) - h(x + 1., z), 2., h(x, z - 1.) - h(x, z + 1.)).norm()
+}
+/// How fast it bores through each material: loose ground is quick, earth steady, rock and ore
+/// slow it, its own tunnel is free.
+fn bore_speed(m: Mat) -> f32 {
+    match m.bite() {
+        _ if m == Mat::Air => 1.15,
+        Bite::Loose => 1.1,
+        Bite::Earth => 0.9,
+        Bite::Scrap => 0.8,
+        Bite::Rock | Bite::Ore => 0.62,
+        Bite::Bedrock => 0.,
+    }
+}
+/// How strongly it is felt from where you are (you are the digger: always).
+fn me(g: &mut Game, ev: Feel, k: f32) {
+    feel(g, ev, None, k, 0., None, None);
+}
+
+/// One frame of the digger under your controls: A rises (or hops, or bursts out), B sinks (or
+/// dives), the stick steers, the right trigger or a punch button scoops.
+pub fn step(g: &mut Game, i: &Input, dt: f32) {
+    let Some(mut d) = g.digger.take() else {
+        return;
+    };
+    d.last = None;
+    let (a, b, scoop) = (i.jets, i.centre, i.energy || i.punch);
+    let (pa, pb, ps) = (a && !d.was[0], b && !d.was[1], scoop && !d.was[2]);
+    d.was = [a, b, scoop];
+    d.hold_a = if a { d.hold_a + dt } else { 0. };
+    d.hold_b = if b { d.hold_b + dt } else { 0. };
+    d.since_scoop += dt;
+    d.swing = (d.swing - dt * 3.).max(0.);
+    d.look = clamp(d.look + i.twist * 2. * dt + i.twist_by, -PI, PI);
+    if i.twist == 0. && i.twist_by == 0. {
+        d.look *= (1. - 1.5 * dt).max(0.); // the camera swings back behind
+    }
+    let prev = d.pos;
+    match d.phase {
+        Phase::Rolling | Phase::Air => surface(g, &mut d, i, dt, pa, pb, ps),
+        Phase::Under => under(g, &mut d, i, dt, pa, pb),
+    }
+    // Repeat steps while A or B is held underground.
+    if d.phase == Phase::Under && (d.hold_a > HOLD || d.hold_b > HOLD) {
+        d.repeat -= dt;
+        if d.repeat <= 0. {
+            d.repeat = REPEAT;
+            if d.hold_a > HOLD {
+                rise(g, &mut d);
+            } else {
+                sink(g, &mut d);
+            }
+        }
+    } else {
+        d.repeat = 0.;
+    }
+    // Rolling turns the ball about its axle.
+    let moved = hypot2(d.pos.x - prev.x, d.pos.z - prev.z);
+    let back = d.vel.dot(d.fwd()) < 0.;
+    d.spin += if back { -moved } else { moved } / R;
+    let slow = d.phase == Phase::Rolling && d.speed() < 5. && d.swing <= 0.;
+    d.open = clamp(d.open + if slow { dt * 3. } else { -dt * 5. }, 0., 1.);
+    d.squash.step(dt, 0.);
+    if (d.pos - *d.trail.last().unwrap_or(&d.pos)).len() >= TRAIL_STEP {
+        d.trail.push(d.pos);
+        if d.trail.len() > TRAIL_N {
+            d.trail.remove(0);
+        }
+    }
+    g.digger = Some(d);
+}
+
+/// On the surface or in the air: a ball with momentum, faster downhill, launching off lips.
+fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool, ps: bool) {
+    let grounded = d.phase == Phase::Rolling;
+    let turn = if grounded { ROLL_TURN } else { ROLL_TURN * 0.4 };
+    d.heading += clamp(i.turn, -1., 1.) * turn * dt;
+    let fwd = d.fwd();
+    if grounded {
+        // The stick pushes along where it faces, up to a speed; downhill it goes faster still.
+        let thr = clamp(i.thr, -1., 1.);
+        let along = d.vel.dot(fwd);
+        if (thr > 0. && along < ROLL_PUSH_MAX) || (thr < 0. && along > -ROLL_PUSH_MAX * 0.4) {
+            d.vel += fwd * (thr * ROLL_ACC * dt);
+        }
+        // Its grip swings its rolling round to where it faces.
+        let h = v3(d.vel.x, 0., d.vel.z);
+        let sp = h.len();
+        if sp > 0.5 {
+            let s = if h.dot(fwd) >= 0. { 1. } else { -1. };
+            let want = fwd * (sp * s);
+            let k = (GRIP * dt).min(1.);
+            d.vel = v3(lerp(d.vel.x, want.x, k), d.vel.y, lerp(d.vel.z, want.z, k));
+        }
+        let drag = (1. - ROLL_DRAG * dt * if thr == 0. { 2.5 } else { 1. }).max(0.);
+        d.vel = v3(d.vel.x * drag, d.vel.y, d.vel.z * drag);
+        // Rolling hard into a bank, or B, dives it in.
+        let ahead = d.pos + fwd * (R + 2.);
+        let bank = g.ter.height(ahead.x, ahead.z) > d.pos.y + 0.5;
+        if pb || (bank && d.speed() > DIVE_SPEED && d.vel.dot(fwd) > 0.) {
+            dive(g, d);
+            return;
+        }
+        if pa {
+            d.vel.y += HOP;
+            d.phase = Phase::Air;
+            d.last = Some(Did::Hop);
+            g.sfx(Sfx::Land(0.4), None);
+        }
+    }
+    // Scooping on the ground, or just over it (dropping into its own pit keeps the chain going).
+    if ps && d.pos.y - R - g.ter.height(d.pos.x, d.pos.z) < 2.5 {
+        scoop(g, d, i);
+    }
+    // Speed is capped; gravity pulls.
+    let sp = d.speed();
+    if sp > ROLL_MAX {
+        let k = ROLL_MAX / sp;
+        d.vel = v3(d.vel.x * k, d.vel.y, d.vel.z * k);
+    }
+    d.vel.y -= GRAV * dt;
+    d.pos += d.vel * dt;
+    let h = g.ter.height(d.pos.x, d.pos.z);
+    if d.pos.y - R <= h {
+        // On the ground: what pushed into it is lost (a hard landing is felt), the rest rolls
+        // along the slope.
+        let n = normal(g, d.pos.x, d.pos.z);
+        let into = -d.vel.dot(n);
+        // Slamming into a steep bank: it goes in.
+        if n.y < 0.6 && into > DIVE_HIT {
+            dive(g, d);
+            return;
+        }
+        d.pos.y = h + R;
+        if into > 0. {
+            d.vel += n * into;
+        }
+        if d.phase == Phase::Air {
+            land(g, d, into);
+        }
+        d.phase = Phase::Rolling;
+    } else if grounded && d.vel.y <= 0. && d.pos.y - R < h + 0.25 + d.speed() * 0.01 {
+        d.pos.y = h + R; // following the ground down a gentle slope
+    } else {
+        d.phase = Phase::Air;
+    }
+    // Standing (slow, unfolded, the stick let go) its feet hold it, even on a slope.
+    if d.phase == Phase::Rolling && i.thr == 0. && d.open > 0.5 {
+        let k = (1. - 8. * dt).max(0.);
+        d.vel = v3(d.vel.x * k, d.vel.y, d.vel.z * k);
+    }
+}
+fn land(g: &mut Game, d: &mut Digger, into: f32) {
+    if d.popped {
+        d.popped = false;
+        d.last = Some(Did::Pop);
+        d.squash.kick(9.);
+        me(g, Feel::Pop, 1.);
+        g.sfx(Sfx::Pop, None);
+        dust_ring(g, d.pos - v3(0., R, 0.), 10);
+    } else if into > 3. {
+        d.last = Some(Did::Land);
+        let k = clamp(into / 18., 0.2, 1.);
+        d.squash.kick(6. * k);
+        me(g, Feel::Land, k * 0.7);
+        g.sfx(Sfx::Land(k), None);
+    }
+}
+fn dust_ring(g: &mut Game, at: V3, n: usize) {
+    let col = crate::effects::dust_col(g, 0.8);
+    for k in 0..n {
+        let a = k as f32 / n as f32 * TAU;
+        let v = v3(a.cos() * 6., 1.5, a.sin() * 6.);
+        particle(g, at, v, 1.2, 1.6, col, PKind::Dust, -0.3);
+    }
+}
+
+/// Into the ground: earth sprays where it goes in, and it holds the shallowest layer.
+fn dive(g: &mut Game, d: &mut Digger) {
+    let at = d.pos - v3(0., R * 0.5, 0.) + d.fwd() * R;
+    crater_by(g, at, R + 0.5, true);
+    d.phase = Phase::Under;
+    d.layer = 1;
+    d.vel.y = d.vel.y.min(-6.);
+    d.last = Some(Did::Dive);
+    d.squash.kick(4.);
+}
+/// A rises a layer; from the shallowest it bursts out.
+fn rise(g: &mut Game, d: &mut Digger) {
+    if d.layer <= 1 {
+        burst(g, d);
+    } else {
+        d.layer -= 1;
+        stepped(g, d);
+    }
+}
+/// B sinks a layer, down to the deepest.
+fn sink(g: &mut Game, d: &mut Digger) {
+    if d.layer < LAYERS {
+        d.layer += 1;
+        stepped(g, d);
+    }
+}
+fn stepped(g: &mut Game, d: &mut Digger) {
+    d.last = Some(Did::Layer(d.layer));
+    d.squash.kick(3.);
+    me(g, Feel::Layer, 1.);
+    g.sfx(Sfx::Layer, None);
+}
+/// Out of the ground: up through the roof with a spray of what was over it.
+fn burst(g: &mut Game, d: &mut Digger) {
+    let top = g.ter.height(d.pos.x, d.pos.z);
+    let up = v3(d.pos.x, top + 1., d.pos.z);
+    g.ter.dig(d.pos, up, R);
+    crater_by(g, v3(d.pos.x, top, d.pos.z), R + 1., true);
+    d.phase = Phase::Air;
+    d.popped = true;
+    d.vel.y = BURST_UP + d.speed() * 0.2;
+    d.pos.y = d.pos.y.max(top - R * 0.5);
+    d.last = Some(Did::Burst);
+    me(g, Feel::Burst, 1.);
+    g.sfx(Sfx::Burst, None);
+}
+
+/// Underground: it holds its layer while the stick steers, and bores as it goes.
+fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool) {
+    if pa {
+        rise(g, d);
+        if d.phase != Phase::Under {
+            return;
+        }
+    }
+    if pb {
+        sink(g, d);
+    }
+    d.heading += clamp(i.turn, -1., 1.) * BORE_TURN * dt;
+    let fwd = d.fwd();
+    // What's ahead sets the pace.
+    let ahead = g.ter.material(d.pos + fwd * (R + 0.6));
+    if ahead != d.mat && ahead == Mat::Ore {
+        g.sfx(Sfx::Bite(Bite::Ore), None); // the reveal
+    }
+    if ahead != Mat::Air {
+        d.mat = ahead;
+    }
+    let thr = clamp(i.thr, -1., 1.);
+    let top = BORE_MAX * bore_speed(ahead);
+    let want = if thr >= 0. {
+        thr * top
+    } else {
+        thr * top * 0.35
+    };
+    let sp = d.vel.x * fwd.x + d.vel.z * fwd.z;
+    // Momentum carries: it eases to the stick's speed, slower to shed it than to gain it.
+    let rate = if want.abs() > sp.abs() {
+        BORE_ACC
+    } else {
+        BORE_ACC * 0.6
+    };
+    let sp = sp + clamp(want - sp, -rate * dt, rate * dt);
+    // Holding its layer: a stiff spring to the depth under where the surface was.
+    let want_y = g.ter.undug(d.pos.x, d.pos.z) - depth_of(d.layer);
+    let vy = d.vel.y + ((want_y - d.pos.y) * 16. - d.vel.y * 8.) * dt;
+    d.vel = v3(fwd.x * sp, vy, fwd.z * sp);
+    let from = d.pos;
+    d.pos += d.vel * dt;
+    // Boring: the tunnel behind it, and ground that gives way over anyone standing on it.
+    let (n, _) = g.ter.dig(from, d.pos, R);
+    if n > 0 {
+        replant(g, d.pos, R + 3., true);
+    }
+    // Grains of boring: the sound and rumble of what it's going through, faster the faster.
+    d.grain -= dt * (sp.abs() / 8.).max(0.25);
+    if d.grain <= 0. && n > 0 {
+        d.grain = 0.14;
+        let bite = d.mat.bite();
+        g.sfx(Sfx::Bore(bite), None);
+        me(
+            g,
+            bite_feel(bite),
+            if bite == Bite::Rock { 0.35 } else { 0.2 },
+        );
+    }
+    // Out in the open (it bored into a pit dug deeper than it, with nothing over it and the
+    // floor well below): it falls.
+    if g.ter.height(d.pos.x, d.pos.z) < d.pos.y - R - 1.2 {
+        d.phase = Phase::Air;
+    }
+}
+
+/// A scoop with its shields: a bite ahead and down (or straight down, standing still), bigger
+/// in a chain pressed in rhythm, and a lunge into it.
+fn scoop(g: &mut Game, d: &mut Digger, i: &Input) {
+    let t = d.since_scoop;
+    d.chain = if t >= CHAIN.0 && t <= CHAIN.1 {
+        (d.chain + 1).min(CHAIN_MAX)
+    } else if t < CHAIN.0 {
+        return; // too quick: mashing doesn't chain
+    } else {
+        1
+    };
+    d.since_scoop = 0.;
+    d.swing = 1.;
+    let r = 2.2 + 0.5 * d.chain as f32;
+    let fwd = d.fwd();
+    let moving = i.thr > 0.2 || d.speed() > 4.;
+    let at = if moving {
+        d.pos + fwd * (R + r * 0.5) - v3(0., R * 0.7, 0.)
+    } else {
+        d.pos - v3(0., R * 0.6, 0.)
+    };
+    crater_by(g, at, r, true);
+    if moving {
+        d.vel += fwd * (2. + d.chain as f32);
+    }
+    d.squash.kick(2. + d.chain as f32);
+    if d.chain == CHAIN_MAX {
+        me(g, Feel::Land, 0.5); // the top of a chain lands harder
+    }
+    d.last = Some(Did::Scoop(d.chain));
+}
+
+/// Where you are: the digger, if you're it, else your mech.
+pub fn here(g: &Game) -> V3 {
+    g.digger.as_ref().map_or_else(|| g.p().pos(), |d| d.pos)
+}
+/// The digger's trip: a mech whose feet dropped this far when the ground under it gave way goes
+/// down.
+pub const TRIP: f32 = 2.;
+/// Used by `dig::replant`: knocks it down, falling away from `from`.
+pub fn trip(g: &mut Game, id: MechId, from: V3) {
+    let m = &g.mechs[id];
+    let (dx, dz) = (m.x - from.x, m.z - from.z);
+    let l = hypot2(dx, dz).max(1e-3);
+    crate::down::knock_down(g, id, [dx / l, dz / l]);
+}

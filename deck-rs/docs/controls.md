@@ -45,7 +45,7 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
 - SEED: a fixed seed for Free Play and battles, or a new one each time.
 - GROUND: NEW (diggable, the default) or OLD (the height map, nothing
   digs), for the next match.
-- GROUND DETAIL: 4 M (the default) or 2 M, the diggable ground's cells,
+- GROUND DETAIL: 2 M (the default) or 4 M, the diggable ground's cells,
   for the next match.
 - GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,
   part 1); the lines show on the screen and are saved as
@@ -56,6 +56,10 @@ In developer mode, FREE PLAY also has **PUNCHERS ONLY** (the owner,
 every gun and the fusion cannon taken off, only the wrecking-ball fists
 left. It works with the allies, enemies and WATCH settings, and skips
 picking a mech.
+
+And **DIGGER** (`specs/09-ground.md`, part 4): you play the digger, a
+placeholder ball, instead of a mech. Free play as a sandbox: the enemies
+are there to trip, and it never ends.
 
 SETTINGS, DEVELOPER MODE turns it all off. A tools run's flags always win
 over these.
@@ -74,6 +78,20 @@ over these.
 
 Your own mech is parked off the field and nobody targets it; the battle ends
 when either side is gone.
+
+### The digger (Free Play, DIGGER: ON)
+
+Third person. Your mech is parked off the field and nobody targets it.
+
+| Pad | Keys and mouse | On the surface | Underground |
+|---|---|---|---|
+| Left stick | W A S D | Roll: up pushes, sideways turns. Downhill is faster; let go and it stops and opens up. | Steer: up bores ahead, sideways turns. |
+| A | Space | Hop. | Up a layer (a tap a layer, a hold keeps rising); from the shallowest, burst out. |
+| B | C | Dive in (rolling hard into a bank does too). | Down a layer (a tap a layer, a hold keeps sinking). |
+| RT, R4, L4 | Left button, E | Scoop: a bite ahead and down, or straight down standing still. Pressed in rhythm they chain, bigger each time, up to four. | |
+| Right stick, or the gyro | The mouse | Swing the camera round; let go and it comes back behind. | The same. |
+
+A pit or a caved-in tunnel under a demigod knocks it down.
 
 ### The throttle is the stick
 

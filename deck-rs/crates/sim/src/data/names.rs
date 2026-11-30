@@ -15,6 +15,8 @@ pub fn chassis_name(c: Ch) -> &'static str {
         Ch::Sniper1 => "LONG LARRY",
     }
 }
+/// The digger (docs/specs/09-ground.md, part 4): a placeholder until the owner names it.
+pub const DIGGER_NAME: &str = "DIGGER";
 /// Every one the owner's, confirmed.
 pub fn weapon_name(w: Wpn) -> &'static str {
     match w {

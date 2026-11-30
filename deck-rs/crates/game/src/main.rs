@@ -12,8 +12,12 @@
 //!   --cockpit-pose N     force what the cockpit shows: 0 cool, 1 hot, 2 critical, 3 off, 4 hurt;
 //!                        5 on the faces, 11 and 12 a blink, 13 zoomed in
 //!   --record N K dir     save frames N to N+K-1 as dir/0000.ppm and on, then exit (clips)
-//!   --old-ground         play on the old height map, not the diggable ground; --fine-ground at 2 m;
+//!   --old-ground         play on the old height map, not the diggable ground; --ground-4m at 4 m;
 //!                        --craters N blasts N craters ahead of you during the first seconds
+//!   --place N            free play in place N (0 the desert, 1 the glacier, 2 volcanic, 3 forest);
+//!                        --pit-cam watches the first of the --craters from above it
+//!   --digger             free play as the digger (part 4 of docs/specs/09-ground.md);
+//!                        --dig-dive dives it in and bores ahead through the --skip seconds
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
 //! The last five are for the tools (tools/shot.sh): screenshots on a box with no display.
@@ -28,6 +32,7 @@ mod app;
 mod audio;
 mod cockpit;
 mod controls;
+mod digcam;
 mod font;
 mod freecam;
 mod gl;
@@ -67,8 +72,12 @@ fn main() {
         cockpit_pose: None,
         foe_near: None,
         old_ground: false,
-        fine_ground: false,
+        coarse_ground: false,
         craters: 0,
+        place: None,
+        pit_cam: false,
+        digger: false,
+        dig_dive: false,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut it = args.iter();
@@ -93,8 +102,12 @@ fn main() {
             "--fullscreen" => a.fullscreen = Some(true),
             "--free" => a.free = true,
             "--old-ground" => a.old_ground = true,
-            "--fine-ground" => a.fine_ground = true,
+            "--ground-4m" => a.coarse_ground = true,
             "--craters" => a.craters = num(it.next()) as usize,
+            "--place" => a.place = Some(num(it.next()) as usize),
+            "--pit-cam" => a.pit_cam = true,
+            "--digger" => a.digger = true,
+            "--dig-dive" => (a.digger, a.dig_dive) = (true, true),
             "--demo" => a.demo = true,
             "--watch" => a.watch = Some(1.1),
             "--spectate" => a.spectate = true,

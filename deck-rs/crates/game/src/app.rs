@@ -58,6 +58,8 @@ pub struct Prefs {
     pub watch: bool,
     /// Free Play with everyone a PURPLE PUNCHER and only fists (developer mode's, for testing).
     pub punchers: bool,
+    /// Free Play's DIGGER (developer mode's): play the digger (docs/specs/09-ground.md, part 4).
+    pub digger: bool,
     pub cleared: u32,
     /// Developer mode (the owner, 2026-11-29: the default while the game is being made):
     /// everything unlocked, and the DEVELOPER screen's options applied.
@@ -79,7 +81,7 @@ pub struct Prefs {
     pub dev_seed: u32,
     /// Play on the old height map instead of the diggable ground (to compare, or fall back).
     pub dev_old_ground: bool,
-    /// The diggable ground at 2 m instead of 4 (to see whether the Deck holds it).
+    /// The diggable ground at 2 m (the default since the Deck held it as well as 4 m), or 4.
     pub dev_fine_ground: bool,
 }
 impl Default for Prefs {
@@ -106,6 +108,7 @@ impl Default for Prefs {
             allies: 0,
             watch: false,
             punchers: false,
+            digger: false,
             cleared: 0,
             dev: true,
             dev_readout: false,
@@ -117,7 +120,7 @@ impl Default for Prefs {
             dev_foe_dist: 40.,
             dev_seed: 0,
             dev_old_ground: false,
-            dev_fine_ground: false,
+            dev_fine_ground: true,
         }
     }
 }
@@ -230,6 +233,7 @@ impl Prefs {
                 "foes" => p.foes = clamp(v, 1., FOE_STEPS[FOE_STEPS.len() - 1] as f32) as usize,
                 "watch" => p.watch = v != 0.,
                 "punchers" => p.punchers = v != 0.,
+                "digger" => p.digger = v != 0.,
                 "allies" => {
                     p.allies = clamp(v, 0., ALLY_STEPS[ALLY_STEPS.len() - 1] as f32) as usize
                 }
@@ -244,7 +248,7 @@ impl Prefs {
                 "devFoeDist" => p.dev_foe_dist = clamp(v, 20., 300.),
                 "devSeed" => p.dev_seed = v.max(0.) as u32,
                 "devOldGround" => p.dev_old_ground = v != 0.,
-                "devFineGround" => p.dev_fine_ground = v != 0.,
+                "devGround2m" => p.dev_fine_ground = v != 0.,
                 _ => {}
             }
         }
@@ -267,8 +271,9 @@ impl Prefs {
         );
         let s = s
             + &format!("punchers={}\n", b(self.punchers))
+            + &format!("digger={}\n", b(self.digger))
             + &format!("devOldGround={}\n", b(self.dev_old_ground))
-            + &format!("devFineGround={}\n", b(self.dev_fine_ground))
+            + &format!("devGround2m={}\n", b(self.dev_fine_ground))
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
             b(self.dev),
@@ -326,10 +331,17 @@ pub struct Args {
     pub foe_near: Option<(usize, f32)>,
     /// Play on the old height map, not the diggable ground (tools).
     pub old_ground: bool,
-    /// The diggable ground at 2 m (tools).
-    pub fine_ground: bool,
+    /// The diggable ground at 4 m instead of 2 (tools).
+    pub coarse_ground: bool,
     /// Blast this many craters round you at the start (tools: to look at the dug ground).
     pub craters: usize,
+    /// Free play in this place (tools: to look at its layers).
+    pub place: Option<usize>,
+    /// Watch the first crater from above it (tools).
+    pub pit_cam: bool,
+    /// Free play as the digger (tools); and dive it in and bore ahead through the skip.
+    pub digger: bool,
+    pub dig_dive: bool,
 }
 /// A line the cockpit voice will say, and when.
 struct Line {
@@ -377,6 +389,11 @@ pub struct App {
     ground_lines: Vec<String>,
     /// Craters the tools asked for: when, where, how big.
     crater_plan: Vec<(f32, V3, f32)>,
+    /// The tools' camera over the first crater.
+    pit_cam: Option<V3>,
+    /// The digger's camera, and where it looks from this frame.
+    dig_cam: crate::digcam::DigCam,
+    dig_view: Option<Cam>,
 }
 
 // --- the sim's events, carried out -------------------------------------------------------------------
@@ -463,7 +480,11 @@ impl App {
     }
     /// Free Play's PUNCHERS ONLY, which is developer mode's.
     fn punchers_only(&self) -> bool {
-        self.prefs.dev && self.prefs.punchers
+        self.prefs.dev && self.prefs.punchers && !self.digging()
+    }
+    /// Free Play's DIGGER, developer mode's too: you play the digger, not a mech.
+    fn digging(&self) -> bool {
+        self.prefs.dev && self.prefs.digger && !self.prefs.watch
     }
     /// Developer mode's options, applied to this run (never to a tools run, whose flags rule).
     fn apply_dev(&mut self) {
@@ -484,7 +505,8 @@ impl App {
     fn start(&mut self) {
         // The diggable ground, unless developer mode asks for the old one.
         self.g.grid_ground = !(self.prefs.dev && self.prefs.dev_old_ground);
-        self.g.grid_fine = self.prefs.dev && self.prefs.dev_fine_ground;
+        // 2 m unless developer mode asks for 4.
+        self.g.grid_fine = !self.prefs.dev || self.prefs.dev_fine_ground;
         let seed = match self.prefs.dev_seed {
             n if self.prefs.dev && n > 0 => n,
             _ => (self.plat.now() * 7919.) as u32 + 13,
@@ -545,6 +567,9 @@ impl App {
                 self.prefs.diff,
                 false,
             ),
+        }
+        if self.prefs.mission.is_none() && self.digging() {
+            dig_mode(&mut self.g);
         }
         if self.prefs.dev && !self.g.spectate {
             if let Some(k) = self.prefs.dev_foe {
@@ -702,6 +727,7 @@ impl App {
                         "PUNCHERS ONLY",
                         if p.punchers { "ON" } else { "OFF" }.into(),
                     ));
+                    rows.push(("DIGGER", if p.digger { "ON" } else { "OFF" }.into()));
                 }
                 rows.push(("GO", String::new()));
                 let go = rows.len() - 1;
@@ -710,6 +736,7 @@ impl App {
                     70. * s,
                     3. * s,
                     match (p.watch, battle, self.punchers_only()) {
+                        _ if self.digging() => "FREE PLAY  DIGGER",
                         (_, _, true) => "FREE PLAY  PUNCHERS ONLY",
                         (true, _, _) => "FREE PLAY  WATCH",
                         (_, true, _) => "FREE PLAY  BATTLE",
@@ -731,15 +758,16 @@ impl App {
                         3 => p.allies = step_in(&ALLY_STEPS, p.allies, d as i32),
                         4 => p.foes = step_in(&FOE_STEPS, p.foes, d as i32),
                         5 => p.diff = Diff::ALL[step(p.diff.i(), Diff::N)],
-                        6 if go == 7 => p.punchers = !p.punchers,
+                        6 if p.dev => p.punchers = !p.punchers,
+                        7 if p.dev => p.digger = !p.digger,
                         _ => {}
                     }
                 }
                 if m.accept && self.sel == go {
                     self.click();
                     self.prefs.mission = None;
-                    if self.prefs.watch || self.punchers_only() {
-                        // Nobody to pick: you are only watching, or you're a PURPLE PUNCHER.
+                    if self.prefs.watch || self.punchers_only() || self.digging() {
+                        // Nobody to pick: you are only watching, a PURPLE PUNCHER or the digger.
                         self.start();
                     } else {
                         self.screen = Screen::Mech;
@@ -1180,6 +1208,9 @@ impl App {
             ground_wait: 0,
             ground_lines: crate::groundbench::last(),
             crater_plan: vec![],
+            pit_cam: None,
+            dig_cam: Default::default(),
+            dig_view: None,
         };
         // Developer mode's options first, then any the command line gives.
         app.apply_dev();
@@ -1201,10 +1232,13 @@ impl App {
             app.sel = k % Ch::N;
             app.prefs.chassis = MECH_ORDER[app.sel];
         }
+        if let Some(k) = a.place {
+            app.prefs.biome = Biome::ALL[k % Biome::N];
+        }
         if a.free || a.battle.is_some() {
             app.prefs.mission = None;
             app.g.grid_ground = !a.old_ground;
-            app.g.grid_fine = a.fine_ground;
+            app.g.grid_fine = !a.coarse_ground;
             let seed = if a.seed != 0 { a.seed } else { 7 };
             if let Some((allies, foes)) = a.battle {
                 start_battle(
@@ -1235,20 +1269,33 @@ impl App {
                     false,
                 );
             }
+            if a.digger {
+                dig_mode(&mut app.g);
+            }
             if let Some((k, d)) = a.foe_near {
                 place_foe(&mut app.g, k, d);
             }
+            let pit_cam = a.pit_cam;
             for i in 0..a.craters {
                 // OOPS BUTTON pits ahead, one every half second of play (so they're dug while the
-                // ground is being drawn), the first a big one.
+                // ground is being drawn), the first a big one; every other one digs that first
+                // pit deeper, so its walls show the layers.
                 let p = app.g.p();
                 let (yaw, x, z) = (p.yaw, p.x, p.z);
-                let a = yaw + (i as f32 - a.craters as f32 / 2.) * 0.3;
-                let d = 40. + 14. * (i % 3) as f32;
+                let k = if i % 2 == 1 { 0 } else { i };
+                let a = yaw + (k as f32 - a.craters as f32 / 2.) * 0.3;
+                let d = 40. + 14. * (k % 3) as f32;
                 let (cx, cz) = (x + a.sin() * d, z + a.cos() * d);
-                let r = if i == 0 { 9. } else { 6. };
+                let (r, down) = match (i, i % 2) {
+                    (0, _) => (9., 0.),
+                    (_, 1) => (9., 6. * (i / 2 + 1) as f32),
+                    _ => (6., 0.),
+                };
                 app.crater_plan
-                    .push((0.3 + i as f32 * 0.5, v3(cx, 0., cz), r));
+                    .push((0.3 + i as f32 * 0.5, v3(cx, -down, cz), r));
+                if i == 0 && pit_cam {
+                    app.pit_cam = Some(v3(cx, 0., cz));
+                }
             }
             // The tools' mockup of LONG LARRY's scope: zoomed in.
             if a.cockpit_pose == Some(13) {
@@ -1260,6 +1307,11 @@ impl App {
                 let mut i = Input::default();
                 if app.demo {
                     demo_pilot(&mut app.g, &mut i);
+                }
+                if a.dig_dive {
+                    // B once it's down on the ground dives it in; then full ahead, curving gently.
+                    let dive = (0.5..0.52).contains(&t);
+                    (i.centre, i.thr, i.turn) = (dive, 1., if t > 1. { 0.3 } else { 0. });
                 }
                 update(&mut app.g, &i, 1. / 60.);
                 app.g.events.clear();
@@ -1313,7 +1365,8 @@ impl App {
                 }
                 let now_t = self.g.time;
                 for (_, at, r) in self.crater_plan.iter().filter(|c| c.0 <= now_t) {
-                    let at = v3(at.x, self.g.ter.height(at.x, at.z), at.z);
+                    // Its depth is under the ground where it was planned.
+                    let at = v3(at.x, self.g.ter.height(at.x, at.z) + at.y, at.z);
                     stompy_sim::dig::crater(&mut self.g, at, *r);
                 }
                 self.crater_plan.retain(|c| c.0 > now_t);
@@ -1338,10 +1391,18 @@ impl App {
                     let ms = ((self.plat.now() - t_sim) * 1e3 / n as f64) as f32;
                     self.sim_ms += (ms - self.sim_ms) * 0.1;
                 }
+                self.dig_view = match &self.g.digger {
+                    Some(d) => Some(self.dig_cam.update(&self.g, d, dt as f32)),
+                    None => {
+                        self.dig_cam = Default::default();
+                        None
+                    }
+                };
                 let p = self.g.p();
-                match &self.cam {
-                    Some(c) => self.audio.listener(c.pos, c.yaw),
-                    None => self.audio.listener(self.g.eye, p.view_yaw()),
+                match (&self.cam, &self.dig_view) {
+                    (Some(c), _) => self.audio.listener(c.pos, c.yaw),
+                    (None, Some(v)) => self.audio.listener(v.eye, self.dig_cam.yaw()),
+                    (None, None) => self.audio.listener(self.g.eye, p.view_yaw()),
                 }
                 if p.jet.charge > 0. && self.prefs.rumble {
                     let c = p.jet.charge;
@@ -1376,6 +1437,19 @@ impl App {
                     at: c.pos + c.dir(),
                     fov: self.prefs.fov * PI / 180.,
                 });
+                let pit = self.pit_cam.map(|c| {
+                    let y = self
+                        .g
+                        .ter
+                        .height(c.x + 30., c.z + 30.)
+                        .max(self.g.ter.height(c.x, c.z));
+                    Cam {
+                        eye: v3(c.x + 24., y + 26., c.z + 24.),
+                        at: v3(c.x, y - 14., c.z),
+                        fov: 1.0,
+                    }
+                });
+                let free = free.or(pit).or(self.dig_view);
                 let cam = free.or(self.watch.map(|from| {
                     let p = self.g.p();
                     let (a, r, up) = (p.yaw + from, 24. * p.ch.scale, 5.5 * p.ch.scale);

@@ -18,6 +18,7 @@ pub mod ai;
 pub mod beams;
 pub mod combat;
 pub mod dig;
+pub mod digger;
 pub mod down;
 pub mod effects;
 pub mod feel;

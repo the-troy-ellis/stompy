@@ -43,6 +43,9 @@ fn tick_objectives(g: &mut Game) {
     if g.state != State::Play {
         return;
     }
+    if g.digger.is_some() {
+        return; // the digger's free play is a sandbox: it can't fight, so it never ends
+    }
     if g.spectate {
         // Watching: over when either side is gone; "won" if yours is the one standing.
         let (yours, theirs) = (g.allies_left(), g.enemies_left());
@@ -139,7 +142,11 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     g.cbeams.clear();
     g.frame += 1;
     g.input = *i;
-    drive(g, i, dt);
+    if g.digger.is_some() {
+        crate::digger::step(g, i, dt); // your mech is parked; the controls are the digger's
+    } else {
+        drive(g, i, dt);
+    }
 
     let (eye, view) = {
         let p = g.p();
@@ -170,10 +177,11 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     if !g.paused {
         jet_lock(g, PLAYER);
     }
-    if i.target && g.p().alive && !g.paused {
+    let digging = g.digger.is_some();
+    if i.target && g.p().alive && !g.paused && !digging {
         cycle_target(g);
     }
-    let live = g.p().alive && !g.paused;
+    let live = g.p().alive && !g.paused && !digging;
     if live && i.punch {
         melee_press(g, PLAYER);
     }
@@ -236,6 +244,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     step_particles(g, dt);
     step_debris(g, dt);
     step_wrecks(g, dt);
+    crate::dig::settle(g);
     g.msgs.retain_mut(|m| {
         m.t -= dt;
         m.t > 0.

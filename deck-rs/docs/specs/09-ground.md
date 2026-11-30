@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed (2026-11-29; the owner: "write the ground spec", after talking it through). **Part 1 (measure) built**, measured on the Deck (2026-11-30). **Part 2 (the grid under play) built** (the owner: "Start part 2"). **Deck check: open** for part 2. |
+| Status | Proposed (2026-11-29; the owner: "write the ground spec", after talking it through). **Part 1 (measure) built**, measured on the Deck (2026-11-30). **Part 2 (the grid under play) built** (the owner: "Start part 2"), played on the Deck. **Part 3 (materials and layers) built** (the owner, 2026-11-30: "Go ahead and do different materials next"). **Part 4 (the digger) built** as a placeholder (the owner: "Work on the next step"). **Deck check: open** for parts 3 and 4. |
 | Milestone | P2, the engine, part 3 (`../parity.md`) |
 | Depends on | the browser version's `specs/18-voxel-ground.md`, `27-fine-dig.md` and `29-ground-4m.md` for what they learned; `04-big-battles.md` (the ground's budget, the dig table); `06-knockdown.md` (falling into a pit); `07-crowd.md` (cultists in the tubes); `08-buildings.md` (streets and plots); `../world.md` (the digger) |
 
@@ -412,10 +412,17 @@ default.
   | Triangles | 24,000 | 69,000 |
 
   Before the squares it was 751 draws and 420,000 triangles.
+- **On the Deck** (the owner, 2026-11-30): a battle of 256 mechs on the
+  new ground, mostly locked at 90 fps with a couple of dips to 88, the
+  drawing about 1.2 to 1.5 ms a frame; **2 m and 4 m about the same** (the
+  owner). So **2 m is the default** (it looks clearly better: rounder
+  craters, smoother hills), and 2 m only where dug isn't needed: the whole
+  map at 2 m is simpler and as fast. DEVELOPER, GROUND DETAIL can still
+  pick 4 M.
 - **DEVELOPER, GROUND DETAIL: 4 M or 2 M** (the owner, 2026-11-30: "Yes add
   the 2m switch"; `--fine-ground` for the tools). The whole map at 2 m:
   the simple way to fine dug ground, to see whether the Deck holds it
-  before building 2 m only where dug.
+  before building 2 m only where dug. It did (below); now the default.
   - Memory and load go up (about 32 MB; a fraction of a second).
   - Squares stay 256 m, so the draws are the same.
   - Near triangles about three times as many: 203,000 against 70,000 in
@@ -441,6 +448,162 @@ default.
   - the overhang rule (only ground cut wholly free falls);
   - a wreck's ammunition digging.
 
+## Part 3, as built: materials and layers
+
+The owner: "Go ahead and do different materials next."
+
+- **Each place has its own layers** (`ground::layer`), all with bedrock
+  60 m down:
+
+  | Place | From the top down | Ore seams |
+  |---|---|---|
+  | The desert | sand (about 3 m), earth to about 22 m, rock | through the earth and rock, from 8 m |
+  | The glacier | snow (about 2.5 m), ice to about 18 m, rock | fewer, in the rock only |
+  | The volcanic plain | ash (about 2 m), basalt to about 30 m, rock | rich, from 5 m |
+  | The forest | earth, a 3 m layer of old scrap about 7 m down, earth, rock | through the earth and rock, from 10 m |
+
+  Each layer's floor wanders a few metres, so cuts aren't ruled lines.
+  Snow, ash and sand are **loose**; the rest hold.
+- **Told by how light or dark it is** (`ground::tint`), in the place's ramp:
+  loose ground is the surface's own colour, earth darker, ice a little
+  darker than snow, old scrap darker than earth, rock darker still, basalt
+  darker than rock, bedrock the darkest, ore a little brighter than its rock.
+- **Strata.** Earth, ice, scrap, rock and basalt are drawn in bands about
+  2.5 m thick that wander a little (`ground::band`), alternately 15% lighter
+  and darker, so a pit's walls show stripes down to the floor.
+- **Ore glints.** The mesher keeps a point on every face that cuts a seam.
+  Within 140 m, on faces turned to the eye, each flares now and then as a
+  small star in the ore's own colour, at its own beat (an effect, so its
+  own paint; at most 400 a frame).
+- **Loose ground slumps** (`Grid::settle`, fifteen times a second). A loose
+  corner with nothing under it falls a cell; one with nothing beside it and
+  under that side slides down that way. So:
+  - a crater's rim in sand slides in to about 45° and the sand lies in the
+    bowl (it keeps its colour: a corner can carry a material laid over the
+    natural layers);
+  - a tunnel through sand caves in to a trench; one through earth stays a
+    tube.
+
+  Only the corners next to what a dig emptied, and next to what then moved,
+  are looked at, so it costs what moves: 0.16 ms a step after 20 craters at
+  once on the build machine (worst 0.57). Feet on ground that moved go
+  straight onto it again, up or down (feet never slide).
+- **A bite feels like what it bit.** A crater samples what it's about to
+  take and plays its row and sound, felt by distance (gone at 150 m):
+
+  | Bite | Row | Sound | Clods |
+  |---|---|---|---|
+  | Loose (sand, snow, ash) | `biteSand` | a soft hiss | a spray of small ones |
+  | Earth | `biteEarth` | a thud | clods |
+  | Rock, ice, basalt | `biteRock` | a crack, then chips | fewer, bigger chips |
+  | An ore seam | `biteOre` | rock's crack and a bright chime | chips and sparks in the ore's colour |
+  | Bedrock | `biteBedrock` | a dull clank | chips |
+  | Old scrap | `biteScrap` | a clang and a rattle | clods |
+
+  Clods are the material's colour. Ground cut free comes down with
+  `collapse` and a low rumble; sand starting to slide hisses softly with
+  `settle`.
+- **The measurements** gained a line: the sand settling after the craters
+  (`--ground-test`).
+- **For the tools:** `--place N` plays free play in place N, and
+  `--pit-cam` watches the first of the `--craters` from above it. Every
+  other crater digs the first one deeper, so its walls show the layers.
+- **Tests:**
+  - each place has its own layers, with richer seams on the volcanic plain
+    than on the glacier;
+  - a hole in sand slumps and one in rock stands;
+  - a tunnel through sand caves in and one through earth holds;
+  - a crater sounds and feels like what it bit, and far off it's heard but
+    not felt;
+  - each place digs its own layers in play;
+  - sand slumps into a crater and the feet on it follow it down;
+  - a cut through an ore seam glints and one through earth doesn't;
+  - a cut face shows bands, and each layer down is darker.
+- **Not yet:**
+  - rock that cracks before it breaks: that's the digger's bites (part 4);
+    craters break it at once;
+  - the reclaiming: it takes back tunnels, so it comes with the tubes
+    (part 5);
+  - fine 2 m patches: the whole map is 2 m now, so there's nothing to
+    settle back;
+  - paving: with the streets (part 6).
+
+## Part 4, as built: the digger
+
+The owner: "Work on the next step". A placeholder you can play, to feel the
+movement before its look and name are settled (`crates/sim/src/digger.rs`).
+Free play, DIGGER: ON (developer mode) puts you in it instead of your mech,
+which is parked off the field where nobody targets it. It's a sandbox: the
+digger can't fight, so it never ends. The controls are in
+`../controls.md`.
+
+- **Rolling.** A ball 6 m across with momentum:
+  - the stick pushes along where it faces, up to about 80 km/h; downhill it
+    goes faster, up to about 145;
+  - it grips, swinging its roll round to where it faces;
+  - it launches off lips;
+  - let go and it slows; slow, it unfolds and stands, even on a slope;
+  - A hops.
+- **Diving in.** B on the ground, or rolling into a bank fast enough
+  (13 m/s with the ground 3.5 m higher just ahead), or slamming into a
+  steep one. Earth sprays where it goes in.
+- **Underground it holds a layer** (the middle of layer *k* is 2 + 4*k* m
+  under where the surface was, 1 to 12, so 6 m to 50 m; bedrock is at 60).
+  - The stick steers: it eases to the stick's speed, slower to lose it than
+    to gain it, so a dive at speed carries.
+  - A tap of A or B steps a layer with a clunk (`layer`); held, it keeps
+    stepping, a layer every 0.28 s.
+  - A at the shallowest bursts out (`burst`): a chimney up through the
+    roof, a spray of what was over it, thrown up 15 m/s. It lands with
+    `pop`, the biggest thunk it makes.
+  - If its layer is out in the open (a pit dug deeper than it), it falls.
+- **Boring.** A tunnel 6 m across behind it, with what that cuts free
+  falling, and the sand caving in behind it (part 3). What's ahead sets the
+  pace: loose ground 1.1, earth 0.9, scrap 0.8, rock and ore 0.62 of its
+  top speed of 72 km/h, and its own tunnel 1.15. Grains of boring sound
+  and rumble in the material's own voice, quicker the faster it goes; rock
+  judders hardest. Coming into an ore seam chimes.
+- **Scooping** (RT): a bite with the shields ahead and down, or straight
+  down when standing (pits). Pressed again 0.12 to 0.75 s after the last
+  they chain, each bite bigger (2.7 m to 4.2 m) up to four, with a lunge
+  into it when moving; mashing faster doesn't count. It still scoops
+  dropping into its own pit, so a chain digs straight down.
+- **Its only attack:** a demigod whose planted feet drop 2 m or more when
+  the ground under it gives way goes down (`06-knockdown.md`): under the
+  digger's own scoops and dives, its tunnels, and sand settling. A big
+  weapon's crater still only drops it in.
+- **The camera** (`crates/game/src/digcam.rs`). On the surface, 16 m behind
+  and 6.5 m up, never under the ground. Underground, 10 m back along the
+  trail it bored, inside the tunnel. The right stick swings it round, and
+  it comes back behind when let go. The thunks drop and shake it.
+- **The placeholder model.** A domed ball with two dark belts, so you see
+  it roll. A round shield each side sits flush in the dome when it's balled
+  up. Slow on the surface it unfolds: the dome lifts, the shields swing out
+  like doors, and its eye shows. A scoop swings the shields forward and
+  down. Not its look: that's still to settle (`../world.md`).
+- **The HUD:** its name, its speed, a gauge of the layers down the right
+  with its depth, a scoop chain's count, and the keys.
+- **Feel rows:** `pop`, `layer` and `burst`, all under the wrecking ball's.
+- **For the tools:** `--digger` plays free play as it; `--dig-dive` dives
+  it in and bores ahead through the `--skip` seconds.
+- **Tests:**
+  - it rolls on the surface, hops and comes down, stops and opens up when
+    let go; your parked mech can't be targeted, and the sandbox doesn't
+    end;
+  - it dives, holds its layer, steps a layer a tap, keeps sinking held,
+    bores a tunnel under a roof, rises a layer a tap and bursts out from
+    the shallowest, landing with `pop`;
+  - rolling hard into a bank dives it in;
+  - scoops chain in rhythm (1, 2, 3, 4) and start again when too slow, and
+    a pit under a demigod knocks it down.
+- **Not yet:**
+  - see-through ground between the camera and the digger at a bend (the
+    camera follows the tunnel, so it's rarely needed);
+  - rock that cracks before it breaks;
+  - its look and its name (DIGGER is a placeholder);
+  - enemies that come after it: nobody targets it yet;
+  - tubes: recording its paths and shooting along them is part 5.
+
 ## Parts
 
 Each its own PR, played before the next:
@@ -452,10 +615,11 @@ Each its own PR, played before the next:
    - The same hills (cut into cells, a little more faceted).
    - Feet, sight, shots and the AI on it.
    - Big weapons' craters; falling ground.
-3. **Materials and layers.** The ramp bands, ore seams that glint, sand that
-   slumps, the bite feel rows, fine patches, the reclaiming.
-4. **The digger.** A placeholder model: roll, dive, hold a depth, pop out,
-   dig, pits; the third-person camera.
+3. **Materials and layers** (built, above). The ramp bands, ore seams that
+   glint, sand that slumps, the bite feel rows. The reclaiming moves to
+   part 5, with the tubes.
+4. **The digger** (built, above). A placeholder model: roll, dive, hold a
+   depth, pop out, dig, pits; the third-person camera.
 5. **Tubes.** Recorded paths, shooting through, junctions, linings.
 6. **Streets and plots**, with the cities (`08-buildings.md`).
 
@@ -490,11 +654,11 @@ Each its own PR, played before the next:
    - only big weapons and diggers dig, at their radii;
    - cut-free ground falls;
    - a tunnel through sand caves into a trench and one through earth becomes
-     a tube;
+     a tube (built);
    - the digger holds its depth, steps a layer per tap and bursts out from
-     the shallowest;
+     the shallowest (built);
    - a tube's path carries it end to end and picks branches;
-   - a pit under a demigod knocks it down.
+   - a pit under a demigod knocks it down (built).
 2. The measurements table, filled in on the build machine and the Deck.
 3. On the Deck: digging and rolling feel satisfying, the materials read,
    tubes are a thrill, and the frame holds 60. **Deck check: open.**
