@@ -872,7 +872,50 @@ digger can't fight, so it never ends. The controls are in
   - Out of the ground's way, a dead end stops it (it rocks a moment and
     settles); out of a mouth it rolls out; A hops in a tube; LT spins it up
     in one and letting go shoots it off along it at once.
-- **For the tools:** `--dig-surf` puts it in a bending tube underground at
+- **The gyro, and acrobatics** (the owner, 2026-12-01, asked "Would it be a
+  fun mechanic if the center section can spin and act as a gyro when rolling
+  fast?"; I suggested it ride walls, steady it and steer stiffer, and dump
+  into speed, all on LT; "Give it a try. I also want it to feel more
+  acrobatic. The way you can shoot out of a tunnel and get airborne on the
+  surface has some fun potential").
+  - **The gyro (LT held).** It curls and spins up the bucket wheel in its
+    middle, full in 0.8 s, with a rising grind and hum and a harder buzz in
+    the hands; the wheel spins faster the more it's spun. From still (under
+    3 m/s on the ground or in a tube) it braces and spins in place as
+    before. Moving, it rolls on, and spun up:
+    - it steers stiffer at speed (up to 0.55 less turn at 15 m/s and up);
+    - fast enough (over 9 m/s) it rides walls: it rolls on ground up to past
+      vertical, pressed to it (10 m/s²), with its weight eased by 0.6, so it
+      arcs along a wall and down; and what it hits a wall with carries it up
+      the wall (0.8 of it), as a ramp would, rather than stopping it. On
+      the trench in the test it rides 3.7 m up the side at 20 m/s and on up
+      the slope above;
+    - A on a wall kicks it off (9 m/s out, 7 up).
+  - **Let go: the spin dumps.** On the ground, from still a launch as before
+    (43 to 108 km/h); moving, 14 m/s more on top (50 km/h), at least as much
+    as a launch from still; in a tube, off along it at once. In the air, a
+    dash of up to 14 m/s the way the stick points, once a jump (after that
+    the spin's just lost). Faster than its top speed (a dump, a clean
+    landing), it now eases back down over a second or so rather than being
+    cut off.
+  - **In the air, curled, the stick flips it** (ahead and back) **and rolls
+    it** (sideways), up to 8.4 radians a second (a turn in about 0.75 s),
+    slower with the gyro spun (it resists turning); let go and it stops
+    turning within a moment. It doesn't steer in the air any more.
+  - **Landing:** after whole turns, within 0.6 radians (35°) of upright, it's
+    clean: 4 m/s more a turn, up to three, a thump and a rising chord (a note
+    a turn, `trick`), and TURNS X2 on the HUD. Landed mid-turn, it's a wipe:
+    it skids and keeps 0.55 of its speed. In a test, one forward flip landed
+    clean comes out quicker, half of one slower.
+  - **B in the air slams it down** at 28 m/s, landing with `pop`; with the
+    buckets out it goes straight on into the ground, diving in.
+  - **A tunnel's mouth flings it into the air:** coming out of a tube going
+    up, it's thrown up 5 m/s more and 0.12 of its speed: out of a tube
+    rising at 30° at 28 m/s, it's over 8 m up.
+  - The ball is round, so a flip shows by its shields and band turning over;
+    a trail or the camera following the turn may be wanted to read it.
+- **For the tools:** `--dig-air` throws it 25 m up, flipping forward.
+  `--dig-surf` puts it in a bending tube underground at
   speed, pushing on. `--dig-walk` walks it ahead and `--dig-rev` holds LT,
   through the `--skip` seconds and the shot. `--digger` plays free play as it; `--dig-dive` dives
   it in, angles down a while, and bores ahead through the `--skip` seconds
@@ -933,7 +976,16 @@ digger can't fight, so it never ends. The controls are in
   - a bend at speed flings it up the outside wall, and coasting through it
     leaning into the outside wall comes out quicker than not leaning, which
     is quicker than leaning against it (by more than 3 m/s);
-  - rolling fast and riding a tube make their rush of sound.
+  - rolling fast and riding a tube make their rush of sound;
+  - on the move the gyro spins up without braking, steers stiffer, and let
+    go dumps into a burst of more than 8 m/s;
+  - in the air a forward flip landed clean is quicker, half of one a wipe
+    and slower;
+  - in the air the gyro dumps into one dash the way the stick points, not
+    two; B slams it down with a thunk; with the buckets out a slam digs in;
+  - on the gyro it rides a steep trench side well higher than without, and
+    A kicks it off the wall; without, it never rides the wall;
+  - out of a tube rising at 30°, a tunnel's mouth flings it over 8 m up.
 - **Not yet:**
   - see-through ground between the camera and the digger at a bend (the
     camera follows the tunnel, so it's rarely needed);

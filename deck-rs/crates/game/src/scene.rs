@@ -1057,6 +1057,8 @@ impl Scene {
         let base = M4::t(d.pos.x, d.pos.y, d.pos.z)
             * M4::ry(d.heading)
             * M4::rz(d.bank)
+            * M4::rx(d.tumble[0])
+            * M4::rz(d.tumble[1])
             * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5);
         // How curled: 1 a ball, 0 standing; and how much it stands.
         let c = smooth(1. - d.open);

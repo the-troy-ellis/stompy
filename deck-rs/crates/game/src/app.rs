@@ -347,6 +347,8 @@ pub struct Args {
     pub dig_rev: bool,
     /// A bending tube dug underground, and the digger in it at speed, pushing on (tools).
     pub dig_surf: bool,
+    /// Thrown 25 m up, curled, flipping forward (tools).
+    pub dig_air: bool,
     /// Look at the digger from this many radians round from its nose (tools).
     pub dig_view: Option<f32>,
 }
@@ -1319,6 +1321,15 @@ impl App {
                     surf_tube(&mut app.g);
                     app.dig_walk = true;
                 }
+                if a.dig_air {
+                    if let Some(d) = app.g.digger.as_mut() {
+                        d.ball = true;
+                        d.pos.y += 25.;
+                        d.vel = d.fwd() * 12.;
+                        d.phase = stompy_sim::digger::Phase::Air;
+                    }
+                    app.dig_walk = true;
+                }
                 app.dig_walk |= a.dig_walk;
                 app.dig_rev = a.dig_rev;
             }
@@ -1358,8 +1369,8 @@ impl App {
                 if app.demo {
                     demo_pilot(&mut app.g, &mut i);
                 }
-                if a.dig_walk || a.dig_surf {
-                    (i.thr, i.turn) = (1., if a.dig_surf { 0. } else { 0.15 });
+                if a.dig_walk || a.dig_surf || a.dig_air {
+                    (i.thr, i.turn) = (1., if a.dig_surf || a.dig_air { 0. } else { 0.15 });
                 }
                 i.missile |= a.dig_rev;
                 if a.dig_dive {
