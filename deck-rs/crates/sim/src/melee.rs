@@ -64,7 +64,7 @@ pub fn can_punch(g: &Game, id: MechId) -> bool {
         && !m.shutdown
         && m.melee.is_none()
         && !(m.melee_cd > 0.)
-        && !(id == PLAYER && g.guide.is_some())
+        && !(id == g.player && g.guide.is_some())
 }
 pub fn melee_press(g: &mut Game, id: MechId) -> bool {
     if !can_punch(g, id) {
@@ -154,7 +154,7 @@ fn launch(g: &mut Game, id: MechId, arm: Sec) {
     let up = g.rng.range(0.25, 0.95);
     let m = &g.mechs[id];
     let from = wrist(m, arm);
-    let aim = if id == PLAYER {
+    let aim = if id == g.player {
         g.aim
     } else {
         m.ai.target.filter(|&t| g.mechs[t].alive).map_or_else(
@@ -275,7 +275,7 @@ fn wreck(g: &mut Game, id: MechId, t: MechId, at: V3, dir: V3, c: &ChainDef) {
         1.,
         0.,
         None,
-        if id == PLAYER { None } else { Some(at) },
+        if id == g.player { None } else { Some(at) },
     );
     feel(
         g,
@@ -284,13 +284,13 @@ fn wreck(g: &mut Game, id: MechId, t: MechId, at: V3, dir: V3, c: &ChainDef) {
         1.,
         -side,
         None,
-        if t == PLAYER { None } else { Some(at) },
+        if t == g.player { None } else { Some(at) },
     );
-    if id == PLAYER || t == PLAYER {
+    if id == g.player || t == g.player {
         g.hit_stop = g.hit_stop.max(2. * HIT_STOP);
     }
-    g.sfx(Sfx::Wreck, if t == PLAYER { None } else { Some(at) });
-    if t == PLAYER {
+    g.sfx(Sfx::Wreck, if t == g.player { None } else { Some(at) });
+    if t == g.player {
         g.sfx(Sfx::Ring, None);
     }
     g.farthest_shove = g.farthest_shove.max(v);
@@ -337,7 +337,7 @@ pub fn melee_tick(g: &mut Game, id: MechId, dt: f32) {
                     1.,
                     0.,
                     None,
-                    if id == PLAYER { None } else { Some(p) },
+                    if id == g.player { None } else { Some(p) },
                 );
                 feel(
                     g,
@@ -346,7 +346,7 @@ pub fn melee_tick(g: &mut Game, id: MechId, dt: f32) {
                     1.,
                     -side,
                     None,
-                    if t == PLAYER { None } else { Some(p) },
+                    if t == g.player { None } else { Some(p) },
                 );
                 g.sfx_by(id, Sfx::Punch { hit: true }, p);
                 g.farthest_shove = g.farthest_shove.max(v);
@@ -404,7 +404,7 @@ pub fn try_stomp(g: &mut Game, id: MechId, air_t: f32) -> Option<MechId> {
         false,
         true,
     );
-    if insta && id == PLAYER && locked {
+    if insta && id == g.player && locked {
         g.hit_stop = 2. * HIT_STOP; // an aimed one: the clock stops for a beat
     }
     knock(g, hit, Some(id), def.stomp_knock, [nx, nz], true);
@@ -420,7 +420,7 @@ pub fn try_stomp(g: &mut Game, id: MechId, air_t: f32) -> Option<MechId> {
         1.,
         0.,
         None,
-        if id == PLAYER { None } else { Some(at) },
+        if id == g.player { None } else { Some(at) },
     );
     feel(
         g,
@@ -429,7 +429,7 @@ pub fn try_stomp(g: &mut Game, id: MechId, air_t: f32) -> Option<MechId> {
         1.2,
         0.,
         None,
-        if hit == PLAYER { None } else { Some(at) },
+        if hit == g.player { None } else { Some(at) },
     );
     g.sfx_by(id, Sfx::Punch { hit: true }, at);
     Some(hit)

@@ -47,6 +47,10 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
   digs), for the next match.
 - GROUND DETAIL: 2 M (the default) or 4 M, the diggable ground's cells,
   for the next match.
+- CRANE SHAPE: the cities' cranes, ARM or NECK (`specs/10-city.md`), to
+  compare. Right away.
+- DITHER PATTERN: the dither's pattern, BAYER 4X4 (the look) or one of six
+  others to compare it against (`specs/02-look.md`). Right away.
 - GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,
   part 1); the lines show on the screen and are saved as
   `~/.config/stompy-rs/ground-test.txt`. It takes a few seconds.
@@ -104,6 +108,23 @@ up into a ball to roll, dig and ride its tunnels.
 | Right stick sideways, or the gyro | The mouse sideways | Swing the camera round; it stays there a moment, then lazily follows the way it's going (not when it's coming back toward it). | Underground and in a tube it sits close behind. |
 
 A pit or a caved-in tunnel under a demigod knocks it down.
+
+### Up at a city's crane (Free Play, CITY: ON)
+
+`specs/10-city.md`. You start up at your first city's crane.
+
+| Pad | Keys | Does |
+|---|---|---|
+| Left stick | WASD | The trolley, as the view faces: it glides with momentum and coasts to a stop. |
+| Right stick | Arrows | Turn the view round the hook; zoom in and out. |
+| RT / LT | Left click / F | Lower / raise the hook. |
+| A | Space | Grab the boulder by the hook, or let go of the one on it. |
+| X | R | Pick the next of your demigods in range (nearest the hook first). |
+| D-pad up | Q | Step into the picked one, or the nearest the hook. |
+| B | Tab | Over to your next city's crane. |
+
+In a demigod's cockpit, **D-pad up** (Q) goes back up to the nearest of your
+cranes.
 
 ### The throttle is the stick
 

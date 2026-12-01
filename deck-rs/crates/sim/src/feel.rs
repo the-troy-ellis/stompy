@@ -75,7 +75,7 @@ pub fn feel(
     if !(k > 0.) {
         return;
     }
-    let mine = who.is_none_or(|w| w == PLAYER);
+    let mine = who.is_none_or(|w| w == g.player);
     let rm = if mine && g.reduced_motion {
         REDUCED_SCALE
     } else {

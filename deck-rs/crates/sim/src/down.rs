@@ -65,7 +65,7 @@ pub fn mash(g: &mut Game, id: MechId) {
         1.,
         0.,
         None,
-        if id == PLAYER { None } else { Some(c) },
+        if id == g.player { None } else { Some(c) },
     );
     let s = g.mechs[id].ch.scale;
     g.sfx_by(id, Sfx::Step { vol: 0.5, scale: s }, c);
@@ -79,7 +79,7 @@ pub fn mash_input(g: &mut Game, held: bool) {
     d.held = held;
     g.pm().down = Some(d);
     if press {
-        mash(g, PLAYER);
+        mash(g, g.player);
     }
 }
 pub fn down_tick(g: &mut Game, id: MechId, dt: f32) {
@@ -166,7 +166,7 @@ fn slam(g: &mut Game, id: MechId) {
         1.,
         d.roll.signum(),
         None,
-        if id == PLAYER { None } else { Some(at) },
+        if id == g.player { None } else { Some(at) },
     );
     g.sfx_by(id, Sfx::Land(1.2), at);
     g.sfx_by(id, Sfx::Clang(Sec::T), at);
@@ -193,7 +193,7 @@ fn stand(g: &mut Game, id: MechId) {
         1.,
         0.,
         None,
-        if id == PLAYER { None } else { Some(c) },
+        if id == g.player { None } else { Some(c) },
     );
     g.sfx_by(id, Sfx::Land(0.7), c);
 }

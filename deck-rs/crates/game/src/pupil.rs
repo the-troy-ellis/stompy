@@ -6,7 +6,7 @@
 use crate::cockpit::{mood_for, squint, Cue, Mood, Reading};
 use stompy_sim::data::Ch;
 use stompy_sim::math::*;
-use stompy_sim::{Game, MechId, PLAYER};
+use stompy_sim::{Game, MechId};
 
 /// What the pupils show this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -115,14 +115,14 @@ impl Face {
         // What can be read of it from outside, as its cockpit reads its own.
         let attacking =
             (m.flash.frame > 0 && g.frame.saturating_sub(m.flash.frame) < 30) || m.beaming;
-        let target = if id == PLAYER {
+        let target = if id == g.player {
             g.target.or(g.aim_mech)
         } else if m.ai.aware {
             m.ai.target
         } else {
             None
         };
-        let locked = if id == PLAYER {
+        let locked = if id == g.player {
             g.lock
         } else {
             target.is_some()
@@ -218,7 +218,7 @@ mod tests {
     fn run(g: &mut Game, f: &mut Face, frames: usize) {
         for _ in 0..frames {
             update(g, &Default::default(), 1. / 60.);
-            f.tick(g, PLAYER, 1., None);
+            f.tick(g, g.player, 1., None);
         }
     }
     #[test]
@@ -259,7 +259,7 @@ mod tests {
         let mut blinked = false;
         for _ in 0..12 * 60 {
             update(&mut g, &Default::default(), 1. / 60.);
-            f.tick(&g, PLAYER, 1., None);
+            f.tick(&g, g.player, 1., None);
             blinked |= f.look.open < 0.2;
         }
         assert_eq!(f.mood, Mood::Sleepy);

@@ -400,7 +400,7 @@ fn radar(h: &mut Hud, g: &Game, cx: f32, cy: f32, r: f32, s: f32) {
     h.line(cx, cy, wedge[4], wedge[5], s, DIM);
     h.rect(cx - 2. * s, cy - 2. * s, 4. * s, 4. * s, GREEN);
     for (i, m) in g.mechs.iter().enumerate() {
-        if i == PLAYER || !m.alive {
+        if i == g.player || !m.alive {
             continue;
         }
         let (dx, dz) = (m.x - p.x, m.z - p.z);
@@ -510,8 +510,19 @@ pub fn draw_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
     if let Some(d) = &g.digger {
         return dig_hud(h, gl, g, d, o);
     }
+    if let Some(c) = g.god {
+        return crane_hud(h, gl, g, vp, c, o);
+    }
     let p = g.p();
     let s = (o.scale * h.h / 800.).max(0.5);
+    // In a city's free play: mending near home, and the way back up.
+    if !g.cities.is_empty() && p.alive {
+        if p.mending {
+            h.text_c(h.w / 2., 64. * s, 2. * s, "MENDING", GREEN);
+        }
+        let up = if o.pad { "D-PAD UP  CRANE" } else { "Q  CRANE" };
+        h.text(16. * s, h.h - 20. * s, 1.5 * s, up, DIM);
+    }
     let drop = (g.kick + g.bob.x) * 2.5 * s; // the HUD floats behind the camera's drop
     let (cx, cy) = (h.w / 2., h.h / 2. + drop);
     if let Some(gd) = &g.guide {
@@ -767,6 +778,60 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
     if d.dig {
         h.text(16. * s, 34. * s, 2. * s, "DIGGING", AMBER);
     }
+    // Ore sensed in the ground near it: which way (an arrow, as the camera looks), how far, and
+    // whether it's above or below.
+    if let Some(at) = d.ore_near {
+        let to = at - d.pos;
+        let c = d.cam_yaw;
+        let (f, l) = (
+            to.x * c.sin() + to.z * c.cos(),
+            to.x * c.cos() - to.z * c.sin(),
+        );
+        let (cx, cy, r) = (h.w / 2., 96. * s, 26. * s);
+        let n = hypot2(f, l).max(1e-3);
+        let (ux, uy) = (-l / n, -f / n);
+        let tip = (cx + ux * r, cy + uy * r);
+        h.line(
+            cx - ux * r * 0.4,
+            cy - uy * r * 0.4,
+            tip.0,
+            tip.1,
+            3. * s,
+            AMBER,
+        );
+        for side in [-1f32, 1.] {
+            let (bx, by) = (-ux * 0.7 - uy * side * 0.5, -uy * 0.7 + ux * side * 0.5);
+            h.line(
+                tip.0,
+                tip.1,
+                tip.0 + bx * r * 0.45,
+                tip.1 + by * r * 0.45,
+                3. * s,
+                AMBER,
+            );
+        }
+        let v = if to.y < -3. {
+            "  BELOW"
+        } else if to.y > 3. {
+            "  ABOVE"
+        } else {
+            ""
+        };
+        let t = format!("ORE {} M{}", to.len().round() as i32, v);
+        h.text_c(cx, cy + r + 10. * s, 1.8 * s, &t, AMBER);
+    }
+    // Your camp: the ore brought home and how many tiny robots it has (docs/specs/07-crowd.md;
+    // the words are placeholders).
+    if let Some(c) = g.crowd.camps.first() {
+        let here = g
+            .crowd
+            .bots
+            .iter()
+            .filter(|b| b.camp == 0 && b.job != stompy_sim::crowd::Job::Flat)
+            .count();
+        let t = format!("ORE {}   ROBOTS {}", c.ore, here);
+        h.text(16. * s, 54. * s, 2. * s, &t, GREEN);
+    }
     // A clean landing: its turns.
     if d.trick_t > 0. {
         let t = format!(
@@ -802,6 +867,59 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
     h.flush(gl, 1.);
 }
 /// Watching a battle: no cockpit, only the two sides, the clock, the controls and the readout.
+/// Up at a crane (docs/specs/10-city.md): the city, its ore and robots, what's on the hook, the
+/// demigod you'd step into (named over it, with how whole it is), the controls.
+fn crane_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpts) {
+    use stompy_sim::city;
+    let s = (o.scale * h.h / 800.).max(0.5);
+    let city = &g.cities[c];
+    let title = format!("{}  {}", CRANE_NAME, city_name(city.kind));
+    h.text(16. * s, 14. * s, 2. * s, &title, DIM);
+    let camp = &g.crowd.camps[city.camp];
+    let here = g
+        .crowd
+        .bots
+        .iter()
+        .filter(|b| b.camp == city.camp && b.job != stompy_sim::crowd::Job::Flat)
+        .count();
+    let t = format!("ORE {}   ROBOTS {}", camp.ore, here);
+    h.text(16. * s, 34. * s, 2. * s, &t, GREEN);
+    if let Some(b) = city.crane.load {
+        let t = format!("ON THE HOOK  ORE {}", city::ore_in(g, b));
+        h.text(16. * s, 54. * s, 2. * s, &t, AMBER);
+    }
+    let list = city::in_range(g);
+    let pick = city.crane.pick.or(list.first().copied());
+    if let Some(id) = pick {
+        let m = &g.mechs[id];
+        let top = v3(m.x, m.y + 11. * m.ch.scale, m.z);
+        if let Some((x, y)) = project(vp, top, h.w, h.h) {
+            let whole: f32 = m.hp.iter().sum::<f32>() / m.max.iter().sum::<f32>().max(1.);
+            let t = format!(
+                "{}  {}%",
+                chassis_name(m.key()),
+                (whole * 100.).round() as i32
+            );
+            h.text_c(x, y - 26. * s, 2. * s, &t, GREEN);
+            let k = if o.pad {
+                "D-PAD UP  STEP IN"
+            } else {
+                "Q  STEP IN"
+            };
+            h.text_c(x, y - 8. * s, 1.6 * s, k, DIM);
+        }
+    } else {
+        h.text_c(h.w / 2., 64. * s, 2. * s, "NO DEMIGOD IN RANGE", AMBER);
+    }
+    let keys = if o.pad {
+        "LEFT STICK TROLLEY   RT DOWN   LT UP   A GRAB   RIGHT STICK LOOK   X PICK   B NEXT CITY"
+    } else {
+        "WASD TROLLEY   LEFT CLICK DOWN   F UP   SPACE GRAB   ARROWS LOOK   R PICK   TAB NEXT CITY"
+    };
+    h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
+    readout(h, g, o, s);
+    h.flush(gl, 1.);
+}
 fn watch_hud(h: &mut Hud, gl: &mut Gl, g: &Game, o: &HudOpts) {
     let s = (o.scale * h.h / 800.).max(0.5);
     h.text(16. * s, 14. * s, 2. * s, "WATCH", DIM);

@@ -1075,7 +1075,7 @@ keyed!(/// Every event that is felt.
     Feel { Step, NearStep, Blastoff, Land, FireAc, FireGauss, FireMg, FireBolt, Bolt, FireLrm, Hit, Shutdown, Restart,
         SectionLost, Death, Explosion, Punch, Punched, Stomp, Whiff, Blast, FusionFire, Wrecked,
         Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteOre, BiteBedrock, BiteScrap, Collapse,
-        Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Trick });
+        Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Trick, Squish, Ping, StepIn, Grab, Drop });
 /// One row: each column multiplied by the event's intensity.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeelRow {
@@ -1211,6 +1211,19 @@ pub static FEEL: [FeelRow; Feel::N] = [
     // trick: landed clean after whole turns in the air, k = 0.4 + 0.2 a turn (up to three): a
     // firm thump and a kick of speed.
     fr(0.5, 0., 0.35, 0., 0., 0.3, 0.3, 0.8, 0.2, 3., 70., 0.),
+    // squish: the digger flattening tiny robots, k = 0.4 + 0.2 each (up to 1): a small crunch
+    // inside the roll, felt more than seen.
+    fr(0.15, 0., 0.12, 0., 0., 0.08, 0.1, 0.3, 0., 1., 25., 0.),
+    // ping: the digger sensing ore near it, k = 0.3 + 0.7 of how near: a light tick in the hands.
+    fr(0., 0., 0., 0., 0., 0., 0., 0.05, 0., 0., 8., 0.),
+    // The crane (docs/specs/10-city.md). stepIn: into a demigod from the crane, its view yours: a
+    // firm settle into the seat, the body dipping, a thump.
+    fr(0.6, 0., 0.2, 0., 0., 0.3, 0.3, 0.8, 0.3, 0., 70., 0.),
+    // grab: the hook closing on a boulder and taking its weight: a clank in the hands.
+    fr(0.1, 0., 0.15, 0., 0., 0., 0., 0.3, 0., 0., 35., 0.),
+    // drop: a boulder landing, k = how hard and how big, less the further from the hook (or
+    // you): the view shaken, the deepest thump the crane makes, dust.
+    fr(0.5, 0., 0.8, 0., 0., 0., 0., 1.2, 0.3, 4., 120., 0.),
 ];
 pub fn feel_row(e: Feel) -> &'static FeelRow {
     &FEEL[e.i()]

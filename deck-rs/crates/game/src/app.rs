@@ -60,6 +60,8 @@ pub struct Prefs {
     pub punchers: bool,
     /// Free Play's DIGGER (developer mode's): play the digger (docs/specs/09-ground.md, part 4).
     pub digger: bool,
+    /// Free Play's CITY (developer mode's): your cities and their cranes (docs/specs/10-city.md).
+    pub city: bool,
     pub cleared: u32,
     /// Developer mode (the owner, 2026-11-29: the default while the game is being made):
     /// everything unlocked, and the DEVELOPER screen's options applied.
@@ -83,6 +85,10 @@ pub struct Prefs {
     pub dev_old_ground: bool,
     /// The diggable ground at 2 m (the default since the Deck held it as well as 4 m), or 4.
     pub dev_fine_ground: bool,
+    /// The dither's pattern (`dither.rs`): 0 is the look, the rest are to compare against it.
+    pub dev_pattern: usize,
+    /// The cranes' shape (`citygfx.rs`): two to choose from.
+    pub dev_crane: usize,
 }
 impl Default for Prefs {
     fn default() -> Prefs {
@@ -109,6 +115,7 @@ impl Default for Prefs {
             watch: false,
             punchers: false,
             digger: false,
+            city: false,
             cleared: 0,
             dev: true,
             dev_readout: false,
@@ -121,6 +128,8 @@ impl Default for Prefs {
             dev_seed: 0,
             dev_old_ground: false,
             dev_fine_ground: true,
+            dev_pattern: 0,
+            dev_crane: 0,
         }
     }
 }
@@ -186,7 +195,7 @@ fn place_foe(g: &mut Game, k: usize, d: f32) {
     let at = (x + yaw.sin() * d, z + yaw.cos() * d);
     if let Some(e) = stompy_sim::state::new_mech(g, ch, 1, at.0, at.1, yaw + PI) {
         g.mechs[e].ai.aware = true;
-        g.mechs[e].ai.target = Some(PLAYER);
+        g.mechs[e].ai.target = Some(g.player);
     }
 }
 impl Prefs {
@@ -234,6 +243,7 @@ impl Prefs {
                 "watch" => p.watch = v != 0.,
                 "punchers" => p.punchers = v != 0.,
                 "digger" => p.digger = v != 0.,
+                "city" => p.city = v != 0.,
                 "allies" => {
                     p.allies = clamp(v, 0., ALLY_STEPS[ALLY_STEPS.len() - 1] as f32) as usize
                 }
@@ -249,6 +259,12 @@ impl Prefs {
                 "devSeed" => p.dev_seed = v.max(0.) as u32,
                 "devOldGround" => p.dev_old_ground = v != 0.,
                 "devGround2m" => p.dev_fine_ground = v != 0.,
+                "devCrane" => {
+                    p.dev_crane = clamp(v, 0., (crate::citygfx::SHAPES - 1) as f32) as usize
+                }
+                "devPattern" => {
+                    p.dev_pattern = clamp(v, 0., (crate::dither::N - 1) as f32) as usize
+                }
                 _ => {}
             }
         }
@@ -272,8 +288,11 @@ impl Prefs {
         let s = s
             + &format!("punchers={}\n", b(self.punchers))
             + &format!("digger={}\n", b(self.digger))
+            + &format!("city={}\n", b(self.city))
             + &format!("devOldGround={}\n", b(self.dev_old_ground))
             + &format!("devGround2m={}\n", b(self.dev_fine_ground))
+            + &format!("devPattern={}\n", self.dev_pattern)
+            + &format!("devCrane={}\n", self.dev_crane)
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
             b(self.dev),
@@ -349,8 +368,25 @@ pub struct Args {
     pub dig_surf: bool,
     /// Thrown 25 m up, curled, flipping forward (tools).
     pub dig_air: bool,
+    /// The tiny robots lined up by a demigod's feet, looked at from this many radians round (tools).
+    pub crowd_look: Option<f32>,
+    /// As the digger: an ore pit 20 m from its camp, the camp watched from above (tools).
+    pub ore_look: bool,
     /// Look at the digger from this many radians round from its nose (tools).
     pub dig_view: Option<f32>,
+    /// The dither's pattern for this run (tools; `dither.rs`).
+    pub pattern: Option<usize>,
+    /// A scene with everything the dither touches, to compare its patterns on (tools).
+    pub dither_look: bool,
+    /// Free play's CITY, up at your first city's crane (tools); and with a boulder on its hook,
+    /// swinging (tools).
+    pub city: bool,
+    pub crane_look: bool,
+    /// And stepped into the demigod nearest the hook (tools).
+    pub city_in: bool,
+    /// The cranes' shape for this run (tools; `citygfx.rs`); and a close look at its tip.
+    pub crane_shape: Option<usize>,
+    pub crane_close: bool,
 }
 /// A line the cockpit voice will say, and when.
 struct Line {
@@ -403,8 +439,13 @@ pub struct App {
     /// The digger's camera, and where it looks from this frame.
     dig_cam: crate::digcam::DigCam,
     dig_view: Option<Cam>,
+    /// The view from a crane, while you're up at one.
+    god_cam: crate::godcam::GodCam,
+    god_view: Option<Cam>,
     /// The tools' look at the digger from round it.
     dig_orbit: Option<f32>,
+    /// The tools' look at the tiny robots (`--crowd-look`).
+    crowd_cam: Option<Cam>,
     /// The tools' dive (`--dig-dive`): it keeps boring, full ahead, through the shot; and
     /// `--dig-walk` and `--dig-rev`, held through it too.
     dig_hold: bool,
@@ -524,6 +565,10 @@ impl App {
     fn digging(&self) -> bool {
         self.prefs.dev && self.prefs.digger && !self.prefs.watch
     }
+    /// Free Play's CITY, developer mode's too: your cities and their cranes.
+    fn city_on(&self) -> bool {
+        self.prefs.dev && self.prefs.city && !self.prefs.watch && !self.digging()
+    }
     /// Developer mode's options, applied to this run (never to a tools run, whose flags rule).
     fn apply_dev(&mut self) {
         if self.tool_run {
@@ -539,6 +584,8 @@ impl App {
         };
         self.scene.detail = if on { p.dev_detail } else { 2 };
         self.scene.cockpit_pose = if on { p.dev_pose } else { None };
+        self.scene.pattern = if on { p.dev_pattern } else { 0 };
+        self.scene.crane_shape = if on { p.dev_crane } else { 0 };
     }
     fn start(&mut self) {
         // The diggable ground, unless developer mode asks for the old one.
@@ -609,6 +656,10 @@ impl App {
         if self.prefs.mission.is_none() && self.digging() {
             dig_mode(&mut self.g);
         }
+        if self.prefs.mission.is_none() && self.city_on() {
+            city_mode(&mut self.g);
+        }
+        self.god_cam.reset();
         if self.prefs.dev && !self.g.spectate {
             if let Some(k) = self.prefs.dev_foe {
                 place_foe(&mut self.g, k, self.prefs.dev_foe_dist);
@@ -768,6 +819,7 @@ impl App {
                         if p.punchers { "ON" } else { "OFF" }.into(),
                     ));
                     rows.push(("DIGGER", if p.digger { "ON" } else { "OFF" }.into()));
+                    rows.push(("CITY", if p.city { "ON" } else { "OFF" }.into()));
                 }
                 rows.push(("GO", String::new()));
                 let go = rows.len() - 1;
@@ -777,6 +829,7 @@ impl App {
                     3. * s,
                     match (p.watch, battle, self.punchers_only()) {
                         _ if self.digging() => "FREE PLAY  DIGGER",
+                        _ if self.city_on() => "FREE PLAY  CITY",
                         (_, _, true) => "FREE PLAY  PUNCHERS ONLY",
                         (true, _, _) => "FREE PLAY  WATCH",
                         (_, true, _) => "FREE PLAY  BATTLE",
@@ -800,6 +853,7 @@ impl App {
                         5 => p.diff = Diff::ALL[step(p.diff.i(), Diff::N)],
                         6 if p.dev => p.punchers = !p.punchers,
                         7 if p.dev => p.digger = !p.digger,
+                        8 if p.dev => p.city = !p.city,
                         _ => {}
                     }
                 }
@@ -994,6 +1048,11 @@ impl App {
                         "GROUND DETAIL",
                         if p.dev_fine_ground { "2 M" } else { "4 M" }.into(),
                     ),
+                    ("DITHER PATTERN", crate::dither::NAMES[p.dev_pattern].into()),
+                    (
+                        "CRANE SHAPE",
+                        crate::citygfx::SHAPE_NAMES[p.dev_crane].into(),
+                    ),
                     (
                         "GROUND TEST",
                         if self.ground_wait > 0 {
@@ -1016,11 +1075,11 @@ impl App {
                 }
                 if !self.ground_lines.is_empty() {
                     let hh = self.ground_lines.len() as f32 * 17. * s + 16. * s;
-                    self.hud.rect(64. * s, 352. * s, w - 128. * s, hh, BLACK);
+                    self.hud.rect(64. * s, 400. * s, w - 128. * s, hh, BLACK);
                 }
                 for (i, line) in self.ground_lines.iter().enumerate() {
                     self.hud
-                        .text(80. * s, 360. * s + i as f32 * 17. * s, 1.5 * s, line, GREEN);
+                        .text(80. * s, 408. * s + i as f32 * 17. * s, 1.5 * s, line, GREEN);
                 }
                 self.hud.text(
                     80. * s,
@@ -1062,11 +1121,13 @@ impl App {
                         7 => p.dev_seed = (p.dev_seed as i32 + di).clamp(0, 999) as u32,
                         8 => p.dev_old_ground = !p.dev_old_ground,
                         9 => p.dev_fine_ground = !p.dev_fine_ground,
+                        10 => p.dev_pattern = wrap(p.dev_pattern as i32 + di, crate::dither::N),
+                        11 => p.dev_crane = wrap(p.dev_crane as i32 + di, crate::citygfx::SHAPES),
                         _ => {}
                     }
                     self.apply_dev();
                 }
-                if m.accept && self.sel == 10 && self.ground_wait == 0 {
+                if m.accept && self.sel == 12 && self.ground_wait == 0 {
                     self.click();
                     self.ground_wait = 2;
                 }
@@ -1251,7 +1312,10 @@ impl App {
             pit_cam: None,
             dig_cam: Default::default(),
             dig_view: None,
+            god_cam: Default::default(),
+            god_view: None,
             dig_orbit: None,
+            crowd_cam: None,
             dig_hold: false,
             dig_walk: false,
             dig_rev: false,
@@ -1271,6 +1335,12 @@ impl App {
         }
         if let Some(d) = a.dither {
             app.prefs.dither = d.min(3);
+        }
+        if let Some(k) = a.crane_shape {
+            app.scene.crane_shape = k.min(crate::citygfx::SHAPES - 1);
+        }
+        if let Some(k) = a.pattern {
+            app.scene.pattern = k.min(crate::dither::N - 1);
         }
         if let Some(k) = a.mech {
             app.sel = k % Ch::N;
@@ -1333,6 +1403,43 @@ impl App {
                 app.dig_walk |= a.dig_walk;
                 app.dig_rev = a.dig_rev;
             }
+            if a.city {
+                city_mode(&mut app.g);
+                if a.crane_look {
+                    crane_look(&mut app.g);
+                }
+                if a.crane_close {
+                    // From the side and a little below, near the tip: the limb's end, its eyes,
+                    // the claw on the boulder.
+                    let cr = &app.g.cities[0].crane;
+                    let tip = cr.trolley + v3(0., crate::citygfx::HANG, 0.);
+                    let top = cr.top();
+                    let out = v3(cr.trolley.x - top.x, 0., cr.trolley.z - top.z).norm();
+                    let side = v3(out.z, 0., -out.x);
+                    let mid = (tip + cr.hook) * 0.5;
+                    app.crowd_cam = Some(Cam {
+                        eye: mid + out * 22. + side * 20. - v3(0., 2., 0.),
+                        at: mid - out * 2.,
+                        fov: 0.9,
+                        roll: 0.,
+                    });
+                }
+                if let Some(&id) = stompy_sim::city::in_range(&app.g)
+                    .first()
+                    .filter(|_| a.city_in)
+                {
+                    stompy_sim::city::step_in(&mut app.g, id);
+                }
+            }
+            if a.ore_look {
+                app.crowd_cam = Some(ore_look(&mut app.g));
+            }
+            if a.dither_look {
+                app.crowd_cam = Some(dither_look(&mut app.g, &mut app.scene));
+            }
+            if let Some(a) = a.crowd_look {
+                app.crowd_cam = Some(crowd_lineup(&mut app.g, &mut app.scene, a));
+            }
             if let Some((k, d)) = a.foe_near {
                 place_foe(&mut app.g, k, d);
             }
@@ -1373,6 +1480,17 @@ impl App {
                     (i.thr, i.turn) = (1., if a.dig_surf || a.dig_air { 0. } else { 0.15 });
                 }
                 i.missile |= a.dig_rev;
+                if a.crane_look {
+                    // The trolley run out and back in, then let go, so the boulder swings.
+                    let run = a.skip - 0.8;
+                    i.thr = if t < run * 0.5 {
+                        1.
+                    } else if t < run {
+                        -1.
+                    } else {
+                        0.
+                    };
+                }
                 if a.dig_dive {
                     // B once it's down on the ground dives it in; then full ahead, curving gently,
                     // angled down a while (out of the sand), then level.
@@ -1468,6 +1586,7 @@ impl App {
                         i.twist_by,
                         i.pitch_by,
                     ) = (false, false, false, false, 0., 0.);
+                    (i.up, i.next_city) = (false, false);
                 }
                 if n > 0 {
                     let ms = ((self.plat.now() - t_sim) * 1e3 / n as f64) as f32;
@@ -1491,11 +1610,19 @@ impl App {
                         None
                     }
                 };
+                self.god_view = match self.g.god {
+                    Some(c) => Some(self.god_cam.update(&self.g, c, dt as f32)),
+                    None => {
+                        self.god_cam.reset();
+                        None
+                    }
+                };
                 let p = self.g.p();
-                match (&self.cam, &self.dig_view) {
-                    (Some(c), _) => self.audio.listener(c.pos, c.yaw),
-                    (None, Some(v)) => self.audio.listener(v.eye, self.dig_cam.yaw()),
-                    (None, None) => self.audio.listener(self.g.eye, p.view_yaw()),
+                match (&self.cam, &self.dig_view, &self.god_view) {
+                    (Some(c), _, _) => self.audio.listener(c.pos, c.yaw),
+                    (None, Some(v), _) => self.audio.listener(v.eye, self.dig_cam.yaw()),
+                    (None, None, Some(v)) => self.audio.listener(v.eye, self.god_cam.yaw()),
+                    (None, None, None) => self.audio.listener(self.g.eye, p.view_yaw()),
                 }
                 if p.jet.charge > 0. && self.prefs.rumble {
                     let c = p.jet.charge;
@@ -1544,7 +1671,11 @@ impl App {
                         roll: 0.,
                     }
                 });
-                let free = free.or(pit).or(self.dig_view);
+                let free = free
+                    .or(pit)
+                    .or(self.crowd_cam)
+                    .or(self.dig_view)
+                    .or(self.god_view);
                 let cam = free.or(self.watch.map(|from| {
                     let p = self.g.p();
                     let (a, r, up) = (p.yaw + from, 24. * p.ch.scale, 5.5 * p.ch.scale);
@@ -1662,6 +1793,210 @@ fn surf_tube(g: &mut stompy_sim::Game) {
     let d = g.digger.as_mut().unwrap();
     d.pos = o + f * 2. - v3(0., 0.8, 0.);
     (d.ball, d.vel, d.roll_w, d.cam_yaw) = (true, f * 26., 26., h);
+}
+
+/// The tools' `--crane-look`: the first city's crane with a boulder on its hook (the trolley run
+/// over the nearest one in reach, the hook dropped onto it, A pressed).
+fn crane_look(g: &mut stompy_sim::Game) {
+    use stompy_sim::city::{self, REACH};
+    let Some(cr) = g.cities.first().map(|c| c.crane.clone()) else {
+        return;
+    };
+    let near = (0..g.boulders.len())
+        .filter(|&b| {
+            hypot2(
+                g.boulders[b].pos.x - cr.base.x,
+                g.boulders[b].pos.z - cr.base.z,
+            ) < REACH
+        })
+        .min_by(|&a, &b| {
+            let d = |k: usize| {
+                hypot2(
+                    g.boulders[k].pos.x - cr.base.x,
+                    g.boulders[k].pos.z - cr.base.z,
+                )
+            };
+            d(a).total_cmp(&d(b))
+        });
+    let Some(b) = near else {
+        return;
+    };
+    let at = g.boulders[b].pos;
+    let r = g.boulders[b].r(city::ore_in(g, b));
+    let crane = &mut g.cities[0].crane;
+    crane.trolley = v3(at.x, crane.top().y, at.z);
+    crane.hook = at + v3(0., r + 0.5, 0.);
+    crane.cable = crane.trolley.y - crane.hook.y;
+    crane.look = (at.x - crane.base.x).atan2(at.z - crane.base.z) + 0.9;
+    let grab = Input {
+        jets: true,
+        ..Default::default()
+    };
+    city::control(g, &grab, 1. / 60.);
+    g.cities[0].crane.cable = 16.;
+}
+
+/// The tools' `--ore-look`: an ore pit dug 20 m from the digger's camp (a face of ore on its
+/// floor), and a camera up and back from the camp looking across it to the pit.
+fn ore_look(g: &mut stompy_sim::Game) -> Cam {
+    let Some(camp) = g.crowd.camps.first().map(|c| c.pos) else {
+        return Cam {
+            eye: V3::ZERO,
+            at: v3(0., 0., 1.),
+            fov: 1.,
+            roll: 0.,
+        };
+    };
+    let at = camp + v3(20., 0., 0.);
+    let top = g.ter.height(at.x, at.z);
+    g.ter
+        .dig(v3(at.x, top + 1., at.z), v3(at.x, top - 3., at.z), 4.);
+    let floor = v3(at.x, g.ter.height(at.x, at.z), at.z);
+    stompy_sim::crowd::reveal(g, floor);
+    let mid = camp + v3(10., 0., 0.);
+    let mid = v3(mid.x, g.ter.height(mid.x, mid.z), mid.z);
+    // The digger by the camp, so the idle ones cheer it.
+    if let Some(d) = g.digger.as_mut() {
+        let at = camp + v3(-12., 0., 6.);
+        d.pos = v3(
+            at.x,
+            g.ter.height(at.x, at.z) + stompy_sim::digger::ROLL_R,
+            at.z,
+        );
+    }
+    Cam {
+        eye: mid + v3(-6., 9., -16.),
+        at: mid + v3(0., 0.5, 0.),
+        fov: 1.0,
+        roll: 0.,
+    }
+}
+
+/// The tools' `--dither-look`: everything the dither touches in one view, to compare its patterns
+/// on (`--pattern`). A camera low behind your demigod, looking past it at the sky's gradient;
+/// demigods standing still from 25 m to 420 m, out into the fog; tiny robots at your feet; a
+/// crater; and a row of smoke puffs, each further through dissolving than the one before.
+fn dither_look(g: &mut stompy_sim::Game, scene: &mut Scene) -> Cam {
+    use stompy_sim::effects::particle;
+    use stompy_sim::game::PKind;
+    let p = g.p();
+    let (yaw, x, z) = (p.yaw, p.x, p.z);
+    let (f, l) = (v3(yaw.sin(), 0., yaw.cos()), v3(yaw.cos(), 0., -yaw.sin()));
+    let base = v3(x, 0., z);
+    let ground = |g: &stompy_sim::Game, at: V3| v3(at.x, g.ter.height(at.x, at.z), at.z);
+    // The free-play foes hold still where they are.
+    for m in g.mechs.iter_mut().skip(1) {
+        m.ai.still = true;
+    }
+    // Demigods near to far, either side, theirs facing you and yours facing away.
+    let stand = [
+        (Ch::Kestrel, 1u8, 28., -9.),
+        (Ch::ALL[2], 0, 60., 14.),
+        (Ch::ALL[4], 1, 130., -40.),
+        (Ch::ALL[1], 1, 200., 50.),
+        (Ch::ALL[5], 1, 300., -60.),
+        (Ch::ALL[3], 1, 420., 30.),
+    ];
+    for (ch, team, ahead, side) in stand {
+        let at = base + f * ahead + l * side;
+        let face = if team == 0 { yaw } else { yaw + PI };
+        if let Some(m) = stompy_sim::state::new_mech(g, ch, team, at.x, at.z, face) {
+            g.mechs[m].ai.still = true;
+        }
+    }
+    // A crater ahead and to the left.
+    let pit = ground(g, base + f * 30. + l * 26.);
+    g.ter.dig(pit + v3(0., 2., 0.), pit - v3(0., 4., 0.), 7.);
+    // Smoke: a row of puffs, solid on the left, nearly gone on the right (a puff dissolves over
+    // the last 45% of its life; these never age, the tools' frames are few).
+    for k in 0..9 {
+        let at = ground(g, base + f * 22. + l * (14. - k as f32 * 3.2)) + v3(0., 3.5, 0.);
+        let age = 0.5 + k as f32 * 0.055;
+        let grey = [0.5, 0.47, 0.45];
+        particle(
+            g,
+            at,
+            V3::ZERO,
+            600. * (1. - age),
+            2.2,
+            grey,
+            PKind::Smoke,
+            0.,
+        );
+        if let Some(q) = g.parts.last_mut() {
+            q.life0 = 600.;
+        }
+    }
+    // Tiny robots at your demigod's feet, both teams, every shape.
+    let n = crate::models::CULTIST_SHAPES;
+    let mut bots = vec![];
+    for team in 0..2u8 {
+        for k in 0..n {
+            let at = base
+                + f * (7. + team as f32 * 2.5)
+                + l * ((k as f32 - (n as f32 - 1.) / 2.) * 1.6 + 5.);
+            bots.push((ground(g, at), yaw + PI + 0.4, k, team, 1.6));
+        }
+    }
+    scene.mock_crowd = bots;
+    // Up behind and beside your demigod (it stands at the right edge), looking out to the horizon.
+    let eye = ground(g, base - f * 16. + l * 14.) + v3(0., 9., 0.);
+    Cam {
+        eye,
+        at: eye + f * 40. - v3(0., 2.5, 0.),
+        fov: 1.1,
+        roll: 0.,
+    }
+}
+
+/// The tools' `--crowd-look`: one of your demigods (BARRY) standing 30 m ahead, and before its
+/// feet the tiny robots' shapes, 1.6 m tall, yours in front and theirs behind, all facing the
+/// camera, which looks at them from `round` radians round, 8 m off. With `round` past 3, for
+/// scale: they stand right beside its feet in one row, and the camera stands back to see it all.
+fn crowd_lineup(g: &mut stompy_sim::Game, scene: &mut Scene, round: f32) -> Cam {
+    let p = g.p();
+    let (yaw, x, z) = (p.yaw, p.x, p.z);
+    let (f, l) = (v3(yaw.sin(), 0., yaw.cos()), v3(yaw.cos(), 0., -yaw.sin()));
+    let base = v3(x, 0., z) + f * 30.;
+    if let Some(m) = stompy_sim::state::new_mech(g, Ch::Kestrel, 0, base.x, base.z, yaw + PI) {
+        g.mechs[m].ai.still = true;
+    }
+    let scale = round > 3.;
+    let round = if scale { 0. } else { round };
+    let front = if scale { base } else { base - f * 5. };
+    let mut bots = vec![];
+    // Yours in front, theirs behind; all 1.6 m (the owner, 2026-12-01).
+    let n = crate::models::CULTIST_SHAPES;
+    for team in 0..2u8 {
+        for k in 0..n {
+            let at = if scale {
+                base + l * (4. + (team as usize * n + k) as f32 * 1.)
+            } else {
+                front + l * ((k as f32 - (n as f32 - 1.) / 2.) * 1.15) + f * (team as f32 * 2.)
+            };
+            let y = g.ter.height(at.x, at.z);
+            bots.push((v3(at.x, y, at.z), yaw + PI + round, k, team, 1.6));
+        }
+    }
+    scene.mock_crowd = bots;
+    if scale {
+        let mid = base + l * 6.;
+        let at = mid + v3(0., g.ter.height(mid.x, mid.z) + 4., 0.);
+        return Cam {
+            eye: at - f * 17. + v3(0., 0.5, 0.),
+            at,
+            fov: 1.0,
+            roll: 0.,
+        };
+    }
+    let look = yaw + PI + round;
+    let at = front + v3(0., g.ter.height(front.x, front.z) + 1.6, 0.);
+    Cam {
+        eye: at + v3(look.sin() * 8., 1.2, look.cos() * 8.),
+        at: at + v3(0., 1.2, 0.),
+        fov: 1.0,
+        roll: 0.,
+    }
 }
 
 #[cfg(test)]

@@ -43,8 +43,8 @@ fn tick_objectives(g: &mut Game) {
     if g.state != State::Play {
         return;
     }
-    if g.digger.is_some() {
-        return; // the digger's free play is a sandbox: it can't fight, so it never ends
+    if g.digger.is_some() || !g.cities.is_empty() {
+        return; // the digger's and the cities' free play are sandboxes: they never end
     }
     if g.spectate {
         // Watching: over when either side is gone; "won" if yours is the one standing.
@@ -131,7 +131,13 @@ fn drive(g: &mut Game, i: &Input, dt: f32) {
     }
     p.jetting = i.jets;
     if p.air && p.jet.blasted {
-        air_steer(g, PLAYER, clamp(i.thr, -1., 1.), clamp(i.turn, -1., 1.), dt);
+        air_steer(
+            g,
+            g.player,
+            clamp(i.thr, -1., 1.),
+            clamp(i.turn, -1., 1.),
+            dt,
+        );
     }
 }
 pub fn update(g: &mut Game, i: &Input, dt: f32) {
@@ -144,8 +150,18 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     g.input = *i;
     if g.digger.is_some() {
         crate::digger::step(g, i, dt); // your mech is parked; the controls are the digger's
+        crate::crowd::step(g, dt);
+    } else if g.god.is_some() {
+        crate::city::control(g, i, dt); // up at a crane; the demigod you left thinks for itself
     } else {
+        if i.up {
+            crate::city::go_up(g);
+        }
         drive(g, i, dt);
+    }
+    if !g.cities.is_empty() {
+        crate::city::step(g, dt);
+        crate::crowd::step(g, dt);
     }
 
     let (eye, view) = {
@@ -154,7 +170,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     };
     g.eye = eye;
     g.view = view;
-    let hit = ray_hit(g, g.eye, g.view, 1100., Some(PLAYER));
+    let hit = ray_hit(g, g.eye, g.view, 1100., Some(g.player));
     g.aim = hit.map_or(g.eye + g.view * 1100., |h| h.point);
     g.aim_mech = hit.and_then(|h| h.mech);
     if g.target.is_some_and(|t| !g.mechs[t].alive) {
@@ -174,40 +190,47 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     if g.lock_on && !was && g.p().alive {
         g.sfx(Sfx::Lock, None);
     }
-    if !g.paused {
-        jet_lock(g, PLAYER);
+    let digging = g.digger.is_some() || g.god.is_some();
+    if !g.paused && !digging {
+        jet_lock(g, g.player);
     }
-    let digging = g.digger.is_some();
     if i.target && g.p().alive && !g.paused && !digging {
         cycle_target(g);
     }
     let live = g.p().alive && !g.paused && !digging;
     if live && i.punch {
-        melee_press(g, PLAYER);
+        melee_press(g, g.player);
     }
-    g.punch_ready =
-        live && can_punch(g, PLAYER) && g.p().melee.is_none() && melee_target(g, PLAYER).is_some();
+    g.punch_ready = live
+        && can_punch(g, g.player)
+        && g.p().melee.is_none()
+        && melee_target(g, g.player).is_some();
     // No guns during a swing or its recovery, or while knocked down.
     let armed = live && g.p().melee.is_none() && g.p().down.is_none();
     let guiding = g.guide.is_some();
     g.pm().beam_on = armed && i.energy && !guiding;
-    fusion_tick(g, PLAYER, dt, armed && i.fusion && !guiding);
+    if g.god.is_none() {
+        fusion_tick(g, g.player, dt, armed && i.fusion && !guiding);
+    }
     if armed && i.energy && !guiding {
         fire_cat(g, Cat::Energy); // bolts; beams skip themselves
     }
     if armed && i.ballistic {
         fire_cat(g, Cat::Ballistic);
     }
-    missile_trigger(g, armed && (i.missile || i.missile_tap));
-    steer_volley(g, dt);
+    if g.god.is_none() {
+        missile_trigger(g, armed && (i.missile || i.missile_tap));
+        steer_volley(g, dt);
+    }
 
     for id in 0..g.mechs.len() {
         // A knocked-down AI mashes to get up, at a rate set by difficulty, thinking or not.
-        if id != PLAYER && g.mechs[id].down.is_some() && g.rng.chance(AI_MASH[g.diff.i()] * dt) {
+        let ai = id != g.player || g.god.is_some();
+        if ai && g.mechs[id].down.is_some() && g.rng.chance(AI_MASH[g.diff.i()] * dt) {
             crate::down::mash(g, id);
         }
         // Every mech but the player's thinks, on either side.
-        if id != PLAYER && g.mechs[id].alive {
+        if ai && g.mechs[id].alive {
             if g.mechs[id].ai.still {
                 g.mechs[id].throttle = 0.;
                 g.mechs[id].jetting = false;
@@ -221,16 +244,12 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
             crate::down::down_tick(g, id, dt);
         }
         if g.mechs[id].alive && g.mechs[id].beam_on {
-            let aim = if id == PLAYER {
-                g.aim
-            } else {
-                g.mechs[id].ai.beam_aim
-            };
+            let aim = if !ai { g.aim } else { g.mechs[id].ai.beam_aim };
             beam_tick(g, id, dt, aim);
         } else {
             g.mechs[id].beaming = false;
         }
-        if id != PLAYER {
+        if ai {
             g.mechs[id].beam_on = false;
         }
     }

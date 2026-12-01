@@ -285,7 +285,7 @@ pub fn explode(g: &mut Game, p: V3, big: bool) {
     feel(
         g,
         Feel::Explosion,
-        Some(PLAYER),
+        Some(g.player),
         (if big { 1. } else { 0.35 }) * clamp(1. - d / 220., 0., 1.),
         0.,
         None,

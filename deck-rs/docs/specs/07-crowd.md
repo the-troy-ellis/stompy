@@ -134,6 +134,109 @@ Each part is its own PR, played before the next:
    lots), camps near each side's start; then the owner plays it on the Deck
    and the readout says how many it holds.
 
+## The first slice: tunnels with a purpose (2026-12-01)
+
+The owner, after the digger: "Lets do more tuning later after i test out
+tunnels that have a purpose." So the crowd starts with the ore loop's first
+piece: cultists who gather the ore the digger exposes and carry it home
+through its tunnels. Answered so far:
+
+- **Tunnels: access and shortcut.** Ore is underground: cultists can only
+  reach ore the digger has exposed (cut by a tunnel or a pit). They walk the
+  ground and its tunnels, so a tunnel from the camp to a seam is a short,
+  safe route and a faster harvest.
+- **What the ore does, before buildings: a count, and growth.** An ore count
+  at the camp, and every so much ore a new cultist joins.
+- **The digger squishes them in its tunnels,** as `../world.md` says:
+  curled and fast, it flattens cultists in its way (an honour, a gatherer
+  fewer).
+- **Their look first** ("Can we test out the three to see how they look").
+  Three shapes were built and shown at 1.6 m and 1 m by BARRY's feet. The
+  owner: "1.6m is right but i want more distinct shapes for them, but we
+  want tons of them so the polygon count can't be too high". So **1.6 m**,
+  and six body plans told apart by their outline, not detail
+  (`models::cultist`): a squat one on a single
+  wheel, one on long stilts, a fat barrel, a hopper (below), a
+  three-legged one with one big eye lamp, and a worker in a bucket hat.
+  Bare metal, the side's paint, dark eyes. No hands holding tools (the
+  owner: "A pick is too human like, I assume these robots would have
+  dedicated tool arms"): each has a tool built into its right arm, drawn
+  big enough to read: a shovel scoop (wheel), a long two-prong grabber
+  (stilts), a drill (barrel), a magnet (hopper), its two claws (tripod), a pick
+  head (bucket). 220 to 290 triangles each.
+- **No TV** (the owner: "The tv one is too human shaped. Why would a robot
+  here have something tv looking?"). Nothing in this world would build a TV,
+  and the game keeps to things of its own. Their shapes come from their
+  work: it became a **hopper**, a hauler wide and low on four splayed
+  struts like a crab, an open bin of the side's paint on its back with ore
+  in it, no head, its eyes in a sensor bar across its front and its magnet
+  reaching out ahead.
+- **Teal pupils** (the owner: "They need teal pupils too. Its the robots
+  soul"): glowing, as the demigods', each shape's in its own eye
+  (`models::cultist_pupils`): two in the wheelie's visor, one slit in the
+  stilts' eye slot, two in the barrel's stripe, two in the hopper's sensor
+  bar, one in the tripod's lamp, two small ones under the bucket's brim. Far off they'll be the same still teal dots as far demigods'. Far off they'll be drawn
+  simpler still (as in the proposal). Shown with `--crowd-look A` (past 3:
+  a scale shot beside BARRY's feet). Their manner waits on the owner.
+
+### Built: the ore loop's first slice (2026-12-01)
+
+The owner: "Lets move onto the ore loop". `crates/sim/src/crowd.rs`, drawn by
+`scene.rs`. Playing the digger (free play, DIGGER: ON):
+
+- **A camp** of your tiny robots, 16 of them, 30 m behind where the digger
+  starts, milling about it.
+- **Ore they can mine:** when the digger bores into an ore seam, or a pit it
+  digs cuts one, that face is ore for them (a spot, 12 pieces). A few lumps
+  of ore lie by it while there's ore left.
+- **Their way there** (`crowd::plan`, worked out once a camp, again when the
+  tunnels or the faces change and every 2 s): ore under the open sky, over
+  the ground; ore underground, over the ground to a tunnel's open end (its
+  mouth, or where a pit or a shallow stretch opens it) and along the
+  digger's tunnels, across forks and crossings (tunnel points 3.5 m apart
+  join), the shortest way. Ore no tunnel reaches, they can't get to. So a
+  tunnel to a seam is the way in, and one with its mouth near the camp the
+  short way.
+- **A trip:** out at 2.5 m/s, four at a face at most, mining a piece for
+  3 s (leaning into it, a tink), home with it held up over them, onto the
+  camp's pile (a pile of lumps that grows), a moment's rest, and out again.
+- **Growth:** every 5 pieces home, one more joins the camp (two rising
+  chirps), up to 120.
+- **The digger flattens them** rolling curled faster than 8 m/s: a pancake
+  of their paint for 30 s, a tinny crunch and a squeak, a small feel row
+  (`squish`); counted. Slower, it nudges them aside.
+- **The HUD:** ORE and ROBOTS under the digger's name (placeholder words).
+- **Tests:** ore from a pit open to the sky comes home, every piece
+  counted; ore sealed in the ground isn't reached, and with a tunnel to it
+  they walk through it under the ground and bring it home; with two
+  tunnels to it, they take the near one, the short way; ore home grows the
+  camp; the digger fast flattens one in its way, slow nudges it aside;
+  boring into an ore seam cuts a face.
+- **Then (the owner: "Keep going"):**
+  - **The digger senses ore** within 20 m: every 0.4 s it feels round
+    itself (points on shells 4 to 20 m out) for ore still in the ground,
+    and pings, a chime and a light tick in the hands (`ping`), every 1.3 s
+    far to every 0.25 s near. The HUD shows an arrow the way it is (as the
+    camera looks), how far, and ABOVE or BELOW.
+  - **Walk and cheer poses**, baked: each shape is built in six frames of
+    its walk and a cheer (`models::cultist_posed`), the same mesh posed,
+    so a robot costs one mesh a frame whatever it's doing. The wheel turns
+    a spoke a cycle; the walkers step, arms swinging against their legs;
+    the stilts stride long; the hopper shuffles its struts in diagonal
+    pairs; the tripod skitters, each foot in turn. The frame follows how
+    far it's walked (each shape's stride, so its feet keep pace with the
+    ground). In the cheer, arms and tools go up, hopping.
+  - **Cheering:** idle ones within 25 m of their own demigod (the digger)
+    face it and cheer, a flurry of little beeps (`chirp`). The ones with
+    ore to fetch still go.
+  - **Stomped:** a demigod's planted foot flattens what's under it (1 m
+    across times its size): its own side's an honour, the other side's
+    stomped, both counted, a crunch where it lands.
+- **Not yet:** the other side's camp, scattering, kneeling in your path,
+  the far-off simpler drawing, and ore doing more than growing the camp.
+- For the tools: `--ore-look` digs an ore pit 20 m from the camp and
+  watches from above.
+
 ## Ask
 
 1. **Their size.** About 1.6 m, up to a demigod's shin. Smaller (1 m, more

@@ -146,6 +146,9 @@ const RAM_KNOCK: f32 = 24.;
 const RAM_SHOVE: f32 = 9.;
 const RAM_DAZE: f32 = 0.5;
 const SLAM_PIT: f32 = 5.;
+/// Sensing ore: how far, and how often it feels round.
+pub const SENSE: f32 = 20.;
+const SENSE_T: f32 = 0.4;
 /// Without the gyro (the owner, 2026-12-01: "the digger rolling and tumbling when the gyro isn't
 /// engaged and when it is it rolls upright or banks along curves and roll smoothly through
 /// tunnels"): a hard hit (faster than `RATTLE` m/s into it) bounces it back this share and
@@ -229,6 +232,11 @@ pub struct Digger {
     /// going up), and a moment after a fling before another.
     pub tube_left: f32,
     pub kick_cool: f32,
+    /// Ore it senses in the ground near it (the nearest piece, within `SENSE` m), worked out
+    /// every `SENSE_T` s, and the time to its next ping.
+    pub ore_near: Option<V3>,
+    pub sense_t: f32,
+    pub ping_t: f32,
     /// Dazed after ramming something (seconds left): the stick does nothing.
     pub daze: f32,
     /// Its wobble off true (about its side and its way, radians) and how fast: knocked by hard
@@ -360,6 +368,9 @@ impl Digger {
             trick_t: 0.,
             tube_left: 9.,
             kick_cool: 0.,
+            ore_near: None,
+            sense_t: 0.,
+            ping_t: 0.,
             daze: 0.,
             wobble: [0.; 2],
             wobble_v: [0.; 2],
@@ -545,6 +556,7 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
         d.tube_at = None;
     }
     rush(g, &mut d, dt);
+    sense(g, &mut d, dt);
     // Boring, its path is recorded as a tube; done, the tube ends.
     if d.phase == Phase::Under {
         g.tubes.bore(d.pos);
@@ -950,10 +962,10 @@ fn ram(g: &mut Game, d: &mut Digger) {
     if !d.ball {
         return; // standing, it's small enough to stand among them
     }
-    let mine = g.mechs[PLAYER].team;
+    let mine = g.mechs[g.player].team;
     for id in 0..g.mechs.len() {
         let m = &g.mechs[id];
-        if id == PLAYER || !m.alive {
+        if id == g.player || !m.alive {
             continue;
         }
         // The nearest point of it to the ball: on a line up its middle, its feet to its top.
@@ -1207,6 +1219,44 @@ fn stick(d: &Digger, i: &Input) -> Option<(f32, f32)> {
 }
 /// The rush of speed: a grain of rolling or whooshing sound and a buzz in the hands, quicker and
 /// stronger the faster it goes; dust thrown up behind it on the surface.
+/// Sensing ore (the tiny robots need it found, and boring about blind for it is a chore): every
+/// `SENSE_T` s it feels round itself for ore still in the ground within `SENSE` m, and pings: a
+/// chime and a light buzz, quicker and louder the nearer (the HUD shows which way and how far).
+fn sense(g: &mut Game, d: &mut Digger, dt: f32) {
+    d.sense_t -= dt;
+    if d.sense_t <= 0. {
+        d.sense_t = SENSE_T;
+        d.ore_near = None;
+        let mut best = f32::INFINITY;
+        // Points on shells round it, spread evenly (a golden-angle spiral on each).
+        for (ring, r) in [4f32, 7., 10., 13., 16., 20.].into_iter().enumerate() {
+            let n = 12 + ring * 10;
+            for k in 0..n {
+                let y = 1. - 2. * (k as f32 + 0.5) / n as f32;
+                let rr = (1. - y * y).max(0.).sqrt();
+                let a = k as f32 * 2.399_963 + ring as f32;
+                let p = d.pos + v3(a.cos() * rr, y, a.sin() * rr) * r;
+                if r < best && g.ter.material(p) == Mat::Ore {
+                    best = r;
+                    d.ore_near = Some(p);
+                }
+            }
+            if d.ore_near.is_some() {
+                break; // the nearest shell with ore
+            }
+        }
+    }
+    let Some(at) = d.ore_near else {
+        return;
+    };
+    let k = clamp(1. - (at - d.pos).len() / SENSE, 0., 1.);
+    d.ping_t -= dt;
+    if d.ping_t <= 0. {
+        d.ping_t = lerp(1.3, 0.25, k);
+        g.sfx(Sfx::Ping(k), None);
+        me(g, Feel::Ping, 0.3 + 0.7 * k);
+    }
+}
 fn rush(g: &mut Game, d: &mut Digger, dt: f32) {
     if d.phase == Phase::Under || d.rev > 0. || d.open > 0.5 {
         return;
@@ -1658,6 +1708,10 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
     let ahead = g.ter.material(d.pos + dir * (R + 0.6));
     if ahead != d.mat && ahead == Mat::Ore {
         g.sfx(Sfx::Bite(Bite::Ore), None); // the reveal
+    }
+    if ahead == Mat::Ore {
+        // A face of ore cut: the tiny robots can mine it, from its tunnel's floor here.
+        crate::crowd::reveal(g, d.pos - v3(0., R - 0.1, 0.));
     }
     if ahead != Mat::Air {
         d.mat = ahead;

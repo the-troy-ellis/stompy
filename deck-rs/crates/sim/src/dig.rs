@@ -93,6 +93,11 @@ pub fn crater_by(g: &mut Game, at: V3, r: f32, trips: bool) {
         return;
     }
     let (mat, ore) = took.unwrap_or((Mat::Earth, false));
+    if ore && g.digger.is_some() {
+        // Ore cut open: a face the tiny robots can mine, on the pit's floor.
+        let floor = g.ter.height(at.x, at.z);
+        crate::crowd::reveal(g, v3(at.x, floor, at.z));
+    }
     let bite = if ore { Bite::Ore } else { mat.bite() };
     g.sfx(Sfx::Bite(bite), Some(at));
     let k = felt_at(g, at);

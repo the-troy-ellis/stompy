@@ -88,6 +88,41 @@ and the few words on screen keep the board-book voice.
   worth defending and worth raiding. This replaces the draft's "one temple
   builds any model the city knows" and relics teaching a temple new models
   (below).
+- **The god view is a crane in the sky** (the owner, 2026-12-01). The god
+  is a machine too: a crane hanging out of the sky. The tiny robots call it
+  the hand of god; it is a crane. Its motion is the building's feel: the
+  trolley glides with momentum, the cable swings, and the claw grabs, lifts
+  and drops things with a thunk.
+- **Stepping into a demigod is a jump to its view** (the owner, 2026-12-01:
+  not a physical act; no cable plugging into its head), **but only within
+  the crane's range** (the owner: "being within range to possess is an
+  interesting idea, that makes travel more valuable").
+- **The crane is planted in the city; cities are home bases** (the owner,
+  2026-12-01). It doesn't travel. A demigod **repairs only at a city**, so a
+  hurt one has to walk home, and you can jump into one only near a city.
+  The owner: this "gives value to the smaller faster mechs since they can
+  get to the cities faster and people won't only use the big assault
+  mechs". Speed is how often a demigod can fight, not just how it fights;
+  the big ones hit hardest but every trip home is long.
+- **A first pass is built** (2026-12-01, `specs/10-city.md`): the crane's
+  handling, ore boulders it carries for the robots, stepping in within
+  range, going up to the nearest crane, mending near home.
+- **One crane in each city** (the owner, 2026-12-01). The view hops
+  between your cities' cranes, so founding or winning a city is how you
+  reach further: a new place to jump in from and to repair at.
+- **The crane is a many-armed surgeon, not a crane** (the owner,
+  2026-12-01: the inspiration is the da Vinci surgical robot, "building
+  becomes similar to a surgery mini game"; "It will replace the crane").
+  A column planted in the city with slender jointed arms that work with
+  precision, not a hook on a swinging cable. Building is done with its arms,
+  like surgery. (Everywhere above and below, "the crane" now means it; the
+  name is still the owner's to give.)
+- **The city fans out round it** (the owner, 2026-12-01: "having the center
+  of the city at the crane so the city fans out like burningman, and the
+  city scales with the length of the arms"). The surgeon stands at the
+  middle; the city spreads out from it in rings and spokes, like Black Rock
+  City round its Man. **How big the city is, is how far the arms reach**:
+  it can build only where they reach, so to grow the city its arms grow.
 
 ## Proposed
 
@@ -112,10 +147,18 @@ a demigod.
 
 ### You
 
-The god above. From above you tend your city and its temple (the command
-view); when you choose, you descend into one of its demigods and walk the
-world through its eyes (the cockpit: the demigod's head, seen from inside,
-in 3D).
+The god above: a crane in the sky (decided, above). From it you tend your
+city and its temple (the command view); when you choose, you jump into one
+of your demigods within its range and walk the world through its eyes (the
+cockpit: the demigod's head, seen from inside, in 3D).
+
+Proposed, so the view from above doesn't beat the cockpit in a fight:
+**demigods fight on their own, at full strength**, and the crane gives them
+only broad orders (guard here, go there, raid them), never fight orders.
+Your edge in a fight is you: a player beats the AI, and you can be in only
+one place. **Leading happens from inside**: a few d-pad orders to the
+demigods nearby (follow me, hit what I'm hitting). And the crane **sees
+what is near it**: fog and rough blips further off.
 
 ### Rivals
 
@@ -180,6 +223,32 @@ own demigod and scatter from the other city's. The system voice stays flat
 and dry: "Relic recovered. The faithful are pleased."
 
 ## Open
+
+- **The surgeon** (decided above; these are open):
+  - How many arms, and how the pad drives them: two, one to each stick and
+    trigger (a hand each, as at a surgeon's console), the gyro turning the
+    wrist? A third holding a part steady, or carrying the view, on its own?
+  - Is building always the mini-game, or only for some parts, with quick
+    placing for the rest?
+  - Mending as surgery too: a hurt demigod walks into the middle and the
+    arms refit what it lost?
+  - The city's plan: whole rings, or a horseshoe open on one side as at
+    Black Rock City (and what stands in the opening: the temple, the way
+    out)? What the rings and spokes are (streets of homes, workshops)?
+  - How the arms grow longer (ore, a part built for them, surgery on
+    itself?), and whether their reach is also how far you can step into a
+    demigod from it and how far it sees.
+  - Repair at any of your cities, or only at a demigod's own (its temple
+    makes its kind, so has its parts)?
+  - Once you're in a demigod, you stay in it however far it walks; leaving
+    it takes you back up to the crane (which one: its city's, or the
+    nearest?).
+  - What it can lift: buildings and ore, surely; demigods (slowly?); tiny
+    robots (an honour, second to the foot?); dropping things on raiders
+    (only near home, if at all).
+  - Its name: the owner's; `crane` in code until then.
+  - Superseded by the surgeon: the hook on a swinging cable, and the
+    question of what the crane hangs from.
 
 00. **The demigods' names** (the owner, 2026-11-29: "with this new
    direction we will want to rename the demigods since we are going a more

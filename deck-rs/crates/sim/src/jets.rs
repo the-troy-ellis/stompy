@@ -169,7 +169,7 @@ pub fn blast_off(g: &mut Game, id: MechId) {
         0.4 + 0.6 * c,
         0.,
         None,
-        if id == PLAYER { None } else { Some(at) },
+        if id == g.player { None } else { Some(at) },
     );
     blast_ring(g, at, c, s);
     g.sfx_by(id, Sfx::Blastoff(c), at);
@@ -379,7 +379,7 @@ pub fn jet_lock(g: &mut Game, id: MechId) {
     m.jet.at = land.map(|l| l.0);
     m.jet.at_mech = land.and_then(|l| l.2);
     m.jet.on = lock.is_some() && !back && land.is_some_and(|l| l.2 == lock);
-    if m.jet.on && !was && id == PLAYER {
+    if m.jet.on && !was && id == g.player {
         g.sfx(Sfx::Lock, None);
     }
 }

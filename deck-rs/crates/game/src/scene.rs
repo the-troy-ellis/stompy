@@ -45,12 +45,24 @@ pub struct Scene {
     jitter: f32,
     /// The dither's cell in pixels (0: smooth), from SETTINGS.
     pub cell: u32,
+    /// The dither's pattern (`dither.rs`; 0 is the look), from DEVELOPER or `--pattern`.
+    pub pattern: usize,
+    /// Frames drawn, for a pattern that changes every frame.
+    pub frame: u32,
     /// Model detail: 0 the boxes, 1 or 2 the detailed models where there are some.
     pub detail: u8,
     /// Each mech's face (`pupil.rs`): its mood and how its pupils show it, by index.
     faces: Vec<Option<crate::pupil::Face>>,
     /// The digger's model, built the first time it's needed (`models::digger`).
     digger: Option<DiggerMeshes>,
+    /// The tiny robots' three shapes in each side's paint (`models::cultist`), built when first
+    /// drawn; and a line-up of them for the tools' look at them (`--crowd-look`): where, facing,
+    /// which shape, which side, how tall.
+    bots: Option<Vec<Mesh>>,
+    /// The cities' cranes, built on first use, and which shape they are (`citygfx::SHAPES`).
+    cranes: Option<crate::citygfx::CraneMeshes>,
+    pub crane_shape: usize,
+    pub mock_crowd: Vec<(V3, f32, usize, u8, f32)>,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
     anims: Vec<Option<Anim>>,
     /// Each thrown or dying mech's ragdoll (drawn only).
@@ -364,10 +376,16 @@ impl Scene {
             up: v3(0., 1., 0.),
             jitter: 0.,
             cell: 2,
+            pattern: 0,
+            frame: 0,
             detail: 2,
             anims: vec![],
             rags: vec![],
             digger: None,
+            bots: None,
+            cranes: None,
+            crane_shape: 0,
+            mock_crowd: vec![],
             faces: vec![],
         }
     }
@@ -1153,6 +1171,221 @@ impl Scene {
         }
         self.digger = Some(meshes);
     }
+    /// The tiny robots (`crowd.rs`; the tools' line-up too): the six shapes in their side's paint
+    /// with their teal pupils, bobbing a step every 0.7 m as they walk, leaning in to mine, a
+    /// lump of ore held up on the way home, flattened into a pancake of their paint under the
+    /// digger. And the ore: a pile at each camp that grows with its count, and a few lumps at
+    /// each face the digger cut.
+    fn draw_bots(&mut self, gl: &mut Gl, g: &Game, eye: V3, fog_far: f32) {
+        use stompy_sim::crowd::Job;
+        let crowd = &g.crowd;
+        if self.mock_crowd.is_empty() && crowd.bots.is_empty() {
+            return;
+        }
+        use crate::models::{bot_frame, cultist_posed, BOT_FRAMES as F, CULTIST_SHAPES as N};
+        // Every shape in each side's paint in every frame (its walk, then its cheer), baked.
+        let bots = self.bots.take().unwrap_or_else(|| {
+            (0..2 * N * F)
+                .map(|k| {
+                    let (team, shape, frame) = (k / (N * F), (k / F) % N, k % F);
+                    cultist_posed(shape, crate::look::paint(team as u8), bot_frame(frame))
+                        .upload(gl)
+                })
+                .collect()
+        });
+        let rock = PALS[g.biome.i()].rock;
+        let ore = [0, 1, 2].map(|k| (rock[k] * 1.4 + 0.12).min(1.));
+        const H: f32 = 1.6;
+        let mut draw = |s: &mut Scene, m: M4, shape: usize, team: u8, frame: usize, eyes: bool| {
+            if eyes {
+                for p in crate::models::cultist_pupils(shape) {
+                    s.batch.fx(Fx::Disc, true, &(m * p), PUPIL, 1.);
+                }
+            }
+            let k = (team.min(1) as usize * N + shape % N) * F + frame;
+            gl.draw(&bots[k], &m, [1., 1., 1.], 0.);
+        };
+        for &(at, yaw, shape, team, h) in &self.mock_crowd.clone() {
+            let m = M4::t(at.x, at.y, at.z) * M4::ry(yaw) * M4::s1(h);
+            draw(self, m, shape, team, 0, true);
+        }
+        for b in &crowd.bots {
+            let d = hypot2(b.pos.x - eye.x, b.pos.z - eye.z);
+            if d > fog_far.min(220.) {
+                continue;
+            }
+            let base = M4::t(b.pos.x, b.pos.y, b.pos.z) * M4::ry(b.heading);
+            let shape = b.shape as usize;
+            match b.job {
+                Job::Flat => {
+                    // A pancake of its paint, lying where it was.
+                    let m = base * M4::s(H * 1.35, H * 0.1, H * 1.35);
+                    draw(self, m, shape, b.team, 0, false);
+                }
+                _ => {
+                    // Its walk frame by how far it's walked (its feet keep pace with the
+                    // ground), a little bob; a cheer, hopping; leaning in to mine.
+                    let walking = matches!(b.job, Job::Out | Job::Home);
+                    let cycle = b.walked / crate::models::BOT_STRIDE[shape % N];
+                    let (frame, bob) = if b.cheer > 0. {
+                        (F - 1, (g.time * 9. + b.walked).sin().abs() * 0.18)
+                    } else if walking {
+                        let f = (cycle.fract() * (F - 1) as f32) as usize % (F - 1);
+                        (f, (cycle * TAU * 2.).sin().abs() * 0.03)
+                    } else {
+                        (0, 0.)
+                    };
+                    let lean = if b.job == Job::Mining {
+                        0.25 + 0.15 * (g.time * 8. + b.walked).sin()
+                    } else {
+                        0.
+                    };
+                    let m = base * M4::t(0., bob, 0.) * M4::rx(lean) * M4::s1(H);
+                    draw(self, m, shape, b.team, frame, true);
+                    if b.carry {
+                        // The ore, held up over it on the way home.
+                        let at = m.apply(v3(0., 1.25, 0.1));
+                        let r = M4::t(at.x, at.y, at.z) * M4::ry(b.walked) * M4::s1(0.45);
+                        self.batch.fx(Fx::Rock, false, &r, ore, 0.);
+                    }
+                }
+            }
+        }
+        // A camp's ore: a pile that grows with what's been brought home.
+        for c in &crowd.camps {
+            let lumps = (c.ore as usize).min(40);
+            for k in 0..lumps {
+                let a = k as f32 * 2.399;
+                let rr = 0.35 * (k as f32).sqrt();
+                let y = c.pos.y + 0.25 + (lumps as f32).sqrt() * 0.12 - rr * 0.25;
+                let m = M4::t(c.pos.x + a.cos() * rr, y, c.pos.z + a.sin() * rr)
+                    * M4::ry(a)
+                    * M4::s1(0.55);
+                self.batch.fx(Fx::Rock, false, &m, ore, 0.);
+            }
+        }
+        // A face the digger cut: a few lumps of ore on the floor by it, while there's ore left.
+        // (A boulder's is the boulder, drawn with the cranes.)
+        let boulder: Vec<usize> = g.boulders.iter().map(|b| b.spot).collect();
+        for (_, sp) in crowd
+            .spots
+            .iter()
+            .enumerate()
+            .filter(|(k, s)| s.left > 0 && !boulder.contains(k))
+        {
+            for k in 0..3 {
+                let a = k as f32 * 2.1;
+                let m = M4::t(
+                    sp.pos.x + a.cos() * 0.8,
+                    sp.pos.y + 0.2,
+                    sp.pos.z + a.sin() * 0.8,
+                ) * M4::ry(a)
+                    * M4::s1(0.6);
+                self.batch.fx(Fx::Rock, false, &m, ore, 0.);
+            }
+        }
+        self.bots = Some(bots);
+    }
+    /// The cities' cranes (docs/specs/10-city.md) and the ore boulders they carry; up at a crane,
+    /// a ring round the demigod you'd step into and round the ones in range.
+    fn draw_cities(&mut self, gl: &mut Gl, g: &Game, eye: V3, fog_far: f32) {
+        use stompy_sim::city;
+        if g.cities.is_empty() {
+            return;
+        }
+        let cm = self
+            .cranes
+            .take()
+            .unwrap_or_else(|| crate::citygfx::build(gl));
+        use crate::citygfx::{along, elbow, rod_m, tip_pupils, HANG};
+        let shape = self.crane_shape.min(crate::citygfx::SHAPES - 1);
+        for c in &g.cities {
+            let cr = &c.crane;
+            if hypot2(cr.base.x - eye.x, cr.base.z - eye.z) > fog_far + 80. {
+                continue;
+            }
+            let t = c.team.min(1) as usize;
+            let base = cr.base;
+            let top = cr.top();
+            let slew = (cr.trolley.x - top.x).atan2(cr.trolley.z - top.z);
+            let (f, r) = (
+                v3(slew.sin(), 0., slew.cos()),
+                v3(slew.cos(), 0., -slew.sin()),
+            );
+            let one = [1., 1., 1.];
+            gl.draw(&cm.plinth[t], &M4::t(base.x, base.y, base.z), one, 0.);
+            let turn = M4::t(base.x, base.y, base.z) * M4::ry(slew);
+            gl.draw(&cm.turret[t], &turn, one, 0.);
+            // The limb bent to reach the trolley's point: shoulder, elbow, tip.
+            let out = hypot2(cr.trolley.x - top.x, cr.trolley.z - top.z);
+            let (sh, el, tp) = elbow(out);
+            let w = |p: V3| base + r * p.x + v3(0., p.y, 0.) + f * p.z;
+            let (sh, el, tp) = (w(sh), w(el), w(tp));
+            gl.draw(
+                &cm.upper[shape][t],
+                &along(sh, (el - sh).norm(), r),
+                one,
+                0.,
+            );
+            gl.draw(
+                &cm.lower[shape][t],
+                &along(el, (tp - el).norm(), r),
+                one,
+                0.,
+            );
+            let tipm = M4::t(tp.x, tp.y, tp.z) * M4::ry(slew);
+            gl.draw(&cm.tip[shape][t], &tipm, one, 0.);
+            for p in tip_pupils(shape) {
+                self.batch.fx(Fx::Disc, true, &(tipm * p), PUPIL, 1.);
+            }
+            // The cable, and the claw hanging square along it, shut on what it holds.
+            let from = tp - v3(0., HANG, 0.);
+            // Holding a boulder, the claw sits down over it, its fingers round its top.
+            let h = cr.hook + v3(0., if cr.load.is_some() { 1.5 } else { 2.6 }, 0.);
+            gl.draw(&cm.cable, &rod_m(from, h, 0.14), one, 0.);
+            let d = (from - h).norm();
+            let tilt = M4::rx(d.z.atan2(d.y)) * M4::rz(-d.x.atan2(d.y));
+            let claw = &cm.claw[cr.load.is_some() as usize];
+            gl.draw(claw, &(M4::t(h.x, h.y, h.z) * M4::ry(slew) * tilt), one, 0.);
+        }
+        // Ore boulders.
+        let rock = PALS[g.biome.i()].rock;
+        let ore = [0, 1, 2].map(|k| (rock[k] * 1.4 + 0.12).min(1.));
+        for (k, b) in g.boulders.iter().enumerate() {
+            let n = city::ore_in(g, k);
+            if n == 0 {
+                continue;
+            }
+            let r = b.r(n);
+            let m = M4::t(b.pos.x, b.pos.y, b.pos.z)
+                * M4::ry(k as f32 * 1.7)
+                * M4::s(r * 2.2, r * 1.7, r * 2.);
+            self.batch.fx(Fx::Rock, false, &m, ore, 0.);
+        }
+        // Up at a crane: rings on the ground round your demigods in range, the picked one bright.
+        if let Some(c) = g.god {
+            let list = city::in_range(g);
+            let pick = g.cities[c].crane.pick.or(list.first().copied());
+            gl.mode(Mode::Emissive);
+            for id in list {
+                let m = &g.mechs[id];
+                let r = m.radius() * 1.4;
+                let col = if Some(id) == pick {
+                    [0.55, 1., 0.85]
+                } else {
+                    [0.2, 0.45, 0.4]
+                };
+                gl.draw(
+                    fx_mesh(self, Fx::Ring),
+                    &(M4::t(m.x, m.y + 0.3, m.z) * M4::s(r, 1., r)),
+                    col,
+                    1.,
+                );
+            }
+            gl.mode(Mode::Lit);
+        }
+        self.cranes = Some(cm);
+    }
     /// Ore seams glinting where the ground cuts them (docs/specs/09-ground.md): small stars in the
     /// ore's own colour, near the eye, on faces turned to it, each twinkling now and then.
     fn draw_glints(&mut self, g: &Game, eye: V3) {
@@ -1270,7 +1503,7 @@ impl Scene {
             roll += f.roll * 0.8 * f.buckle.max(if p.fallen.is_some() { 1. } else { 0. });
             e.y -= f.drop + if p.fallen.is_some() { f.angle * 2. } else { 0. };
         }
-        if let Some(d) = self.posed(p, PLAYER).filter(|_| p.dying.is_none()) {
+        if let Some(d) = self.posed(p, g.player).filter(|_| p.dying.is_none()) {
             // Knocked down: the eye rides the body through the fall, the lying and the get-up,
             // shaken as usual.
             let (base, _) = down_frames(p, &d);
@@ -1315,6 +1548,8 @@ impl Scene {
         gl.sky(g.pal.zen, g.pal.hor);
         let (ramp, tone) = crate::look::look_for(g);
         gl.look(self.cell, &ramp, tone);
+        self.frame = self.frame.wrapping_add(1);
+        gl.pattern(self.pattern, self.frame);
         gl.world(false);
         gl.mode(Mode::Sky);
         gl.depth(false, false);
@@ -1414,10 +1649,10 @@ impl Scene {
             if m.gone {
                 continue;
             }
-            if id == PLAYER && g.spectate {
+            if id == g.player && g.spectate {
                 continue; // parked off the field while you watch
             }
-            if id == PLAYER && cam.is_none() {
+            if id == g.player && cam.is_none() {
                 if g.guide.is_none() && m.alive {
                     self.draw_mech(gl, g, id, true);
                 }
@@ -1430,10 +1665,12 @@ impl Scene {
         if let Some(d) = &g.digger {
             self.draw_digger(gl, d);
         }
+        self.draw_bots(gl, g, eye, fog[1]);
+        self.draw_cities(gl, g, eye, fog[1]);
         self.draw_debris(gl, g);
         self.draw_shots(g);
         let p = g.p();
-        if let (Some(at), true) = (p.jet.at, p.jet.charge > 0. || p.jet.blasted) {
+        if let (Some(at), true, None) = (p.jet.at, p.jet.charge > 0. || p.jet.blasted, g.god) {
             // Where this blast comes down: a ring on the ground, white on a stomp.
             let r = p.radius() * 1.2;
             gl.mode(Mode::Emissive);

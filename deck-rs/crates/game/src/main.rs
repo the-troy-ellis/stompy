@@ -21,9 +21,19 @@
 //!                        --dig-walk walks it ahead; --dig-rev spins it up, holding LT;
 //!                        --dig-surf puts it in a bending tube underground at speed;
 //!                        --dig-air throws it 25 m up, flipping forward;
+//!   --crowd-look A       a line-up of the tiny robots by a demigod's feet, looked at from A radians round;
+//!   --ore-look           as the digger, an ore pit dug 20 m from its camp, the camp watched from above;
 //!                        --dig-view A looks at it from A radians round from its nose, 13 m off
+//!   --city               free play's CITY: your cities and their cranes, you up at the first;
+//!                        --crane-look with a boulder on the hook, swinging, the trolley moving;
+//!                        --city-in stepped into the demigod nearest the hook;
+//!                        --crane-shape N the crane's shape (citygfx.rs: 0 the arm, 1 the neck);
+//!                        --crane-close a close look at its tip from the side, a boulder in its claw
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
+//!   --pattern N          the dither's pattern (dither.rs: 0 the look, 1 to 6 to compare against it);
+//!                        --dither-look a scene with everything it touches: sky, ground, fog, lit
+//!                        demigods near and far, tiny robots, a crater, smoke dissolving
 //! The last five are for the tools (tools/shot.sh): screenshots on a box with no display.
 // Indexed loops over parallel arrays and long drawing signatures read better here than the alternatives.
 #![allow(
@@ -34,12 +44,15 @@
 mod anim;
 mod app;
 mod audio;
+mod citygfx;
 mod cockpit;
 mod controls;
 mod digcam;
+mod dither;
 mod font;
 mod freecam;
 mod gl;
+mod godcam;
 mod groundbench;
 mod groundgfx;
 mod hud;
@@ -87,7 +100,16 @@ fn main() {
         dig_rev: false,
         dig_surf: false,
         dig_air: false,
+        crowd_look: None,
+        ore_look: false,
         dig_view: None,
+        pattern: None,
+        dither_look: false,
+        city: false,
+        crane_look: false,
+        city_in: false,
+        crane_shape: None,
+        crane_close: false,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut it = args.iter();
@@ -122,6 +144,8 @@ fn main() {
             "--dig-rev" => (a.digger, a.dig_rev) = (true, true),
             "--dig-surf" => (a.digger, a.dig_surf) = (true, true),
             "--dig-air" => (a.digger, a.dig_air) = (true, true),
+            "--crowd-look" => a.crowd_look = Some(num(it.next()) as f32),
+            "--ore-look" => (a.digger, a.ore_look) = (true, true),
             "--dig-view" => a.dig_view = Some(num(it.next()) as f32),
             "--demo" => a.demo = true,
             "--watch" => a.watch = Some(1.1),
@@ -139,6 +163,13 @@ fn main() {
             "--watch-from" => a.watch = Some(num(it.next()) as f32),
             "--debug" => a.debug = true,
             "--dither" => a.dither = Some(num(it.next()) as u32),
+            "--pattern" => a.pattern = Some(num(it.next()) as usize),
+            "--dither-look" => a.dither_look = true,
+            "--city" => a.city = true,
+            "--crane-look" => (a.city, a.crane_look) = (true, true),
+            "--city-in" => (a.city, a.city_in) = (true, true),
+            "--crane-shape" => a.crane_shape = Some(num(it.next()) as usize),
+            "--crane-close" => (a.city, a.crane_look, a.crane_close) = (true, true, true),
             "--detail" => a.detail = Some(num(it.next()) as u8),
             "--seed" => a.seed = num(it.next()) as u32,
             "--skip" => a.skip = num(it.next()) as f32,

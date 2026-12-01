@@ -664,12 +664,79 @@ impl Audio {
                     os.push((Square, f, f, 0.12, 0.05, 0.04 + k as f32 * 0.06));
                 }
             }
+            // The crane's hook closing: on a boulder, a heavy clank and the cable taking the
+            // weight (a low groan); on nothing, a light clack.
+            Sfx::Grab(true) => {
+                os.push((Square, 320., 240., 0.08, 0.12, 0.));
+                ns.push((0.06, 0.15, 3000., 1200., Band, 0.));
+                os.push((Saw, 70., 55., 0.45, 0.12, 0.06));
+            }
+            Sfx::Grab(false) => {
+                os.push((Square, 520., 430., 0.05, 0.06, 0.));
+                ns.push((0.04, 0.06, 3500., 1800., Band, 0.));
+            }
+            // A boulder landing: the deepest thud the crane makes, a crack, and the ground's rumble.
+            Sfx::Drop(k) => {
+                os.push((Sine, 75., 28., 0.55, 0.35 + 0.4 * k, 0.));
+                ns.push((0.08, 0.15 + 0.25 * k, 1800., 400., Band, 0.));
+                ns.push((0.7, 0.1 + 0.2 * k, 300., 60., Low, 0.05));
+            }
+            // Into a demigod from the crane: a rising sweep that drops into a seat-thump.
+            Sfx::StepIn => {
+                os.push((Sine, 220., 880., 0.22, 0.08, 0.));
+                os.push((Sine, 90., 40., 0.3, 0.3, 0.2));
+            }
+            // Back up to the crane: a falling sweep and a soft clunk of the cab.
+            Sfx::StepOut => {
+                os.push((Sine, 880., 220., 0.25, 0.07, 0.));
+                os.push((Square, 260., 200., 0.06, 0.05, 0.22));
+            }
             // Ramming a demigod: a deep hollow boom of the ball's shields on its plates, and a
             // rattle.
             Sfx::Ram(k) => {
                 os.push((Sine, 90., 38., 0.45, 0.3 + 0.3 * k, 0.));
                 os.push((Square, 240., 150., 0.18, 0.08 + 0.06 * k, 0.));
                 ns.push((0.3, 0.2 + 0.2 * k, 1400., 300., Band, 0.));
+            }
+            // Tiny robots under the digger: a tinny crunch and a squeak, more for more.
+            Sfx::Squish(n) => {
+                let k = n.min(5) as f32;
+                ns.push((0.12, 0.12 + 0.03 * k, 2600., 900., Band, 0.));
+                os.push((Square, 900., 300., 0.08, 0.05, 0.));
+                os.push((Sine, 1400., 2200., 0.06, 0.03, 0.05));
+            }
+            // A piece of ore mined: a small tink.
+            Sfx::Mined => os.push((Square, 1250., 1180., 0.05, 0.04, 0.)),
+            // One more joins a camp: two rising chirps.
+            Sfx::Grow => {
+                os.push((Sine, 700., 900., 0.07, 0.05, 0.));
+                os.push((Sine, 900., 1200., 0.07, 0.05, 0.09));
+            }
+            // Ore sensed near: a clear chime, higher and louder the nearer.
+            Sfx::Ping(k) => {
+                os.push((
+                    Sine,
+                    880. + 440. * k,
+                    880. + 440. * k,
+                    0.18,
+                    0.03 + 0.05 * k,
+                    0.,
+                ));
+                os.push((
+                    Sine,
+                    1320. + 660. * k,
+                    1320. + 660. * k,
+                    0.12,
+                    0.015 + 0.02 * k,
+                    0.03,
+                ));
+            }
+            // Tiny robots cheering: a flurry of little rising beeps, more for more of them.
+            Sfx::Chirp(k) => {
+                for j in 0..(2. + 3. * k) as usize {
+                    let f = 1100. + 180. * j as f32;
+                    os.push((Square, f, f * 1.25, 0.05, 0.02 + 0.02 * k, j as f32 * 0.045));
+                }
             }
             // Loose ground sliding into a hole: a long soft hiss.
             Sfx::Settle => ns.push((0.9, 0.05, 2600., 900., High, 0.)),

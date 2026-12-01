@@ -402,12 +402,12 @@ pub fn gait(g: &mut Game, id: MechId, dt: f32) {
 fn foot_down(g: &mut Game, id: MechId, i: usize, pace: f32) {
     let (pos, scale) = (g.mechs[id].feet[i].pos, g.mechs[id].ch.scale);
     let (px, pz) = (g.p().x, g.p().z);
-    let d = if id == PLAYER {
+    let d = if id == g.player {
         0.
     } else {
         hypot2(g.mechs[id].x - px, g.mechs[id].z - pz)
     };
-    let at = if id == PLAYER { None } else { Some(pos) };
+    let at = if id == g.player { None } else { Some(pos) };
     feel(
         g,
         Feel::Step,
@@ -417,7 +417,7 @@ fn foot_down(g: &mut Game, id: MechId, i: usize, pace: f32) {
         None,
         at,
     );
-    if id == PLAYER {
+    if id == g.player {
         g.sfx(
             Sfx::Step {
                 vol: 0.4 + 0.55 * pace,
@@ -434,11 +434,11 @@ fn foot_down(g: &mut Game, id: MechId, i: usize, pace: f32) {
             Some(pos),
         );
     }
-    if id != PLAYER && scale > 1.1 && d < 40. {
+    if id != g.player && scale > 1.1 && d < 40. {
         feel(
             g,
             Feel::NearStep,
-            Some(PLAYER),
+            Some(g.player),
             (1. - d / 40.) * scale * scale,
             0.,
             None,

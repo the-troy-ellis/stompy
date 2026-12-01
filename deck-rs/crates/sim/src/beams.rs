@@ -91,7 +91,7 @@ pub fn beam_tick(g: &mut Game, id: MechId, dt: f32, aim: V3) {
     }
     if !m.beaming {
         let mz = muzzle_of(m, &m.w[lasers[0]]);
-        beam_sound(g, id, if id == PLAYER { None } else { Some(mz) });
+        beam_sound(g, id, if id == g.player { None } else { Some(mz) });
     }
     let m = &mut g.mechs[id];
     m.beaming = true;
@@ -112,7 +112,7 @@ pub fn beam_tick(g: &mut Game, id: MechId, dt: f32, aim: V3) {
             draw_beam(g, mz, end, def, mult);
         }
         g.mechs[id].heat += def.hps * dt;
-        if id == PLAYER {
+        if id == g.player {
             g.stats.shots += dt * 4.; // accuracy counts beam time in quarter-seconds
         }
         if hit.is_none() {
@@ -129,7 +129,7 @@ pub fn beam_tick(g: &mut Game, id: MechId, dt: f32, aim: V3) {
         if def.target_heat > 0. {
             g.mechs[t].heat += def.target_heat * dt; // TOASTER pours heat in
         }
-        if id == PLAYER {
+        if id == g.player {
             g.stats.hits += dt * 4.;
         }
         // The melt rises once per frame however many beams are on it, at the fastest rate among them.

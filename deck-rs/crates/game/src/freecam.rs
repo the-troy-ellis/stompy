@@ -2,7 +2,7 @@
 //! Left stick flies, right stick (or the gyro, or the mouse) looks, A rises, B sinks, RT holds
 //! for speed, X jumps to where the fighting is. Outside the sim: it only reads the input.
 use stompy_sim::math::*;
-use stompy_sim::{Game, Input, PLAYER};
+use stompy_sim::{Game, Input};
 
 pub struct FreeCam {
     pub pos: V3,
@@ -29,7 +29,7 @@ impl FreeCam {
         let mid = |team: u8| {
             let (mut sum, mut n) = (V3::ZERO, 0.);
             for (i, m) in g.mechs.iter().enumerate() {
-                if i != PLAYER && m.alive && m.team == team {
+                if i != g.player && m.alive && m.team == team {
                     sum += v3(m.x, m.y, m.z);
                     n += 1.;
                 }
