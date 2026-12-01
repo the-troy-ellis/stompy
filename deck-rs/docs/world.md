@@ -88,6 +88,17 @@ and the few words on screen keep the board-book voice.
   worth defending and worth raiding. This replaces the draft's "one temple
   builds any model the city knows" and relics teaching a temple new models
   (below).
+- **The god view is a crane in the sky** (the owner, 2026-12-01). The god
+  is a machine too: a crane hanging out of the sky. The tiny robots call it
+  the hand of god; it is a crane. Its motion is the building's feel: the
+  trolley glides with momentum, the cable swings, and the claw grabs, lifts
+  and drops things with a thunk.
+- **Stepping into a demigod is a jump to its view** (the owner, 2026-12-01:
+  not a physical act; no cable plugging into its head), **but only within
+  the crane's range** (the owner: "being within range to possess is an
+  interesting idea, that makes travel more valuable"). The crane can't be
+  everywhere, so where it is parked is a choice, and getting it to a fight
+  is the cost of jumping into one.
 
 ## Proposed
 
@@ -112,10 +123,18 @@ a demigod.
 
 ### You
 
-The god above. From above you tend your city and its temple (the command
-view); when you choose, you descend into one of its demigods and walk the
-world through its eyes (the cockpit: the demigod's head, seen from inside,
-in 3D).
+The god above: a crane in the sky (decided, above). From it you tend your
+city and its temple (the command view); when you choose, you jump into one
+of your demigods within its range and walk the world through its eyes (the
+cockpit: the demigod's head, seen from inside, in 3D).
+
+Proposed, so the view from above doesn't beat the cockpit in a fight:
+**demigods fight on their own, at full strength**, and the crane gives them
+only broad orders (guard here, go there, raid them), never fight orders.
+Your edge in a fight is you: a player beats the AI, and you can be in only
+one place. **Leading happens from inside**: a few d-pad orders to the
+demigods nearby (follow me, hit what I'm hitting). And the crane **sees
+what is near it**: fog and rough blips further off.
 
 ### Rivals
 
@@ -180,6 +199,19 @@ own demigod and scatter from the other city's. The system voice stays flat
 and dry: "Relic recovered. The faithful are pleased."
 
 ## Open
+
+- **The crane** (decided above; these are open):
+  - What it hangs from: never shown (the cable goes up into cloud and
+    nobody asks), or rails or a gantry in the sky that show its reach.
+  - How it travels: anywhere at a speed, or along rails the city builds
+    out; how far its range reaches.
+  - Where it is while you're in a demigod: parked where you left it, or
+    following the one you're in, and whether leaving a demigod brings you
+    back to it there.
+  - What it can lift: buildings and ore, surely; demigods (slowly?); tiny
+    robots (an honour, second to the foot?); dropping things on raiders
+    (only near home, if at all).
+  - Its name: the owner's; `crane` in code until then.
 
 00. **The demigods' names** (the owner, 2026-11-29: "with this new
    direction we will want to rename the demigods since we are going a more
