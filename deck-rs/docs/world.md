@@ -96,9 +96,14 @@ and the few words on screen keep the board-book voice.
 - **Stepping into a demigod is a jump to its view** (the owner, 2026-12-01:
   not a physical act; no cable plugging into its head), **but only within
   the crane's range** (the owner: "being within range to possess is an
-  interesting idea, that makes travel more valuable"). The crane can't be
-  everywhere, so where it is parked is a choice, and getting it to a fight
-  is the cost of jumping into one.
+  interesting idea, that makes travel more valuable").
+- **The crane is planted in the city; cities are home bases** (the owner,
+  2026-12-01). It doesn't travel. A demigod **repairs only at a city**, so a
+  hurt one has to walk home, and you can jump into one only near a city.
+  The owner: this "gives value to the smaller faster mechs since they can
+  get to the cities faster and people won't only use the big assault
+  mechs". Speed is how often a demigod can fight, not just how it fights;
+  the big ones hit hardest but every trip home is long.
 
 ## Proposed
 
@@ -202,12 +207,18 @@ and dry: "Relic recovered. The faithful are pleased."
 
 - **The crane** (decided above; these are open):
   - What it hangs from: never shown (the cable goes up into cloud and
-    nobody asks), or rails or a gantry in the sky that show its reach.
-  - How it travels: anywhere at a speed, or along rails the city builds
-    out; how far its range reaches.
-  - Where it is while you're in a demigod: parked where you left it, or
-    following the one you're in, and whether leaving a demigod brings you
-    back to it there.
+    nobody asks), or a mast or gantry planted in the city that shows it is
+    rooted there.
+  - How far its range reaches round the city, and whether it is also how
+    far it sees and lifts.
+  - One crane in every city you hold, the view hopping between them? Then
+    founding or winning a city (Open 0) is how you reach further: a new
+    place to jump in and to repair.
+  - Repair at any of your cities, or only at a demigod's own (its temple
+    makes its kind, so has its parts)?
+  - Once you're in a demigod, you stay in it however far it walks; leaving
+    it takes you back up to the crane (which one: its city's, or the
+    nearest?).
   - What it can lift: buildings and ore, surely; demigods (slowly?); tiny
     robots (an honour, second to the foot?); dropping things on raiders
     (only near home, if at all).
