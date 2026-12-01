@@ -103,6 +103,8 @@ pub enum Sfx {
     },
     /// The digger landing clean after this many whole turns in the air.
     Trick(u32),
+    /// The digger ramming a demigod, 0 to 1 of a knockdown's speed.
+    Ram(f32),
     /// Loose ground sliding into a hole.
     Settle,
     /// Ground cut free falling.
@@ -144,6 +146,7 @@ impl Sfx {
             Sfx::Boost(_) => "boost",
             Sfx::Roll { .. } => "roll",
             Sfx::Trick(_) => "trick",
+            Sfx::Ram(_) => "ram",
             Sfx::Settle => "settle",
             Sfx::Collapse => "collapse",
         }

@@ -607,7 +607,8 @@ digger can't fight, so it never ends. The controls are in
   they chain, each bite bigger (2.7 m to 4.2 m) up to four, with a lunge
   into it when moving; mashing faster doesn't count. It still scoops
   dropping into its own pit, so a chain digs straight down.
-- **Its only attack:** a demigod whose planted feet drop 2 m or more when
+- **Its attack (at first its only one; ramming and slam pits came later,
+  below):** a demigod whose planted feet drop 2 m or more when
   the ground under it gives way goes down (`06-knockdown.md`): under the
   digger's own scoops and dives, its tunnels, and sand settling. A big
   weapon's crater still only drops it in.
@@ -914,6 +915,60 @@ digger can't fight, so it never ends. The controls are in
     rising at 30° at 28 m/s, it's over 8 m up.
   - The ball is round, so a flip shows by its shields and band turning over;
     a trail or the camera following the turn may be wanted to read it.
+- **Its movement is its attack** (the owner, 2026-12-01, asked whether the
+  game seemed balanced: "I feel like the digger has movement and the
+  fighting robots have all the different weapons plus jump jets"; of the
+  ways I suggested to make its movement count, "1 and 2 feel like a natural
+  fit": momentum hits and slam pits). Still no guns.
+  - **Ramming** (curled): rolling into a demigod faster than 10 m/s
+    closing on it is a ram. An enemy is shoved (9 m/s at a knockdown's
+    speed, less slower) and staggered; at 24 m/s (86 km/h: a launch, a
+    gyro dump, downhill, a mouth's fling) it's knocked down. Slammed down
+    onto one from above knocks it down too. A friend is left alone. It
+    bounces off, back the way it came and up, dazed for half a second (the
+    stick does nothing), with a deep boom (`ram`), a rattle, the clang on
+    the demigod, and the `punch` row in the hands. Slower than 10 m/s it's
+    only stopped: it doesn't roll through them. Standing, it walks among
+    them.
+  - **Slam pits:** a slam (B in the air) digs a pit where it lands, 5 m in
+    radius, 6 m from a hard slam: what's standing in it whose feet drop 2 m
+    or more goes down (as with every pit it digs). The digger can't land
+    nearer than about 4.6 m from a demigod's middle without landing on it,
+    so the pit reaches that far. It bounces up out of its pit.
+  - So the acrobatics are its attack: out of a tunnel's mouth, flip, slam
+    beside a demigod; or dump the gyro and ram it. It still can't be hurt
+    (nothing targets it yet), so there's no risk but the daze: one to add.
+  - Damage: none. It knocks down; others do the hurting.
+- **Smooth tunnels, and the gyro's poise** (the owner, 2026-12-01: "What
+  about the digger rolling and tumbling when the gyro isn't engaged and when
+  it is it rolls upright or banks along curves and roll smoothly through
+  tunnels. How can we smooth out the movement in the tunnels? It still
+  catches a bit in a way that ruins the momentum").
+  - **Why it caught:** the smooth wall was built round the recorded path,
+    which is straight pieces 2 m long with a corner at every point, so the
+    wall had a crease at every corner on the inside of a bend and where a
+    tunnel levels out or tips down; rolling along, the ball caught in them.
+    Measured riding back through a tunnel bored winding and down, up and
+    level: 4 catches, 9.5 m/s lost in all, the worst 13 to 8 m/s where it
+    levelled out.
+  - **The path is rounded off** (`Tubes::near_smooth`): round the piece the
+    ball is by, the corners are cut, twice over, and its way eases from
+    piece to piece, so the wall bends smoothly.
+  - **Its walls turn it rather than stopping it:** a touch on a tube's wall
+    going into it at under 0.35 of its speed is a glance and keeps 85% to
+    all of it; on the gyro, touches up to 0.7 do. Not the floor it rests its
+    weight on.
+  - The same ride now: no catches, gyro or not. A test rides it and fails at
+    any drop of 0.6 m/s in a frame in the tunnel.
+  - **Without the gyro, a free ball:** hit hard (over 6 m/s into it) it's
+    knocked wobbling off true (rocked back hit from ahead, pitched over
+    slammed down rolling on, rolled away hit from a side), and out on the
+    open ground it bounces back 0.2 of the hit; not in a tunnel, which stays
+    smooth.
+  - **On the gyro:** the wobble dies at once (it stays upright), it doesn't
+    bounce, and rolling round a curve it leans into it like a wheel, as
+    much as the turn throws it out (at most 0.6 radians), the view leaning a
+    little with it.
 - **For the tools:** `--dig-air` throws it 25 m up, flipping forward.
   `--dig-surf` puts it in a bending tube underground at
   speed, pushing on. `--dig-walk` walks it ahead and `--dig-rev` holds LT,
@@ -985,7 +1040,19 @@ digger can't fight, so it never ends. The controls are in
     two; B slams it down with a thunk; with the buckets out a slam digs in;
   - on the gyro it rides a steep trench side well higher than without, and
     A kicks it off the wall; without, it never rides the wall;
-  - out of a tube rising at 30°, a tunnel's mouth flings it over 8 m up.
+  - out of a tube rising at 30°, a tunnel's mouth flings it over 8 m up;
+  - rammed at a launch's speed an enemy goes down and the digger bounces
+    off with a boom; slower, shoved and staggered, not down; a friend is
+    left alone; coasting slowly into one it's stopped and doesn't pass
+    through;
+  - ridden back through a tunnel bored winding and down, up and level, it
+    never catches, gyro or not;
+  - a free ball hitting a bank hard is knocked wobbling; on the gyro it
+    stays upright; rolling fast round a curve on the gyro it leans into it,
+    and without it doesn't;
+  - a slam beside an enemy (just clear of it) digs a pit and down it goes,
+    by the pit, not a ram; slammed right onto one, down it goes by the
+    blow.
 - **Not yet:**
   - see-through ground between the camera and the digger at a bend (the
     camera follows the tunnel, so it's rarely needed);
