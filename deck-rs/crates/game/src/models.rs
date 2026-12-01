@@ -2851,21 +2851,123 @@ mod shoulders {
 /// So six body plans, each read at a glance by its outline rather than its detail, a metre or so
 /// tall here and drawn 1.6 times that: a squat one on a single wheel, one on long stilts, a fat
 /// barrel, a TV head with rabbit ears, a three-legged one with one big eye lamp, and a worker in
-/// a bucket hat carrying a pick. Bare metal with the side's paint, dark joints, dark eyes (the
-/// teal pupil is the demigods' own). Standing on the origin, facing +z. 120 to 260 triangles.
+/// a bucket hat. No hands holding tools (the owner: "A pick is too human like, I assume these
+/// robots would have dedicated tool arms"): each has a tool built into its right arm, fitting its
+/// shape: a shovel scoop, a long grabber, a drill, a magnet, two claws, a pick head. Bare metal
+/// with the side's paint, dark joints, dark eyes (the teal pupil is the demigods' own). Standing
+/// on the origin, facing +z. Under 300 triangles.
 pub const CULTIST_SHAPES: usize = 6;
+/// The tool built into a tiny robot's right arm.
+#[derive(Clone, Copy)]
+enum Tool {
+    Scoop,
+    Grabber,
+    Drill,
+    Magnet,
+    Pick,
+}
+/// A tool where a hand would be, at the end of the arm (`at`), pointing down and a little ahead.
+fn tool_arm(b: &mut Builder, tool: Tool, at: V3, paint: [f32; 3]) {
+    let (metal, dark) = ([0.56, 0.57, 0.6], [0.17, 0.17, 0.2]);
+    let steel = [0.72, 0.73, 0.76];
+    // A socket where it fits on.
+    b.cyl(
+        M4::t(at.x, at.y, at.z) * M4::s(0.09, 0.07, 0.09),
+        dark,
+        6,
+        1.,
+    );
+    let tip = at + v3(0., -0.04, 0.);
+    // Big enough to read from the cockpit: the tool is what it is.
+    const K: f32 = 1.4;
+    let t = |x: f32, y: f32, z: f32| M4::t(tip.x, tip.y, tip.z) * M4::s1(K) * M4::t(x, y, z);
+    match tool {
+        // A shovel scoop: a dished blade, open ahead.
+        Tool::Scoop => {
+            b.cube1(
+                t(0., -0.06, 0.06) * M4::rx(0.5) * M4::s(0.17, 0.03, 0.16),
+                steel,
+            );
+            for side in [-1f32, 1.] {
+                b.cube1(
+                    t(side * 0.085, -0.04, 0.06) * M4::rx(0.5) * M4::s(0.02, 0.07, 0.15),
+                    metal,
+                );
+            }
+        }
+        // A long grabber: a reach out ahead, two prongs at its end.
+        Tool::Grabber => {
+            let end = tip + v3(0., -0.06, 0.22) * K;
+            b.rod(tip, end, 0.03 * K, 3, dark);
+            for side in [-1f32, 1.] {
+                b.rod(
+                    end,
+                    end + v3(side * 0.05, -0.02, 0.09) * K,
+                    0.022 * K,
+                    3,
+                    paint,
+                );
+            }
+        }
+        // A drill: a cone pointing ahead and down, a band of the side's paint at its root.
+        Tool::Drill => {
+            b.cyl(
+                t(0., -0.02, 0.09) * M4::rx(1.2) * M4::s(0.11, 0.24, 0.11),
+                steel,
+                7,
+                0.,
+            );
+            b.cyl(
+                t(0., 0.02, 0.02) * M4::rx(1.2) * M4::s(0.12, 0.04, 0.12),
+                paint,
+                7,
+                1.,
+            );
+        }
+        // A magnet: a U of the side's paint with steel tips.
+        Tool::Magnet => {
+            b.cube1(t(0., -0.02, 0.) * M4::s(0.16, 0.05, 0.06), paint);
+            for side in [-1f32, 1.] {
+                b.cube1(t(side * 0.065, -0.09, 0.) * M4::s(0.04, 0.11, 0.06), paint);
+                b.cube1(
+                    t(side * 0.065, -0.16, 0.) * M4::s(0.045, 0.04, 0.065),
+                    steel,
+                );
+            }
+        }
+        // A pick head built on: a curved spike ahead and a flat blade behind, across the arm.
+        Tool::Pick => {
+            b.cube1(t(0., -0.03, 0.) * M4::s(0.06, 0.08, 0.06), metal);
+            b.cyl(
+                t(0., -0.04, 0.13) * M4::rx(PI / 2. + 0.3) * M4::s(0.06, 0.2, 0.06),
+                steel,
+                5,
+                0.,
+            );
+            b.cube1(
+                t(0., -0.02, -0.1) * M4::rx(-0.3) * M4::s(0.09, 0.03, 0.12),
+                steel,
+            );
+        }
+    }
+}
 pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
     let mut b = Builder::default();
     let metal = [0.56, 0.57, 0.6];
     let dark = [0.17, 0.17, 0.2];
     let eye = [0.06, 0.06, 0.08];
-    // A pair of thin arms from the shoulders down to round hands.
-    let arms = |b: &mut Builder, y: f32, x: f32, len: f32| {
+    // A pair of thin arms from the shoulders: a round hand on the left, and on the right (its
+    // -x, facing +z) the tool it was built with.
+    let arms = |b: &mut Builder, y: f32, x: f32, len: f32, tool: Tool| {
         for side in [-1f32, 1.] {
             let sh = v3(side * x, y, 0.);
             let hand = v3(side * (x + 0.07), y - len, 0.05);
             b.rod(sh, hand, 0.045, 4, dark);
-            b.sphere(M4::t(hand.x, hand.y, hand.z) * M4::s1(0.075), metal, 5, 3);
+            if side > 0. {
+                b.sphere(M4::t(hand.x, hand.y, hand.z) * M4::s1(0.075), metal, 5, 3);
+            } else {
+                tool_arm(b, tool, hand, paint);
+            }
         }
     };
     let legs = |b: &mut Builder, x: f32, h: f32| {
@@ -2904,7 +3006,7 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
                 0.95,
             );
             b.cube1(M4::t(0., 0.76, 0.15) * M4::s(0.36, 0.06, 0.02), eye);
-            arms(&mut b, 0.6, 0.2, 0.2);
+            arms(&mut b, 0.6, 0.2, 0.2, Tool::Scoop);
         }
         // Stilts: a little round body high on two long thin legs, long arms, a small head with
         // an aerial. 1.3 tall.
@@ -2924,7 +3026,7 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
             }
             b.sphere(M4::t(0., 0.82, 0.) * M4::s(0.3, 0.28, 0.26), metal, 7, 4);
             b.cube1(M4::t(0., 0.84, 0.12) * M4::s(0.16, 0.1, 0.04), paint);
-            arms(&mut b, 0.9, 0.15, 0.4);
+            arms(&mut b, 0.9, 0.15, 0.4, Tool::Grabber);
             b.cyl(
                 M4::t(0., 1.05, 0.) * M4::s(0.16, 0.14, 0.16),
                 paint,
@@ -2939,13 +3041,12 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
         // wide eye stripe, stubby arms. 0.95 tall.
         2 => {
             legs(&mut b, 0.12, 0.16);
-            b.cyl(M4::t(0., 0.45, 0.) * M4::s(0.56, 0.5, 0.56), metal, 9, 1.);
-            for y in [0.27f32, 0.63] {
-                b.cyl(M4::t(0., y, 0.) * M4::s(0.6, 0.06, 0.6), paint, 9, 1.);
-            }
-            b.sphere(M4::t(0., 0.72, 0.) * M4::s(0.4, 0.36, 0.4), paint, 8, 3);
+            b.cyl(M4::t(0., 0.45, 0.) * M4::s(0.56, 0.5, 0.56), metal, 8, 1.);
+            // A band of the side's paint round its top.
+            b.cyl(M4::t(0., 0.63, 0.) * M4::s(0.6, 0.06, 0.6), paint, 8, 1.);
+            b.sphere(M4::t(0., 0.72, 0.) * M4::s(0.4, 0.36, 0.4), paint, 7, 3);
             b.cube1(M4::t(0., 0.8, 0.16) * M4::s(0.26, 0.05, 0.06), eye);
-            arms(&mut b, 0.55, 0.29, 0.14);
+            arms(&mut b, 0.55, 0.29, 0.14, Tool::Drill);
         }
         // Telly: an old set for a head, wider than its body, the screen its face, and rabbit
         // ears. 1.05 tall.
@@ -2958,7 +3059,7 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
                 0.9,
             );
             b.cube1(M4::t(0., 0.52, 0.115) * M4::s(0.14, 0.16, 0.02), paint);
-            arms(&mut b, 0.62, 0.16, 0.26);
+            arms(&mut b, 0.62, 0.16, 0.26, Tool::Magnet);
             b.cube(
                 M4::t(0., 0.83, 0.) * M4::s(0.46, 0.34, 0.32),
                 paint,
@@ -3018,8 +3119,8 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
                 );
             }
         }
-        // Bucket: a worker, a bucket for a hat with an eye slot under its rim, a pick over its
-        // shoulder. 1.0 tall.
+        // Bucket: a worker, a bucket for a hat with an eye slot under its rim, a pick head built
+        // onto its right forearm. 1.0 tall.
         _ => {
             legs(&mut b, 0.1, 0.3);
             b.cube(
@@ -3029,17 +3130,10 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
                 0.9,
             );
             b.cube1(M4::t(0., 0.52, 0.125) * M4::s(0.18, 0.18, 0.02), paint);
-            arms(&mut b, 0.62, 0.18, 0.24);
+            arms(&mut b, 0.62, 0.18, 0.24, Tool::Pick);
             b.cyl(M4::t(0., 0.74, 0.) * M4::s(0.22, 0.12, 0.22), metal, 6, 1.);
             b.cyl(M4::t(0., 0.9, 0.) * M4::s(0.34, 0.24, 0.34), paint, 8, 1.3);
             b.cube1(M4::t(0., 0.8, 0.13) * M4::s(0.16, 0.035, 0.03), eye);
-            // The pick: a handle up from its right hand over its shoulder, a head across.
-            let (hand, top) = (v3(-0.25, 0.38, 0.05), v3(-0.12, 1.02, -0.12));
-            b.rod(hand, top, 0.03, 4, [0.4, 0.3, 0.2]);
-            b.cube1(
-                M4::t(top.x, top.y, top.z) * M4::ry(0.4) * M4::s(0.34, 0.05, 0.05),
-                dark,
-            );
         }
     }
     b
@@ -3049,7 +3143,7 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
 mod cultist_tests {
     use super::*;
     #[test]
-    fn the_three_tiny_robots_are_cheap_enough_for_thousands() {
+    fn the_tiny_robots_are_cheap_enough_for_thousands() {
         for shape in 0..CULTIST_SHAPES {
             let b = cultist(shape, [0.3, 0.4, 0.6]);
             let n = b.tris();

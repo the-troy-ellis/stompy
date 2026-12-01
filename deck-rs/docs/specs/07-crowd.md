@@ -155,10 +155,15 @@ through its tunnels. Answered so far:
   owner: "1.6m is right but i want more distinct shapes for them, but we
   want tons of them so the polygon count can't be too high". So **1.6 m**,
   and six body plans told apart by their outline, not detail
-  (`models::cultist`, 200 to 272 triangles each): a squat one on a single
+  (`models::cultist`): a squat one on a single
   wheel, one on long stilts, a fat barrel, a TV head with rabbit ears, a
-  three-legged one with one big eye lamp, and a worker in a bucket hat with
-  a pick. Bare metal, the side's paint, dark eyes. Far off they'll be drawn
+  three-legged one with one big eye lamp, and a worker in a bucket hat.
+  Bare metal, the side's paint, dark eyes. No hands holding tools (the
+  owner: "A pick is too human like, I assume these robots would have
+  dedicated tool arms"): each has a tool built into its right arm, drawn
+  big enough to read: a shovel scoop (wheel), a long two-prong grabber
+  (stilts), a drill (barrel), a magnet (TV), its two claws (tripod), a pick
+  head (bucket). 220 to 290 triangles each. Far off they'll be drawn
   simpler still (as in the proposal). Shown with `--crowd-look A` (past 3:
   a scale shot beside BARRY's feet). Their manner waits on the owner.
 
