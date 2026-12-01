@@ -64,6 +64,10 @@ pub struct Args {
     pub pattern: Option<usize>,
     /// A scene with everything the dither touches, to compare its patterns on (tools).
     pub dither_look: bool,
+    /// BARRY (you, standing still) and a PURPLE PUNCHER coming for it, watched from the side
+    /// (tools: clips of a punch); and no HUD at all (tools: shots to show people).
+    pub punch_look: bool,
+    pub no_hud: bool,
     /// Free play's CITY, up at your first city's crane (tools); and with a boulder on its hook,
     /// swinging (tools).
     pub city: bool,
@@ -244,6 +248,10 @@ pub(super) fn apply(app: &mut App, a: Args) {
         if a.ore_look {
             app.crowd_cam = Some(ore_look(&mut app.g));
         }
+        app.no_hud = a.no_hud;
+        if a.punch_look {
+            app.crowd_cam = Some(punch_look(&mut app.g));
+        }
         if a.dither_look {
             app.crowd_cam = Some(dither_look(&mut app.g, &mut app.scene));
         }
@@ -420,6 +428,33 @@ fn ore_look(g: &mut stompy_sim::Game) -> Cam {
 /// on (`--pattern`). A camera low behind your demigod, looking past it at the sky's gradient;
 /// demigods standing still from 25 m to 420 m, out into the fog; tiny robots at your feet; a
 /// crater; and a row of smoke puffs, each further through dissolving than the one before.
+/// The tools' `--punch-look`: you (BARRY, at a stand) with a PURPLE PUNCHER 8 m in front, fists only,
+/// aware of you and coming for you; the free play's other foes hold still where they are. The
+/// camera stands off to the side, low, looking across at the two.
+fn punch_look(g: &mut stompy_sim::Game) -> Cam {
+    let p = g.p();
+    let (yaw, x, z) = (p.yaw, p.x, p.z);
+    let (f, l) = (v3(yaw.sin(), 0., yaw.cos()), v3(yaw.cos(), 0., -yaw.sin()));
+    for m in g.mechs.iter_mut().skip(1) {
+        m.ai.still = true;
+    }
+    // Fists only (as PUNCHERS ONLY strips them): a punch, not its guns at point-blank.
+    let at = v3(x, 0., z) + f * 8.;
+    if let Some(m) = stompy_sim::state::new_mech(g, Ch::Puncher, 1, at.x, at.z, yaw + PI) {
+        g.mechs[m].ai.aware = true;
+        g.mechs[m].w.clear();
+    }
+    // Centred behind BARRY, where a good punch sends it.
+    let mid = v3(x, 0., z) - f * 4.;
+    let mid = v3(mid.x, g.ter.height(mid.x, mid.z) + 5., mid.z);
+    Cam {
+        eye: mid - l * 31. - f * 2. + v3(0., 2., 0.),
+        at: mid,
+        fov: 0.9,
+        roll: 0.,
+    }
+}
+
 fn dither_look(g: &mut stompy_sim::Game, scene: &mut Scene) -> Cam {
     use stompy_sim::effects::particle;
     use stompy_sim::game::PKind;

@@ -96,6 +96,8 @@ pub struct App {
     dig_orbit: Option<f32>,
     /// The tools' look at the tiny robots (`--crowd-look`).
     crowd_cam: Option<Cam>,
+    /// No HUD at all (`--no-hud`).
+    no_hud: bool,
     /// The tools' dive (`--dig-dive`): it keeps boring, full ahead, through the shot; and
     /// `--dig-walk` and `--dig-rev`, held through it too.
     dig_hold: bool,
@@ -421,6 +423,7 @@ impl App {
             view: None,
             dig_orbit: None,
             crowd_cam: None,
+            no_hud: false,
             dig_hold: false,
             dig_walk: false,
             dig_rev: false,
@@ -596,7 +599,9 @@ impl App {
                     draw_ms: self.draw_ms,
                     pad: self.plat.has_pad(),
                 };
-                draw_hud(&mut self.hud, &mut self.gl, &self.g, &vp, &o);
+                if !self.no_hud {
+                    draw_hud(&mut self.hud, &mut self.gl, &self.g, &vp, &o);
+                }
             } else {
                 // The menu's turntable: the chosen mech on the desert, turning.
                 let ch = if self.screen == Screen::Mech {
