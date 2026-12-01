@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **First pass built** (2026-12-01; the owner: "Go ahead and do a first pass at the city and crane code"). In Free Play's CITY (developer mode). Not yet played on the Deck. |
+| Status | **First pass built** (2026-12-01; the owner: "Go ahead and do a first pass at the city and crane code"). In Free Play's CITY (developer mode). Not yet played on the Deck. **To be replaced**: the owner has since decided the crane becomes a many-armed surgeon at the city's middle, building like surgery, the city fanning out to the arms' reach (`../world.md`); the next pass follows that. |
 | Milestone | P2, the engine, part 4 (cities); the base building it leads to is P4 |
 | Depends on | `../world.md` (decided: the crane in the sky, one in each city, stepping in within range, repairing only at home), `07-crowd.md` (the camps and their ore), `09-ground.md` (the ore), `01-thunk.md` |
 

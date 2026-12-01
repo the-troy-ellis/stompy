@@ -110,6 +110,19 @@ and the few words on screen keep the board-book voice.
 - **One crane in each city** (the owner, 2026-12-01). The view hops
   between your cities' cranes, so founding or winning a city is how you
   reach further: a new place to jump in from and to repair at.
+- **The crane is a many-armed surgeon, not a crane** (the owner,
+  2026-12-01: the inspiration is the da Vinci surgical robot, "building
+  becomes similar to a surgery mini game"; "It will replace the crane").
+  A column planted in the city with slender jointed arms that work with
+  precision, not a hook on a swinging cable. Building is done with its arms,
+  like surgery. (Everywhere above and below, "the crane" now means it; the
+  name is still the owner's to give.)
+- **The city fans out round it** (the owner, 2026-12-01: "having the center
+  of the city at the crane so the city fans out like burningman, and the
+  city scales with the length of the arms"). The surgeon stands at the
+  middle; the city spreads out from it in rings and spokes, like Black Rock
+  City round its Man. **How big the city is, is how far the arms reach**:
+  it can build only where they reach, so to grow the city its arms grow.
 
 ## Proposed
 
@@ -211,12 +224,20 @@ and dry: "Relic recovered. The faithful are pleased."
 
 ## Open
 
-- **The crane** (decided above; these are open):
-  - What it hangs from: never shown (the cable goes up into cloud and
-    nobody asks), or a mast or gantry planted in the city that shows it is
-    rooted there.
-  - How far its range reaches round the city, and whether it is also how
-    far it sees and lifts.
+- **The surgeon** (decided above; these are open):
+  - How many arms, and how the pad drives them: two, one to each stick and
+    trigger (a hand each, as at a surgeon's console), the gyro turning the
+    wrist? A third holding a part steady, or carrying the view, on its own?
+  - Is building always the mini-game, or only for some parts, with quick
+    placing for the rest?
+  - Mending as surgery too: a hurt demigod walks into the middle and the
+    arms refit what it lost?
+  - The city's plan: whole rings, or a horseshoe open on one side as at
+    Black Rock City (and what stands in the opening: the temple, the way
+    out)? What the rings and spokes are (streets of homes, workshops)?
+  - How the arms grow longer (ore, a part built for them, surgery on
+    itself?), and whether their reach is also how far you can step into a
+    demigod from it and how far it sees.
   - Repair at any of your cities, or only at a demigod's own (its temple
     makes its kind, so has its parts)?
   - Once you're in a demigod, you stay in it however far it walks; leaving
@@ -226,6 +247,8 @@ and dry: "Relic recovered. The faithful are pleased."
     robots (an honour, second to the foot?); dropping things on raiders
     (only near home, if at all).
   - Its name: the owner's; `crane` in code until then.
+  - Superseded by the surgeon: the hook on a swinging cable, and the
+    question of what the crane hangs from.
 
 00. **The demigods' names** (the owner, 2026-11-29: "with this new
    direction we will want to rename the demigods since we are going a more
