@@ -59,8 +59,9 @@ pub struct Scene {
     /// drawn; and a line-up of them for the tools' look at them (`--crowd-look`): where, facing,
     /// which shape, which side, how tall.
     bots: Option<Vec<Mesh>>,
-    /// The cities' cranes, built on first use.
+    /// The cities' cranes, built on first use, and which shape they are (`citygfx::SHAPES`).
     cranes: Option<crate::citygfx::CraneMeshes>,
+    pub crane_shape: usize,
     pub mock_crowd: Vec<(V3, f32, usize, u8, f32)>,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
     anims: Vec<Option<Anim>>,
@@ -383,6 +384,7 @@ impl Scene {
             digger: None,
             bots: None,
             cranes: None,
+            crane_shape: 0,
             mock_crowd: vec![],
             faces: vec![],
         }
@@ -1295,49 +1297,56 @@ impl Scene {
             .cranes
             .take()
             .unwrap_or_else(|| crate::citygfx::build(gl));
+        use crate::citygfx::{along, elbow, rod_m, tip_pupils, HANG};
+        let shape = self.crane_shape.min(crate::citygfx::SHAPES - 1);
         for c in &g.cities {
             let cr = &c.crane;
             if hypot2(cr.base.x - eye.x, cr.base.z - eye.z) > fog_far + 80. {
                 continue;
             }
             let t = c.team.min(1) as usize;
-            gl.draw(
-                &cm.mast[t],
-                &M4::t(cr.base.x, cr.base.y, cr.base.z),
-                [1., 1., 1.],
-                0.,
-            );
+            let base = cr.base;
             let top = cr.top();
             let slew = (cr.trolley.x - top.x).atan2(cr.trolley.z - top.z);
+            let (f, r) = (
+                v3(slew.sin(), 0., slew.cos()),
+                v3(slew.cos(), 0., -slew.sin()),
+            );
+            let one = [1., 1., 1.];
+            gl.draw(&cm.plinth[t], &M4::t(base.x, base.y, base.z), one, 0.);
+            let turn = M4::t(base.x, base.y, base.z) * M4::ry(slew);
+            gl.draw(&cm.turret[t], &turn, one, 0.);
+            // The limb bent to reach the trolley's point: shoulder, elbow, tip.
+            let out = hypot2(cr.trolley.x - top.x, cr.trolley.z - top.z);
+            let (sh, el, tp) = elbow(out);
+            let w = |p: V3| base + r * p.x + v3(0., p.y, 0.) + f * p.z;
+            let (sh, el, tp) = (w(sh), w(el), w(tp));
             gl.draw(
-                &cm.jib[t],
-                &(M4::t(top.x, top.y, top.z) * M4::ry(slew)),
-                [1., 1., 1.],
+                &cm.upper[shape][t],
+                &along(sh, (el - sh).norm(), r),
+                one,
                 0.,
             );
-            let tr = cr.trolley;
             gl.draw(
-                &cm.trolley,
-                &(M4::t(tr.x, tr.y, tr.z) * M4::ry(slew)),
-                [1., 1., 1.],
+                &cm.lower[shape][t],
+                &along(el, (tp - el).norm(), r),
+                one,
                 0.,
             );
-            // The cable, and the hook block hanging square along it.
-            let h = cr.hook + v3(0., 2.2, 0.);
-            gl.draw(
-                &cm.cable,
-                &crate::citygfx::rod_m(tr - v3(0., 0.6, 0.), h, 0.12),
-                [1., 1., 1.],
-                0.,
-            );
-            let d = (tr - h).norm();
+            let tipm = M4::t(tp.x, tp.y, tp.z) * M4::ry(slew);
+            gl.draw(&cm.tip[shape][t], &tipm, one, 0.);
+            for p in tip_pupils(shape) {
+                self.batch.fx(Fx::Disc, true, &(tipm * p), PUPIL, 1.);
+            }
+            // The cable, and the claw hanging square along it, shut on what it holds.
+            let from = tp - v3(0., HANG, 0.);
+            // Holding a boulder, the claw sits down over it, its fingers round its top.
+            let h = cr.hook + v3(0., if cr.load.is_some() { 1.5 } else { 2.6 }, 0.);
+            gl.draw(&cm.cable, &rod_m(from, h, 0.14), one, 0.);
+            let d = (from - h).norm();
             let tilt = M4::rx(d.z.atan2(d.y)) * M4::rz(-d.x.atan2(d.y));
-            gl.draw(
-                &cm.hook,
-                &(M4::t(h.x, h.y, h.z) * M4::ry(slew) * tilt),
-                [1., 1., 1.],
-                0.,
-            );
+            let claw = &cm.claw[cr.load.is_some() as usize];
+            gl.draw(claw, &(M4::t(h.x, h.y, h.z) * M4::ry(slew) * tilt), one, 0.);
         }
         // Ore boulders.
         let rock = PALS[g.biome.i()].rock;

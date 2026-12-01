@@ -26,7 +26,9 @@
 //!                        --dig-view A looks at it from A radians round from its nose, 13 m off
 //!   --city               free play's CITY: your cities and their cranes, you up at the first;
 //!                        --crane-look with a boulder on the hook, swinging, the trolley moving;
-//!                        --city-in stepped into the demigod nearest the hook
+//!                        --city-in stepped into the demigod nearest the hook;
+//!                        --crane-shape N the crane's shape (citygfx.rs: 0 the arm, 1 the neck);
+//!                        --crane-close a close look at its tip from the side, a boulder in its claw
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
 //!   --pattern N          the dither's pattern (dither.rs: 0 the look, 1 to 6 to compare against it);
@@ -106,6 +108,8 @@ fn main() {
         city: false,
         crane_look: false,
         city_in: false,
+        crane_shape: None,
+        crane_close: false,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut it = args.iter();
@@ -164,6 +168,8 @@ fn main() {
             "--city" => a.city = true,
             "--crane-look" => (a.city, a.crane_look) = (true, true),
             "--city-in" => (a.city, a.city_in) = (true, true),
+            "--crane-shape" => a.crane_shape = Some(num(it.next()) as usize),
+            "--crane-close" => (a.city, a.crane_look, a.crane_close) = (true, true, true),
             "--detail" => a.detail = Some(num(it.next()) as u8),
             "--seed" => a.seed = num(it.next()) as u32,
             "--skip" => a.skip = num(it.next()) as f32,

@@ -87,6 +87,8 @@ pub struct Prefs {
     pub dev_fine_ground: bool,
     /// The dither's pattern (`dither.rs`): 0 is the look, the rest are to compare against it.
     pub dev_pattern: usize,
+    /// The cranes' shape (`citygfx.rs`): two to choose from.
+    pub dev_crane: usize,
 }
 impl Default for Prefs {
     fn default() -> Prefs {
@@ -127,6 +129,7 @@ impl Default for Prefs {
             dev_old_ground: false,
             dev_fine_ground: true,
             dev_pattern: 0,
+            dev_crane: 0,
         }
     }
 }
@@ -256,6 +259,9 @@ impl Prefs {
                 "devSeed" => p.dev_seed = v.max(0.) as u32,
                 "devOldGround" => p.dev_old_ground = v != 0.,
                 "devGround2m" => p.dev_fine_ground = v != 0.,
+                "devCrane" => {
+                    p.dev_crane = clamp(v, 0., (crate::citygfx::SHAPES - 1) as f32) as usize
+                }
                 "devPattern" => {
                     p.dev_pattern = clamp(v, 0., (crate::dither::N - 1) as f32) as usize
                 }
@@ -286,6 +292,7 @@ impl Prefs {
             + &format!("devOldGround={}\n", b(self.dev_old_ground))
             + &format!("devGround2m={}\n", b(self.dev_fine_ground))
             + &format!("devPattern={}\n", self.dev_pattern)
+            + &format!("devCrane={}\n", self.dev_crane)
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
             b(self.dev),
@@ -377,6 +384,9 @@ pub struct Args {
     pub crane_look: bool,
     /// And stepped into the demigod nearest the hook (tools).
     pub city_in: bool,
+    /// The cranes' shape for this run (tools; `citygfx.rs`); and a close look at its tip.
+    pub crane_shape: Option<usize>,
+    pub crane_close: bool,
 }
 /// A line the cockpit voice will say, and when.
 struct Line {
@@ -575,6 +585,7 @@ impl App {
         self.scene.detail = if on { p.dev_detail } else { 2 };
         self.scene.cockpit_pose = if on { p.dev_pose } else { None };
         self.scene.pattern = if on { p.dev_pattern } else { 0 };
+        self.scene.crane_shape = if on { p.dev_crane } else { 0 };
     }
     fn start(&mut self) {
         // The diggable ground, unless developer mode asks for the old one.
@@ -1039,6 +1050,10 @@ impl App {
                     ),
                     ("DITHER PATTERN", crate::dither::NAMES[p.dev_pattern].into()),
                     (
+                        "CRANE SHAPE",
+                        crate::citygfx::SHAPE_NAMES[p.dev_crane].into(),
+                    ),
+                    (
                         "GROUND TEST",
                         if self.ground_wait > 0 {
                             "RUNNING".into()
@@ -1060,11 +1075,11 @@ impl App {
                 }
                 if !self.ground_lines.is_empty() {
                     let hh = self.ground_lines.len() as f32 * 17. * s + 16. * s;
-                    self.hud.rect(64. * s, 376. * s, w - 128. * s, hh, BLACK);
+                    self.hud.rect(64. * s, 400. * s, w - 128. * s, hh, BLACK);
                 }
                 for (i, line) in self.ground_lines.iter().enumerate() {
                     self.hud
-                        .text(80. * s, 384. * s + i as f32 * 17. * s, 1.5 * s, line, GREEN);
+                        .text(80. * s, 408. * s + i as f32 * 17. * s, 1.5 * s, line, GREEN);
                 }
                 self.hud.text(
                     80. * s,
@@ -1107,11 +1122,12 @@ impl App {
                         8 => p.dev_old_ground = !p.dev_old_ground,
                         9 => p.dev_fine_ground = !p.dev_fine_ground,
                         10 => p.dev_pattern = wrap(p.dev_pattern as i32 + di, crate::dither::N),
+                        11 => p.dev_crane = wrap(p.dev_crane as i32 + di, crate::citygfx::SHAPES),
                         _ => {}
                     }
                     self.apply_dev();
                 }
-                if m.accept && self.sel == 11 && self.ground_wait == 0 {
+                if m.accept && self.sel == 12 && self.ground_wait == 0 {
                     self.click();
                     self.ground_wait = 2;
                 }
@@ -1320,6 +1336,9 @@ impl App {
         if let Some(d) = a.dither {
             app.prefs.dither = d.min(3);
         }
+        if let Some(k) = a.crane_shape {
+            app.scene.crane_shape = k.min(crate::citygfx::SHAPES - 1);
+        }
         if let Some(k) = a.pattern {
             app.scene.pattern = k.min(crate::dither::N - 1);
         }
@@ -1388,6 +1407,22 @@ impl App {
                 city_mode(&mut app.g);
                 if a.crane_look {
                     crane_look(&mut app.g);
+                }
+                if a.crane_close {
+                    // From the side and a little below, near the tip: the limb's end, its eyes,
+                    // the claw on the boulder.
+                    let cr = &app.g.cities[0].crane;
+                    let tip = cr.trolley + v3(0., crate::citygfx::HANG, 0.);
+                    let top = cr.top();
+                    let out = v3(cr.trolley.x - top.x, 0., cr.trolley.z - top.z).norm();
+                    let side = v3(out.z, 0., -out.x);
+                    let mid = (tip + cr.hook) * 0.5;
+                    app.crowd_cam = Some(Cam {
+                        eye: mid + out * 22. + side * 20. - v3(0., 2., 0.),
+                        at: mid - out * 2.,
+                        fov: 0.9,
+                        roll: 0.,
+                    });
                 }
                 if let Some(&id) = stompy_sim::city::in_range(&app.g)
                     .first()

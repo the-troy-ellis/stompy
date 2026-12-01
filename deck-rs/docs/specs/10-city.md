@@ -36,10 +36,21 @@ into a demigod in range, fight, walk it home to mend, and go back up.
 
 ### The crane
 
-- **A tower crane**: a lattice mast 40 m tall on a concrete foot, a jib that
-  reaches 60 m and slews to follow its trolley, a counter-jib with its
-  weight, a cab, the trolley, the cable, and a yellow-and-black hook block.
-  Yours in your paint, theirs in theirs (`citygfx.rs`).
+- **Its look: a giant robot's limb, not a construction crane** (the owner,
+  after seeing a lattice tower crane: "That crane looks too human like").
+  A stone plinth, a turret that turns to face where it reaches, and a
+  two-jointed limb that bends at its elbow as it reaches out and in (it
+  follows the sim's trolley point, 40 m up, 7 m to 60 m out). The cable drops
+  from its tip to a yellow three-fingered claw, open, or closed round a
+  boulder's top. Yours in your paint, theirs in theirs (`citygfx.rs`).
+  **Two shapes to choose from** (DEVELOPER's CRANE SHAPE, `--crane-shape`):
+  - **ARM**: an upper arm with its piston, a forearm, and a wrist with one
+    teal eye on its end.
+  - **NECK**: a neck of plates and, at its end, a head peering down with two
+    teal eyes; the cable comes out of its jaw.
+
+  Every robot here has teal pupils (the owner: "Its the robots soul"), so
+  the crane does too.
 - **The trolley runs with momentum**: it pulls toward where the left stick
   points (as the view faces), tops out at 16 m/s, and coasts to a stop over
   about a second when you let go. It stays between 7 m and 60 m from the
@@ -111,7 +122,7 @@ feel, tuned the same way.
 
 ## Names (the owner's)
 
-Placeholders: CRANE, and a city as its kind's name and TOWN (BARRY TOWN) in
+Placeholders: CRANE, the shapes ARM and NECK, and a city as its kind's name and TOWN (BARRY TOWN) in
 `crates/sim/src/data/names.rs`. The words on the HUD (STEP IN, MENDING, ON
 THE HOOK, NO DEMIGOD IN RANGE, DEMIGOD DESTROYED) are placeholders too.
 
@@ -148,4 +159,5 @@ with a thunk; a boulder dropped on tiny robots flattens them; the robots mine
 a boulder set down by the camp; you step into a demigod only within range;
 going up takes you to the nearest crane; the demigod you left thinks for
 itself; a demigod mends only near home; losing your demigod takes you back
-up, not out. `citygfx.rs`: a crane stays in its triangle budget.
+up, not out. `citygfx.rs`: a crane stays in its triangle budget (each shape); the limb
+reaches the trolley's point everywhere it runs, its elbow up.

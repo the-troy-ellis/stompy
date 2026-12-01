@@ -47,6 +47,8 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
   digs), for the next match.
 - GROUND DETAIL: 2 M (the default) or 4 M, the diggable ground's cells,
   for the next match.
+- CRANE SHAPE: the cities' cranes, ARM or NECK (`specs/10-city.md`), to
+  compare. Right away.
 - DITHER PATTERN: the dither's pattern, BAYER 4X4 (the look) or one of six
   others to compare it against (`specs/02-look.md`). Right away.
 - GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,
