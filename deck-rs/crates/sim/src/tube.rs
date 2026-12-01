@@ -1,7 +1,9 @@
 //! Tubes (docs/specs/09-ground.md, part 5, begun early for the digger's movement): the path of
-//! every tunnel the digger bores, recorded as a line of points down its middle. Rolling through
-//! one with its buckets in, the digger rides that line: round every bend and up and down every
-//! change of layer, clear of the faceted walls, so the tunnels are the quick way about.
+//! every tunnel the digger bores, recorded as a line of points down its middle. The digger
+//! doesn't ride it (the owner, 2026-12-01: no invisible tracks): rolling against a tunnel's
+//! walls where they're really there, it meets the smooth round wall the tunnel was bored as
+//! rather than the faceted ground, so the tunnels are the quick way about; and the line helps
+//! at a mouth and a fork (`digger.rs`).
 use crate::math::*;
 
 /// How far apart a tube's points are.

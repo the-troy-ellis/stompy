@@ -701,7 +701,9 @@ digger can't fight, so it never ends. The controls are in
 - **Feel rows:** `pop`, `layer` and `burst`, all under the wrecking ball's.
   `layer` is now the clunk of going in and, quieter, of a tube catching it.
 - **Riding its tunnels** (the owner: "Movement still isn't satisfying. It
-  gets caught up in the tunnels"). Rolling a ball through a winding,
+  gets caught up in the tunnels"). (Riding a path, as below, was replaced on
+  2026-12-01 by rolling freely against the tubes' smooth walls: see "No
+  track".) Rolling a ball through a winding,
   sloping tunnel against its faceted walls lost speed at every touch (10
   to 17 m/s of the 34 it could do, bouncing). So the tubes came early
   (`crates/sim/src/tube.rs`):
@@ -818,24 +820,58 @@ digger can't fight, so it never ends. The controls are in
     buzz in the hands (`roll`) every 0.16 s slow to 0.06 s flat out:
     rolling, a rumble of grit, with dust thrown up behind it; in a tube, a
     whoosh, higher and louder the faster, buzzing harder when it carves.
-  - **Tunnels are a half-pipe.** Riding a tube, it swings on the tube's
-    wall like a ball in a pipe (its swing, `bank`, is a pendulum as if in a
-    pipe 3.5 m deep, swinging about once in 2.8 s, and dying away). The
-    bottom pulls it back down. A bend at speed flings it up the outside wall
-    (the bend's pull is worked out from how the tube turns 3 m ahead and
-    behind), right round the top if fast enough. The stick sideways leans it
-    up that side: full lean holds it about 50° up. **Carving:** leaning into
-    a bend's outside wall while riding where it's flung gains speed (up to
-    12 m/s² in a hard bend, past what the stick can push to, up to the
-    tunnels' top speed); swinging against a bend, or leaning against it,
-    scrubs speed off. The ball leans in toward the tube's middle as it
-    rides up, and the view banks with it (0.6 of the swing, at most about
-    50°). At a junction the lean picks the way, as the stick did.
+  - **Tunnels are a half-pipe.** (First built as a swing on the path it
+    rode, a pendulum as if in a pipe 3.5 m deep; since "No track", below, it's
+    the ball's real place round the tube's wall.) A bend at speed flings it
+    up the outside wall, right round the top if fast enough. The stick
+    sideways leans it up that side. **Carving:** leaning into a bend's
+    outside wall while riding where it's flung gains speed (up to 12 m/s² in
+    a hard bend, past what the stick can push to, up to the tunnels' top
+    speed); leaning against a bend scrubs speed off. The ball leans in
+    toward the tube's middle as it rides up, and the view banks with it (0.6
+    of how far round it is, at most about 50°).
   - The tunnels are 6 m across and the ball rolls with its middle 2.2 m
-    off the wall, so it can only ride 0.8 m up the wall; the deeper swing
-    and the banking view are what make it read as a half-pipe. Wider
-    tunnels would let it ride further up for real, at a cost to the ground's
-    budget: one to try if this isn't enough.
+    off the wall, so it can only ride 0.8 m up the wall; the banking view is
+    what makes it read as a half-pipe. Wider tunnels would let it ride
+    further up, at a cost to the ground's budget: one to try if this isn't
+    enough.
+- **No track** (the owner, 2026-12-01: "Its an improvement but still not
+  quite there, the way it locks into pipes doesn't feel consistent when
+  there are carved out areas, it still feels like it can lock onto an
+  invisible track when you don't want it to"). However carefully it chose
+  where to grab, riding a recorded path could always grab it where you
+  didn't expect. So there's no riding a path any more: the ball always
+  rolls freely against the ground, in a tunnel as anywhere. The tubes'
+  paths only do three things:
+  - **Smooth the walls that are really there.** Rolling against a tunnel's
+    wall, it meets the round wall the tunnel was bored as, not the facets
+    the ground's grid draws it with, so it doesn't snag or lose speed at
+    every touch (the reason the riding was built). Only inside a tube's
+    bore (its middle within 1.4 m of the path), and only where the ground
+    really is there in the wall where it touches and at a side of it:
+    enclosed, as a tube is. In a dug-out space, a crossing, a fork's open
+    side or a mouth, it's the plain ground. A test rolls it across an old
+    tube's line in a hall dug out round it: nothing turns it by a tenth of a
+    radian.
+  - **Give the half-pipe's controls** while it's rolling against a tube's
+    walls (and a moment after): it faces the way it's going; up pushes it
+    along the tube at the tunnels' speed; held back brakes it, then turns it
+    round; sideways leans it (12 m/s², about 35° up the wall at full lean),
+    and its sway across dies away; let go and slow, it settles where it is
+    rather than creeping; carving, as above. Coasting into a bend at
+    26 m/s it comes out at 28 carving, 17 not leaning, 12 leaning against.
+  - **Help at the two places with no wall to do it,** both openings you can
+    see: a **mouth** (a tube's end open to the sky): rolling at it within
+    7 m and heading in, its way turns toward the tunnel's (down into it if
+    it slopes down) and it's drawn toward its line, so going in isn't a
+    matter of lining up, and at speed it doesn't sail over the hole; and a
+    **fork** (where it's in two tunnels at once): leaning toward a branch
+    turns its way into it, as a curved wall would; at speed it would
+    otherwise hit the point between them. Not leaning, it goes where it's
+    heading.
+  - Out of the ground's way, a dead end stops it (it rocks a moment and
+    settles); out of a mouth it rolls out; A hops in a tube; LT spins it up
+    in one and letting go shoots it off along it at once.
 - **For the tools:** `--dig-surf` puts it in a bending tube underground at
   speed, pushing on. `--dig-walk` walks it ahead and `--dig-rev` holds LT,
   through the `--skip` seconds and the shot. `--digger` plays free play as it; `--dig-dive` dives
@@ -865,16 +901,19 @@ digger can't fight, so it never ends. The controls are in
     right stick tilted up;
   - it's slowest digging, quicker rolling on the surface, and quickest
     rolling through its tunnels (at least 1.4 times the surface);
-  - its path is recorded as a tube; with the buckets in it rides it round
-    every bend at over 30 m/s without dropping under 12, digging nothing,
-    and launches out of the mouth it went in by;
-  - at a junction, the stick straight on goes straight on and to the side
-    takes the branch;
-  - a tube through a dug-out cavity lets it go there and doesn't catch it
-    again;
-  - rolling at a mouth fast, 2 m off its line and a little across it, the
-    tube catches it without losing a tenth of its speed or jumping more
-    than 0.8 m in a frame, and in and down it goes;
+  - its path is recorded as a tube; with the buckets in it rolls on and
+    rests at the dead end, then back round every bend at over 30 m/s
+    without dropping under 12, digging nothing, and out of the mouth it went
+    in by;
+  - at a fork, the stick straight on goes straight on and leaning takes
+    the branch;
+  - through a tube that runs on into a dug-out cavity, its walls guide it
+    in the tunnel and nothing guides it in the cavity: it goes straight on,
+    not round the zigzag the tube took; and rolled across an old tube's line
+    in a hall dug out round it, it isn't turned at all;
+  - rolling at a mouth fast, 2 m off its line and a little across it, it's
+    funnelled in, without losing a fifth of its speed or jumping more than
+    0.8 m in a frame, and in and down it goes;
   - standing, it walks at its pace with planted feet that never slide (a
     test checks every planted foot every frame), steps as it goes, stops
     when let go and stays put, steps round turning on the spot, and jumps
