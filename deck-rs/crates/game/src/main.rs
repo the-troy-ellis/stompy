@@ -31,6 +31,8 @@
 //!                        --crane-close a close look at its tip from the side, a boulder in its claw
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
+//!   --punch-look         you as BARRY, a PURPLE PUNCHER coming for you, watched from the side;
+//!                        --no-hud draws no HUD at all (shots and clips to show people)
 //!   --pattern N          the dither's pattern (dither.rs: 0 the look, 1 to 6 to compare against it);
 //!                        --dither-look a scene with everything it touches: sky, ground, fog, lit
 //!                        demigods near and far, tiny robots, a crater, smoke dissolving
@@ -105,6 +107,8 @@ fn main() {
         dig_view: None,
         pattern: None,
         dither_look: false,
+        punch_look: false,
+        no_hud: false,
         city: false,
         crane_look: false,
         city_in: false,
@@ -165,6 +169,8 @@ fn main() {
             "--dither" => a.dither = Some(num(it.next()) as u32),
             "--pattern" => a.pattern = Some(num(it.next()) as usize),
             "--dither-look" => a.dither_look = true,
+            "--punch-look" => a.punch_look = true,
+            "--no-hud" => a.no_hud = true,
             "--city" => a.city = true,
             "--crane-look" => (a.city, a.crane_look) = (true, true),
             "--city-in" => (a.city, a.city_in) = (true, true),
