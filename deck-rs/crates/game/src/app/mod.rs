@@ -1,0 +1,719 @@
+//! The game around the sim: the screens (title, campaign, free play, mech pick,
+//! settings, pause, debrief), the locked-60 loop with a fixed sim step, the
+//! effects the sim asks for (sound, the cockpit voice, rumble), and the settings.
+use crate::audio::Audio;
+use crate::controls::*;
+use crate::freecam::FreeCam;
+use crate::gl::Gl;
+use crate::hud::*;
+use crate::platform::Platform;
+use crate::scene::{Cam, Scene};
+use stompy_sim::data::names::*;
+use stompy_sim::data::*;
+use stompy_sim::geom::center_of;
+use stompy_sim::math::*;
+use stompy_sim::state::*;
+use stompy_sim::update::update;
+use stompy_sim::*;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Screen {
+    Title,
+    Main,
+    Missions,
+    Free,
+    Mech,
+    Settings,
+    /// Developer mode's options (on by default while the game is being made).
+    Dev,
+    Play,
+    Pause,
+    Debrief,
+}
+mod menus;
+mod prefs;
+mod tools;
+pub use prefs::*;
+pub use tools::Args;
+use tools::*;
+
+/// A line the cockpit voice will say, and when.
+struct Line {
+    at: f64,
+    text: String,
+    force: bool,
+}
+pub struct App {
+    plat: Platform,
+    gl: Gl,
+    audio: Audio,
+    scene: Scene,
+    /// The free camera while watching a battle.
+    cam: Option<FreeCam>,
+    follow: bool,
+    hud: Hud,
+    g: Game,
+    menu: Game,
+    menu_ch: Option<Ch>,
+    prefs: Prefs,
+    raw: Raw,
+    raw_was: Raw,
+    screen: Screen,
+    sel: usize,
+    t: f32,
+    spin: f32,
+    said: Vec<(String, f64)>,
+    last_said: f64,
+    queue: Vec<Line>,
+    fps: f32,
+    /// The sim's and the drawing's share of a frame, in ms, smoothed (the debug readout).
+    sim_ms: f32,
+    draw_ms: f32,
+    debug: bool,
+    demo: bool,
+    shot: Option<(u64, String)>,
+    record: Option<(u64, u64, String)>,
+    watch: Option<f32>,
+    frame: u64,
+    quit: bool,
+    tool_run: bool,
+    /// The ground test on the DEVELOPER screen: frames until it runs (so RUNNING shows first),
+    /// and its lines once done.
+    ground_wait: u8,
+    ground_lines: Vec<String>,
+    /// Craters the tools asked for: when, where, how big.
+    crater_plan: Vec<(f32, V3, f32)>,
+    /// The tools' camera over the first crater.
+    pit_cam: Option<V3>,
+    /// The digger's camera, and where it looks from this frame.
+    dig_cam: crate::digcam::DigCam,
+    dig_view: Option<Cam>,
+    /// The view from a crane, while you're up at one.
+    god_cam: crate::godcam::GodCam,
+    god_view: Option<Cam>,
+    /// The tools' look at the digger from round it.
+    dig_orbit: Option<f32>,
+    /// The tools' look at the tiny robots (`--crowd-look`).
+    crowd_cam: Option<Cam>,
+    /// The tools' dive (`--dig-dive`): it keeps boring, full ahead, through the shot; and
+    /// `--dig-walk` and `--dig-rev`, held through it too.
+    dig_hold: bool,
+    dig_walk: bool,
+    dig_rev: bool,
+}
+
+/// The version, and which build: the CI run's number and the commit it was built from
+/// (`tools/build-release.sh` sets them), or LOCAL for a build on your own machine.
+pub fn version() -> String {
+    let v = env!("CARGO_PKG_VERSION");
+    match (option_env!("STOMPY_RUN"), option_env!("STOMPY_BUILD")) {
+        (Some(run), Some(sha)) if !run.is_empty() => {
+            format!("{v}  BUILD {run}  {}", sha.to_uppercase())
+        }
+        (_, Some(sha)) if !sha.is_empty() => format!("{v}  {}", sha.to_uppercase()),
+        _ => format!("{v}  LOCAL"),
+    }
+}
+
+// --- the sim's events, carried out -------------------------------------------------------------------
+impl App {
+    fn say(&mut self, text: String, force: bool) {
+        let now = self.plat.now();
+        let last = self.said.iter().find(|(t, _)| *t == text).map(|s| s.1);
+        // Each line at most every 6 s, and never on top of another.
+        if !force && (last.is_some_and(|t| now - t < 6.) || now - self.last_said < 1.2) {
+            return;
+        }
+        self.said.retain(|(t, _)| *t != text);
+        self.said.push((text.clone(), now));
+        self.last_said = now;
+        let warn = text.starts_with("Warning");
+        effects_msg(&mut self.g, &text, warn);
+        self.audio.chirp();
+    }
+    fn events(&mut self) {
+        let now = self.plat.now();
+        for e in std::mem::take(&mut self.g.events) {
+            match e {
+                Event::Say { line, force, delay } => {
+                    if delay > 0. {
+                        self.queue.push(Line {
+                            at: now + delay as f64 / 1000.,
+                            text: line,
+                            force,
+                        });
+                    } else {
+                        self.say(line, force);
+                    }
+                }
+                Event::Sfx { sfx, at } => self.audio.sfx(sfx, at),
+                Event::Thump {
+                    bass,
+                    duck,
+                    haptic,
+                    at,
+                } => {
+                    self.audio.thump(bass, duck, at);
+                    if haptic > 2. && self.prefs.rumble {
+                        // The low motor from the bass, the high from the haptic column, for its milliseconds.
+                        self.plat.rumble(
+                            clamp(bass, 0., 1.),
+                            clamp(haptic / 100., 0., 1.) * 0.6,
+                            haptic as u32,
+                        );
+                    }
+                }
+                Event::FusionSound { on, p } => self.audio.fusion(on, p),
+            }
+        }
+        let due: Vec<Line> = {
+            let (due, keep): (Vec<Line>, Vec<Line>) = std::mem::take(&mut self.queue)
+                .into_iter()
+                .partition(|l| l.at <= now);
+            self.queue = keep;
+            due
+        };
+        for l in due {
+            self.say(l.text, l.force);
+        }
+    }
+}
+fn effects_msg(g: &mut Game, text: &str, warn: bool) {
+    stompy_sim::effects::msg(g, text, warn);
+}
+
+// --- the screens --------------------------------------------------------------------------------------
+fn unlocked(p: &Prefs, ch: Ch) -> bool {
+    p.dev || chassis(ch).unlock <= p.cleared
+}
+/// A mission can be picked: developer mode opens them all.
+fn mission_open(p: &Prefs, i: usize) -> bool {
+    p.dev || i as u32 <= p.cleared
+}
+impl App {
+    fn click(&mut self) {
+        self.audio.click();
+        if self.prefs.rumble {
+            self.plat.rumble(0.3, 0., 30);
+        }
+    }
+    /// Free Play's PUNCHERS ONLY, which is developer mode's.
+    fn punchers_only(&self) -> bool {
+        self.prefs.dev && self.prefs.punchers && !self.digging()
+    }
+    /// In developer mode, which build this is, bottom right of the title and main menu, so a note
+    /// from the Deck can name it.
+    fn version_line(&mut self, w: f32, h: f32, s: f32) {
+        if self.prefs.dev {
+            let v = version();
+            let x = w - 40. * s - Hud::text_w(1.8 * s, &v);
+            self.hud.text(x, h - 40. * s, 1.8 * s, &v, DIM);
+        }
+    }
+    /// Free Play's DIGGER, developer mode's too: you play the digger, not a mech.
+    fn digging(&self) -> bool {
+        self.prefs.dev && self.prefs.digger && !self.prefs.watch
+    }
+    /// Free Play's CITY, developer mode's too: your cities and their cranes.
+    fn city_on(&self) -> bool {
+        self.prefs.dev && self.prefs.city && !self.prefs.watch && !self.digging()
+    }
+    /// Developer mode's options, applied to this run (never to a tools run, whose flags rule).
+    fn apply_dev(&mut self) {
+        if self.tool_run {
+            return;
+        }
+        let (p, on) = (&self.prefs, self.prefs.dev);
+        self.debug = on && p.dev_readout;
+        self.demo = on && p.dev_demo;
+        self.watch = if on {
+            DEV_CAMERAS[p.dev_camera].1
+        } else {
+            None
+        };
+        self.scene.detail = if on { p.dev_detail } else { 2 };
+        self.scene.cockpit_pose = if on { p.dev_pose } else { None };
+        self.scene.pattern = if on { p.dev_pattern } else { 0 };
+        self.scene.crane_shape = if on { p.dev_crane } else { 0 };
+    }
+    fn start(&mut self) {
+        // The diggable ground, unless developer mode asks for the old one.
+        self.g.grid_ground = !(self.prefs.dev && self.prefs.dev_old_ground);
+        // 2 m unless developer mode asks for 4.
+        self.g.grid_fine = !self.prefs.dev || self.prefs.dev_fine_ground;
+        let seed = match self.prefs.dev_seed {
+            n if self.prefs.dev && n > 0 => n,
+            _ => (self.plat.now() * 7919.) as u32 + 13,
+        };
+        self.g.reduced_motion = self.prefs.reduced_motion;
+        match self.prefs.mission {
+            Some(m) => start_mission(&mut self.g, m, self.prefs.chassis, self.prefs.diff, false),
+            None if self.punchers_only() => {
+                let allies = if self.prefs.watch && self.prefs.allies == 0 {
+                    self.prefs.foes
+                } else {
+                    self.prefs.allies
+                };
+                start_punchers_only(
+                    &mut self.g,
+                    self.prefs.biome,
+                    self.prefs.time,
+                    allies,
+                    self.prefs.foes,
+                    seed,
+                    self.prefs.diff,
+                    false,
+                );
+                if self.prefs.watch {
+                    spectate(&mut self.g);
+                }
+            }
+            None if self.prefs.watch || self.prefs.allies > 0 || self.prefs.foes > 8 => {
+                // Watching needs two sides: no allies chosen means as many as the enemies.
+                let allies = if self.prefs.watch && self.prefs.allies == 0 {
+                    self.prefs.foes
+                } else {
+                    self.prefs.allies
+                };
+                start_battle(
+                    &mut self.g,
+                    self.prefs.biome,
+                    self.prefs.time,
+                    allies,
+                    self.prefs.foes,
+                    seed,
+                    self.prefs.chassis,
+                    self.prefs.diff,
+                    false,
+                );
+                if self.prefs.watch {
+                    spectate(&mut self.g);
+                }
+            }
+            None => start_free_play(
+                &mut self.g,
+                self.prefs.biome,
+                self.prefs.time,
+                Weather::Clear,
+                self.prefs.foes,
+                seed,
+                self.prefs.chassis,
+                self.prefs.diff,
+                false,
+            ),
+        }
+        if self.prefs.mission.is_none() && self.digging() {
+            dig_mode(&mut self.g);
+        }
+        if self.prefs.mission.is_none() && self.city_on() {
+            city_mode(&mut self.g);
+        }
+        self.god_cam.reset();
+        if self.prefs.dev && !self.g.spectate {
+            if let Some(k) = self.prefs.dev_foe {
+                place_foe(&mut self.g, k, self.prefs.dev_foe_dist);
+            }
+            if self.prefs.dev_pose == Some(13) {
+                self.g.zoom = true;
+            }
+        }
+        self.cam = self.g.spectate.then(|| FreeCam::new(&self.g));
+        self.screen = Screen::Play;
+        self.plat.relative_mouse(true);
+    }
+    fn resume(&mut self) {
+        self.screen = Screen::Play;
+        self.plat.relative_mouse(true);
+    }
+}
+
+// --- the loop -------------------------------------------------------------------------------------------
+impl App {
+    pub fn new(a: Args) -> Result<App, String> {
+        let mut prefs = Prefs::load();
+        if let Some(f) = a.fullscreen {
+            prefs.fullscreen = f;
+        }
+        let plat = Platform::new(a.w, a.h, prefs.fullscreen)?;
+        let gl = Gl::new(plat.gl())?;
+        let audio = Audio::new(&plat.sdl, prefs.volume);
+        let scene = Scene::new(&gl);
+        let mut app = App {
+            plat,
+            gl,
+            audio,
+            scene,
+            hud: Hud::default(),
+            g: Game::new(1),
+            menu: Game::new(5),
+            menu_ch: None,
+            cam: None,
+            follow: a.follow,
+            prefs,
+            raw: Raw::default(),
+            raw_was: Raw::default(),
+            screen: a.screen.unwrap_or(Screen::Title),
+            sel: 0,
+            t: 0.,
+            spin: 0.,
+            said: vec![],
+            last_said: -10.,
+            queue: vec![],
+            fps: 60.,
+            sim_ms: 0.,
+            draw_ms: 0.,
+            debug: a.debug,
+            demo: a.demo,
+            tool_run: a.shot.is_some() || a.record.is_some(),
+            shot: a.shot.clone(),
+            record: a.record.clone(),
+            watch: a.watch,
+            frame: 0,
+            quit: false,
+            ground_wait: 0,
+            ground_lines: crate::groundbench::last(),
+            crater_plan: vec![],
+            pit_cam: None,
+            dig_cam: Default::default(),
+            dig_view: None,
+            god_cam: Default::default(),
+            god_view: None,
+            dig_orbit: None,
+            crowd_cam: None,
+            dig_hold: false,
+            dig_walk: false,
+            dig_rev: false,
+        };
+        tools::apply(&mut app, a);
+        Ok(app)
+    }
+    pub fn run(&mut self) {
+        let mut last = self.plat.now();
+        let mut acc = 0.;
+        const STEP: f64 = 1. / 60.;
+        while !self.quit {
+            self.raw_was = self.raw.clone();
+            if !self.plat.poll(&mut self.raw) {
+                break;
+            }
+            let (w, h) = self.plat.size();
+            let now = self.plat.now();
+            // A hitch never becomes a leap; a tools run ticks one step a frame, however slow.
+            let dt = if self.tool_run {
+                STEP
+            } else {
+                (now - last).min(0.1)
+            };
+            last = now;
+            self.fps += ((1. / dt.max(1e-4)) as f32 - self.fps) * 0.05;
+            let mut m = to_menu(&self.raw, &self.raw_was);
+            if m.debug {
+                self.debug = !self.debug;
+                if self.prefs.dev {
+                    self.prefs.dev_readout = self.debug;
+                }
+            }
+            if self.screen == Screen::Play {
+                if take_pause(&mut m) {
+                    (self.screen, self.sel) = (Screen::Pause, 0);
+                    self.plat.relative_mouse(false);
+                }
+                let mut i = to_input(&self.raw, &self.prefs.controls(), dt as f32);
+                if let Some(c) = &mut self.cam {
+                    // Watching: the controls fly the camera; the parked mech does nothing.
+                    i.target |= self.follow;
+                    c.fly(&self.g, &i, dt as f32);
+                    i = Input::default();
+                } else if self.demo {
+                    demo_pilot(&mut self.g, &mut i);
+                }
+                if self.dig_hold {
+                    (i.energy, i.thr) = (true, 1.);
+                }
+                if self.dig_walk {
+                    (i.thr, i.turn) = (
+                        1.,
+                        if self.g.digger.as_ref().is_some_and(|d| d.ball) {
+                            0.
+                        } else {
+                            0.15
+                        },
+                    );
+                }
+                i.missile |= self.dig_rev;
+                if zoom_pressed(&self.raw) {
+                    self.g.zoom = !self.g.zoom;
+                }
+                let now_t = self.g.time;
+                for (_, at, r) in self.crater_plan.iter().filter(|c| c.0 <= now_t) {
+                    // Its depth is under the ground where it was planned.
+                    let at = v3(at.x, self.g.ter.height(at.x, at.z) + at.y, at.z);
+                    stompy_sim::dig::crater(&mut self.g, at, *r);
+                }
+                self.crater_plan.retain(|c| c.0 > now_t);
+                acc += dt;
+                let mut n = 0;
+                let t_sim = self.plat.now();
+                // A fixed 1/60 step, up to four after a hitch; presses count on the first step only.
+                while acc >= STEP && n < 4 {
+                    update(&mut self.g, &i, STEP as f32);
+                    acc -= STEP;
+                    n += 1;
+                    (
+                        i.punch,
+                        i.target,
+                        i.stop,
+                        i.missile_tap,
+                        i.twist_by,
+                        i.pitch_by,
+                    ) = (false, false, false, false, 0., 0.);
+                    (i.up, i.next_city) = (false, false);
+                }
+                if n > 0 {
+                    let ms = ((self.plat.now() - t_sim) * 1e3 / n as f64) as f32;
+                    self.sim_ms += (ms - self.sim_ms) * 0.1;
+                }
+                self.dig_view = match &self.g.digger {
+                    Some(d) => Some(match self.dig_orbit {
+                        Some(a) => {
+                            let y = d.heading + a;
+                            Cam {
+                                eye: d.pos + v3(y.sin() * 13., 3.5, y.cos() * 13.),
+                                at: d.pos - v3(0., 0.8, 0.),
+                                fov: 0.9,
+                                roll: 0.,
+                            }
+                        }
+                        None => self.dig_cam.update(&self.g, d, dt as f32),
+                    }),
+                    None => {
+                        self.dig_cam = Default::default();
+                        None
+                    }
+                };
+                self.god_view = match self.g.god {
+                    Some(c) => Some(self.god_cam.update(&self.g, c, dt as f32)),
+                    None => {
+                        self.god_cam.reset();
+                        None
+                    }
+                };
+                let p = self.g.p();
+                match (&self.cam, &self.dig_view, &self.god_view) {
+                    (Some(c), _, _) => self.audio.listener(c.pos, c.yaw),
+                    (None, Some(v), _) => self.audio.listener(v.eye, self.dig_cam.yaw()),
+                    (None, None, Some(v)) => self.audio.listener(v.eye, self.god_cam.yaw()),
+                    (None, None, None) => self.audio.listener(self.g.eye, p.view_yaw()),
+                }
+                if p.jet.charge > 0. && self.prefs.rumble {
+                    let c = p.jet.charge;
+                    self.plat.rumble(0.15 * c, 0.1, 40); // charging the jets hums in the hands
+                }
+                if self.g.state == State::Debrief {
+                    (self.screen, self.sel) = (Screen::Debrief, 0);
+                    self.plat.relative_mouse(false);
+                    if self.g.won {
+                        if let Some(mi) = self.prefs.mission {
+                            if mi as u32 + 1 > self.prefs.cleared {
+                                self.prefs.cleared = mi as u32 + 1;
+                                if !self.tool_run {
+                                    self.prefs.save();
+                                }
+                            }
+                        }
+                    }
+                }
+                self.events();
+            } else {
+                acc = 0.;
+                self.g.events.clear();
+            }
+            let in_match = matches!(self.screen, Screen::Play | Screen::Pause | Screen::Debrief);
+            self.audio.tick(if in_match { Some(&self.g) } else { None });
+            self.hud.begin(w, h);
+            self.scene.cell = self.prefs.dither;
+            if in_match {
+                let free = self.cam.as_ref().map(|c| Cam {
+                    eye: c.pos,
+                    at: c.pos + c.dir(),
+                    fov: self.prefs.fov * PI / 180.,
+                    roll: 0.,
+                });
+                let pit = self.pit_cam.map(|c| {
+                    let y = self
+                        .g
+                        .ter
+                        .height(c.x + 30., c.z + 30.)
+                        .max(self.g.ter.height(c.x, c.z));
+                    Cam {
+                        eye: v3(c.x + 24., y + 26., c.z + 24.),
+                        at: v3(c.x, y - 14., c.z),
+                        fov: 1.0,
+                        roll: 0.,
+                    }
+                });
+                let free = free
+                    .or(pit)
+                    .or(self.crowd_cam)
+                    .or(self.dig_view)
+                    .or(self.god_view);
+                let cam = free.or(self.watch.map(|from| {
+                    let p = self.g.p();
+                    let (a, r, up) = (p.yaw + from, 24. * p.ch.scale, 5.5 * p.ch.scale);
+                    let at = v3(p.x, p.y + up, p.z);
+                    Cam {
+                        eye: at + v3(a.sin() * r, 2.5, a.cos() * r),
+                        at,
+                        fov: 0.8,
+                        roll: 0.,
+                    }
+                }));
+                let t_draw = self.plat.now();
+                let vp =
+                    self.scene
+                        .render(&mut self.gl, &self.g, self.prefs.fov, w, h, cam.as_ref());
+                let ms = ((self.plat.now() - t_draw) * 1e3) as f32;
+                self.draw_ms += (ms - self.draw_ms) * 0.1;
+                let o = HudOpts {
+                    scale: self.prefs.hud_scale,
+                    debug: self.debug,
+                    fps: self.fps,
+                    draws: self.gl.draws,
+                    tris: self.gl.tris,
+                    sim_ms: self.sim_ms,
+                    draw_ms: self.draw_ms,
+                    pad: self.plat.has_pad(),
+                };
+                draw_hud(&mut self.hud, &mut self.gl, &self.g, &vp, &o);
+            } else {
+                // The menu's turntable: the chosen mech on the desert, turning.
+                let ch = if self.screen == Screen::Mech {
+                    MECH_ORDER[self.sel]
+                } else if self.screen == Screen::Free && self.punchers_only() {
+                    Ch::Puncher
+                } else {
+                    self.prefs.chassis
+                };
+                if self.menu_ch != Some(ch) {
+                    start_free_play(
+                        &mut self.menu,
+                        Biome::Dusk,
+                        TimeOfDay::Dusk,
+                        Weather::Clear,
+                        0,
+                        5,
+                        ch,
+                        Diff::Normal,
+                        false,
+                    );
+                    self.menu_ch = Some(ch);
+                }
+                self.spin += dt as f32 * 0.35;
+                update(&mut self.menu, &Input::default(), 1. / 60.);
+                self.menu.events.clear();
+                let spin = self.spin;
+                let pm = self.menu.pm();
+                pm.yaw = spin;
+                pm.twist = (spin * 0.7).sin() * 0.3;
+                self.scene.turntable(
+                    &mut self.gl,
+                    &self.menu,
+                    w,
+                    h,
+                    if self.screen == Screen::Mech { 0. } else { -1. },
+                );
+            }
+            if self.screen != Screen::Play {
+                self.screens(&m, dt as f32);
+            }
+            self.hud.flush(&mut self.gl, 1.);
+            self.plat.swap();
+            self.frame += 1;
+            if let Some((n, k, dir)) = &self.record {
+                if self.frame >= *n {
+                    let px = self.gl.read_pixels(w, h);
+                    let _ = std::fs::create_dir_all(dir);
+                    save_ppm(&format!("{dir}/{:04}.ppm", self.frame - n), w, h, &px);
+                    if self.frame + 1 >= n + k {
+                        break;
+                    }
+                }
+            }
+            if let Some((n, path)) = &self.shot {
+                if self.frame >= *n {
+                    let px = self.gl.read_pixels(w, h);
+                    save_ppm(path, w, h, &px);
+                    break;
+                }
+            }
+        }
+        if !self.tool_run {
+            self.prefs.save();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn the_version_names_the_build() {
+        let v = version();
+        assert!(v.starts_with(env!("CARGO_PKG_VERSION")), "{v}");
+        assert_eq!(v, v.to_uppercase(), "the HUD font is capitals");
+    }
+    #[test]
+    fn free_play_numbers_step_through_their_lists() {
+        assert_eq!(step_in(&FOE_STEPS, 8, 1), 16);
+        assert_eq!(step_in(&FOE_STEPS, 16, -1), 8);
+        assert_eq!(step_in(&FOE_STEPS, 128, 1), 128);
+        assert_eq!(step_in(&ALLY_STEPS, 0, -1), 0);
+        assert_eq!(step_in(&ALLY_STEPS, 10, 1), 32); // an odd saved number snaps onto the list
+    }
+    #[test]
+    fn developer_mode_is_the_default_and_opens_everything() {
+        let p = Prefs::default();
+        assert!(p.dev, "on by default while the game is being made");
+        assert_eq!(p.cleared, 0);
+        for ch in Ch::ALL {
+            assert!(unlocked(&p, *ch), "{ch:?}");
+        }
+        assert!((0..MISSIONS.len()).all(|i| mission_open(&p, i)));
+        // Off, the campaign's locks are back.
+        let off = Prefs { dev: false, ..p };
+        assert!(mission_open(&off, 0) && !mission_open(&off, 1));
+        assert!(Ch::ALL.iter().any(|ch| !unlocked(&off, *ch)));
+    }
+    #[test]
+    fn developer_options_are_saved_and_read_back() {
+        let p = Prefs {
+            dev: false,
+            dev_readout: true,
+            dev_detail: 1,
+            dev_demo: true,
+            dev_camera: 2,
+            dev_pose: Some(13),
+            dev_foe: Some(5),
+            dev_foe_dist: 60.,
+            dev_seed: 42,
+            ..Prefs::default()
+        };
+        let q = Prefs::parse(&p.text());
+        assert!(!q.dev && q.dev_readout && q.dev_demo);
+        assert_eq!(
+            (
+                q.dev_detail,
+                q.dev_camera,
+                q.dev_pose,
+                q.dev_foe,
+                q.dev_seed
+            ),
+            (1, 2, Some(13), Some(5), 42)
+        );
+        assert_eq!(q.dev_foe_dist, 60.);
+        let none = Prefs::parse(&Prefs::default().text());
+        assert!(none.dev && none.dev_pose.is_none() && none.dev_foe.is_none());
+        // An old settings file without the developer lines: developer mode on.
+        assert!(Prefs::parse("fov=70\n").dev);
+    }
+}

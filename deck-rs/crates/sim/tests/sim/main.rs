@@ -1,0 +1,20 @@
+//! The headless sim tests: the invariants and the acceptance criteria of the specs, a file per
+//! area. Helpers a file shares with the others are `pub(crate)`.
+#![allow(clippy::needless_range_loop)]
+#[path = "../common/mod.rs"]
+mod common;
+use common::*;
+use stompy_sim::beams::MELT_T;
+use stompy_sim::combat::damage;
+use stompy_sim::geom::{center_of, torso_frame};
+use stompy_sim::melee::{knock, melee_of, melee_press, punch_arm};
+use stompy_sim::spring::Spring;
+
+mod cities;
+mod digging;
+mod dug_ground;
+mod fighting;
+mod knockdown;
+mod ore_loop;
+use digging::*;
+use dug_ground::*;
