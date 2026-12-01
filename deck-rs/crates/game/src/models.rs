@@ -3163,8 +3163,10 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
 /// in the hopper's sensor bar, one in the tripod's lamp, two small ones under the bucket's brim.
 pub fn cultist_pupils(shape: usize) -> Vec<M4> {
     use std::f32::consts::FRAC_PI_2;
+    // A quarter smaller than first drawn (the owner: "Their pupils are slightly too big").
+    const K: f32 = 0.75;
     let disc = |x: f32, y: f32, z: f32, w: f32, h: f32| {
-        M4::t(x, y, z) * M4::rx(FRAC_PI_2) * M4::s(w, 1., h)
+        M4::t(x, y, z) * M4::rx(FRAC_PI_2) * M4::s(w * K, 1., h * K)
     };
     let pair =
         |dx: f32, y: f32, z: f32, w: f32, h: f32| vec![disc(-dx, y, z, w, h), disc(dx, y, z, w, h)];
