@@ -656,6 +656,14 @@ impl Audio {
                     0.,
                 ));
             }
+            // Landed clean after turns in the air: a thump and a rising chord, a note a turn.
+            Sfx::Trick(n) => {
+                os.push((Sine, 70., 35., 0.3, 0.35, 0.));
+                for k in 0..n.min(3) {
+                    let f = 330. * [1., 1.26, 1.5][k as usize];
+                    os.push((Square, f, f, 0.12, 0.05, 0.04 + k as f32 * 0.06));
+                }
+            }
             // Loose ground sliding into a hole: a long soft hiss.
             Sfx::Settle => ns.push((0.9, 0.05, 2600., 900., High, 0.)),
             // Ground cut free coming down: a low rumble and a crunch.

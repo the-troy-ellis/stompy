@@ -101,6 +101,8 @@ pub enum Sfx {
         k: f32,
         tube: bool,
     },
+    /// The digger landing clean after this many whole turns in the air.
+    Trick(u32),
     /// Loose ground sliding into a hole.
     Settle,
     /// Ground cut free falling.
@@ -141,6 +143,7 @@ impl Sfx {
             Sfx::Rev(_) => "rev",
             Sfx::Boost(_) => "boost",
             Sfx::Roll { .. } => "roll",
+            Sfx::Trick(_) => "trick",
             Sfx::Settle => "settle",
             Sfx::Collapse => "collapse",
         }

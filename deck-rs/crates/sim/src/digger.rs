@@ -104,6 +104,36 @@ const REV_BRAKE: f32 = 30.;
 const REV_TURN: f32 = 2.;
 pub const BOOST: f32 = 30.;
 const BOOST_MIN: f32 = 12.;
+/// The gyro (the owner, 2026-12-01: "Would it be a fun mechanic if the center section can spin
+/// and act as a gyro when rolling fast?"; "Give it a try"). LT spins up the bucket wheel in its
+/// middle; standing still, it braces (slower than `BRACE`, m/s) and launches as before; moving,
+/// it rolls on, steadied: it steers stiffer at speed (by up to this share), and can ride walls
+/// (faster than `WALL_MIN`, pressed to them at `CLING` m/s², gravity eased by `WALL_GRAV` of
+/// itself). Let go and the spin dumps: on the ground `DUMP` m/s more (at least a launch from
+/// still), in the air a dash of `DASH` m/s once a jump.
+const BRACE: f32 = 3.;
+const GYRO_STIFF: f32 = 0.55;
+const WALL_MIN: f32 = 9.;
+const CLING: f32 = 10.;
+const WALL_GRAV: f32 = 0.6;
+/// On the gyro, of what it hits a wall with, this share carries it up the wall.
+const WALL_CARRY: f32 = 0.8;
+const DUMP: f32 = 14.;
+const DASH: f32 = 14.;
+/// Acrobatics (the owner: "I also want it to feel more acrobatic. The way you can shoot out of a
+/// tunnel and get airborne on the surface has some fun potential"). In the air the stick flips
+/// and rolls it (radians a second, slower with the gyro spun: it resists turning); landed after
+/// whole turns within `CLEAN` radians of upright, each turn is `TRICK_BONUS` m/s more (up to
+/// three); landed mid-turn it skids and keeps `WIPE` of its speed. B in the air slams it down at
+/// `SLAM` m/s; A on a wall kicks it off at `WALL_JUMP`; a tunnel's mouth flings it up `KICK` m/s
+/// (and more the faster it's going).
+const FLIP_RATE: f32 = 8.4;
+const CLEAN: f32 = 0.6;
+const TRICK_BONUS: f32 = 4.;
+const WIPE: f32 = 0.55;
+const SLAM: f32 = 28.;
+const WALL_JUMP: f32 = 9.;
+const KICK: f32 = 5.;
 /// Its spin is its own (the owner: "Should we have some better physics for this one since its
 /// very motion and control focused?"): how fast the ball's surface turns can differ from how fast
 /// it goes, and the ground's grip pulls the two together, up to `SLIP_ACC` (m/s²). What grip takes
@@ -160,8 +190,25 @@ pub struct Digger {
     /// How fast the ball's surface turns, m/s along where it faces: its speed when it grips, more
     /// when it's spun up, a skid between.
     pub roll_w: f32,
-    /// Spinning up (LT held): how far, 0 to 1 (0 not spinning up).
+    /// The gyro: how far its middle wheel is spun up (LT held), 0 to 1 (0 not spinning).
     pub rev: f32,
+    /// Riding a wall on the gyro: the wall's normal. None off one.
+    pub wall: Option<V3>,
+    /// In the air: how long, its tumble (a flip about its side, a roll about its way, radians)
+    /// and how fast it's tumbling; whether it has dashed this jump, and whether it's slamming
+    /// down.
+    pub air_t: f32,
+    pub tumble: [f32; 2],
+    pub tumble_v: [f32; 2],
+    pub dashed: bool,
+    pub slam: bool,
+    /// Its last clean landing's turns, and how long the HUD still shows them.
+    pub trick: u32,
+    pub trick_t: f32,
+    /// Seconds since it was last against a tube's walls (a mouth flings it if it comes out
+    /// going up), and a moment after a fling before another.
+    pub tube_left: f32,
+    pub kick_cool: f32,
     /// A launch waiting for this frame's movement: the speed it goes at.
     pub launch: Option<f32>,
     /// Its feet, standing: planted where they landed, or swinging to the next spot. `feet_ok` is
@@ -207,26 +254,18 @@ pub struct Digger {
     /// it holds there a moment before it follows again (`cam_hold`, seconds).
     pub cam_yaw: f32,
     pub cam_hold: f32,
-    /// Riding a tube, its swing round the tube's wall (radians from the bottom, + up its left
-    /// side, going the way it's going) and how fast it's swinging: the half-pipe.
+    /// In a tube: rolling against its own round walls lately (seconds left), and where on which
+    /// tube (`tube.rs`). There's no track: it rolls freely, and the tube is only the smooth
+    /// shape of walls that are really there.
+    pub in_tube: f32,
+    pub tube_at: Option<At>,
+    /// In a tube, how far round its wall it is (radians from the bottom, + up its left side,
+    /// the way it faces), from where it really is: the half-pipe. Easing to 0 out of one.
     pub bank: f32,
-    pub bank_v: f32,
     /// How well it's carving a bend this frame, 0 to 1 (feel and sound).
     pub carve: f32,
-    /// Riding a tube: where on it (`tube.rs`). None off one.
-    pub rail: Option<At>,
-    /// How far it still is off the tube's path, easing to nothing: it glides onto a tube it
-    /// catches rather than snapping (the owner: "like a pinball machine").
-    pub rail_off: V3,
-    /// How far it has ridden through open space on a tube (no walls either side), metres: a tube
-    /// through a dug-out cavity lets it go and it rolls free.
-    pub open_run: f32,
-    /// A moment after leaving a tube before it can get on one again (seconds), and after a
-    /// junction before it takes another.
-    pub rail_cool: f32,
     /// A moment after coming out of the ground before it digs in again.
     pub dig_cool: f32,
-    pub junction_cool: f32,
     /// Turned round in a tube by holding back, until the stick goes forward again.
     pub turned: bool,
     /// What it did this frame, for the tests and the HUD: dived in, burst out, came out the top.
@@ -244,8 +283,17 @@ pub enum Did {
     /// Curled up into a ball, stood up out of one.
     Curl,
     Uncurl,
-    /// Launched after spinning up.
+    /// Launched after spinning up, or the gyro dumped into speed.
     Boost,
+    /// The gyro dumped in the air: a dash.
+    Dash,
+    /// Landed clean after this many whole turns in the air, or landed mid-turn.
+    Trick(u32),
+    Wipe,
+    /// Slammed down out of the air; kicked off a wall; flung up out of a tunnel's mouth.
+    Slam,
+    WallJump,
+    Kick,
     /// A footfall, walking.
     Step,
     Dive,
@@ -272,6 +320,16 @@ impl Digger {
             ball: false,
             roll_w: 0.,
             rev: 0.,
+            wall: None,
+            air_t: 0.,
+            tumble: [0.; 2],
+            tumble_v: [0.; 2],
+            dashed: false,
+            slam: false,
+            trick: 0,
+            trick_t: 0.,
+            tube_left: 9.,
+            kick_cool: 0.,
             launch: None,
             feet: [DigFoot::default(); 2],
             feet_ok: false,
@@ -294,15 +352,11 @@ impl Digger {
             open: 1.,
             cam_yaw: heading,
             cam_hold: 0.,
+            in_tube: 0.,
+            tube_at: None,
             bank: 0.,
-            bank_v: 0.,
             carve: 0.,
-            rail: None,
-            rail_off: V3::ZERO,
-            open_run: 0.,
-            rail_cool: 0.,
             dig_cool: 0.,
-            junction_cool: 0.,
             turned: false,
             last: None,
         }
@@ -370,8 +424,8 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     if d.dig && !d.ball {
         curl(g, &mut d);
     }
-    // LT: spinning up, on the ground or in a tube; let go and it launches.
-    let can_rev = d.phase == Phase::Rolling && !d.dig;
+    // LT: the gyro, anywhere but boring; let go and its spin dumps.
+    let can_rev = d.phase != Phase::Under && !d.dig;
     if i.missile && can_rev {
         if !d.ball {
             curl(g, &mut d);
@@ -379,12 +433,22 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
         rev(g, &mut d, dt);
     } else if d.rev > 0. {
         if i.missile || d.rev < REV_MIN || d.dig {
-            d.rev = 0.; // in the air, or too short: nothing
+            d.rev = 0.; // too short, or digging: nothing
             d.roll_w = d.vel.dot(d.fwd());
         } else {
-            boost(g, &mut d);
+            boost(g, &mut d, i);
         }
     }
+    d.trick_t = (d.trick_t - dt).max(0.);
+    if d.phase != Phase::Air {
+        // On the ground (or in it), what's left of a tumble straightens out.
+        for a in d.tumble.iter_mut() {
+            *a *= (1. - 10. * dt).max(0.);
+        }
+        d.air_t = 0.;
+    }
+    d.kick_cool = (d.kick_cool - dt).max(0.);
+    d.tube_left = if d.in_tube > 0. { 0. } else { d.tube_left + dt };
     // The mouse moves the digging angle and it stays there, until the buckets go in.
     d.aim = if d.dig {
         clamp(d.aim + i.pitch_by * 1.5, -PITCH_MAX, PITCH_MAX)
@@ -421,11 +485,12 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     if d.phase != Phase::Under {
         d.pitch = 0.;
     }
-    if d.rail.is_none() {
-        // Off a tube, its swing settles back to the bottom.
+    d.in_tube = (d.in_tube - dt).max(0.);
+    if d.in_tube <= 0. {
+        // Out of a tube, its lean settles.
         d.bank *= (1. - 6. * dt).max(0.);
-        d.bank_v = 0.;
         d.carve = 0.;
+        d.tube_at = None;
     }
     rush(g, &mut d, dt);
     // Boring, its path is recorded as a tube; done, the tube ends.
@@ -437,7 +502,7 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     // The ball turns with its spin.
     d.spin += d.roll_w * dt / ROLL_R;
     // Standing on the ground, its feet walk it.
-    let standing = d.open > 0.5 && d.phase == Phase::Rolling && d.rail.is_none();
+    let standing = d.open > 0.5 && d.phase == Phase::Rolling;
     if standing {
         let moved = hypot2(d.pos.x - prev.x, d.pos.z - prev.z);
         let turned = wrap(d.heading - was_heading).abs() * FOOT_X;
@@ -448,6 +513,7 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     // The bucket wheel: spinning while it bores, a kick with each scoop, slowing to a stop.
     let bore = match d.phase {
         Phase::Under => 3. + d.vel.len() * 0.6,
+        _ if d.rev > 0. => 6. + 22. * d.rev, // the gyro
         _ if d.dig => 4.,
         _ => 0.,
     };
@@ -481,23 +547,32 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
 /// faster downhill, launching off lips, rolling along the floor and walls of its tunnels. Standing,
 /// it walks: slow, sure-footed, stopping where it's let go and holding on a slope.
 fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool, ps: bool) {
-    if ride(g, d, i, dt, pa) {
-        return;
-    }
     let grounded = d.phase == Phase::Rolling;
     // Standing (or about to: it stands once it's slow enough).
     let walking = !d.ball && d.speed() <= WALK_MAX + 1.;
+    // Spinning the gyro up from still: braced where it is.
+    let braced = d.rev > 0. && d.speed() < BRACE && (grounded || d.in_tube > 0.);
+    // Rolling in a tube, against its own walls: the half-pipe's controls, not the open ground's.
+    let tube = d.in_tube > 0. && !walking && !braced;
+    // In the air, curled: the stick flips and rolls it rather than steering.
+    let flying = !grounded && !tube && d.ball && !walking;
     // The stick points where to go, relative to the camera (the owner, 2026-12-01, of the tank
     // steering: "Steering"): it turns that way, quicker the slower it's going, and pushes on
     // as it comes round; pointed back against the way it's rolling, it brakes first.
     let along = d.vel.dot(d.fwd());
     let mut thr = 0.;
-    if let Some((want, m)) = stick(d, i) {
+    if tube {
+        thr = clamp(i.thr, -1., 1.);
+    } else if flying {
+        air(d, i, dt);
+    } else if let Some((want, m)) = stick(d, i) {
         let off = wrap(want - d.heading);
+        // The gyro spun up at speed steers stiffer: it resists being turned.
+        let stiff = 1. - GYRO_STIFF * d.rev * clamp(along / 15., 0., 1.);
         let rate = match (grounded, walking) {
-            _ if d.rev > 0. => REV_TURN,
+            _ if braced => REV_TURN,
             (true, true) => WALK_TURN,
-            (true, false) => ROLL_TURN * (1. + 1.5 * clamp(1. - along.abs() / 15., 0., 1.)),
+            (true, false) => ROLL_TURN * (1. + 1.5 * clamp(1. - along.abs() / 15., 0., 1.)) * stiff,
             _ => ROLL_TURN * 0.4,
         };
         let c = off.cos();
@@ -539,8 +614,16 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
         (ROLL_ACC, ROLL_PUSH_MAX, ROLL_DRAG, ROLL_MAX)
     };
     if let Some(sp) = d.launch.take() {
-        // Launched: all that spin, gripping away.
-        d.roll_w = sp * (1. + SPIN_I) - d.vel.dot(fwd) * SPIN_I;
+        if let Some(at) = d.tube_at.filter(|_| d.in_tube > 0.) {
+            // In a tube, off at once along it the way it faces, like a pinball off the plunger.
+            let t = g.tubes.along(at);
+            let way = if fwd.dot(t) >= 0. { t } else { t * -1. };
+            d.vel = way * sp;
+            d.roll_w = sp;
+        } else {
+            // Launched: all that spin, gripping away.
+            d.roll_w = sp * (1. + SPIN_I) - d.vel.dot(fwd) * SPIN_I;
+        }
     }
     if grounded && walking {
         // Walking: the stick sets its pace, ahead or back, and it gets there quickly and stops
@@ -554,13 +637,31 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
         let along = along + clamp(want - along, -WALK_ACC * dt, WALK_ACC * dt);
         d.vel = v3(fwd.x * along, 0., fwd.z * along);
         d.roll_w = 0.;
-    } else if grounded && d.rev > 0. {
-        // Spinning up: braced, it stops where it is.
+    } else if braced {
+        // Spinning up from still: braced, it stops where it is.
         let h = v3(d.vel.x, 0., d.vel.z);
         let sp = h.len();
         let k = (sp - REV_BRAKE * dt).max(0.) / sp.max(1e-6);
         d.vel = v3(d.vel.x * k, d.vel.y, d.vel.z * k);
+    } else if tube {
+        in_tube(g, d, i, dt);
+        let drag = (1. - TUNNEL_DRAG * dt * if thr == 0. { 2.5 } else { 1. }).max(0.);
+        d.vel = d.vel * drag;
+        // Let go and slow, it settles where it is rather than creeping along.
+        if let Some(at) = d.tube_at {
+            let t = g.tubes.along(at);
+            let sp = d.vel.dot(t);
+            if thr == 0. && sp.abs() < SETTLE {
+                let k = (sp.abs() - SETTLE_ACC * dt).max(0.) * sp.signum();
+                d.vel += t * (k - sp);
+            }
+        }
     } else if grounded {
+        // On a wall, "ahead" is along the wall.
+        let fwd = match d.wall {
+            Some(n) => (fwd - n * fwd.dot(n)).norm(),
+            None => fwd,
+        };
         // The stick drives its spin and its speed together, up to a speed; downhill it goes
         // faster still.
         let along = d.vel.dot(fwd);
@@ -568,10 +669,15 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
             d.vel += fwd * (thr * acc * dt);
             d.roll_w += thr * acc * dt;
         }
-        // Its grip swings its rolling round to where it faces.
+        // Riding a wall on the gyro: pressed to it.
+        if let Some(n) = d.wall {
+            d.vel = d.vel - n * (CLING * dt);
+        }
+        // Its grip swings its rolling round to where it faces (on the ground: on a wall it
+        // rolls where it's going).
         let h = v3(d.vel.x, 0., d.vel.z);
         let sp = h.len();
-        if sp > 0.5 {
+        if sp > 0.5 && d.wall.is_none() {
             let s = if h.dot(fwd) >= 0. { 1. } else { -1. };
             let want = fwd * (sp * s);
             let k = (GRIP * dt).min(1.);
@@ -602,20 +708,41 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     } else {
         d.roll_w *= 1. - 0.3 * dt; // in the air its spin carries
     }
-    if grounded && pa {
-        d.vel.y += HOP;
+    if !tube && d.ball && !walking {
+        funnel(g, d, dt);
+    }
+    if (grounded || tube) && pa {
+        if let Some(n) = d.wall {
+            // Kicked off the wall it's riding.
+            d.vel += n * WALL_JUMP + v3(0., 7., 0.);
+            d.wall = None;
+            d.last = Some(Did::WallJump);
+            d.squash.kick(4.);
+            me(g, Feel::Land, 0.5);
+        } else {
+            d.vel.y += HOP;
+            d.last = Some(Did::Hop);
+        }
         d.phase = Phase::Air;
-        d.last = Some(Did::Hop);
         g.sfx(Sfx::Land(0.4), None);
+    }
+    // B in the air: slammed down.
+    if flying && pb && !d.slam {
+        d.slam = true;
+        d.vel = v3(d.vel.x * 0.3, -SLAM, d.vel.z * 0.3);
+        d.tumble_v = [0.; 2];
+        d.squash.kick(-3.);
+        g.sfx(Sfx::Boost(0.3), None);
     }
     // Scooping on the ground, or just over it (dropping into its own pit keeps the chain going).
     if ps && !d.roofed(g) && d.pos.y - ROLL_R - g.ter.height(d.pos.x, d.pos.z) < 2.5 {
         scoop(g, d, i);
     }
-    // Speed is capped.
+    // Speed is capped, softly: faster than its top (a dumped gyro, a clean landing) it eases
+    // back down to it over a second or so.
     let sp = d.speed();
     if sp > top {
-        let k = top / sp;
+        let k = (sp - (sp - top) * (2. * dt).min(1.)) / sp;
         d.vel = v3(d.vel.x * k, d.vel.y, d.vel.z * k);
     }
     // Standing on the ground it doesn't fall or slide; otherwise gravity pulls. Fast, it moves in
@@ -626,15 +753,32 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     // Against the ground: pushed out of it, and what pushed into it is lost (a hard landing is
     // felt); the rest rolls along it.
     let (mut floor, mut hit): (Option<V3>, f32) = (None, 0.);
+    let gyro_fast = d.ball && d.rev > 0.2 && d.speed() > WALL_MIN && !tube;
+    // On a wall, the gyro holds it up against some of its weight.
+    let weight = if d.wall.is_some() {
+        1. - WALL_GRAV * d.rev
+    } else {
+        1.
+    };
     for _ in 0..n {
         if !hold {
-            d.vel.y -= GRAV * h;
+            d.vel.y -= GRAV * weight * h;
         }
         d.pos += d.vel * h;
         for _ in 0..3 {
-            let Some((mut push, n)) = g.ter.contact(d.pos, ROLL_R) else {
+            let Some((mut push, mut n)) = g.ter.contact(d.pos, ROLL_R) else {
                 break;
             };
+            // Against a tube's own wall (really there): its smooth round wall, not the facets.
+            if let Some(w) = tube_wall(g, d.pos).filter(|w| n.dot(w.n) > 0.5) {
+                (push, n) = (w.n * clamp(w.depth, 0., 0.15), w.n);
+                d.in_tube = 0.15;
+                d.tube_at = Some(w.at);
+                let face = if d.fwd().dot(w.t) >= 0. { 1. } else { -1. };
+                let (n0, left) = section(w.t, face, d.fwd());
+                let b = w.off.dot(left).atan2(w.off.dot(n0));
+                d.bank += wrap(b - d.bank) * (12. * h).min(1.);
+            }
             // Standing, ground too steep to walk up is a wall: it doesn't climb it.
             if walking && n.y < WALK_SLOPE {
                 push.y = push.y.min(0.);
@@ -649,7 +793,13 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
                     return;
                 }
                 d.vel += n * into;
-                hit = hit.max(into);
+                // On the gyro, what it hit a wall with carries it up the wall, as a ramp would.
+                if gyro_fast && n.y < 0.45 && n.y > -0.3 {
+                    let up = (v3(0., 1., 0.) - n * n.y).norm();
+                    d.vel += up * (into * WALL_CARRY);
+                } else {
+                    hit = hit.max(into);
+                }
             }
             if floor.is_none_or(|f: V3| n.y > f.y) {
                 floor = Some(n);
@@ -659,9 +809,11 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     if hold {
         d.vel.y = 0.;
     }
-    // Following the ground down a gentle slope rather than skipping off it.
-    if floor.is_none() && grounded && d.vel.y <= 0. {
-        let probe = d.pos - v3(0., 0.3 + d.speed() * 0.01, 0.);
+    // Following the ground down a gentle slope (or round a wall it's riding) rather than
+    // skipping off it.
+    let onto = d.wall.map(|n| n * -1.).unwrap_or(v3(0., -1., 0.));
+    if floor.is_none() && grounded && (d.vel.y <= 0. || d.wall.is_some()) {
+        let probe = d.pos + onto * (0.3 + d.speed() * 0.01);
         if let Some((push, n)) = g.ter.contact(probe, ROLL_R) {
             d.pos = probe + push;
             let into = -d.vel.dot(n);
@@ -671,15 +823,62 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
             floor = Some(n);
         }
     }
-    let footing = if walking { WALK_SLOPE } else { 0.45 };
+    // What it can roll on: walking, gentle ground; curled, up to steep banks; on the gyro, fast,
+    // walls too.
+    let footing = if walking {
+        WALK_SLOPE
+    } else if gyro_fast {
+        -0.3
+    } else {
+        0.45
+    };
+    d.wall = None;
     match floor {
         Some(n) if n.y > footing => {
             if d.phase == Phase::Air {
                 land(g, d, hit);
+                if d.phase == Phase::Under {
+                    return; // slammed in, digging
+                }
             }
             d.phase = Phase::Rolling;
+            if n.y < 0.45 {
+                d.wall = Some(n);
+            }
         }
         _ => d.phase = Phase::Air,
+    }
+    // Out of a tunnel's mouth going up: flung into the air.
+    if d.tube_left < 0.5 && d.kick_cool <= 0. && d.ball && d.vel.y > 2. && !d.roofed(g) {
+        let sp = d.vel.len();
+        d.vel.y += KICK + sp * 0.12;
+        d.phase = Phase::Air;
+        d.kick_cool = 1.;
+        d.tube_left = 9.;
+        d.last = Some(Did::Kick);
+        d.squash.kick(3.);
+        me(g, Feel::Boost, 0.4);
+        g.sfx(Sfx::Boost(0.3), None);
+        dust_ring(g, d.pos - v3(0., ROLL_R, 0.), 8);
+    }
+}
+/// In the air, curled: the stick flips it (ahead and back) and rolls it (sideways), quicker the
+/// further it's pushed; let go and the tumble carries on, slowing. The gyro spun up resists it.
+fn air(d: &mut Digger, i: &Input, dt: f32) {
+    d.air_t += dt;
+    if d.slam || d.air_t < 0.12 {
+        return;
+    }
+    let (f, l) = (clamp(i.thr, -1., 1.), clamp(i.turn, -1., 1.));
+    let rate = FLIP_RATE * (1. - 0.7 * d.rev);
+    for (k, want) in [f * rate, -l * rate].into_iter().enumerate() {
+        let v = &mut d.tumble_v[k];
+        if want != 0. {
+            *v += (want - *v) * (10. * dt).min(1.);
+        } else {
+            *v *= (1. - 12. * dt).max(0.); // let go, it stops turning quickly
+        }
+        d.tumble[k] += *v * dt;
     }
 }
 /// A skid: spun faster than it's going (just launched), or dragged faster than it spins (landing
@@ -697,288 +896,118 @@ fn skid(g: &mut Game, d: &mut Digger, slip: f32, dt: f32) {
     let v = d.fwd() * (-8. * slip.signum() * k) + v3(0., 2.5, 0.);
     particle(g, under, v, 0.7, 1.3, col, PKind::Dust, -0.2);
 }
-/// How far under a tube's middle the digger rides (on its floor).
+/// How far under a tube's middle the digger rolls on its floor.
 const DROP: f32 = R - ROLL_R;
 /// Holding back in a tube brakes this hard before it turns round.
 const TUBE_BRAKE: f32 = 30.;
-/// The half-pipe: how deep a pipe it swings as if in (m: a 3.5 m pipe swings once in about
-/// 2.8 s), how quickly a swing dies, how hard the stick leans it (full lean holds it about 50°
-/// up a wall), how far along it looks for a bend, and what carving a bend gains (m/s²) and
-/// swinging against one, or leaning against it, scrubs.
-const SWING_R: f32 = 3.5;
-const SWING_DAMP: f32 = 2.5;
-const LEAN_ACC: f32 = 4.;
+/// The half-pipe (the owner, 2026-12-01). In a tube the stick sideways pushes it up that side
+/// of the wall (m/s²: full lean holds it about 35° up), its sway across the tube dies away at
+/// this rate, and a bend's pull is read this far ahead and behind. Carving a bend gains up to
+/// `CARVE` (m/s²); leaning against one scrubs.
+const LEAN_FORCE: f32 = 12.;
+const SWAY_DAMP: f32 = 3.;
+/// In a tube, let go below this speed, it slows to a stop this hard (m/s²).
+const SETTLE: f32 = 3.;
+/// At a fork, leaning toward a branch turns its way toward the branch's this fast (a share a
+/// second).
+const FORK_K: f32 = 5.;
+const SETTLE_ACC: f32 = 4.;
 const BEND_LOOK: f32 = 3.;
 const CARVE: f32 = 12.;
-const SCRUB: f32 = 5.;
 const LEAN_SCRUB: f32 = 8.;
-/// How far a tube's path catches it from (its middle to the path), like a pinball's lane.
-const CATCH: f32 = 3.5;
-/// How quickly it glides onto a path it caught (a share a second).
-const GLIDE: f32 = 7.;
-/// A tube is only ridden where it is still a tube: it catches the digger only between walls this
-/// far out on both sides, and through more than this of open space on both sides (a dug-out
-/// cavity, not a crossing tunnel or a fork) it lets go.
-const WALL: f32 = R + 1.2;
-const OPEN_RUN: f32 = 7.5;
+/// A tube's walls are its own only for a ball inside its bore: its middle this near the path.
+const BORE: f32 = DROP + 0.6;
+/// A tunnel's mouth, open to the sky, funnels it in: within this far of the mouth and heading
+/// in, its way turns toward the tunnel's (a share a second) and it's drawn toward the tube's line
+/// (m/s² a metre off it, at most 2 m's worth).
+const FUNNEL: f32 = 7.;
+const FUNNEL_K: f32 = 10.;
+const FUNNEL_TURN: f32 = 5.;
 
-/// How many sides of a tube at `p` going `t` have a wall close by: 2 in a tunnel, 1 at a fork, 0
-/// in a crossing or out in a dug-out cavity.
-fn walls(g: &Game, p: V3, t: V3) -> u32 {
-    let h = v3(t.x, 0., t.z);
-    let side = if h.len() > 0.2 {
-        v3(-h.z, 0., h.x).norm()
-    } else {
-        v3(1., 0., 0.)
-    };
-    let wall = |s: f32| {
-        let q = p + side * (s * WALL);
-        g.ter.solid(q) || g.ter.solid(q + v3(0., 1.5, 0.))
-    };
-    wall(1.) as u32 + wall(-1.) as u32
+/// A tube's round wall where the ball touches it: only inside the tube's bore, and only where
+/// the ground really is there in the wall (not where it's been dug away round it: a cavity, a
+/// crossing, a fork, a mouth). Rolling against it, the ball meets the smooth round wall the
+/// tube was bored as, not the facets the ground's grid draws it with, so it never snags.
+struct TubeWall {
+    at: At,
+    /// The tube's way there, the wall's normal (in, toward the tube's middle), how far the ball
+    /// is into the round wall, and the ball's middle from the tube's (square to it).
+    t: V3,
+    n: V3,
+    depth: f32,
+    off: V3,
 }
-
-/// Riding a tube with the buckets in: on its path, round every bend and up and down, clear of the
-/// walls. It catches the digger from a little way off and keeps its speed, gliding onto the path
-/// like a pinball into a lane. The stick pushes it along where it faces (downhill it goes faster);
-/// held back, it brakes and turns round. At a junction the stick picks the way. At a dead end it
-/// stops; out of a mouth it launches. Out into a dug-out cavity it lets go and the digger rolls
-/// free. A hops it off. Returns whether it's riding.
-fn ride(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) -> bool {
-    d.rail_cool = (d.rail_cool - dt).max(0.);
-    d.junction_cool = (d.junction_cool - dt).max(0.);
-    if d.dig || d.phase == Phase::Under || !d.ball {
-        d.rail = None;
-        return false;
+fn tube_wall(g: &Game, pos: V3) -> Option<TubeWall> {
+    let (at, _) = g
+        .tubes
+        .near(pos, BORE)
+        .into_iter()
+        .min_by(|x, y| x.1.total_cmp(&y.1))?;
+    let (p, t) = (g.tubes.point(at), g.tubes.along(at));
+    let rel = pos - p;
+    let off = rel - t * rel.dot(t);
+    let d = off.len();
+    if d < 0.05 {
+        return None;
+    }
+    let out = off * (1. / d);
+    // A wall where it touches, and one at a side of it: enclosed, as a tube is (the floor of a
+    // dug-out space has no walls at its sides).
+    let side = t.cross(out).norm();
+    let wall = |dir: V3| g.ter.solid(p + dir * (R + 0.4));
+    if !wall(out) || !(wall(side) || wall(side * -1.)) {
+        return None;
+    }
+    Some(TubeWall {
+        at,
+        t,
+        n: out * -1.,
+        depth: d + ROLL_R - R,
+        off,
+    })
+}
+/// A tunnel's mouth, open to the sky: rolling at it, heading in, it's drawn toward the tube's
+/// line, so going in isn't a matter of lining up just so. Only at a mouth you can see: nowhere
+/// else does a tube pull it.
+fn funnel(g: &Game, d: &mut Digger, dt: f32) {
+    let sp = d.vel.len();
+    if sp < 3. {
+        return;
     }
     let centre = d.pos + v3(0., DROP, 0.);
-    let caught = d.rail.is_none();
-    let at = match d.rail {
-        Some(a) => a,
-        None => {
-            if d.rail_cool > 0. {
-                return false;
-            }
-            // Onto one: in a tunnel near its path, or rolling into its mouth along it; only where
-            // it is still a tube (walls both sides), or out in the open by its mouth.
-            let roofed = d.roofed(g);
-            let vel = d.vel;
-            let tubes = &g.tubes;
-            let pick = tubes
-                .near(centre, CATCH)
-                .into_iter()
-                .filter(|(a, _)| roofed || vel.dot(tubes.along(*a)).abs() > 3.)
-                .filter(|(a, _)| {
-                    let p = tubes.point(*a);
-                    walls(g, p, tubes.along(*a)) == 2
-                        || (!roofed && {
-                            let pts = &tubes.list[a.tube];
-                            let (s, e) = (pts[0], *pts.last().unwrap());
-                            (p - s).len().min((p - e).len()) < 6.
-                        })
-                })
-                .min_by(|x, y| x.1.total_cmp(&y.1));
-            match pick {
-                Some((a, _)) => a,
-                None => return false,
-            }
-        }
-    };
-    if caught {
-        // It glides onto the path from where it is, and keeps its speed: all of it along the
-        // tube, unless it came in nearly across it.
+    for (at, dist) in g.tubes.near(centre, 4.) {
+        let pts = &g.tubes.list[at.tube];
+        let p = g.tubes.point(at);
         let t = g.tubes.along(at);
-        let along = d.vel.dot(t);
-        let all = d.vel.len();
-        let sp = if along.abs() > 0.3 * all {
-            along.signum() * all
+        // Which end is a mouth here, and the way in from it.
+        let (first, last) = (pts[0], *pts.last().unwrap());
+        let open = |e: V3| g.ter.height(e.x, e.z) < e.y + 1.;
+        let inward = if (p - first).len() < FUNNEL && open(first) {
+            t
+        } else if (p - last).len() < FUNNEL && open(last) {
+            t * -1.
         } else {
-            along
+            continue;
         };
-        d.vel = t * sp;
-        // Where round the wall it comes on (if it's inside the tube; from further off it comes
-        // on at the bottom and glides there): its swing.
-        let off = d.pos - g.tubes.point(at); // its middle from the tube's
-        let (n0, left) = section(t, if sp >= 0. { 1. } else { -1. }, d.fwd());
-        let across = off - t * off.dot(t);
-        d.bank = if across.len() > 0.3 && across.len() < DROP + 0.4 {
-            off.dot(left).atan2(off.dot(n0))
-        } else {
-            0.
-        };
-        d.bank_v = 0.;
-        d.rail_off = off - (n0 * d.bank.cos() + left * d.bank.sin()) * DROP;
-        d.open_run = 0.;
-        if all > 4. {
-            d.squash.kick(1.);
-            me(g, Feel::Layer, 0.25);
+        if d.vel.dot(inward) < 0.7 * sp || dist < 0.2 {
+            continue;
         }
-    }
-    if pa {
-        d.rail = None;
-        d.rail_cool = 0.5;
-        d.vel.y += HOP;
-        d.phase = Phase::Air;
-        d.last = Some(Did::Hop);
-        g.sfx(Sfx::Land(0.4), None);
-        return true;
-    }
-    let t = g.tubes.along(at);
-    let mut sp = d.vel.dot(t);
-    // Which way along it is forward: where it faces.
-    let k = d.fwd().dot(t);
-    let face = if k.abs() > 0.2 {
-        k.signum()
-    } else if sp.abs() > 0.5 {
-        sp.signum()
-    } else {
-        1.
-    };
-    let thr = clamp(i.thr, -1., 1.);
-    if d.rev > 0. {
-        // Spinning up in a tube: braced, it stops; let go and it shoots off the way it faces,
-        // like a pinball off the plunger.
-        sp -= sp.signum() * (REV_BRAKE * dt).min(sp.abs());
-        d.heading += clamp(i.turn, -1., 1.) * REV_TURN * dt;
-    } else if let Some(go) = d.launch.take() {
-        sp = face * go;
-        d.turned = false;
-    } else if thr > 0. {
-        d.turned = false;
-        if sp * face < TUNNEL_PUSH_MAX {
-            sp += face * TUNNEL_ACC * thr * dt;
+        // Its way turns toward the tunnel's (down into it, if it slopes down), and it's drawn
+        // toward the tunnel's line, its drift across dying away so it settles in.
+        let go = d.vel * (1. / sp);
+        let k = (FUNNEL_TURN * dt).min(1.);
+        d.vel = (go + (inward - go) * k).norm() * sp;
+        let rel = centre - p;
+        let off = rel - t * rel.dot(t);
+        let side = v3(off.x, 0., off.z);
+        let k = side.len().min(2.);
+        if k > 0.05 {
+            d.vel = d.vel - side.norm() * (FUNNEL_K * k * dt);
+            let across = side.norm() * d.vel.dot(side.norm());
+            d.vel = d.vel - across * (4. * dt).min(1.);
         }
-    } else if thr < -0.3 {
-        // Held back: it brakes, then turns round to go the other way.
-        if sp.abs() > 1. {
-            sp -= sp.signum() * (TUBE_BRAKE * dt).min(sp.abs());
-        } else if !d.turned {
-            d.heading += PI;
-            d.turned = true;
-            sp = 0.;
-        }
+        return;
     }
-    sp -= GRAV * t.y * dt; // downhill faster, uphill slower
-    sp = swing(g, d, i, at, sp, dt);
-    sp *= 1. - TUNNEL_DRAG * dt * if thr == 0. { 2.5 } else { 1. };
-    sp = clamp(sp, -TUNNEL_MAX, TUNNEL_MAX);
-    let (mut next, off) = g.tubes.advance(at, sp * dt);
-    let dir = if sp >= 0. { 1. } else { -1. };
-    // A junction: another tube close by that goes more the way the stick wants.
-    if d.junction_cool <= 0. && sp.abs() > 1. {
-        let travel = g.tubes.along(next) * dir;
-        let a = clamp(i.turn, -1., 1.) * 0.9;
-        let want = v3(
-            travel.x * a.cos() + travel.z * a.sin(),
-            travel.y,
-            -travel.x * a.sin() + travel.z * a.cos(),
-        );
-        let here = travel.dot(want);
-        let best = g
-            .tubes
-            .near(g.tubes.point(next), 1.6)
-            .into_iter()
-            .filter(|(c, _)| c.tube != next.tube)
-            .map(|(c, _)| {
-                let al = g.tubes.along(c);
-                let s = if al.dot(want) >= 0. { 1. } else { -1. };
-                (c, s, (al * s).dot(want))
-            })
-            .max_by(|x, y| x.2.total_cmp(&y.2));
-        if let Some((c, s, score)) = best {
-            if score > here + 0.15 {
-                next = c;
-                sp = sp.abs() * s;
-                d.junction_cool = 0.4;
-                d.squash.kick(1.5);
-                me(g, Feel::Layer, 0.4);
-            }
-        }
-    }
-    // At the end of a tube, on along another that carries on from it (where a tunnel was bored
-    // on from), the one going most the way it's going.
-    let mut carried = false;
-    if off {
-        let travel = g.tubes.along(next) * dir;
-        let carry = g
-            .tubes
-            .near(g.tubes.point(next), 1.6)
-            .into_iter()
-            .filter(|(c, _)| c.tube != next.tube)
-            .map(|(c, _)| {
-                let al = g.tubes.along(c);
-                let s = if al.dot(travel) >= 0. { 1. } else { -1. };
-                (c, s, (al * s).dot(travel))
-            })
-            .max_by(|x, y| x.2.total_cmp(&y.2));
-        if let Some((c, s, score)) = carry {
-            if score > 0.3 {
-                let (c2, off2) = g.tubes.advance(c, s * 0.01);
-                if !off2 {
-                    next = c2;
-                    sp = sp.abs() * s;
-                    carried = true;
-                }
-            }
-        }
-    }
-    let off = off && !carried;
-    let dir = if sp >= 0. { 1. } else { -1. };
-    let t = g.tubes.along(next);
-    let p = g.tubes.point(next);
-    if off {
-        let end = g.tubes.end(next, dir);
-        let mouth = g.ter.height(end.x, end.z) < end.y + 1.;
-        if mouth && sp.abs() > 1. {
-            // Out of a mouth: it launches, off the tube.
-            d.rail = None;
-            d.rail_cool = 0.6;
-            d.pos = p - v3(0., DROP, 0.);
-            d.vel = t * sp;
-            d.phase = Phase::Air;
-            return true;
-        }
-        sp = 0.; // a dead end: it stops
-    }
-    // Ground fallen in ahead (sand caved in over it): it stops short.
-    if sp != 0. {
-        let ahead = g.tubes.advance(next, dir * (ROLL_R + 0.5)).0;
-        if g.ter.solid(g.tubes.point(ahead)) {
-            sp = 0.;
-        }
-    }
-    // Out into open space (a cavity it dug out, not a tunnel crossing): the tube lets it go.
-    let roofed = g.ter.height(p.x, p.z) > p.y + R;
-    if roofed && walls(g, p, t) == 0 {
-        d.open_run += (sp * dt).abs();
-        if d.open_run > OPEN_RUN {
-            d.rail = None;
-            d.rail_cool = 0.4;
-            d.vel = t * sp;
-            d.phase = Phase::Air;
-            return false;
-        }
-    } else {
-        d.open_run = 0.;
-    }
-    d.rail_off = d.rail_off * (1. - GLIDE * dt).max(0.);
-    let (n0, left) = section(t, dir, d.fwd());
-    d.pos = p + (n0 * d.bank.cos() + left * d.bank.sin()) * DROP + d.rail_off;
-    d.vel = t * sp;
-    // It faces the way it's going (not while held back: that's turning round).
-    if thr >= 0. && sp.abs() > 1. {
-        let go = t * sp.signum();
-        if hypot2(go.x, go.z) > 0.3 {
-            let want = go.x.atan2(go.z);
-            d.heading += wrap(want - d.heading) * (10. * dt).min(1.);
-        }
-    }
-    d.rail = Some(next);
-    d.phase = Phase::Rolling;
-    if d.rev <= 0. {
-        d.roll_w = d.vel.dot(d.fwd());
-    }
-    true
 }
 
 /// The camera's way: the right stick swings it round (and it holds there a moment); otherwise it
@@ -995,7 +1024,7 @@ fn camera(g: &Game, d: &mut Digger, i: &Input, dt: f32) {
     if d.cam_hold > 0. {
         return;
     }
-    let tunnel = d.phase == Phase::Under || d.rail.is_some() || d.roofed(g);
+    let tunnel = d.phase == Phase::Under || d.in_tube > 0. || d.roofed(g);
     let sp = d.speed();
     // Out in the open and nearly still, it stays put (so turning round to go back toward it
     // doesn't swing it away).
@@ -1035,7 +1064,7 @@ fn rush(g: &mut Game, d: &mut Digger, dt: f32) {
         return;
     }
     let sp = d.vel.len();
-    let tube = d.rail.is_some();
+    let tube = d.in_tube > 0.;
     let k = clamp(sp / if tube { TUNNEL_MAX } else { ROLL_MAX }, 0., 1.);
     if k < 0.15 || (d.phase == Phase::Air && !tube) {
         return;
@@ -1067,39 +1096,92 @@ fn section(t: V3, s: f32, fwd: V3) -> (V3, V3) {
     };
     (n0, tau.cross(n0).norm())
 }
-/// The half-pipe (the owner, 2026-12-01, picked it for the tunnels): riding a tube, it swings on
-/// its wall like a ball in a pipe. The bottom pulls it back down; a bend at speed flings it up the
-/// outside wall (round the top, if it's going fast enough); the stick sideways leans it up a
-/// side. Leaning into a bend's outside wall carves it and gains speed; swinging against a bend
-/// scrubs speed off. Returns the speed along the tube.
-fn swing(g: &Game, d: &mut Digger, i: &Input, at: At, sp: f32, dt: f32) -> f32 {
+/// In a tube (the half-pipe: the owner, 2026-12-01): it faces the way it's going, the stick
+/// up pushes it along the tube, held back brakes it and then turns it round, and sideways leans
+/// it, pushing it up that side of the wall. Its sway across dies away. In a bend at speed it's
+/// flung up the outside wall by itself; leaning into the outside wall where it's flung carves
+/// the bend and gains speed, and leaning against the bend scrubs it off.
+fn in_tube(g: &mut Game, d: &mut Digger, i: &Input, dt: f32) {
+    let Some(at) = d.tube_at.filter(|a| a.tube < g.tubes.list.len()) else {
+        return;
+    };
     let t = g.tubes.along(at);
-    let s = if sp >= 0. { 1. } else { -1. };
-    let way = |dist: f32| g.tubes.along(g.tubes.advance(at, dist).0) * s;
-    // How it's bending here (the travel's turn a metre, toward the inside), and so how hard a
-    // bend at this speed flings it outward.
-    let bend = (way(s * BEND_LOOK) - way(-s * BEND_LOOK)) * (0.5 / BEND_LOOK);
+    let face = if d.fwd().dot(t) >= 0. { 1. } else { -1. };
+    let way = t * face;
+    let (f, l) = (clamp(i.thr, -1., 1.), clamp(i.turn, -1., 1.));
+    let along = d.vel.dot(way);
+    // It faces the way it's going.
+    let h = v3(d.vel.x, 0., d.vel.z);
+    if h.len() > 2. && f >= 0. {
+        let want = h.x.atan2(h.z);
+        d.heading += wrap(want - d.heading) * (10. * dt).min(1.);
+    }
+    if f > 0. {
+        d.turned = false;
+        if along < TUNNEL_PUSH_MAX {
+            d.vel += way * (f * TUNNEL_ACC * dt);
+        }
+    } else if f < -0.3 {
+        if along > 1. {
+            d.vel = d.vel - way * (TUBE_BRAKE * dt).min(along);
+        } else if !d.turned {
+            d.heading += PI;
+            d.turned = true;
+        }
+    }
+    // Leaning, and the sway across dying away.
+    let (n0, left) = section(t, face, d.fwd());
+    // At a fork (where tunnels open off each other: the ball is in more than one), leaning
+    // toward a branch bends its way into it, as a curved wall would; there's no wall on that
+    // side to do it, so at speed it would otherwise hit the point between them.
+    let sp = d.vel.len();
+    if l.abs() > 0.3 && sp > 2. {
+        let go = d.vel * (1. / sp);
+        let centre = d.pos + v3(0., DROP, 0.);
+        // Each tube it's in, by its nearest point, the way it goes there.
+        let mut ways: Vec<(usize, f32, V3)> = vec![];
+        for (a, dist) in g.tubes.near(centre, BORE + 1.5) {
+            let tb = g.tubes.along(a);
+            let tb = if tb.dot(go) >= 0. { tb } else { tb * -1. };
+            match ways.iter_mut().find(|w| w.0 == a.tube) {
+                Some(w) if dist < w.1 => *w = (a.tube, dist, tb),
+                Some(_) => {}
+                None => ways.push((a.tube, dist, tb)),
+            }
+        }
+        let lean_way = |tb: V3| (tb - go).dot(left) * l;
+        let branch = ways
+            .iter()
+            .map(|w| w.2)
+            .filter(|tb| ways.len() > 1 && tb.dot(go) > 0.5 && lean_way(*tb) > 0.01)
+            .max_by(|x, y| lean_way(*x).total_cmp(&lean_way(*y)));
+        if let Some(tb) = branch {
+            let k = (FORK_K * l.abs() * dt).min(1.);
+            d.vel = (go + (tb - go) * k).norm() * sp;
+        }
+    }
+    d.vel += left * (l * LEAN_FORCE * dt);
+    d.vel = d.vel - left * (d.vel.dot(left) * (SWAY_DAMP * dt).min(1.));
+    // A bend's pull, where it rides against it, and carving.
+    let s = if d.vel.dot(t) >= 0. { 1. } else { -1. };
+    let bend_at = |dist: f32| g.tubes.along(g.tubes.advance(at, dist).0) * s;
+    let bend = (bend_at(s * BEND_LOOK) - bend_at(-s * BEND_LOOK)) * (0.5 / BEND_LOOK);
+    let sp = d.vel.dot(t);
     let inward = bend * (sp * sp);
-    let (n0, left) = section(t, s, d.fwd());
     let felt = v3(0., -GRAV, 0.) - inward;
     let (gn, gl) = (felt.dot(n0), felt.dot(left));
-    let pull = hypot2(gn, gl);
     let rest = gl.atan2(gn);
-    let lean = clamp(i.turn, -1., 1.);
-    let acc = -(pull / SWING_R) * (d.bank - rest).sin() - SWING_DAMP * d.bank_v + lean * LEAN_ACC;
-    d.bank_v += acc * dt;
-    d.bank = wrap(d.bank + d.bank_v * dt);
-    // Carving: in a bend, riding the outside wall where it's flung and leaning into it.
     let bending = (inward.len() / 15.).min(1.);
     let groove = (d.bank - rest).cos();
-    let into = clamp(lean * rest.signum(), 0., 1.) * clamp((groove - 0.85) / 0.15, 0., 1.);
+    let into = clamp(l * rest.signum(), 0., 1.) * clamp((groove - 0.85) / 0.15, 0., 1.);
+    let against = clamp(-l * rest.signum(), 0., 1.);
     d.carve = into * bending;
-    let mut v = sp.abs();
-    v += CARVE * d.carve * dt;
-    let against = clamp(-lean * rest.signum(), 0., 1.);
-    v -= (SCRUB * (1. - groove) + LEAN_SCRUB * against) * bending * dt;
-    s * v.max(0.)
+    let gain = CARVE * d.carve - LEAN_SCRUB * against * bending;
+    let v = (sp.abs() + gain * dt).max(0.);
+    d.vel += t * (s * v - sp);
+    d.roll_w = d.vel.dot(d.fwd());
 }
+
 /// Curling up into a ball: a clunk as the shields close.
 fn curl(g: &mut Game, d: &mut Digger) {
     d.ball = true;
@@ -1113,44 +1195,66 @@ fn curl(g: &mut Game, d: &mut Digger) {
 fn uncurl(g: &mut Game, d: &mut Digger) {
     d.ball = false;
     d.rev = 0.;
-    if d.rail.take().is_some() {
-        d.rail_cool = 0.4;
-        d.phase = Phase::Air;
-    }
     d.last = Some(Did::Uncurl);
     d.squash.kick(2.);
     me(g, Feel::Curl, 0.5);
     g.sfx(Sfx::Curl(false), None);
 }
 /// Spinning up: braced, its spin building, grinding louder and rumbling harder as it goes.
+/// The gyro spinning up: a rising grind and hum, and a harder buzz in the hands. Still on the
+/// ground, it braces and the whole ball spins in place, grit spraying; moving, it rolls on.
 fn rev(g: &mut Game, d: &mut Digger, dt: f32) {
     if d.rev <= 0. {
         d.grain = 0.;
     }
     d.rev = (d.rev + dt / REV_T).min(1.);
-    d.roll_w = lerp(BOOST_MIN, BOOST, d.rev) * (1. + SPIN_I);
+    let braced = d.phase == Phase::Rolling && d.speed() < BRACE;
+    if braced {
+        d.roll_w = lerp(BOOST_MIN, BOOST, d.rev) * (1. + SPIN_I);
+    }
     d.grain -= dt;
     if d.grain <= 0. {
-        d.grain = 0.09;
+        d.grain = if d.rev < 1. { 0.09 } else { 0.14 };
         g.sfx(Sfx::Rev(d.rev), None);
         me(g, Feel::Rev, 0.25 + 0.75 * d.rev);
-        let col = crate::effects::dust_col(g, 0.8);
-        let back = d.pos - d.fwd() * ROLL_R - v3(0., ROLL_R * 0.8, 0.);
-        let v = d.fwd() * -6. + v3(0., 3., 0.);
-        particle(g, back, v, 0.8, 1.2, col, PKind::Dust, -0.2);
+        if braced {
+            let col = crate::effects::dust_col(g, 0.8);
+            let back = d.pos - d.fwd() * ROLL_R - v3(0., ROLL_R * 0.8, 0.);
+            let v = d.fwd() * -6. + v3(0., 3., 0.);
+            particle(g, back, v, 0.8, 1.2, col, PKind::Dust, -0.2);
+        }
     }
 }
-/// Let go after spinning up: off it goes, as fast as it was spun (in a tube, at once; on the
-/// ground, gripping away with a skid).
-fn boost(g: &mut Game, d: &mut Digger) {
+/// Let go of the gyro: its spin dumps. On the ground or in a tube, into speed (from still, a
+/// launch as fast as it was spun; moving, more on top, gripping away with a skid); in the air,
+/// a dash the way the stick points (once a jump; after that the spin's just lost).
+fn boost(g: &mut Game, d: &mut Digger, i: &Input) {
     let k = d.rev;
     d.rev = 0.;
-    d.launch = Some(lerp(BOOST_MIN, BOOST, k));
-    d.last = Some(Did::Boost);
+    if d.phase == Phase::Air && d.in_tube <= 0. {
+        if d.dashed {
+            return;
+        }
+        d.dashed = true;
+        let h = v3(d.vel.x, 0., d.vel.z);
+        let dir = match stick(d, i) {
+            Some((want, _)) => v3(want.sin(), 0., want.cos()),
+            None if h.len() > 1. => h.norm(),
+            None => d.fwd(),
+        };
+        d.vel += dir * (DASH * k) + v3(0., 3. * k, 0.);
+        d.vel.y = d.vel.y.max(2. * k);
+        d.heading = dir.x.atan2(dir.z);
+        d.last = Some(Did::Dash);
+    } else {
+        let along = d.vel.dot(d.fwd()).max(0.);
+        d.launch = Some((along + DUMP * k).max(lerp(BOOST_MIN, BOOST, k)));
+        d.last = Some(Did::Boost);
+        dust_ring(g, d.pos - v3(0., ROLL_R, 0.), 6 + (6. * k) as usize);
+    }
     d.squash.kick(6. * k);
     me(g, Feel::Boost, 0.4 + 0.6 * k);
     g.sfx(Sfx::Boost(k), None);
-    dust_ring(g, d.pos - v3(0., ROLL_R, 0.), 6 + (6. * k) as usize);
 }
 /// The top of the ground under (x, z), searching down from `y` (in a tunnel, its floor, not the
 /// surface over it).
@@ -1255,6 +1359,53 @@ fn legs(g: &mut Game, d: &mut Digger, moved: f32, dt: f32) {
     }
 }
 fn land(g: &mut Game, d: &mut Digger, into: f32) {
+    let (air_t, slam) = (d.air_t, d.slam);
+    (d.air_t, d.dashed, d.slam, d.tumble_v) = (0., false, false, [0.; 2]);
+    if slam {
+        // Slammed down: the biggest thunk short of bursting out; with the buckets out, straight
+        // on into the ground.
+        d.last = Some(Did::Slam);
+        d.squash.kick(8.);
+        me(g, Feel::Pop, 0.8);
+        g.sfx(Sfx::Pop, None);
+        dust_ring(g, d.pos - v3(0., ROLL_R, 0.), 10);
+        if d.dig {
+            dive(g, d);
+        }
+        return;
+    }
+    // Landed after tumbling: clean if it came down upright after whole turns, else a wipe.
+    let near = |a: f32| (a / TAU).round();
+    let (nf, nr) = (near(d.tumble[0]), near(d.tumble[1]));
+    let err = (d.tumble[0] - nf * TAU)
+        .abs()
+        .max((d.tumble[1] - nr * TAU).abs());
+    let turns = (nf.abs() + nr.abs()) as u32;
+    d.tumble = [d.tumble[0] - nf * TAU, d.tumble[1] - nr * TAU];
+    if air_t > 0.3 && err < CLEAN && turns > 0 {
+        let fwd = d.fwd();
+        let bonus = TRICK_BONUS * turns.min(3) as f32;
+        let h = v3(d.vel.x, 0., d.vel.z);
+        let way = if h.len() > 1. { h.norm() } else { fwd };
+        d.vel += way * bonus;
+        d.roll_w = d.vel.dot(fwd);
+        d.last = Some(Did::Trick(turns));
+        (d.trick, d.trick_t) = (turns, 1.2);
+        d.squash.kick(5.);
+        me(g, Feel::Trick, 0.4 + 0.2 * turns.min(3) as f32);
+        g.sfx(Sfx::Trick(turns), None);
+        return;
+    }
+    if air_t > 0.3 && err >= CLEAN {
+        // Mid-turn: it comes down wrong, skids and loses most of its way.
+        d.vel = v3(d.vel.x * WIPE, d.vel.y, d.vel.z * WIPE);
+        d.last = Some(Did::Wipe);
+        d.squash.kick(7.);
+        me(g, Feel::Land, 0.8);
+        g.sfx(Sfx::Land(0.8), None);
+        dust_ring(g, d.pos - v3(0., ROLL_R, 0.), 6);
+        return;
+    }
     if d.popped {
         d.popped = false;
         d.last = Some(Did::Pop);
@@ -1293,7 +1444,6 @@ fn dive(g: &mut Game, d: &mut Digger) {
 fn dig_in(g: &mut Game, d: &mut Digger, pitch: f32) {
     g.tubes.close(d.pos);
     g.tubes.bore(d.pos + v3(0., DROP, 0.));
-    d.rail = None;
     d.phase = Phase::Under;
     d.pitch = pitch;
     d.under_t = 0.;
@@ -1320,7 +1470,6 @@ fn burst(g: &mut Game, d: &mut Digger) {
     crater_by(g, v3(d.pos.x, top, d.pos.z), R + 1., true);
     d.phase = Phase::Air;
     d.popped = true;
-    d.rail_cool = 1.5; // it comes down on the ground, not back into its chimney
     d.vel.y = BURST_UP + d.speed() * 0.2;
     d.pos.y = d.pos.y.max(top - R * 0.5);
     d.last = Some(Did::Burst);
@@ -1408,7 +1557,6 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
         d.phase = Phase::Air;
         d.vel += v3(0., 3., 0.);
         d.dig_cool = 0.5;
-        d.rail_cool = 0.6;
         d.last = Some(Did::Out);
         d.squash.kick(3.);
         crater_by(g, d.pos - v3(0., R * 0.5, 0.), R, true);

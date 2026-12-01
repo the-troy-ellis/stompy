@@ -1867,9 +1867,10 @@ fn it_rides_its_tubes_round_every_bend_at_speed_and_out_of_the_mouth() {
     }
     assert_eq!(g.tubes.list.len(), 1, "its path, recorded");
     assert!(g.tubes.list[0].len() > 20);
-    // Buckets in: it gets on its tube and stops at the dead end.
-    steps(&mut g, &input(), 60);
-    assert!(dg(&g).rail.is_some(), "on its tube");
+    // Buckets in: it rolls on along its tunnel, against its walls, and comes to rest at the
+    // dead end (rocking a moment from the bump).
+    steps(&mut g, &input(), 90);
+    assert!(dg(&g).in_tube > 0., "in its tube");
     assert!(dg(&g).speed() < 0.5, "stopped at the dead end");
     g.events.clear();
     // Held back: it turns round. Then full ahead, back the way it came.
@@ -1891,7 +1892,7 @@ fn it_rides_its_tubes_round_every_bend_at_speed_and_out_of_the_mouth() {
         if (60..150).contains(&f) {
             slow_after_1s = slow_after_1s.min(d.vel.len());
         }
-        if d.rail.is_none() && !d.roofed(&g) {
+        if d.in_tube <= 0. && !d.roofed(&g) {
             out = true;
             break;
         }
@@ -1972,27 +1973,71 @@ fn a_tube_through_a_dug_out_cavity_lets_it_go_and_it_rolls_free() {
     let dd = g.digger.as_mut().unwrap();
     (dd.pos, dd.heading, dd.vel, dd.ball) = (o - v3(0., 0.8, 0.), 0., V3::ZERO, true);
     let go = Input { thr: 1., ..input() };
-    let (mut rode, mut let_go, mut caught_again) = (false, false, false);
-    for _ in 0..300 {
+    // No track: the tunnel's walls guide it, and out in the cavity nothing does. It goes on
+    // the way it was going, not round the zigzag its tube took.
+    let (mut rode, mut guided_in_cavity, mut widest) = (false, false, 0f32);
+    for _ in 0..240 {
         update(&mut g, &go, DT);
         let d = dg(&g);
         let z = d.pos.z - o.z;
         if z < 26. {
-            rode |= d.rail.is_some();
+            rode |= d.in_tube > 0.;
         }
-        if z > 34. && d.rail.is_none() {
-            let_go = true;
+        if z > 36. && z < 60. {
+            guided_in_cavity |= d.in_tube > 0.;
+            widest = widest.max((d.pos.x - o.x).abs());
         }
-        caught_again |= let_go && d.rail.is_some();
         assert_ne!(d.phase, Phase::Under);
     }
-    assert!(rode, "it rides the tunnel");
-    assert!(let_go, "the tube lets it go in the cavity");
-    assert!(!caught_again, "and doesn't catch it again in there");
+    assert!(rode, "it rolls along the tunnel against its walls");
+    assert!(!guided_in_cavity, "nothing guides it in the cavity");
+    assert!(widest < 3., "straight on, not round the zigzag: {widest}");
 }
 
 #[test]
-fn a_tube_catches_it_from_off_to_the_side_and_keeps_its_speed() {
+fn rolling_across_an_old_tube_in_a_dug_out_space_nothing_pulls_it() {
+    // The owner, 2026-12-01: "it still feels like it can lock onto an invisible track when you
+    // don't want it to". A tube bored straight through, then the ground round it dug out into
+    // a hall: rolled across the tube's line at an angle, it goes straight over it.
+    let mut g = dig_game(24);
+    let d = dg(&g).clone();
+    let y = g.ter.undug(d.pos.x, d.pos.z) - 14.;
+    let o = v3(d.pos.x, y, d.pos.z);
+    let path: Vec<V3> = (0..=30).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
+    for w in path.windows(2) {
+        g.ter.dig(w[0], w[1], 3.);
+    }
+    g.tubes.list.push(path);
+    for x in -10..=10 {
+        let x = x as f32 * 2.;
+        g.ter.dig(o + v3(x, 0., 4.), o + v3(x, 0., 56.), 3.5);
+    }
+    let dd = g.digger.as_mut().unwrap();
+    let way = v3(1., 0., 1.).norm();
+    dd.pos = o + v3(-12., -0.8, 12.);
+    dd.heading = way.x.atan2(way.z);
+    dd.cam_yaw = dd.heading;
+    (dd.ball, dd.vel, dd.roll_w) = (true, way * 12., 12.);
+    steps(&mut g, &input(), 10);
+    let mut pulled = false;
+    let mut worst = 0f32;
+    for _ in 0..120 {
+        update(&mut g, &Input { thr: 1., ..input() }, DT);
+        let d = dg(&g);
+        pulled |= d.in_tube > 0.;
+        let h = v3(d.vel.x, 0., d.vel.z);
+        // (until it's well over, before it reaches the hall's far wall)
+        if h.len() > 2. && d.pos.x - o.x < 10. {
+            worst = worst.max(h.norm().dot(way).clamp(-1., 1.).acos());
+        }
+    }
+    assert!(!pulled, "no tube guided it");
+    assert!(worst < 0.1, "straight across: off by {worst} radians");
+    assert!(dg(&g).pos.x - o.x > 4., "over the tube's line");
+}
+
+#[test]
+fn a_mouth_funnels_it_in_from_off_to_the_side_and_it_keeps_its_speed() {
     // The owner, 2026-11-30: "It should feel like a pinball machine where the ball smoothly
     // flys through existing tunnels."
     use stompy_sim::digger::{R, ROLL_R};
@@ -2015,7 +2060,7 @@ fn a_tube_catches_it_from_off_to_the_side_and_keeps_its_speed() {
     dd.vel = dd.fwd() * 16.;
     (dd.ball, dd.roll_w) = (true, 16.);
     let go = Input { thr: 1., ..input() };
-    let mut caught = None;
+    let (mut caught, mut deepest) = (None, f32::MAX);
     for f in 0..180 {
         let (p0, v0) = (dg(&g).pos, dg(&g).vel.len());
         update(&mut g, &go, DT);
@@ -2025,22 +2070,20 @@ fn a_tube_catches_it_from_off_to_the_side_and_keeps_its_speed() {
             "never snaps: {} at frame {f}",
             (d.pos - p0).len()
         );
-        if caught.is_none() && d.rail.is_some() {
+        if d.in_tube > 0. {
+            deepest = deepest.min(d.pos.y);
+        }
+        if caught.is_none() && d.in_tube > 0. {
             caught = Some(f);
             assert!(
-                d.vel.len() > v0 * 0.9,
+                d.vel.len() > v0 * 0.8,
                 "keeps its speed: {v0} to {}",
                 d.vel.len()
             );
         }
     }
-    assert!(caught.is_some(), "the tube caught it");
-    let d = dg(&g);
-    assert!(
-        d.rail.is_some() && d.pos.z - o.z > 30. && d.pos.y < o.y - 5.,
-        "and in and down it went: {:?}",
-        d.pos - o
-    );
+    assert!(caught.is_some(), "in it went");
+    assert!(deepest < o.y - 3., "in and down it went: {}", deepest - o.y);
 }
 
 /// LT held: spinning up.
@@ -2221,14 +2264,14 @@ fn spun_up_in_a_tube_it_shoots_off_like_a_plunger() {
     let dd = g.digger.as_mut().unwrap();
     (dd.pos, dd.heading, dd.vel, dd.ball) = (o - v3(0., 0.8, 0.), 0., V3::ZERO, true);
     steps(&mut g, &input(), 30);
-    assert!(dg(&g).rail.is_some());
+    assert!(dg(&g).in_tube > 0.);
     steps(&mut g, &rev_in(input()), (REV_T * 60.) as usize);
     assert!(dg(&g).speed() < 0.5);
     update(&mut g, &input(), DT);
     update(&mut g, &input(), DT);
     let d = dg(&g);
     assert!(
-        d.rail.is_some() && d.vel.len() > 25.,
+        d.in_tube > 0. && d.vel.len() > 25.,
         "off at once: {}",
         d.vel.len()
     );
@@ -2360,7 +2403,7 @@ fn in_a_tube_it_swings_on_the_wall_like_a_half_pipe() {
     let path = bend_path(&g, 40., 0.1);
     on_tube(&mut g, path, 0.);
     steps(&mut g, &input(), 20);
-    assert!(dg(&g).rail.is_some());
+    assert!(dg(&g).in_tube > 0.);
     // Leaning left (the stick), it rides up its left wall and holds there.
     steps(
         &mut g,
@@ -2401,7 +2444,7 @@ fn a_bend_at_speed_flings_it_up_the_outside_wall_and_carving_it_gains() {
             most = most.max(dg(&g).bank);
             carved = carved.max(dg(&g).carve);
             // Out of the bend, near the tube's end: how fast now.
-            if dg(&g).rail.is_none_or(|a| a.seg + 3 >= n) {
+            if dg(&g).tube_at.is_none_or(|a| a.seg + 3 >= n) {
                 break;
             }
         }
@@ -2432,6 +2475,246 @@ fn speed_is_heard_and_felt() {
     g.events.clear();
     steps(&mut g, &Input { thr: 1., ..input() }, 60);
     assert!(sfx_count(&g, "roll") > 8, "the whoosh in a tube");
+}
+
+/// Curled, up in the air `h` m over where it is, going `speed` ahead.
+fn airborne(g: &mut Game, h: f32, speed: f32) {
+    curled(g);
+    let dd = g.digger.as_mut().unwrap();
+    dd.pos.y += h;
+    dd.vel = dd.fwd() * speed;
+    dd.phase = Phase::Air;
+}
+
+#[test]
+fn the_gyro_spins_up_on_the_move_steers_stiffer_and_dumps_into_speed() {
+    use stompy_sim::digger::REV_T;
+    // Rolling, LT held: it doesn't brake, its middle spins up.
+    let run = |gyro: bool| {
+        let mut g = dig_game(25);
+        curled(&mut g);
+        steps(&mut g, &Input { thr: 1., ..input() }, 150);
+        let v0 = dg(&g).speed();
+        let i = Input {
+            thr: 1.,
+            missile: gyro,
+            ..input()
+        };
+        steps(&mut g, &i, (REV_T * 60.) as usize + 5);
+        let v1 = dg(&g).speed();
+        // Steering hard left for half a second.
+        let h0 = dg(&g).heading;
+        steps(
+            &mut g,
+            &Input {
+                turn: 1.,
+                missile: gyro,
+                ..input()
+            },
+            30,
+        );
+        let turned = wrap(dg(&g).heading - h0).abs();
+        (g, v0, v1, turned)
+    };
+    let (mut g, v0, v1, turned_gyro) = run(true);
+    let (_, _, _, turned_free) = run(false);
+    assert!(
+        dg(&g).rev == 1. && v1 > v0 * 0.9,
+        "spun up on the move: {v0} to {v1}"
+    );
+    assert!(
+        turned_gyro < turned_free * 0.8,
+        "stiffer: {turned_gyro} vs {turned_free}"
+    );
+    // Let go: the spin dumps into speed on top of what it had.
+    let before = dg(&g).speed();
+    let mut did = vec![];
+    let mut top = 0f32;
+    for _ in 0..40 {
+        update(&mut g, &Input { thr: 1., ..input() }, DT);
+        did.extend(dg(&g).last);
+        top = top.max(dg(&g).speed());
+    }
+    assert!(did.contains(&Did::Boost));
+    assert!(top > before + 8., "a burst: {before} to {top}");
+}
+
+#[test]
+fn in_the_air_it_flips_and_a_clean_landing_gains_speed_a_wipe_loses_it() {
+    use std::f32::consts::TAU;
+    // Flipped forward one whole turn and let go in time: a clean landing, quicker.
+    let flip = |until: f32| {
+        let mut g = dig_game(26);
+        airborne(&mut g, 25., 14.);
+        let mut did = vec![];
+        let mut holding = true;
+        for _ in 0..240 {
+            if holding && dg(&g).tumble[0] >= until {
+                holding = false;
+            }
+            let i = Input {
+                thr: if holding { 1. } else { 0. },
+                ..input()
+            };
+            let v = dg(&g).speed();
+            update(&mut g, &i, DT);
+            let d = dg(&g);
+            if let Some(x) = d.last {
+                did.push((x, v, d.speed()));
+            }
+            if d.phase == Phase::Rolling && !did.is_empty() {
+                break;
+            }
+        }
+        did
+    };
+    let clean = flip(TAU - 0.75);
+    let (x, v, after) = clean[0];
+    assert_eq!(x, Did::Trick(1), "{clean:?}");
+    assert!(after > v + 3., "quicker: {v} to {after}");
+    // Let go half way round: it comes down wrong, and slower.
+    let wipe = flip(TAU * 0.5 - 0.75);
+    let (x, v, after) = wipe[0];
+    assert_eq!(x, Did::Wipe, "{wipe:?}");
+    assert!(after < v * 0.7, "slower: {v} to {after}");
+}
+
+#[test]
+fn in_the_air_the_gyro_dumps_into_one_dash_and_b_slams_it_down() {
+    use stompy_sim::digger::REV_T;
+    let mut g = dig_game(27);
+    airborne(&mut g, 40., 8.);
+    // Spun up in the air, let go with the stick pointed left: a dash that way.
+    let c = dg(&g).cam_yaw;
+    let left = v3(c.cos(), 0., -c.sin());
+    steps(&mut g, &rev_in(input()), (REV_T * 60.) as usize);
+    let v0 = dg(&g).vel;
+    let did = tap(&mut g, |i| i.turn = 1., &input(), 0);
+    assert!(did.contains(&Did::Dash), "{did:?}");
+    assert!((dg(&g).vel - v0).dot(left) > 10., "dashed left");
+    // Only once a jump.
+    steps(&mut g, &rev_in(input()), (REV_T * 60.) as usize);
+    let did = tap(&mut g, |_| {}, &input(), 0);
+    assert!(!did.contains(&Did::Dash));
+    // B: slammed down, landing with a thunk.
+    let did = tap(&mut g, b, &input(), 0);
+    assert!(did.is_empty() && dg(&g).vel.y < -25.);
+    let mut did = vec![];
+    for _ in 0..120 {
+        update(&mut g, &input(), DT);
+        did.extend(dg(&g).last);
+    }
+    assert!(did.contains(&Did::Slam), "{did:?}");
+    assert!(sfx_count(&g, "pop") > 0);
+    // With the buckets out, a slam digs it straight in.
+    let mut g = dig_game(27);
+    airborne(&mut g, 20., 6.);
+    let dig = Input {
+        energy: true,
+        ..input()
+    };
+    tap(&mut g, b, &dig, 120);
+    assert_eq!(dg(&g).phase, Phase::Under, "slammed in, digging");
+}
+
+#[test]
+fn on_the_gyro_it_rides_a_wall_and_a_kicks_it_off() {
+    // A trench 8 m deep and 14 m wide running ahead (+z), with steep sides.
+    let ride = |gyro: bool, kick: bool| {
+        let mut g = dig_game(28);
+        let d = dg(&g).clone();
+        let y = d.pos.y - stompy_sim::digger::ROLL_R;
+        for k in 0..45 {
+            for w in -2..=2 {
+                let p = d.pos + v3(w as f32 * 2., 0., k as f32 * 2.);
+                g.ter.dig(v3(p.x, y + 2., p.z), v3(p.x, y - 5., p.z), 3.);
+            }
+        }
+        // On the trench floor, rolling fast, angled at its left (+x) wall, LT held.
+        let dd = g.digger.as_mut().unwrap();
+        dd.pos = d.pos + v3(0., -6., 4.);
+        (dd.ball, dd.heading, dd.cam_yaw) = (true, 0.4, 0.4);
+        dd.vel = dd.fwd() * 22.;
+        dd.roll_w = 22.;
+        if gyro {
+            dd.rev = 1.;
+        }
+        steps(
+            &mut g,
+            &Input {
+                missile: gyro,
+                ..input()
+            },
+            10,
+        );
+        // (down on the trench floor first)
+        while dg(&g).phase != Phase::Rolling {
+            update(
+                &mut g,
+                &Input {
+                    missile: gyro,
+                    ..input()
+                },
+                DT,
+            );
+        }
+        let floor = dg(&g).pos.y;
+        let i = Input {
+            thr: 1.,
+            missile: gyro,
+            ..input()
+        };
+        let (mut high, mut on_wall) = (0f32, 0);
+        let mut kicked = None;
+        for _ in 0..150 {
+            let v0 = dg(&g).vel;
+            let a = kick && on_wall == 6 && dg(&g).wall.is_some();
+            let n = dg(&g).wall;
+            update(&mut g, &Input { jets: a, ..i }, DT);
+            high = high.max(dg(&g).pos.y - floor);
+            on_wall += dg(&g).wall.is_some() as i32;
+            if a {
+                kicked = Some((dg(&g).last, (dg(&g).vel - v0).dot(n.unwrap()), dg(&g).phase));
+                break;
+            }
+        }
+        (high, on_wall, kicked)
+    };
+    let (high_free, wall_free, _) = ride(false, false);
+    let (high, on_wall, _) = ride(true, false);
+    assert!(on_wall > 5, "rides the wall on the gyro: {on_wall} frames");
+    assert!(
+        high > 3. && high > high_free + 1.,
+        "up the wall: {high} vs {high_free}"
+    );
+    assert_eq!(wall_free, 0, "not without it");
+    // A kicks it off the wall.
+    let (_, _, kicked) = ride(true, true);
+    let (did, away, phase) = kicked.expect("on the wall");
+    assert_eq!(did, Some(Did::WallJump));
+    assert!(away > 6. && phase == Phase::Air, "off it: {away}");
+}
+
+#[test]
+fn a_tunnels_mouth_flings_it_into_the_air() {
+    // A tube coming up out of the ground at 30 degrees, the digger rolling up it fast.
+    let mut g = dig_game(29);
+    let d = dg(&g).clone();
+    let top = g.ter.undug(d.pos.x, d.pos.z + 40.);
+    let up = v3(0., 0.5, 0.866);
+    let end = v3(d.pos.x, top + 0.8, d.pos.z + 40.);
+    let path: Vec<V3> = (0..=20).rev().map(|k| end - up * (k as f32 * 2.)).collect();
+    on_tube(&mut g, path, 28.);
+    let mut did = vec![];
+    let mut most = 0f32;
+    for _ in 0..150 {
+        update(&mut g, &Input { thr: 1., ..input() }, DT);
+        let d = dg(&g);
+        did.extend(d.last);
+        most = most.max(d.pos.y - g.ter.height(d.pos.x, d.pos.z));
+    }
+    assert!(did.contains(&Did::Kick), "{did:?}");
+    assert!(most > 8., "airborne: {most} m up");
 }
 
 #[test]

@@ -32,11 +32,7 @@ impl DigCam {
     pub fn update(&mut self, g: &Game, d: &Digger, dt: f32) -> Cam {
         let yaw = d.cam_yaw;
         // How fast, as a share of its top speed where it is.
-        let rush = clamp(
-            d.vel.len() / if d.rail.is_some() { 42. } else { 32. },
-            0.,
-            1.,
-        );
+        let rush = clamp(d.vel.len() / if d.in_tube > 0. { 42. } else { 32. }, 0., 1.);
         let back = v3(yaw.sin(), 0., yaw.cos());
         let (eye, at, k) = if d.phase == Phase::Under || d.roofed(g) {
             // Inside the tunnel (boring, or rolling along one): straight behind, pulled in short
@@ -70,7 +66,7 @@ impl DigCam {
             )
         };
         let fov = 1.15 + SPEED_FOV * rush * rush;
-        let roll = if d.rail.is_some() {
+        let roll = if d.in_tube > 0. {
             // Up its left wall, its "up" leans right, toward the tube's middle: so does the view.
             clamp(-d.bank * BANK, -0.9, 0.9)
         } else {
