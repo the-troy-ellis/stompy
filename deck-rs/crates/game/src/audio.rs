@@ -671,6 +671,20 @@ impl Audio {
                 os.push((Square, 240., 150., 0.18, 0.08 + 0.06 * k, 0.));
                 ns.push((0.3, 0.2 + 0.2 * k, 1400., 300., Band, 0.));
             }
+            // Tiny robots under the digger: a tinny crunch and a squeak, more for more.
+            Sfx::Squish(n) => {
+                let k = n.min(5) as f32;
+                ns.push((0.12, 0.12 + 0.03 * k, 2600., 900., Band, 0.));
+                os.push((Square, 900., 300., 0.08, 0.05, 0.));
+                os.push((Sine, 1400., 2200., 0.06, 0.03, 0.05));
+            }
+            // A piece of ore mined: a small tink.
+            Sfx::Mined => os.push((Square, 1250., 1180., 0.05, 0.04, 0.)),
+            // One more joins a camp: two rising chirps.
+            Sfx::Grow => {
+                os.push((Sine, 700., 900., 0.07, 0.05, 0.));
+                os.push((Sine, 900., 1200., 0.07, 0.05, 0.09));
+            }
             // Loose ground sliding into a hole: a long soft hiss.
             Sfx::Settle => ns.push((0.9, 0.05, 2600., 900., High, 0.)),
             // Ground cut free coming down: a low rumble and a crunch.

@@ -179,6 +179,47 @@ through its tunnels. Answered so far:
   simpler still (as in the proposal). Shown with `--crowd-look A` (past 3:
   a scale shot beside BARRY's feet). Their manner waits on the owner.
 
+### Built: the ore loop's first slice (2026-12-01)
+
+The owner: "Lets move onto the ore loop". `crates/sim/src/crowd.rs`, drawn by
+`scene.rs`. Playing the digger (free play, DIGGER: ON):
+
+- **A camp** of your tiny robots, 16 of them, 30 m behind where the digger
+  starts, milling about it.
+- **Ore they can mine:** when the digger bores into an ore seam, or a pit it
+  digs cuts one, that face is ore for them (a spot, 12 pieces). A few lumps
+  of ore lie by it while there's ore left.
+- **Their way there** (`crowd::plan`, worked out once a camp, again when the
+  tunnels or the faces change and every 2 s): ore under the open sky, over
+  the ground; ore underground, over the ground to a tunnel's open end (its
+  mouth, or where a pit or a shallow stretch opens it) and along the
+  digger's tunnels, across forks and crossings (tunnel points 3.5 m apart
+  join), the shortest way. Ore no tunnel reaches, they can't get to. So a
+  tunnel to a seam is the way in, and one with its mouth near the camp the
+  short way.
+- **A trip:** out at 2.5 m/s, four at a face at most, mining a piece for
+  3 s (leaning into it, a tink), home with it held up over them, onto the
+  camp's pile (a pile of lumps that grows), a moment's rest, and out again.
+- **Growth:** every 5 pieces home, one more joins the camp (two rising
+  chirps), up to 120.
+- **The digger flattens them** rolling curled faster than 8 m/s: a pancake
+  of their paint for 30 s, a tinny crunch and a squeak, a small feel row
+  (`squish`); counted. Slower, it nudges them aside.
+- **The HUD:** ORE and ROBOTS under the digger's name (placeholder words).
+- **Tests:** ore from a pit open to the sky comes home, every piece
+  counted; ore sealed in the ground isn't reached, and with a tunnel to it
+  they walk through it under the ground and bring it home; with two
+  tunnels to it, they take the near one, the short way; ore home grows the
+  camp; the digger fast flattens one in its way, slow nudges it aside;
+  boring into an ore seam cuts a face.
+- **Not yet:** the walk and cheer poses (they bob and lean for now),
+  squishing under demigods' feet, the other side's camp, scattering and
+  cheering, the far-off simpler drawing, and ore doing more than growing
+  the camp. Nothing reads the ore under the ground for you yet: you find a
+  seam by boring into it (it chimes, and the cut face glints).
+- For the tools: `--ore-look` digs an ore pit 20 m from the camp and
+  watches from above.
+
 ## Ask
 
 1. **Their size.** About 1.6 m, up to a demigod's shin. Smaller (1 m, more

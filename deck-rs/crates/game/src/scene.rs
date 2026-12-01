@@ -1160,6 +1160,109 @@ impl Scene {
         }
         self.digger = Some(meshes);
     }
+    /// The tiny robots (`crowd.rs`; the tools' line-up too): the six shapes in their side's paint
+    /// with their teal pupils, bobbing a step every 0.7 m as they walk, leaning in to mine, a
+    /// lump of ore held up on the way home, flattened into a pancake of their paint under the
+    /// digger. And the ore: a pile at each camp that grows with its count, and a few lumps at
+    /// each face the digger cut.
+    fn draw_bots(&mut self, gl: &mut Gl, g: &Game, eye: V3, fog_far: f32) {
+        use stompy_sim::crowd::Job;
+        let crowd = &g.crowd;
+        if self.mock_crowd.is_empty() && crowd.bots.is_empty() {
+            return;
+        }
+        let bots = self.bots.take().unwrap_or_else(|| {
+            use crate::models::{cultist, CULTIST_SHAPES as N};
+            (0..2 * N)
+                .map(|k| cultist(k % N, crate::look::paint((k / N) as u8)).upload(gl))
+                .collect()
+        });
+        let n = crate::models::CULTIST_SHAPES;
+        let rock = PALS[g.biome.i()].rock;
+        let ore = [0, 1, 2].map(|k| (rock[k] * 1.4 + 0.12).min(1.));
+        const H: f32 = 1.6;
+        let mut draw = |s: &mut Scene, m: M4, shape: usize, team: u8, eyes: bool| {
+            if eyes {
+                for p in crate::models::cultist_pupils(shape) {
+                    s.batch.fx(Fx::Disc, true, &(m * p), PUPIL, 1.);
+                }
+            }
+            gl.draw(
+                &bots[shape % n + n * team.min(1) as usize],
+                &m,
+                [1., 1., 1.],
+                0.,
+            );
+        };
+        for &(at, yaw, shape, team, h) in &self.mock_crowd.clone() {
+            let m = M4::t(at.x, at.y, at.z) * M4::ry(yaw) * M4::s1(h);
+            draw(self, m, shape, team, true);
+        }
+        for b in &crowd.bots {
+            let d = hypot2(b.pos.x - eye.x, b.pos.z - eye.z);
+            if d > fog_far.min(220.) {
+                continue;
+            }
+            let base = M4::t(b.pos.x, b.pos.y, b.pos.z) * M4::ry(b.heading);
+            let shape = b.shape as usize;
+            match b.job {
+                Job::Flat => {
+                    // A pancake of its paint, lying where it was.
+                    let m = base * M4::s(H * 1.35, H * 0.1, H * 1.35);
+                    draw(self, m, shape, b.team, false);
+                }
+                _ => {
+                    let step = (b.walked * PI / 0.7).sin();
+                    let walking = matches!(b.job, Job::Out | Job::Home);
+                    let (bob, sway) = if walking {
+                        (step.abs() * 0.06, step * 0.06)
+                    } else {
+                        (0., 0.)
+                    };
+                    let lean = if b.job == Job::Mining {
+                        0.25 + 0.15 * (g.time * 8. + b.walked).sin()
+                    } else {
+                        0.
+                    };
+                    let m = base * M4::t(0., bob, 0.) * M4::rz(sway) * M4::rx(lean) * M4::s1(H);
+                    draw(self, m, shape, b.team, true);
+                    if b.carry {
+                        // The ore, held up over it on the way home.
+                        let at = m.apply(v3(0., 1.25, 0.1));
+                        let r = M4::t(at.x, at.y, at.z) * M4::ry(b.walked) * M4::s1(0.45);
+                        self.batch.fx(Fx::Rock, false, &r, ore, 0.);
+                    }
+                }
+            }
+        }
+        // A camp's ore: a pile that grows with what's been brought home.
+        for c in &crowd.camps {
+            let lumps = (c.ore as usize).min(40);
+            for k in 0..lumps {
+                let a = k as f32 * 2.399;
+                let rr = 0.35 * (k as f32).sqrt();
+                let y = c.pos.y + 0.25 + (lumps as f32).sqrt() * 0.12 - rr * 0.25;
+                let m = M4::t(c.pos.x + a.cos() * rr, y, c.pos.z + a.sin() * rr)
+                    * M4::ry(a)
+                    * M4::s1(0.55);
+                self.batch.fx(Fx::Rock, false, &m, ore, 0.);
+            }
+        }
+        // A face the digger cut: a few lumps of ore on the floor by it, while there's ore left.
+        for sp in crowd.spots.iter().filter(|s| s.left > 0) {
+            for k in 0..3 {
+                let a = k as f32 * 2.1;
+                let m = M4::t(
+                    sp.pos.x + a.cos() * 0.8,
+                    sp.pos.y + 0.2,
+                    sp.pos.z + a.sin() * 0.8,
+                ) * M4::ry(a)
+                    * M4::s1(0.6);
+                self.batch.fx(Fx::Rock, false, &m, ore, 0.);
+            }
+        }
+        self.bots = Some(bots);
+    }
     /// Ore seams glinting where the ground cuts them (docs/specs/09-ground.md): small stars in the
     /// ore's own colour, near the eye, on faces turned to it, each twinkling now and then.
     fn draw_glints(&mut self, g: &Game, eye: V3) {
@@ -1437,29 +1540,7 @@ impl Scene {
         if let Some(d) = &g.digger {
             self.draw_digger(gl, d);
         }
-        if !self.mock_crowd.is_empty() {
-            let bots = self.bots.take().unwrap_or_else(|| {
-                use crate::models::{cultist, CULTIST_SHAPES as N};
-                (0..2 * N)
-                    .map(|k| cultist(k % N, crate::look::paint((k / N) as u8)).upload(gl))
-                    .collect()
-            });
-            for &(at, yaw, shape, team, h) in &self.mock_crowd {
-                let m = M4::t(at.x, at.y, at.z) * M4::ry(yaw) * M4::s1(h);
-                // Their teal pupils, glowing: the robots' soul, as the demigods'.
-                for p in crate::models::cultist_pupils(shape) {
-                    self.batch.fx(Fx::Disc, true, &(m * p), PUPIL, 1.);
-                }
-                let n = crate::models::CULTIST_SHAPES;
-                gl.draw(
-                    &bots[shape % n + n * team.min(1) as usize],
-                    &m,
-                    [1., 1., 1.],
-                    0.,
-                );
-            }
-            self.bots = Some(bots);
-        }
+        self.draw_bots(gl, g, eye, fog[1]);
         self.draw_debris(gl, g);
         self.draw_shots(g);
         let p = g.p();

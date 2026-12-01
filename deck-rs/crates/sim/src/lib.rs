@@ -17,6 +17,7 @@ pub mod spring;
 pub mod ai;
 pub mod beams;
 pub mod combat;
+pub mod crowd;
 pub mod dig;
 pub mod digger;
 pub mod down;

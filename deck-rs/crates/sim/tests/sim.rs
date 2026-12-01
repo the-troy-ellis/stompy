@@ -2833,6 +2833,198 @@ fn a_slam_beside_a_demigod_digs_a_pit_and_down_it_goes() {
     assert!(did.contains(&Did::Ram(true)) && down, "{did:?}");
 }
 
+// --- the ore loop's first slice: tiny robots gather the ore the digger cuts (07-crowd.md) ---
+
+use stompy_sim::crowd::{self, Job};
+
+/// A pit `d` m from the camp along +x, open to the sky, with a face of ore on its floor.
+fn ore_pit(g: &mut Game, d: f32) -> V3 {
+    let camp = g.crowd.camps[0].pos;
+    let at = camp + v3(d, 0., 0.);
+    let top = g.ter.height(at.x, at.z);
+    g.ter
+        .dig(v3(at.x, top + 1., at.z), v3(at.x, top - 3., at.z), 4.);
+    let floor = v3(at.x, g.ter.height(at.x, at.z), at.z);
+    crowd::reveal(g, floor);
+    floor
+}
+/// A tunnel from a mouth `mouth` m from the camp (along +x) down to 14 m under it and on 20 m
+/// level: its path recorded as a tube, dug out. Returns its far end's floor.
+fn ore_tunnel(g: &mut Game, mouth: f32, z: f32) -> V3 {
+    use stompy_sim::digger::R;
+    let camp = g.crowd.camps[0].pos;
+    let m = camp + v3(mouth, 0., z);
+    let top = v3(m.x, g.ter.height(m.x, m.z) + 3., m.z);
+    let mut path: Vec<V3> = (0..=10)
+        .map(|k| top + v3(k as f32 * 1.6, -(k as f32) * 1.4, 0.))
+        .collect();
+    let low = *path.last().unwrap();
+    path.extend((1..=10).map(|k| low + v3(k as f32 * 2., 0., 0.)));
+    for w in path.windows(2) {
+        g.ter.dig(w[0], w[1], R);
+    }
+    let end = *path.last().unwrap() - v3(0., R - 0.1, 0.);
+    g.tubes.list.push(path);
+    end
+}
+
+#[test]
+fn tiny_robots_carry_ore_home_from_a_pit_open_to_the_sky() {
+    let mut g = dig_game(40);
+    assert_eq!(
+        g.crowd.bots.len(),
+        crowd::START,
+        "a camp of them where the digger starts"
+    );
+    ore_pit(&mut g, 20.);
+    steps(&mut g, &input(), 60 * 60);
+    let c = &g.crowd.camps[0];
+    assert!(c.ore >= 6, "brought home: {}", c.ore);
+    let carrying = g.crowd.bots.iter().filter(|b| b.carry).count() as u32;
+    assert_eq!(
+        c.ore + carrying + g.crowd.spots[0].left,
+        crowd::SPOT_ORE,
+        "every piece counted"
+    );
+    assert!(sfx_count(&g, "mined") > 0);
+}
+
+#[test]
+fn ore_underground_is_reached_only_through_the_diggers_tunnels() {
+    // Sealed in the ground, with no tunnel to it: nobody goes.
+    let mut g = dig_game(41);
+    let camp = g.crowd.camps[0].pos;
+    let deep = camp + v3(30., g.ter.height(camp.x + 30., camp.z) - camp.y - 14., 0.);
+    crowd::reveal(&mut g, deep);
+    steps(&mut g, &input(), 60 * 20);
+    assert_eq!(g.crowd.camps[0].ore, 0);
+    assert!(
+        g.crowd.bots.iter().all(|b| b.job == Job::Idle),
+        "nobody can get there"
+    );
+    // A tunnel to it: they go in by its mouth, along it, and bring the ore home.
+    let mut g = dig_game(41);
+    let end = ore_tunnel(&mut g, 8., 0.);
+    crowd::reveal(&mut g, end);
+    let mut went_in = false;
+    for _ in 0..60 * 90 {
+        update(&mut g, &input(), DT);
+        went_in |= g
+            .crowd
+            .bots
+            .iter()
+            .any(|b| g.ter.height(b.pos.x, b.pos.z) > b.pos.y + 3.);
+    }
+    assert!(went_in, "they walk through the tunnel, under the ground");
+    assert!(
+        g.crowd.camps[0].ore >= 2,
+        "brought home: {}",
+        g.crowd.camps[0].ore
+    );
+}
+
+#[test]
+fn a_tunnel_with_its_mouth_near_the_camp_is_the_short_way() {
+    let mut g = dig_game(42);
+    // Two tunnels to the same place: one opens 8 m from the camp, one 70 m off.
+    let end = ore_tunnel(&mut g, 8., 0.);
+    let camp = g.crowd.camps[0].pos;
+    // The far one comes in from the other side to the same end.
+    use stompy_sim::digger::R;
+    let far_mouth = v3(end.x + 50., g.ter.height(end.x + 50., end.z) + 3., end.z);
+    let far_end = end + v3(0., R - 0.1, 0.);
+    let n = 20;
+    let path: Vec<V3> = (0..=n)
+        .map(|k| far_mouth + (far_end - far_mouth) * (k as f32 / n as f32))
+        .collect();
+    for w in path.windows(2) {
+        g.ter.dig(w[0], w[1], R);
+    }
+    g.tubes.list.push(path);
+    crowd::reveal(&mut g, end);
+    let r = crowd::route(&g, camp, end).expect("a way there");
+    let first = r[0].at;
+    // (near its mouth the tunnel's shallow enough to be open to the sky: they walk in along
+    // that trench and go under a little way along it)
+    assert!(
+        hypot2(first.x - camp.x, first.z - camp.z) < 25.,
+        "in by the near tunnel, not the one 70 m off: {first:?}"
+    );
+    let far_way: f32 = r.windows(2).map(|w| (w[1].at - w[0].at).len()).sum::<f32>()
+        + hypot2(first.x - camp.x, first.z - camp.z);
+    assert!(far_way < 70., "the short way: {far_way} m");
+}
+
+#[test]
+fn ore_home_grows_the_camp() {
+    let mut g = dig_game(43);
+    g.crowd.camps[0].ore = 2 * crowd::GROW;
+    steps(&mut g, &input(), 10);
+    assert_eq!(g.crowd.bots.len(), crowd::START + 2);
+    assert_eq!(sfx_count(&g, "grow"), 2);
+}
+
+#[test]
+fn the_digger_rolling_fast_flattens_tiny_robots_and_slow_nudges_them_aside() {
+    let run = |speed: f32| {
+        let mut g = dig_game(44);
+        g.crowd.bots.truncate(1);
+        rolling_at(&mut g, speed);
+        // One stood in its way, 10 m ahead.
+        let d = dg(&g).clone();
+        let at = d.pos + d.fwd() * 10.;
+        let bt = &mut g.crowd.bots[0];
+        bt.pos = v3(at.x, g.ter.height(at.x, at.z), at.z);
+        bt.think = 99.;
+        steps(&mut g, &input(), 90);
+        g
+    };
+    let g = run(16.);
+    assert_eq!(g.crowd.bots[0].job, Job::Flat);
+    assert_eq!(g.crowd.flattened, 1);
+    assert!(sfx_count(&g, "squish") > 0);
+    let g = run(4.);
+    assert_ne!(g.crowd.bots[0].job, Job::Flat, "slow, nudged aside");
+    assert_eq!(g.crowd.flattened, 0);
+}
+
+#[test]
+fn boring_into_ore_cuts_a_face_the_robots_can_mine() {
+    let mut g = dig_game(45);
+    // Ore somewhere under the camp's ground, 10 to 30 m down.
+    let start = dg(&g).pos;
+    let mut found = None;
+    'search: for i in 0..40 {
+        for k in 0..40 {
+            let (x, z) = (start.x + i as f32 * 4. - 80., start.z + k as f32 * 4. - 80.);
+            let top = g.ter.undug(x, z);
+            for d in [12., 16., 20., 24., 28.] {
+                let p = v3(x, top - d, z);
+                if g.ter.material(p) == stompy_sim::ground::Mat::Ore {
+                    found = Some(p);
+                    break 'search;
+                }
+            }
+        }
+    }
+    let ore = found.expect("ore within reach of the start");
+    // Boring at it from 8 m off.
+    let dd = g.digger.as_mut().unwrap();
+    dd.heading = 0.;
+    dd.pos = ore - v3(0., 0., 8.);
+    (dd.ball, dd.phase, dd.dig) = (true, Phase::Under, true);
+    steps(
+        &mut g,
+        &Input {
+            thr: 1.,
+            energy: true,
+            ..input()
+        },
+        90,
+    );
+    assert!(!g.crowd.spots.is_empty(), "a face of ore, cut");
+}
+
 #[test]
 fn a_burn_lies_on_the_ground_even_from_a_death_in_the_air() {
     // Bug 4: a mech that exploded jumping left its burn floating in the air.

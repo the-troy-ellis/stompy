@@ -144,6 +144,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     g.input = *i;
     if g.digger.is_some() {
         crate::digger::step(g, i, dt); // your mech is parked; the controls are the digger's
+        crate::crowd::step(g, dt);
     } else {
         drive(g, i, dt);
     }

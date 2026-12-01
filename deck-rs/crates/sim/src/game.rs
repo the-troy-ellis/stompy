@@ -105,6 +105,11 @@ pub enum Sfx {
     Trick(u32),
     /// The digger ramming a demigod, 0 to 1 of a knockdown's speed.
     Ram(f32),
+    /// Tiny robots flattened under the digger (how many), a piece of ore mined, one more
+    /// joining a camp.
+    Squish(u8),
+    Mined,
+    Grow,
     /// Loose ground sliding into a hole.
     Settle,
     /// Ground cut free falling.
@@ -147,6 +152,9 @@ impl Sfx {
             Sfx::Roll { .. } => "roll",
             Sfx::Trick(_) => "trick",
             Sfx::Ram(_) => "ram",
+            Sfx::Squish(_) => "squish",
+            Sfx::Mined => "mined",
+            Sfx::Grow => "grow",
             Sfx::Settle => "settle",
             Sfx::Collapse => "collapse",
         }
@@ -669,6 +677,8 @@ pub struct Game {
     pub digger: Option<crate::digger::Digger>,
     /// Every tunnel's path (`tube.rs`): what the digger rides through them.
     pub tubes: crate::tube::Tubes,
+    /// The tiny robots, their camps, and the ore the digger has cut for them (`crowd.rs`).
+    pub crowd: crate::crowd::Crowd,
     pub guide: Option<Guide>,
     pub m_down: bool,
     pub m_at: f32,

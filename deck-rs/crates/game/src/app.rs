@@ -351,6 +351,8 @@ pub struct Args {
     pub dig_air: bool,
     /// The tiny robots lined up by a demigod's feet, looked at from this many radians round (tools).
     pub crowd_look: Option<f32>,
+    /// As the digger: an ore pit 20 m from its camp, the camp watched from above (tools).
+    pub ore_look: bool,
     /// Look at the digger from this many radians round from its nose (tools).
     pub dig_view: Option<f32>,
 }
@@ -1338,6 +1340,9 @@ impl App {
                 app.dig_walk |= a.dig_walk;
                 app.dig_rev = a.dig_rev;
             }
+            if a.ore_look {
+                app.crowd_cam = Some(ore_look(&mut app.g));
+            }
             if let Some(a) = a.crowd_look {
                 app.crowd_cam = Some(crowd_lineup(&mut app.g, &mut app.scene, a));
             }
@@ -1670,6 +1675,33 @@ fn surf_tube(g: &mut stompy_sim::Game) {
     let d = g.digger.as_mut().unwrap();
     d.pos = o + f * 2. - v3(0., 0.8, 0.);
     (d.ball, d.vel, d.roll_w, d.cam_yaw) = (true, f * 26., 26., h);
+}
+
+/// The tools' `--ore-look`: an ore pit dug 20 m from the digger's camp (a face of ore on its
+/// floor), and a camera up and back from the camp looking across it to the pit.
+fn ore_look(g: &mut stompy_sim::Game) -> Cam {
+    let Some(camp) = g.crowd.camps.first().map(|c| c.pos) else {
+        return Cam {
+            eye: V3::ZERO,
+            at: v3(0., 0., 1.),
+            fov: 1.,
+            roll: 0.,
+        };
+    };
+    let at = camp + v3(20., 0., 0.);
+    let top = g.ter.height(at.x, at.z);
+    g.ter
+        .dig(v3(at.x, top + 1., at.z), v3(at.x, top - 3., at.z), 4.);
+    let floor = v3(at.x, g.ter.height(at.x, at.z), at.z);
+    stompy_sim::crowd::reveal(g, floor);
+    let mid = camp + v3(10., 0., 0.);
+    let mid = v3(mid.x, g.ter.height(mid.x, mid.z), mid.z);
+    Cam {
+        eye: mid + v3(-6., 9., -16.),
+        at: mid + v3(0., 0.5, 0.),
+        fov: 1.0,
+        roll: 0.,
+    }
 }
 
 /// The tools' `--crowd-look`: one of your demigods (BARRY) standing 30 m ahead, and before its

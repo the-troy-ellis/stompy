@@ -1,0 +1,483 @@
+//! The tiny robots (docs/specs/07-crowd.md), the ore loop's first slice: tunnels with a purpose
+//! (the owner, 2026-12-01: "Lets do more tuning later after i test out tunnels that have a
+//! purpose"; "Lets move onto the ore loop").
+//!
+//! A camp of your tiny robots by where the digger starts. When the digger cuts into an ore seam
+//! (boring, scooping) the face it cut is ore they can gather (a `Spot`). Each goes out, mines a
+//! piece, carries it home, and goes again. Ore under the sky (a pit) they walk to over the
+//! ground; ore underground they can reach only through the digger's tunnels: over the ground to
+//! a tunnel's mouth, then along the tunnels (across forks) to it. So a tunnel to a seam is the way
+//! in, and one with its mouth near the camp is the short way (the owner: "Access and shortcut").
+//! Every `GROW` ore brought home, another joins the camp ("Count and grow"). The digger rolling
+//! fast through them flattens them: an honour, and a gatherer fewer ("Yes, as world.md says").
+//!
+//! Sim only; `scene.rs` draws them (the six shapes, `models::cultist`).
+use crate::data::*;
+use crate::feel::feel;
+use crate::game::*;
+use crate::math::*;
+
+/// How many a camp starts with, the most it grows to, and the ore that grows one more.
+pub const START: usize = 16;
+pub const CAP: usize = 120;
+pub const GROW: u32 = 5;
+/// Their walking pace (m/s), how long a piece of ore takes to mine (s), how much ore a cut face
+/// holds, and how many work one face at once.
+pub const WALK: f32 = 2.5;
+pub const MINE_T: f32 = 3.;
+pub const SPOT_ORE: u32 = 12;
+const PER_SPOT: usize = 4;
+/// Two cut faces nearer than this are one.
+const SPOT_MERGE: f32 = 4.;
+/// Tunnel points this near each other (of two tunnels) join: a fork or a crossing.
+const JOIN: f32 = 3.5;
+/// How deep a tunnel's floor is under its middle (the digger's bore radius).
+const FLOOR: f32 = crate::digger::R;
+/// The digger flattens them going faster than this, curled; slower, it nudges them aside.
+pub const SQUISH_SPEED: f32 = 8.;
+/// A flattened one lies this long, then it's gone.
+const FLAT_T: f32 = 30.;
+
+#[derive(Clone, Debug)]
+pub struct Camp {
+    pub pos: V3,
+    pub team: u8,
+    /// Ore brought home, all told, and how many have joined from it.
+    pub ore: u32,
+    pub grown: u32,
+}
+/// A face of ore the digger cut, and how much is left in it.
+#[derive(Clone, Debug)]
+pub struct Spot {
+    pub pos: V3,
+    pub left: u32,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Job {
+    /// At the camp, milling about.
+    Idle,
+    /// On the way to ore, mining it, on the way home with a piece.
+    Out,
+    Mining,
+    Home,
+    /// Flattened by the digger.
+    Flat,
+}
+/// A step of a route: where, and whether it's in a tunnel (on its floor) or over the ground.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Way {
+    pub at: V3,
+    pub under: bool,
+}
+#[derive(Clone, Debug)]
+pub struct Bot {
+    pub pos: V3,
+    pub heading: f32,
+    pub team: u8,
+    /// Which of the six shapes (`models::cultist`).
+    pub shape: u8,
+    pub job: Job,
+    pub route: Vec<Way>,
+    pub step: usize,
+    /// Seconds left of what it's doing (mining, resting, lying flat), and until it next thinks.
+    pub t: f32,
+    pub think: f32,
+    pub spot: Option<usize>,
+    pub carry: bool,
+    /// How far it has walked (its gait's clock, drawing).
+    pub walked: f32,
+    pub camp: usize,
+}
+#[derive(Clone, Debug, Default)]
+pub struct Crowd {
+    pub camps: Vec<Camp>,
+    pub bots: Vec<Bot>,
+    pub spots: Vec<Spot>,
+    /// How many the digger has flattened.
+    pub flattened: u32,
+    /// Each camp's ways to each face of ore (`plan`), worked out again when the tunnels or the
+    /// faces change, and every `REPLAN` s besides (ground can cave in).
+    pub plans: Vec<Vec<Option<Vec<Way>>>>,
+    pub plan_key: (usize, usize),
+    pub plan_t: f32,
+}
+const REPLAN: f32 = 2.;
+
+/// A camp of `START` at `pos`, on `team`.
+pub fn found_camp(g: &mut Game, pos: V3, team: u8) -> usize {
+    let c = g.crowd.camps.len();
+    let pos = v3(pos.x, g.ter.height(pos.x, pos.z), pos.z);
+    g.crowd.camps.push(Camp {
+        pos,
+        team,
+        ore: 0,
+        grown: 0,
+    });
+    for _ in 0..START {
+        spawn(g, c);
+    }
+    c
+}
+fn spawn(g: &mut Game, c: usize) {
+    let camp = &g.crowd.camps[c];
+    let (pos, team) = (camp.pos, camp.team);
+    let r = &mut g.rng;
+    let (a, d) = (r.range(0., TAU), r.range(1., 7.));
+    let at = pos + v3(a.cos() * d, 0., a.sin() * d);
+    let shape = (r.next() * 6.) as u8 % 6;
+    let (heading, think) = (r.range(0., TAU), r.range(0., 1.));
+    let at = v3(at.x, g.ter.height(at.x, at.z), at.z);
+    g.crowd.bots.push(Bot {
+        pos: at,
+        heading,
+        team,
+        shape,
+        job: Job::Idle,
+        route: vec![],
+        step: 0,
+        t: 0.,
+        think,
+        spot: None,
+        carry: false,
+        walked: 0.,
+        camp: c,
+    });
+}
+
+/// The digger cut into ore at `at` (the floor of where it bored or scooped): a face they can
+/// mine, unless there's one here already.
+pub fn reveal(g: &mut Game, at: V3) {
+    if g.crowd
+        .spots
+        .iter()
+        .any(|s| (s.pos - at).len() < SPOT_MERGE)
+    {
+        return;
+    }
+    g.crowd.spots.push(Spot {
+        pos: at,
+        left: SPOT_ORE,
+    });
+}
+
+/// Whether a point on a floor is under the open sky (reachable over the ground).
+fn open(g: &Game, p: V3) -> bool {
+    g.ter.height(p.x, p.z) < p.y + 1.5
+}
+
+/// The ways from `from` (over the ground) to every face of ore: straight there for one under
+/// the sky, else over the ground to a tunnel's open end (a mouth, or where a pit opens onto it)
+/// and along the tunnels (across forks) to it, the shortest. None for one no tunnel reaches.
+/// One search from `from` over every tunnel point, so it's worked out once for a camp, not for
+/// every robot.
+pub fn plan(g: &Game, from: V3) -> Vec<Option<Vec<Way>>> {
+    let spots: Vec<V3> = g.crowd.spots.iter().map(|s| s.pos).collect();
+    // Every tunnel point, as a place on its floor, and which join which.
+    let mut nodes: Vec<(usize, V3)> = vec![];
+    for (t, pts) in g.tubes.list.iter().enumerate() {
+        for p in pts {
+            nodes.push((t, *p - v3(0., FLOOR - 0.1, 0.)));
+        }
+    }
+    let n = nodes.len();
+    let mut next: Vec<Vec<(usize, f32)>> = vec![vec![]; n];
+    for u in 0..n {
+        for v in u + 1..n {
+            let (tu, pu) = nodes[u];
+            let (tv, pv) = nodes[v];
+            let d = (pv - pu).len();
+            // Along a tunnel (its points follow each other), or where two tunnels meet.
+            if (tu == tv && v == u + 1) || (tu != tv && d < JOIN) {
+                next[u].push((v, d));
+                next[v].push((u, d));
+            }
+        }
+    }
+    // Shortest from the start: over the ground to any open point, then through the tunnels.
+    let mut dist = vec![f32::INFINITY; n];
+    let mut prev = vec![usize::MAX; n];
+    let mut done = vec![false; n];
+    for (i, node) in nodes.iter().enumerate() {
+        if open(g, node.1) {
+            dist[i] = hypot2(node.1.x - from.x, node.1.z - from.z);
+        }
+    }
+    while let Some(u) = (0..n)
+        .filter(|&i| !done[i] && dist[i].is_finite())
+        .min_by(|&a, &b| dist[a].total_cmp(&dist[b]))
+    {
+        done[u] = true;
+        for &(v, d) in &next[u] {
+            if dist[u] + d < dist[v] {
+                dist[v] = dist[u] + d;
+                prev[v] = u;
+            }
+        }
+    }
+    spots
+        .iter()
+        .map(|&to| {
+            if open(g, to) {
+                return Some(vec![Way {
+                    at: to,
+                    under: false,
+                }]);
+            }
+            // The tunnel point by it that's quickest to reach.
+            let goal = (0..n)
+                .filter(|&i| dist[i].is_finite() && (nodes[i].1 - to).len() < SPOT_MERGE + FLOOR)
+                .min_by(|&a, &b| {
+                    (dist[a] + (nodes[a].1 - to).len())
+                        .total_cmp(&(dist[b] + (nodes[b].1 - to).len()))
+                })?;
+            let mut way = vec![Way {
+                at: to,
+                under: true,
+            }];
+            let mut u = goal;
+            while u != usize::MAX {
+                way.push(Way {
+                    at: nodes[u].1,
+                    under: !open(g, nodes[u].1),
+                });
+                u = prev[u];
+            }
+            way.reverse();
+            Some(way)
+        })
+        .collect()
+}
+/// The way from `from` to the face of ore at `to` (one of the spots), or None.
+pub fn route(g: &Game, from: V3, to: V3) -> Option<Vec<Way>> {
+    let s = g
+        .crowd
+        .spots
+        .iter()
+        .position(|s| (s.pos - to).len() < 0.5)?;
+    plan(g, from).swap_remove(s)
+}
+/// The same way back.
+fn back(route: &[Way], home: V3) -> Vec<Way> {
+    let mut w: Vec<Way> = route.iter().rev().skip(1).copied().collect();
+    w.push(Way {
+        at: home,
+        under: false,
+    });
+    w
+}
+
+/// One frame of every camp and its robots.
+pub fn step(g: &mut Game, dt: f32) {
+    if g.crowd.bots.is_empty() {
+        return;
+    }
+    squish(g);
+    // The ways to the ore, worked out again when anything they depend on changed.
+    let key = (
+        g.tubes.list.iter().map(|t| t.len()).sum::<usize>(),
+        g.crowd.spots.len(),
+    );
+    g.crowd.plan_t -= dt;
+    if key != g.crowd.plan_key || g.crowd.plan_t <= 0. || g.crowd.plans.len() != g.crowd.camps.len()
+    {
+        let plans = g.crowd.camps.iter().map(|c| plan(g, c.pos)).collect();
+        (g.crowd.plans, g.crowd.plan_key, g.crowd.plan_t) = (plans, key, REPLAN);
+    }
+    for b in 0..g.crowd.bots.len() {
+        bot(g, b, dt);
+    }
+    // Flattened ones fade away.
+    g.crowd.bots.retain(|b| b.job != Job::Flat || b.t > 0.);
+    // Ore home grows the camp.
+    for c in 0..g.crowd.camps.len() {
+        let camp = &g.crowd.camps[c];
+        let want = camp.ore / GROW;
+        let here = g.crowd.bots.iter().filter(|b| b.camp == c).count();
+        if camp.grown < want && here < CAP {
+            g.crowd.camps[c].grown += 1;
+            spawn(g, c);
+            g.sfx(Sfx::Grow, Some(g.crowd.camps[c].pos));
+        }
+    }
+}
+
+fn bot(g: &mut Game, b: usize, dt: f32) {
+    let home = g.crowd.camps[g.crowd.bots[b].camp].pos;
+    let bt = &mut g.crowd.bots[b];
+    bt.t -= dt;
+    bt.think -= dt;
+    match bt.job {
+        Job::Flat => {}
+        Job::Idle => {
+            // Milling about the camp, and now and then off to ore.
+            if bt.think > 0. {
+                return;
+            }
+            bt.think = 0.5;
+            if bt.t > 0. {
+                return; // a rest after bringing ore home
+            }
+            let (from, c) = (bt.pos, bt.camp);
+            // The nearest face with ore left and room to work, by the way there.
+            let mut best: Option<(usize, Vec<Way>, f32)> = None;
+            for (s, spot) in g.crowd.spots.iter().enumerate() {
+                let busy = g
+                    .crowd
+                    .bots
+                    .iter()
+                    .filter(|o| o.spot == Some(s) && o.job != Job::Flat)
+                    .count();
+                if spot.left == 0 || busy >= PER_SPOT {
+                    continue;
+                }
+                let Some(r) = g
+                    .crowd
+                    .plans
+                    .get(c)
+                    .and_then(|p| p.get(s))
+                    .cloned()
+                    .flatten()
+                else {
+                    continue;
+                };
+                let len = length(from, &r);
+                if best.as_ref().is_none_or(|b| len < b.2) {
+                    best = Some((s, r, len));
+                }
+            }
+            let bt = &mut g.crowd.bots[b];
+            if let Some((s, r, _)) = best {
+                (bt.job, bt.spot, bt.route, bt.step) = (Job::Out, Some(s), r, 0);
+            }
+        }
+        Job::Mining => {
+            if bt.t > 0. {
+                return;
+            }
+            let s = bt.spot.unwrap_or(0);
+            let got = g.crowd.spots.get_mut(s).is_some_and(|sp| {
+                let had = sp.left > 0;
+                sp.left = sp.left.saturating_sub(1);
+                had
+            });
+            let bt = &mut g.crowd.bots[b];
+            bt.carry = got;
+            bt.route = back(&bt.route, home);
+            (bt.job, bt.step) = (Job::Home, 0);
+            let at = bt.pos;
+            if got {
+                g.sfx(Sfx::Mined, Some(at));
+            }
+        }
+        Job::Out | Job::Home => {
+            walk(g, b, dt);
+        }
+    }
+}
+
+/// Along its route at its pace: on a tunnel's floor between tunnel points, over the ground
+/// otherwise. At the end: mining at the ore, or home with it.
+fn walk(g: &mut Game, b: usize, dt: f32) {
+    let bt = &g.crowd.bots[b];
+    let Some(&to) = bt.route.get(bt.step) else {
+        arrive(g, b);
+        return;
+    };
+    let was_under = bt.step > 0 && bt.route[bt.step - 1].under;
+    let flat = v3(to.at.x - bt.pos.x, 0., to.at.z - bt.pos.z);
+    let d = hypot2(flat.x, flat.z);
+    let go = WALK * dt;
+    let bt = &mut g.crowd.bots[b];
+    if d <= go {
+        bt.pos = to.at;
+        bt.step += 1;
+        bt.walked += d;
+        return;
+    }
+    let dir = flat * (1. / d);
+    bt.heading = dir.x.atan2(dir.z);
+    let (x, z) = (bt.pos.x + dir.x * go, bt.pos.z + dir.z * go);
+    // In a tunnel, along its floor; over the ground, on it.
+    let y = if to.under || was_under {
+        let k = go / d;
+        bt.pos.y + (to.at.y - bt.pos.y) * k
+    } else {
+        g.ter.height(x, z)
+    };
+    bt.pos = v3(x, y, z);
+    bt.walked += go;
+}
+fn arrive(g: &mut Game, b: usize) {
+    let bt = &mut g.crowd.bots[b];
+    match bt.job {
+        Job::Out => {
+            (bt.job, bt.t) = (Job::Mining, MINE_T);
+        }
+        Job::Home => {
+            let c = bt.camp;
+            if bt.carry {
+                bt.carry = false;
+                g.crowd.camps[c].ore += 1;
+            }
+            let bt = &mut g.crowd.bots[b];
+            (bt.job, bt.spot, bt.t) = (Job::Idle, None, 1.);
+            bt.route.clear();
+        }
+        _ => {}
+    }
+}
+fn length(from: V3, r: &[Way]) -> f32 {
+    let mut at = from;
+    let mut len = 0.;
+    for w in r {
+        len += (w.at - at).len();
+        at = w.at;
+    }
+    len
+}
+
+/// The digger rolling through them: curled and fast, flattened (an honour, a gatherer fewer: a
+/// crunch felt and heard); slower, nudged out of its way.
+fn squish(g: &mut Game) {
+    let Some(d) = g.digger.as_ref() else {
+        return;
+    };
+    let (pos, vel, ball) = (d.pos, d.vel, d.ball);
+    let fast = ball && vel.len() > SQUISH_SPEED;
+    let reach = crate::digger::ROLL_R + 0.5;
+    let mut crunched = 0;
+    for bt in g.crowd.bots.iter_mut() {
+        if bt.job == Job::Flat {
+            continue;
+        }
+        let mid = bt.pos + v3(0., 0.8, 0.);
+        let off = mid - pos;
+        if off.len() > reach {
+            continue;
+        }
+        if fast {
+            (bt.job, bt.t, bt.carry) = (Job::Flat, FLAT_T, false);
+            bt.route.clear();
+            crunched += 1;
+        } else {
+            // Out of its way, sideways.
+            let side = v3(off.x, 0., off.z);
+            let l = side.len().max(1e-3);
+            let push = side * ((reach - off.len()).max(0.) / l);
+            bt.pos += push;
+        }
+    }
+    if crunched > 0 {
+        g.crowd.flattened += crunched;
+        g.sfx(Sfx::Squish(crunched.min(5) as u8), None);
+        feel(
+            g,
+            Feel::Squish,
+            None,
+            (0.4 + 0.2 * crunched as f32).min(1.),
+            0.,
+            None,
+            None,
+        );
+    }
+}

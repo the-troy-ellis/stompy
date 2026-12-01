@@ -767,6 +767,18 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
     if d.dig {
         h.text(16. * s, 34. * s, 2. * s, "DIGGING", AMBER);
     }
+    // Your camp: the ore brought home and how many tiny robots it has (docs/specs/07-crowd.md;
+    // the words are placeholders).
+    if let Some(c) = g.crowd.camps.first() {
+        let here = g
+            .crowd
+            .bots
+            .iter()
+            .filter(|b| b.camp == 0 && b.job != stompy_sim::crowd::Job::Flat)
+            .count();
+        let t = format!("ORE {}   ROBOTS {}", c.ore, here);
+        h.text(16. * s, 54. * s, 2. * s, &t, GREEN);
+    }
     // A clean landing: its turns.
     if d.trick_t > 0. {
         let t = format!(

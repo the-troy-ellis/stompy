@@ -1659,6 +1659,10 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
     if ahead != d.mat && ahead == Mat::Ore {
         g.sfx(Sfx::Bite(Bite::Ore), None); // the reveal
     }
+    if ahead == Mat::Ore {
+        // A face of ore cut: the tiny robots can mine it, from its tunnel's floor here.
+        crate::crowd::reveal(g, d.pos - v3(0., R - 0.1, 0.));
+    }
     if ahead != Mat::Air {
         d.mat = ahead;
     }

@@ -49,6 +49,7 @@ impl Game {
             spectate: false,
             digger: None,
             tubes: Default::default(),
+            crowd: Default::default(),
             guide: None,
             m_down: false,
             m_at: 0.,
@@ -473,6 +474,10 @@ pub fn dig_mode(g: &mut Game) {
     let (x, z, yaw) = (g.p().x, g.p().z, g.p().yaw);
     let y = g.ter.height(x, z) + crate::digger::R;
     g.digger = Some(crate::digger::Digger::new(v3(x, y, z), yaw));
+    // A camp of your tiny robots, 30 m behind where it starts (docs/specs/07-crowd.md).
+    let camp = v3(x - yaw.sin() * 30., 0., z - yaw.cos() * 30.);
+    let team = g.mechs[PLAYER].team;
+    crate::crowd::found_camp(g, camp, team);
     let (px, pz) = (g.ter.bx - 20., -g.ter.bz + 20.);
     let py = g.ter.height(px, pz);
     let p = g.pm();
