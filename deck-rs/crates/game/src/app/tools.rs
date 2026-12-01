@@ -428,7 +428,9 @@ fn ore_look(g: &mut stompy_sim::Game) -> Cam {
 /// on (`--pattern`). A camera low behind your demigod, looking past it at the sky's gradient;
 /// demigods standing still from 25 m to 420 m, out into the fog; tiny robots at your feet; a
 /// crater; and a row of smoke puffs, each further through dissolving than the one before.
-/// The tools' `--punch-look`: you (BARRY, at a stand) with a PURPLE PUNCHER 8 m in front, fists only,
+/// How far in front of BARRY the PURPLE PUNCHER stands (`--punch-look`).
+const PUNCH_GAP: f32 = 26.;
+/// The tools' `--punch-look`: you (BARRY, at a stand) with a PURPLE PUNCHER 26 m in front, fists only,
 /// aware of you and coming for you; the free play's other foes hold still where they are. The
 /// camera stands off to the side, low, looking across at the two.
 fn punch_look(g: &mut stompy_sim::Game) -> Cam {
@@ -438,19 +440,20 @@ fn punch_look(g: &mut stompy_sim::Game) -> Cam {
     for m in g.mechs.iter_mut().skip(1) {
         m.ai.still = true;
     }
-    // Fists only (as PUNCHERS ONLY strips them): a punch, not its guns at point-blank.
-    let at = v3(x, 0., z) + f * 8.;
+    // Fists only (as PUNCHERS ONLY strips them): a punch, not its guns at point-blank. Far
+    // enough off that its fist is seen flying out on its chain (it reaches 34 m).
+    let at = v3(x, 0., z) + f * PUNCH_GAP;
     if let Some(m) = stompy_sim::state::new_mech(g, Ch::Puncher, 1, at.x, at.z, yaw + PI) {
         g.mechs[m].ai.aware = true;
         g.mechs[m].w.clear();
     }
-    // Centred behind BARRY, where a good punch sends it.
-    let mid = v3(x, 0., z) - f * 4.;
+    // Wide enough for the two and for where a good punch sends BARRY.
+    let mid = v3(x, 0., z) + f * (PUNCH_GAP * 0.5 - 11.);
     let mid = v3(mid.x, g.ter.height(mid.x, mid.z) + 5., mid.z);
     Cam {
-        eye: mid - l * 31. - f * 2. + v3(0., 2., 0.),
+        eye: mid - l * 44. + v3(0., 3., 0.),
         at: mid,
-        fov: 0.9,
+        fov: 1.0,
         roll: 0.,
     }
 }
