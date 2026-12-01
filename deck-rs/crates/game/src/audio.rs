@@ -587,6 +587,37 @@ impl Audio {
                 os.push((Square, 520., 500., 0.05, 0.05, 0.12));
                 os.push((Square, 610., 590., 0.05, 0.05, 0.18));
             }
+            // Curling up: the shields' plates clacking shut, down, and a thud as the ball closes.
+            Sfx::Curl(true) => {
+                os.push((Square, 560., 520., 0.04, 0.05, 0.));
+                os.push((Square, 470., 430., 0.04, 0.05, 0.06));
+                os.push((Sine, 110., 60., 0.16, 0.2, 0.1));
+            }
+            // Standing up: the plates clacking open, up.
+            Sfx::Curl(false) => {
+                os.push((Square, 430., 470., 0.04, 0.05, 0.));
+                os.push((Square, 520., 560., 0.04, 0.05, 0.07));
+                os.push((Sine, 80., 120., 0.12, 0.12, 0.));
+            }
+            // Spinning up: a grain of grind, higher and louder the further it's spun.
+            Sfx::Rev(k) => {
+                let f = 70. + 260. * k;
+                os.push((Saw, f, f * 1.08, 0.1, 0.04 + 0.05 * k, 0.));
+                ns.push((
+                    0.08,
+                    0.04 + 0.05 * k,
+                    900. + 2600. * k,
+                    1200. + 2600. * k,
+                    Band,
+                    0.,
+                ));
+            }
+            // Let go: a thump and a rising whoosh, bigger the harder it was spun.
+            Sfx::Boost(k) => {
+                os.push((Sine, 75., 30., 0.35, 0.2 + 0.3 * k, 0.));
+                ns.push((0.45, 0.15 + 0.25 * k, 500., 3500., Band, 0.));
+                os.push((Saw, 180. + 200. * k, 700. + 400. * k, 0.25, 0.06, 0.));
+            }
             // Loose ground sliding into a hole: a long soft hiss.
             Sfx::Settle => ns.push((0.9, 0.05, 2600., 900., High, 0.)),
             // Ground cut free coming down: a low rumble and a crunch.

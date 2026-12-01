@@ -1027,6 +1027,9 @@ impl Scene {
     /// up, spin and dig (RT), and the head, frame, arms and legs tuck away.
     fn draw_digger(&mut self, gl: &mut Gl, d: &stompy_sim::digger::Digger) {
         use crate::models::{DIG_ARM, DIG_EYES};
+        // Its thigh and shin, metres (the standing pose's crouch).
+        const DIG_THIGH: f32 = 0.9;
+        const DIG_SHIN: f32 = 0.9;
         let meshes = self.digger.take().unwrap_or_else(|| {
             let mut p = crate::models::digger(self.detail.max(1), crate::look::paint(0));
             let up = |b: &mut Builder| b.upload(gl);
@@ -1114,14 +1117,28 @@ impl Scene {
                     0.,
                 );
             }
-            // The legs, crouched, stepping as it walks.
-            let step = d.spin * 1.3;
-            for (side, ph) in [(-1., 0.), (1., PI)] {
-                let swing = (step + ph).sin() * 0.4;
-                let lift = (step + ph).cos().max(0.) * 0.35;
-                let hip = v3(side * 0.75, -0.55, 0.) * w;
-                let knee = v3(side * 0.9, -1.25, 0.5 + swing * 0.8) * w;
-                let ankle = v3(side * 0.85, -1.85 + lift, -0.1 + swing * 1.2) * w;
+            // The legs: standing on the ground, reaching down to its planted feet (they stay
+            // where they landed: two-bone legs, the knees forward); in the air or folding, tucked.
+            let (c, sn) = (d.heading.cos(), d.heading.sin());
+            let local = |p: V3| {
+                let q = p - d.pos;
+                v3(q.x * c - q.z * sn, q.y, q.x * sn + q.z * c)
+            };
+            for (k, side) in [(0, 1f32), (1, -1.)] {
+                let hip = v3(side * 0.75, -0.55, 0.);
+                let ankle = if d.feet_ok {
+                    local(d.feet[k].pos) + v3(0., 0.35, 0.)
+                } else {
+                    v3(side * 0.85, -1.85, -0.1)
+                };
+                let knee = stompy_sim::gait::solve_knee(
+                    hip,
+                    ankle,
+                    v3(side * 0.2, 0., 1.),
+                    DIG_THIGH,
+                    DIG_SHIN,
+                );
+                let (hip, knee, ankle) = (hip * w, knee * w, ankle * w);
                 gl.draw(&m.thigh, &(base * limb(hip, knee, w)), one, 0.);
                 gl.draw(&m.shin, &(base * limb(knee, ankle, w)), one, 0.);
                 let fm = base * M4::t(ankle.x, ankle.y, ankle.z) * M4::s1(w);

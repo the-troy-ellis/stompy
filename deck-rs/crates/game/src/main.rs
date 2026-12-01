@@ -18,6 +18,7 @@
 //!                        --pit-cam watches the first of the --craters from above it
 //!   --digger             free play as the digger (part 4 of docs/specs/09-ground.md);
 //!                        --dig-dive dives it in and bores ahead through the --skip seconds;
+//!                        --dig-walk walks it ahead; --dig-rev spins it up, holding LT;
 //!                        --dig-view A looks at it from A radians round from its nose, 13 m off
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
@@ -80,6 +81,8 @@ fn main() {
         pit_cam: false,
         digger: false,
         dig_dive: false,
+        dig_walk: false,
+        dig_rev: false,
         dig_view: None,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -111,6 +114,8 @@ fn main() {
             "--pit-cam" => a.pit_cam = true,
             "--digger" => a.digger = true,
             "--dig-dive" => (a.digger, a.dig_dive) = (true, true),
+            "--dig-walk" => (a.digger, a.dig_walk) = (true, true),
+            "--dig-rev" => (a.digger, a.dig_rev) = (true, true),
             "--dig-view" => a.dig_view = Some(num(it.next()) as f32),
             "--demo" => a.demo = true,
             "--watch" => a.watch = Some(1.1),

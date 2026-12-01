@@ -710,6 +710,13 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
     h.text(16. * s, 14. * s, 2. * s, DIGGER_NAME, DIM);
     let kph = format!("{} KPH", (d.vel.len() * 3.6).round() as i32);
     h.text(16. * s, h.h - 40. * s, 2.5 * s, &kph, GREEN);
+    // Spinning up: how far, a bar over the speed that fills.
+    if d.rev > 0. {
+        let (x, y, w) = (16. * s, h.h - 62. * s, 160. * s);
+        h.text(x, y - 18. * s, 1.6 * s, "SPIN", AMBER);
+        h.rect(x, y, w, 8. * s, DIM);
+        h.rect(x, y, w * d.rev, 8. * s, AMBER);
+    }
     // The gauge: the surface, then down to the bottom, a tick every 10 m.
     let (x, y0, tall) = (h.w - 60. * s, 120. * s, 210. * s);
     // Boring, or rolling along a tunnel: how deep it is.
@@ -771,9 +778,9 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
         );
     }
     let keys = if o.pad {
-        "LEFT STICK ROLL   RT DIG   RIGHT STICK ANGLE AND LOOK   A HOP OR OUT   B DIVE   R4 SCOOP"
+        "LEFT STICK MOVE   X CURL   LT SPIN UP   RT DIG   RIGHT STICK ANGLE   A HOP OR OUT   B DIVE   R4 SCOOP"
     } else {
-        "WASD ROLL   LEFT CLICK DIG   MOUSE ANGLE AND LOOK   SPACE HOP OR OUT   C DIVE   E SCOOP"
+        "WASD MOVE   R CURL   F SPIN UP   LEFT CLICK DIG   MOUSE ANGLE   SPACE HOP OR OUT   C DIVE   E SCOOP"
     };
     h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
     readout(h, g, o, s);

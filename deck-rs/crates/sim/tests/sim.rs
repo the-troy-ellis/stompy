@@ -1498,6 +1498,16 @@ fn a(i: &mut Input) {
 fn b(i: &mut Input) {
     i.centre = true;
 }
+/// X: curl up, or stand up.
+fn x(i: &mut Input) {
+    i.target = true;
+}
+/// Curled up in a ball (X), and settled.
+fn curled(g: &mut Game) {
+    if !dg(g).ball {
+        tap(g, x, &input(), 20);
+    }
+}
 /// A scoop: a punch button (R4, L4, the right stick's click).
 fn scoop(i: &mut Input) {
     i.punch = true;
@@ -1507,6 +1517,8 @@ fn scoop(i: &mut Input) {
 fn the_digger_rolls_on_the_surface_and_hops() {
     let mut g = dig_game(5);
     assert_eq!(dg(&g).phase, Phase::Rolling);
+    let did = tap(&mut g, x, &input(), 20);
+    assert!(did.contains(&Did::Curl) && dg(&g).ball && dg(&g).open < 0.1);
     let go = Input { thr: 1., ..input() };
     steps(&mut g, &go, 180);
     let d = dg(&g);
@@ -1520,9 +1532,11 @@ fn the_digger_rolls_on_the_surface_and_hops() {
     let did = tap(&mut g, a, &go, 120);
     assert!(did.contains(&Did::Hop));
     assert_eq!(dg(&g).phase, Phase::Rolling);
-    // Let go and it rolls to a stop; it opens up.
+    // Let go and it rolls to a stop; X and it stands up.
     steps(&mut g, &input(), 400);
-    assert!(dg(&g).speed() < 1.5 && dg(&g).open > 0.9);
+    assert!(dg(&g).speed() < 1.5 && dg(&g).open < 0.1);
+    let did = tap(&mut g, x, &input(), 40);
+    assert!(did.contains(&Did::Uncurl) && dg(&g).open > 0.9);
     // Nobody can target your parked mech, and the sandbox doesn't end.
     assert!(!g.targetable(PLAYER));
     assert_eq!(g.state, State::Play);
@@ -1812,6 +1826,7 @@ fn the_digger_is_slowest_digging_quicker_rolling_and_quickest_in_its_tunnels() {
     let dig = Input { energy: true, ..go };
     // Rolling on the surface.
     let mut g = dig_game(12);
+    curled(&mut g);
     let surface = top(&mut g, &go);
     // Digging: down into the earth, and boring on level.
     let mut g = dig_game(12);
@@ -1825,6 +1840,7 @@ fn the_digger_is_slowest_digging_quicker_rolling_and_quickest_in_its_tunnels() {
     let a = v3(d.pos.x, y, d.pos.z);
     g.ter.dig(a, a + d.fwd() * 260., 3.);
     g.digger.as_mut().unwrap().pos = a - v3(0., 0.5, 0.);
+    curled(&mut g);
     steps(&mut g, &input(), 30);
     assert!(dg(&g).roofed(&g), "in the tunnel");
     let tunnel = top(&mut g, &go);
@@ -1912,7 +1928,7 @@ fn at_a_junction_the_stick_picks_the_way() {
             g.tubes.list.push(path.clone());
         }
         let dd = g.digger.as_mut().unwrap();
-        (dd.pos, dd.heading, dd.vel) = (o - v3(0., 0.8, 0.), 0., V3::ZERO);
+        (dd.pos, dd.heading, dd.vel, dd.ball) = (o - v3(0., 0.8, 0.), 0., V3::ZERO, true);
         steps(
             &mut g,
             &Input {
@@ -1954,7 +1970,7 @@ fn a_tube_through_a_dug_out_cavity_lets_it_go_and_it_rolls_free() {
     }
     g.tubes.list.push(path);
     let dd = g.digger.as_mut().unwrap();
-    (dd.pos, dd.heading, dd.vel) = (o - v3(0., 0.8, 0.), 0., V3::ZERO);
+    (dd.pos, dd.heading, dd.vel, dd.ball) = (o - v3(0., 0.8, 0.), 0., V3::ZERO, true);
     let go = Input { thr: 1., ..input() };
     let (mut rode, mut let_go, mut caught_again) = (false, false, false);
     for _ in 0..300 {
@@ -1997,6 +2013,7 @@ fn a_tube_catches_it_from_off_to_the_side_and_keeps_its_speed() {
     dd.pos = o + v3(2.2, 0., 0.);
     dd.heading = -0.06;
     dd.vel = dd.fwd() * 16.;
+    (dd.ball, dd.roll_w) = (true, 16.);
     let go = Input { thr: 1., ..input() };
     let mut caught = None;
     for f in 0..180 {
@@ -2024,6 +2041,207 @@ fn a_tube_catches_it_from_off_to_the_side_and_keeps_its_speed() {
         "and in and down it went: {:?}",
         d.pos - o
     );
+}
+
+/// LT held: spinning up.
+fn rev_in(i: Input) -> Input {
+    Input { missile: true, ..i }
+}
+/// A trench across its way 24 m ahead, 8 m deep with steep sides, 16 m wide.
+fn trench(g: &mut Game) {
+    let d = dg(g).clone();
+    let side = v3(d.fwd().z, 0., -d.fwd().x);
+    let y = d.pos.y - stompy_sim::digger::ROLL_R;
+    for k in 0..8 {
+        for w in -6..=6 {
+            let p = d.pos + d.fwd() * (24. + k as f32 * 2.) + side * (w as f32 * 2.);
+            g.ter.dig(v3(p.x, y + 2., p.z), v3(p.x, y - 5., p.z), 3.);
+        }
+    }
+}
+
+#[test]
+fn standing_it_walks_on_planted_feet_and_stops_where_its_let_go() {
+    use stompy_sim::digger::WALK_MAX;
+    // The owner, 2026-12-01: "Lets try out walking as its own thing".
+    let mut g = dig_game(17);
+    assert!(!dg(&g).ball && dg(&g).open > 0.9, "it starts on its feet");
+    let go = Input { thr: 1., ..input() };
+    let (mut steps_n, mut top) = (0, 0f32);
+    let mut was = dg(&g).clone();
+    for _ in 0..240 {
+        update(&mut g, &go, DT);
+        let d = dg(&g);
+        top = top.max(d.speed());
+        steps_n += (d.last == Some(Did::Step)) as i32;
+        // Feet never slide: a foot planted last frame and this one hasn't moved.
+        for k in 0..2 {
+            if was.feet_ok && d.feet_ok && !was.feet[k].lifted && !d.feet[k].lifted {
+                assert!(
+                    (d.feet[k].pos - was.feet[k].pos).len() < 1e-4,
+                    "foot {k} slid"
+                );
+            }
+        }
+        was = d.clone();
+    }
+    assert!(
+        top > WALK_MAX - 0.5 && top < WALK_MAX + 0.01,
+        "walking pace: {top}"
+    );
+    assert!(steps_n >= 8, "footfalls: {steps_n}");
+    assert!(sfx_count(&g, "step") > 0);
+    // Let go: it stops at once and stays put.
+    steps(&mut g, &input(), 20);
+    assert!(dg(&g).speed() < 0.05);
+    let at = dg(&g).pos;
+    steps(&mut g, &input(), 120);
+    assert!((dg(&g).pos - at).len() < 0.05, "stays put");
+    // Turning on the spot, its feet step round.
+    let mut turned_steps = 0;
+    for _ in 0..90 {
+        update(
+            &mut g,
+            &Input {
+                turn: 1.,
+                ..input()
+            },
+            DT,
+        );
+        turned_steps += (dg(&g).last == Some(Did::Step)) as i32;
+    }
+    assert!(turned_steps >= 2, "steps as it turns: {turned_steps}");
+    assert!(hypot2(dg(&g).pos.x - at.x, dg(&g).pos.z - at.z) < 0.3);
+    // A hops it, and it lands on its feet.
+    let did = tap(&mut g, a, &input(), 90);
+    assert!(did.contains(&Did::Hop));
+    assert_eq!(dg(&g).phase, Phase::Rolling);
+    assert!(dg(&g).feet_ok && !dg(&g).ball);
+}
+
+#[test]
+fn standing_it_wont_walk_up_a_wall() {
+    let mut g = dig_game(7);
+    trench(&mut g);
+    let y0 = dg(&g).pos.y;
+    // It walks off the edge, lands in the trench, and walks into the far side: a wall.
+    steps(&mut g, &Input { thr: 1., ..input() }, 900);
+    let d = dg(&g);
+    assert!(
+        d.pos.y < y0 - 4.,
+        "still down in the trench: {} from {y0}",
+        d.pos.y
+    );
+    assert!(!d.ball, "on its feet");
+}
+
+#[test]
+fn x_curls_it_up_and_stands_it_up_braking_first_at_speed() {
+    use stompy_sim::digger::WALK_MAX;
+    let mut g = dig_game(18);
+    curled(&mut g);
+    steps(&mut g, &Input { thr: 1., ..input() }, 240);
+    assert!(dg(&g).speed() > 15.);
+    // Stand up at speed: it brakes, still a ball, and stands once it's slow.
+    let did = tap(&mut g, x, &input(), 0);
+    assert!(did.contains(&Did::Uncurl));
+    steps(&mut g, &input(), 5);
+    assert!(dg(&g).open < 0.5, "still curled while fast");
+    steps(&mut g, &input(), 90);
+    assert!(dg(&g).speed() <= WALK_MAX + 1.);
+    steps(&mut g, &input(), 30);
+    assert!(dg(&g).open > 0.9 && dg(&g).feet_ok, "standing");
+    assert!(sfx_count(&g, "curl") >= 2);
+}
+
+#[test]
+fn lt_spins_it_up_in_place_and_letting_go_launches_it() {
+    use stompy_sim::digger::{BOOST, REV_T};
+    // Standing, LT held: it curls, stays where it is, and spins up.
+    let mut g = dig_game(19);
+    let at = dg(&g).pos;
+    let h0 = dg(&g).heading;
+    let rev = rev_in(Input {
+        turn: 0.5,
+        ..input()
+    });
+    steps(&mut g, &rev, (REV_T * 60.) as usize + 10);
+    let d = dg(&g).clone();
+    assert!(d.ball && d.rev == 1., "spun up all the way: {}", d.rev);
+    assert!(hypot2(d.pos.x - at.x, d.pos.z - at.z) < 0.5, "in place");
+    assert!(d.roll_w > BOOST, "spinning: {}", d.roll_w);
+    assert!(wrap(d.heading - h0).abs() > 0.3, "it aims as it revs");
+    assert!(sfx_count(&g, "rev") > 3);
+    // Let go: launched, skidding and then gripping away.
+    let mut did = vec![];
+    let mut skid = false;
+    let mut top = 0f32;
+    for _ in 0..90 {
+        update(&mut g, &input(), DT);
+        let d = dg(&g);
+        did.extend(d.last);
+        skid |= d.roll_w > d.vel.dot(d.fwd()) + 5.;
+        top = top.max(d.speed());
+    }
+    assert!(did.contains(&Did::Boost));
+    assert!(skid, "it skids before it grips");
+    assert!(top > BOOST * 0.85, "away at speed: {top}");
+    assert!(sfx_count(&g, "boost") == 1);
+    // A blip of LT does nothing; half a spin-up goes slower.
+    let mut g = dig_game(19);
+    curled(&mut g);
+    steps(&mut g, &rev_in(input()), 4);
+    let did = tap(&mut g, |_| {}, &input(), 60);
+    assert!(!did.contains(&Did::Boost) && dg(&g).speed() < 1.);
+    steps(&mut g, &rev_in(input()), (REV_T * 30.) as usize);
+    let mut half = 0f32;
+    for _ in 0..90 {
+        update(&mut g, &input(), DT);
+        half = half.max(dg(&g).speed());
+    }
+    assert!(half > 12. && half < top - 5., "half: {half}, full: {top}");
+}
+
+#[test]
+fn spun_up_in_a_tube_it_shoots_off_like_a_plunger() {
+    use stompy_sim::digger::REV_T;
+    let mut g = dig_game(14);
+    let d = dg(&g).clone();
+    let y = g.ter.undug(d.pos.x, d.pos.z) - 12.;
+    let o = v3(d.pos.x, y, d.pos.z);
+    let path: Vec<V3> = (0..=40).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
+    for w in path.windows(2) {
+        g.ter.dig(w[0], w[1], 3.);
+    }
+    g.tubes.list.push(path);
+    let dd = g.digger.as_mut().unwrap();
+    (dd.pos, dd.heading, dd.vel, dd.ball) = (o - v3(0., 0.8, 0.), 0., V3::ZERO, true);
+    steps(&mut g, &input(), 30);
+    assert!(dg(&g).rail.is_some());
+    steps(&mut g, &rev_in(input()), (REV_T * 60.) as usize);
+    assert!(dg(&g).speed() < 0.5);
+    update(&mut g, &input(), DT);
+    update(&mut g, &input(), DT);
+    let d = dg(&g);
+    assert!(
+        d.rail.is_some() && d.vel.len() > 25.,
+        "off at once: {}",
+        d.vel.len()
+    );
+}
+
+#[test]
+fn launched_at_a_bank_it_never_passes_into_the_ground() {
+    use stompy_sim::digger::REV_T;
+    let mut g = dig_game(7);
+    trench(&mut g);
+    curled(&mut g);
+    steps(&mut g, &rev_in(input()), (REV_T * 60.) as usize + 5);
+    for f in 0..240 {
+        update(&mut g, &input(), DT);
+        let d = dg(&g);
+        assert!(!g.ter.solid(d.pos), "inside the ground at frame {f}");
+    }
 }
 
 #[test]
