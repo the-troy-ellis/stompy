@@ -95,6 +95,12 @@ pub enum Sfx {
     Rev(f32),
     /// Launched after spinning up, 0 to 1 of full.
     Boost(f32),
+    /// The digger's rush of speed, a grain: `k` its share of its top speed, rumbling over the
+    /// ground or whooshing through a tube.
+    Roll {
+        k: f32,
+        tube: bool,
+    },
     /// Loose ground sliding into a hole.
     Settle,
     /// Ground cut free falling.
@@ -134,6 +140,7 @@ impl Sfx {
             Sfx::Curl(_) => "curl",
             Sfx::Rev(_) => "rev",
             Sfx::Boost(_) => "boost",
+            Sfx::Roll { .. } => "roll",
             Sfx::Settle => "settle",
             Sfx::Collapse => "collapse",
         }

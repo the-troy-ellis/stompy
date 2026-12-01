@@ -345,6 +345,8 @@ pub struct Args {
     /// Walk it ahead, standing; spin it up, holding LT (tools).
     pub dig_walk: bool,
     pub dig_rev: bool,
+    /// A bending tube dug underground, and the digger in it at speed, pushing on (tools).
+    pub dig_surf: bool,
     /// Look at the digger from this many radians round from its nose (tools).
     pub dig_view: Option<f32>,
 }
@@ -1313,7 +1315,12 @@ impl App {
                 dig_mode(&mut app.g);
                 app.dig_orbit = a.dig_view;
                 app.dig_hold = a.dig_dive;
-                (app.dig_walk, app.dig_rev) = (a.dig_walk, a.dig_rev);
+                if a.dig_surf {
+                    surf_tube(&mut app.g);
+                    app.dig_walk = true;
+                }
+                app.dig_walk |= a.dig_walk;
+                app.dig_rev = a.dig_rev;
             }
             if let Some((k, d)) = a.foe_near {
                 place_foe(&mut app.g, k, d);
@@ -1351,8 +1358,8 @@ impl App {
                 if app.demo {
                     demo_pilot(&mut app.g, &mut i);
                 }
-                if a.dig_walk {
-                    (i.thr, i.turn) = (1., 0.15);
+                if a.dig_walk || a.dig_surf {
+                    (i.thr, i.turn) = (1., if a.dig_surf { 0. } else { 0.15 });
                 }
                 i.missile |= a.dig_rev;
                 if a.dig_dive {
@@ -1414,7 +1421,14 @@ impl App {
                     (i.energy, i.thr) = (true, 1.);
                 }
                 if self.dig_walk {
-                    (i.thr, i.turn) = (1., 0.15);
+                    (i.thr, i.turn) = (
+                        1.,
+                        if self.g.digger.as_ref().is_some_and(|d| d.ball) {
+                            0.
+                        } else {
+                            0.15
+                        },
+                    );
                 }
                 i.missile |= self.dig_rev;
                 if zoom_pressed(&self.raw) {
@@ -1456,6 +1470,7 @@ impl App {
                                 eye: d.pos + v3(y.sin() * 13., 3.5, y.cos() * 13.),
                                 at: d.pos - v3(0., 0.8, 0.),
                                 fov: 0.9,
+                                roll: 0.,
                             }
                         }
                         None => self.dig_cam.update(&self.g, d, dt as f32),
@@ -1503,6 +1518,7 @@ impl App {
                     eye: c.pos,
                     at: c.pos + c.dir(),
                     fov: self.prefs.fov * PI / 180.,
+                    roll: 0.,
                 });
                 let pit = self.pit_cam.map(|c| {
                     let y = self
@@ -1514,6 +1530,7 @@ impl App {
                         eye: v3(c.x + 24., y + 26., c.z + 24.),
                         at: v3(c.x, y - 14., c.z),
                         fov: 1.0,
+                        roll: 0.,
                     }
                 });
                 let free = free.or(pit).or(self.dig_view);
@@ -1525,6 +1542,7 @@ impl App {
                         eye: at + v3(a.sin() * r, 2.5, a.cos() * r),
                         at,
                         fov: 0.8,
+                        roll: 0.,
                     }
                 }));
                 let t_draw = self.plat.now();
@@ -1610,6 +1628,29 @@ impl App {
             self.prefs.save();
         }
     }
+}
+
+/// The tools' `--dig-surf`: a tube 12 m down, straight 30 m and then bending right round a
+/// circle 30 m across, dug out, and the digger curled in it at 26 m/s.
+fn surf_tube(g: &mut stompy_sim::Game) {
+    let Some(d) = g.digger.as_ref() else {
+        return;
+    };
+    let (h, p) = (d.heading, d.pos);
+    let (f, l) = (v3(h.sin(), 0., h.cos()), v3(h.cos(), 0., -h.sin()));
+    let o = v3(p.x, g.ter.undug(p.x, p.z) - 12., p.z);
+    let mut path: Vec<V3> = (0..15).map(|k| o + f * (k as f32 * 2.)).collect();
+    path.extend((0..=40).map(|k| {
+        let a = k as f32 / 40. * 2.5;
+        o + l * (-(1. - a.cos()) * 30.) + f * (30. + a.sin() * 30.)
+    }));
+    for w in path.windows(2) {
+        g.ter.dig(w[0], w[1], 3.);
+    }
+    g.tubes.list.push(path);
+    let d = g.digger.as_mut().unwrap();
+    d.pos = o + f * 2. - v3(0., 0.8, 0.);
+    (d.ball, d.vel, d.roll_w, d.cam_yaw) = (true, f * 26., 26., h);
 }
 
 #[cfg(test)]
