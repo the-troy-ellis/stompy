@@ -163,7 +163,13 @@ through its tunnels. Answered so far:
   dedicated tool arms"): each has a tool built into its right arm, drawn
   big enough to read: a shovel scoop (wheel), a long two-prong grabber
   (stilts), a drill (barrel), a magnet (TV), its two claws (tripod), a pick
-  head (bucket). 220 to 290 triangles each. Far off they'll be drawn
+  head (bucket). 220 to 290 triangles each.
+- **Teal pupils** (the owner: "They need teal pupils too. Its the robots
+  soul"): glowing, as the demigods', each shape's in its own eye
+  (`models::cultist_pupils`): two in the wheelie's visor, one slit in the
+  stilts' eye slot, two in the barrel's stripe, two big round ones on the
+  TV's screen, one in the tripod's lamp, two small ones under the bucket's
+  brim. Far off they'll be the same still teal dots as far demigods'. Far off they'll be drawn
   simpler still (as in the proposal). Shown with `--crowd-look A` (past 3:
   a scale shot beside BARRY's feet). Their manner waits on the owner.
 

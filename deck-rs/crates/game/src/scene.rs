@@ -1446,6 +1446,10 @@ impl Scene {
             });
             for &(at, yaw, shape, team, h) in &self.mock_crowd {
                 let m = M4::t(at.x, at.y, at.z) * M4::ry(yaw) * M4::s1(h);
+                // Their teal pupils, glowing: the robots' soul, as the demigods'.
+                for p in crate::models::cultist_pupils(shape) {
+                    self.batch.fx(Fx::Disc, true, &(m * p), PUPIL, 1.);
+                }
                 let n = crate::models::CULTIST_SHAPES;
                 gl.draw(
                     &bots[shape % n + n * team.min(1) as usize],

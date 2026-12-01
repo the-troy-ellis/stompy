@@ -3139,9 +3139,49 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
     b
 }
 
+/// A tiny robot's teal pupils (the owner, 2026-12-01: "They need teal pupils too. Its the
+/// robots soul"): each shape's in its own eye, as `pupils` places the demigods'. Discs (as
+/// `Fx::Disc`, in the robot's frame before it's scaled to 1.6 m), drawn glowing over the eye:
+/// two in the wheelie's visor, one slit in the stilts' eye slot, two in the barrel's stripe, two
+/// big round ones on the TV's screen, one filling the tripod's lamp, two small ones under the
+/// bucket's brim.
+pub fn cultist_pupils(shape: usize) -> Vec<M4> {
+    use std::f32::consts::FRAC_PI_2;
+    let disc = |x: f32, y: f32, z: f32, w: f32, h: f32| {
+        M4::t(x, y, z) * M4::rx(FRAC_PI_2) * M4::s(w, 1., h)
+    };
+    let pair =
+        |dx: f32, y: f32, z: f32, w: f32, h: f32| vec![disc(-dx, y, z, w, h), disc(dx, y, z, w, h)];
+    match shape {
+        0 => pair(0.08, 0.76, 0.163, 0.07, 0.045),
+        1 => vec![disc(0., 1.06, 0.088, 0.07, 0.028)],
+        2 => pair(0.065, 0.8, 0.193, 0.055, 0.04),
+        3 => vec![
+            disc(-0.11, 0.86, 0.173, 0.08, 0.08),
+            disc(0.03, 0.86, 0.173, 0.08, 0.08),
+        ],
+        4 => vec![disc(0., 0.72, 0.188, 0.085, 0.085)],
+        _ => pair(0.042, 0.8, 0.148, 0.05, 0.03),
+    }
+}
+
 #[cfg(test)]
 mod cultist_tests {
     use super::*;
+    #[test]
+    fn every_tiny_robot_has_its_teal_pupils_on_its_face() {
+        for shape in 0..CULTIST_SHAPES {
+            let p = cultist_pupils(shape);
+            assert!(!p.is_empty(), "shape {shape} has a pupil");
+            for m in p {
+                let at = m.apply(V3::ZERO);
+                assert!(
+                    at.z > 0.08 && at.y > 0.6,
+                    "shape {shape}: on its face, {at:?}"
+                );
+            }
+        }
+    }
     #[test]
     fn the_tiny_robots_are_cheap_enough_for_thousands() {
         for shape in 0..CULTIST_SHAPES {
