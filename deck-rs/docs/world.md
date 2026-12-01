@@ -104,6 +104,9 @@ and the few words on screen keep the board-book voice.
   get to the cities faster and people won't only use the big assault
   mechs". Speed is how often a demigod can fight, not just how it fights;
   the big ones hit hardest but every trip home is long.
+- **One crane in each city** (the owner, 2026-12-01). The view hops
+  between your cities' cranes, so founding or winning a city is how you
+  reach further: a new place to jump in from and to repair at.
 
 ## Proposed
 
@@ -211,9 +214,6 @@ and dry: "Relic recovered. The faithful are pleased."
     rooted there.
   - How far its range reaches round the city, and whether it is also how
     far it sees and lifts.
-  - One crane in every city you hold, the view hopping between them? Then
-    founding or winning a city (Open 0) is how you reach further: a new
-    place to jump in and to repair.
   - Repair at any of your cities, or only at a demigod's own (its temple
     makes its kind, so has its parts)?
   - Once you're in a demigod, you stay in it however far it walks; leaving
