@@ -79,7 +79,7 @@ impl Scene {
             self.batch.fx(Fx::Rock, false, &m, ore, 0.);
         }
         // Up at a crane: rings on the ground round your demigods in range, the picked one bright.
-        if let Some(c) = g.god {
+        if let Some(c) = g.crane() {
             let list = city::in_range(g);
             let pick = g.cities[c].crane.pick.or(list.first().copied());
             gl.mode(Mode::Emissive);

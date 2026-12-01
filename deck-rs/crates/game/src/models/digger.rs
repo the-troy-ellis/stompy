@@ -2,7 +2,7 @@
 use super::*;
 
 /// The digger's parts (docs/specs/09-ground.md, part 4; the owner's reference: a robot that
-/// curls up into a ball), each in its own frame, posed by `scene.rs` between standing and
+/// curls up into a ball), each in its own frame, posed by `scene/digger.rs` between standing and
 /// curled. Ball radius `ROLL_R`; the band (the bucket wheel) is `DIG_BAND` either side of the
 /// middle.
 pub struct DiggerParts {

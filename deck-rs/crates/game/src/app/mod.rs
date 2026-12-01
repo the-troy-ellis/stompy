@@ -85,12 +85,13 @@ pub struct App {
     crater_plan: Vec<(f32, V3, f32)>,
     /// The tools' camera over the first crater.
     pit_cam: Option<V3>,
-    /// The digger's camera, and where it looks from this frame.
+    /// The digger's camera.
     dig_cam: crate::digcam::DigCam,
-    dig_view: Option<Cam>,
     /// The view from a crane, while you're up at one.
     god_cam: crate::godcam::GodCam,
-    god_view: Option<Cam>,
+    /// The camera for what you're controlling (`Seat`) and the way it faces, for the sound; none
+    /// in your demigod (the cockpit). `follow_seat` moves it every frame of play.
+    view: Option<(Cam, f32)>,
     /// The tools' look at the digger from round it.
     dig_orbit: Option<f32>,
     /// The tools' look at the tiny robots (`--crowd-look`).
@@ -309,7 +310,7 @@ impl App {
             city_mode(&mut self.g);
         }
         self.god_cam.reset();
-        if self.prefs.dev && !self.g.spectate {
+        if self.prefs.dev && !self.g.watching() {
             if let Some(k) = self.prefs.dev_foe {
                 place_foe(&mut self.g, k, self.prefs.dev_foe_dist);
             }
@@ -317,9 +318,50 @@ impl App {
                 self.g.zoom = true;
             }
         }
-        self.cam = self.g.spectate.then(|| FreeCam::new(&self.g));
+        self.cam = self.g.watching().then(|| FreeCam::new(&self.g));
         self.screen = Screen::Play;
         self.plat.relative_mouse(true);
+    }
+    /// The camera for what you're controlling, this frame: the free camera watching, the
+    /// digger's (or the tools' orbit round it), the crane's; none in your demigod. The ones not
+    /// in use start afresh next time.
+    fn follow_seat(&mut self, dt: f32) {
+        if !self.g.digging() {
+            self.dig_cam = Default::default();
+        }
+        if self.g.crane().is_none() {
+            self.god_cam.reset();
+        }
+        self.view = match self.g.seat {
+            Seat::Watch => self.cam.as_ref().map(|c| {
+                let cam = Cam {
+                    eye: c.pos,
+                    at: c.pos + c.dir(),
+                    fov: self.prefs.fov * PI / 180.,
+                    roll: 0.,
+                };
+                (cam, c.yaw)
+            }),
+            Seat::Digger => match (&self.g.digger, self.dig_orbit) {
+                (Some(d), Some(a)) => {
+                    let y = d.heading + a;
+                    let cam = Cam {
+                        eye: d.pos + v3(y.sin() * 13., 3.5, y.cos() * 13.),
+                        at: d.pos - v3(0., 0.8, 0.),
+                        fov: 0.9,
+                        roll: 0.,
+                    };
+                    Some((cam, self.dig_cam.yaw()))
+                }
+                (Some(d), None) => {
+                    let cam = self.dig_cam.update(&self.g, d, dt);
+                    Some((cam, self.dig_cam.yaw()))
+                }
+                (None, _) => None,
+            },
+            Seat::Crane(c) => Some((self.god_cam.update(&self.g, c, dt), self.god_cam.yaw())),
+            Seat::Mech => None,
+        };
     }
     fn resume(&mut self) {
         self.screen = Screen::Play;
@@ -375,9 +417,8 @@ impl App {
             crater_plan: vec![],
             pit_cam: None,
             dig_cam: Default::default(),
-            dig_view: None,
             god_cam: Default::default(),
-            god_view: None,
+            view: None,
             dig_orbit: None,
             crowd_cam: None,
             dig_hold: false,
@@ -473,37 +514,11 @@ impl App {
                     let ms = ((self.plat.now() - t_sim) * 1e3 / n as f64) as f32;
                     self.sim_ms += (ms - self.sim_ms) * 0.1;
                 }
-                self.dig_view = match &self.g.digger {
-                    Some(d) => Some(match self.dig_orbit {
-                        Some(a) => {
-                            let y = d.heading + a;
-                            Cam {
-                                eye: d.pos + v3(y.sin() * 13., 3.5, y.cos() * 13.),
-                                at: d.pos - v3(0., 0.8, 0.),
-                                fov: 0.9,
-                                roll: 0.,
-                            }
-                        }
-                        None => self.dig_cam.update(&self.g, d, dt as f32),
-                    }),
-                    None => {
-                        self.dig_cam = Default::default();
-                        None
-                    }
-                };
-                self.god_view = match self.g.god {
-                    Some(c) => Some(self.god_cam.update(&self.g, c, dt as f32)),
-                    None => {
-                        self.god_cam.reset();
-                        None
-                    }
-                };
+                self.follow_seat(dt as f32);
                 let p = self.g.p();
-                match (&self.cam, &self.dig_view, &self.god_view) {
-                    (Some(c), _, _) => self.audio.listener(c.pos, c.yaw),
-                    (None, Some(v), _) => self.audio.listener(v.eye, self.dig_cam.yaw()),
-                    (None, None, Some(v)) => self.audio.listener(v.eye, self.god_cam.yaw()),
-                    (None, None, None) => self.audio.listener(self.g.eye, p.view_yaw()),
+                match &self.view {
+                    Some((c, yaw)) => self.audio.listener(c.eye, *yaw),
+                    None => self.audio.listener(self.g.eye, p.view_yaw()),
                 }
                 if p.jet.charge > 0. && self.prefs.rumble {
                     let c = p.jet.charge;
@@ -533,12 +548,6 @@ impl App {
             self.hud.begin(w, h);
             self.scene.cell = self.prefs.dither;
             if in_match {
-                let free = self.cam.as_ref().map(|c| Cam {
-                    eye: c.pos,
-                    at: c.pos + c.dir(),
-                    fov: self.prefs.fov * PI / 180.,
-                    roll: 0.,
-                });
                 let pit = self.pit_cam.map(|c| {
                     let y = self
                         .g
@@ -552,11 +561,14 @@ impl App {
                         roll: 0.,
                     }
                 });
-                let free = free
+                // Watching, the free camera; else a tool's look, then what you're controlling's,
+                // then developer mode's camera outside your demigod; none, its cockpit.
+                let seat = self.view.map(|v| v.0);
+                let free = seat
+                    .filter(|_| self.g.watching())
                     .or(pit)
                     .or(self.crowd_cam)
-                    .or(self.dig_view)
-                    .or(self.god_view);
+                    .or(seat);
                 let cam = free.or(self.watch.map(|from| {
                     let p = self.g.p();
                     let (a, r, up) = (p.yaw + from, 24. * p.ch.scale, 5.5 * p.ch.scale);

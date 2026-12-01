@@ -43,7 +43,7 @@ Rules that are easy to miss:
 - Every push to `main` that passes CI is published as the `deck-rs-latest`
   release, and the owner's Deck installs it on its next start
   (`tools/stompy-launch.sh`). Keep `main` playable.
-- New sim logic gets a test in `crates/sim/tests/sim.rs`. Mechs are indices,
+- New sim logic gets a test in `crates/sim/tests/sim/` (a file per area). Mechs are indices,
   not references; the sim talks to the outside only through `Game::events`.
 
 `rust-toolchain.toml` pins the Rust version for every build; bump it on

@@ -1,7 +1,7 @@
 //! The demigods, chassis by chassis, and their eyes and pupils.
 use super::*;
 
-/// Where BARRY's eye sits on its head, in the torso's frame (its glow is drawn there, scene.rs).
+/// Where BARRY's eye sits on its head, in the torso's frame (its glow is drawn there, `scene/`).
 pub const BARRY_EYE: [f32; 3] = [0., 2.98, 1.13];
 /// The demigods' signature (the owner, 2026-11-30): a glowing teal pupil like BARRY's, each in
 /// its own style, some with two. Each pupil's frame in the torso's (a flat disc of radius 1 in

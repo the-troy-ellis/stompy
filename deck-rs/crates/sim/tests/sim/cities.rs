@@ -18,14 +18,14 @@ pub(crate) fn press(f: impl Fn(&mut Input)) -> Input {
 }
 
 pub(crate) fn crane(g: &Game) -> &city::Crane {
-    &g.cities[g.god.unwrap()].crane
+    &g.cities[g.crane().unwrap()].crane
 }
 
 /// The hook brought down onto boulder `b` and A pressed.
 pub(crate) fn hook_onto(g: &mut Game, b: usize) {
     let at = g.boulders[b].pos;
     let r = g.boulders[b].r(city::ore_in(g, b));
-    let c = g.god.unwrap();
+    let c = g.crane().unwrap();
     let cr = &mut g.cities[c].crane;
     cr.trolley = v3(at.x, cr.top().y, at.z);
     cr.hook = at + v3(0., r + 0.5, 0.);
@@ -47,7 +47,7 @@ pub(crate) fn reachable_boulder(g: &Game) -> usize {
 #[test]
 fn a_city_game_starts_up_at_your_first_crane() {
     let g = city_game(3);
-    assert_eq!(g.god, Some(0));
+    assert_eq!(g.seat, Seat::Crane(0));
     assert_eq!(g.cities.len(), 3);
     let mine = g.cities.iter().filter(|c| c.team == g.p().team).count();
     assert_eq!(mine, 2, "two of yours and a rival");
@@ -160,7 +160,7 @@ fn the_robots_mine_a_boulder_set_down_by_the_camp() {
     let camp = g.cities[0].pos;
     // Carried in right beside the camp, set down gently.
     hook_onto(&mut g, b);
-    let c = g.god.unwrap();
+    let c = g.crane().unwrap();
     let cr = &mut g.cities[c].crane;
     let near = camp + v3(5., 0., -5.);
     cr.trolley = v3(near.x, cr.top().y, near.z);
@@ -197,7 +197,7 @@ fn you_step_into_a_demigod_only_within_range() {
     assert!(!city::can_step_in(&g, theirs), "not yours");
     assert!(!city::step_in(&mut g, far));
     assert!(city::step_in(&mut g, near));
-    assert_eq!((g.god, g.player), (None, near));
+    assert_eq!((g.seat, g.player), (Seat::Mech, near));
     assert_eq!(sfx_count(&g, "stepin"), 1);
     // Your controls drive it now.
     steps(&mut g, &press(|i| i.thr = 1.), 60);
@@ -209,16 +209,16 @@ fn going_up_takes_you_to_the_nearest_crane() {
     let mut g = city_game(15);
     // Into the demigod by your second city.
     let second = g.cities[1].crane.base;
-    g.god = Some(1);
+    g.seat = Seat::Crane(1);
     let by = city::in_range(&g)[0];
     assert!(hypot2(g.mechs[by].x - second.x, g.mechs[by].z - second.z) < city::RANGE);
     assert!(city::step_in(&mut g, by));
     update(&mut g, &press(|i| i.up = true), DT);
-    assert_eq!(g.god, Some(1), "the nearest, not the first");
+    assert_eq!(g.seat, Seat::Crane(1), "the nearest, not the first");
     assert_eq!(sfx_count(&g, "stepout"), 1);
     // And B hops over to the other one.
     update(&mut g, &press(|i| i.next_city = true), DT);
-    assert_eq!(g.god, Some(0));
+    assert_eq!(g.seat, Seat::Crane(0));
 }
 
 #[test]
@@ -232,7 +232,7 @@ fn the_demigod_you_left_thinks_for_itself() {
     assert!((crane(&g).trolley - t0).len() > 1.);
     assert_eq!(g.mechs[first].throttle, 0., "the stick isn't its");
     // Stepped back in, the stick is its again.
-    g.god = Some(0);
+    g.seat = Seat::Crane(0);
     assert!(city::step_in(&mut g, first));
     steps(&mut g, &press(|i| i.thr = 1.), 60);
     assert!(g.mechs[first].throttle > 0.5);
@@ -266,5 +266,5 @@ fn losing_your_demigod_takes_you_back_up_not_out() {
     stompy_sim::combat::destroy(&mut g, id, None);
     assert_eq!(g.state, State::Play, "a city game doesn't end");
     steps(&mut g, &input(), (city::UP_AFTER * 60.) as usize + 5);
-    assert!(g.god.is_some(), "back up at a crane");
+    assert!(g.crane().is_some(), "back up at a crane");
 }

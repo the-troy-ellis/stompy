@@ -47,13 +47,12 @@ impl Game {
             reduced_motion: false,
             grid_ground: false,
             grid_fine: false,
-            spectate: false,
+            seat: Seat::Mech,
             digger: None,
             tubes: Default::default(),
             crowd: Default::default(),
             cities: vec![],
             boulders: vec![],
-            god: None,
             up_in: None,
             guide: None,
             m_down: false,
@@ -480,6 +479,7 @@ pub fn dig_mode(g: &mut Game) {
     let (x, z, yaw) = (g.p().x, g.p().z, g.p().yaw);
     let y = g.ter.height(x, z) + crate::digger::R;
     g.digger = Some(crate::digger::Digger::new(v3(x, y, z), yaw));
+    g.seat = Seat::Digger;
     // A camp of your tiny robots, 30 m behind where it starts (docs/specs/07-crowd.md).
     let camp = v3(x - yaw.sin() * 30., 0., z - yaw.cos() * 30.);
     let team = g.mechs[g.player].team;
@@ -537,10 +537,10 @@ pub fn city_mode(g: &mut Game) {
     ] {
         new_mech(g, ch, team, at.x, at.z, yaw);
     }
-    g.god = Some(0);
+    g.seat = Seat::Crane(0);
 }
 pub fn spectate(g: &mut Game) {
-    g.spectate = true;
+    g.seat = Seat::Watch;
     let (x, z) = (g.ter.bx - 20., -g.ter.bz + 20.);
     let y = g.ter.height(x, z);
     let p = g.pm();

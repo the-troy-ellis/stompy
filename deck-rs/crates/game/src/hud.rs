@@ -504,19 +504,17 @@ pub struct HudOpts {
 }
 /// The instruments for a match in play.
 pub fn draw_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
-    if g.spectate {
-        return watch_hud(h, gl, g, o);
-    }
-    if let Some(d) = &g.digger {
-        return dig_hud(h, gl, g, d, o);
-    }
-    if let Some(c) = g.god {
-        return crane_hud(h, gl, g, vp, c, o);
+    // Each seat its own HUD; in your demigod, the cockpit's, below.
+    match (g.seat, &g.digger) {
+        (Seat::Watch, _) => return watch_hud(h, gl, g, o),
+        (Seat::Digger, Some(d)) => return dig_hud(h, gl, g, d, o),
+        (Seat::Crane(c), _) => return crane_hud(h, gl, g, vp, c, o),
+        _ => {}
     }
     let p = g.p();
     let s = (o.scale * h.h / 800.).max(0.5);
     // In a city's free play: mending near home, and the way back up.
-    if !g.cities.is_empty() && p.alive {
+    if g.city_game() && p.alive {
         if p.mending {
             h.text_c(h.w / 2., 64. * s, 2. * s, "MENDING", GREEN);
         }

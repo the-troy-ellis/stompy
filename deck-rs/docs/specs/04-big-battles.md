@@ -66,7 +66,7 @@ BARRY at level 2 is 9,200.
    2026-11-28) watches the battle instead of fighting in it: a free camera
    (`freecam.rs`, the controls in `controls.md`) that starts behind your
    side looking at theirs; your mech is parked off the field and nobody
-   targets it (`state::spectate`), and the battle ends when either side is
+   targets it (`state::spectate`, `Seat::Watch`), and the battle ends when either side is
    gone (test). With no allies chosen, WATCH gives you as many as the
    enemies. The owner runs it on the Deck and fills in the table below; it
    picks the number.

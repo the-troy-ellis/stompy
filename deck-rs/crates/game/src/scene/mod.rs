@@ -644,7 +644,7 @@ impl Scene {
             if m.gone {
                 continue;
             }
-            if id == g.player && g.spectate {
+            if id == g.player && g.watching() {
                 continue; // parked off the field while you watch
             }
             if id == g.player && cam.is_none() {
@@ -665,7 +665,7 @@ impl Scene {
         self.draw_debris(gl, g);
         self.draw_shots(g);
         let p = g.p();
-        if let (Some(at), true, None) = (p.jet.at, p.jet.charge > 0. || p.jet.blasted, g.god) {
+        if let (Some(at), true, None) = (p.jet.at, p.jet.charge > 0. || p.jet.blasted, g.crane()) {
             // Where this blast comes down: a ring on the ground, white on a stomp.
             let r = p.radius() * 1.2;
             gl.mode(Mode::Emissive);
@@ -687,7 +687,7 @@ impl Scene {
         let p = g.p();
         if cam.is_none()
             && g.guide.is_none()
-            && !g.spectate
+            && !g.watching()
             && self.detail > 0
             && (p.alive || p.dying.is_some())
         {

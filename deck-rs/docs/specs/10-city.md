@@ -152,7 +152,7 @@ THE HOOK, NO DEMIGOD IN RANGE, DEMIGOD DESTROYED) are placeholders too.
 
 ## Tests
 
-`crates/sim/tests/sim.rs`, the cities section: a city game starts up at your
+`crates/sim/tests/sim/cities.rs`: a city game starts up at your
 first crane; the trolley runs with momentum and stays under the jib; the hook
 swings past the trolley when it stops; the crane lifts a boulder and drops it
 with a thunk; a boulder dropped on tiny robots flattens them; the robots mine

@@ -5,7 +5,7 @@
 //! idea, that makes travel more valuable".
 //!
 //! A city is a camp of tiny robots (`crowd.rs`) with a crane planted beside it. Up at a crane
-//! (`Game::god`) the controls are the crane's: its trolley glides along under the jib with
+//! (`Seat::Crane`) the controls are the crane's: its trolley glides along under the jib with
 //! momentum, the hook swings on its cable, and it lifts ore boulders and drops them with a thunk
 //! (tiny robots under one are flattened: an honour). A boulder at rest is ore the robots mine like
 //! any face the digger cut, so carrying one in near the camp shortens their walk.
@@ -191,7 +191,7 @@ pub fn nearest(g: &Game, team: u8, at: V3) -> Option<usize> {
 /// Whether you can step from the crane you're at into demigod `id`: one of yours, standing,
 /// within `RANGE` of the crane.
 pub fn can_step_in(g: &Game, id: MechId) -> bool {
-    let Some(c) = g.god else {
+    let Some(c) = g.crane() else {
         return false;
     };
     let (city, m) = (&g.cities[c], &g.mechs[id]);
@@ -200,7 +200,7 @@ pub fn can_step_in(g: &Game, id: MechId) -> bool {
 }
 /// Your demigods you can step into from the crane, nearest the hook first.
 pub fn in_range(g: &Game) -> Vec<MechId> {
-    let Some(c) = g.god else {
+    let Some(c) = g.crane() else {
         return vec![];
     };
     let hook = g.cities[c].crane.hook;
@@ -215,10 +215,10 @@ pub fn step_in(g: &mut Game, id: MechId) -> bool {
     if !can_step_in(g, id) {
         return false;
     }
-    if let Some(c) = g.god {
+    if let Some(c) = g.crane() {
         g.cities[c].crane.pick = None;
     }
-    g.god = None;
+    g.seat = Seat::Mech;
     g.player = id;
     g.target = None;
     g.guide = None;
@@ -231,7 +231,7 @@ pub fn step_in(g: &mut Game, id: MechId) -> bool {
 }
 /// Up from the demigod you're in to the nearest of your cranes.
 pub fn go_up(g: &mut Game) {
-    if g.god.is_some() || g.cities.is_empty() {
+    if g.crane().is_some() || !g.city_game() {
         return;
     }
     let p = g.p();
@@ -239,7 +239,7 @@ pub fn go_up(g: &mut Game) {
     let Some(c) = nearest(g, team, at) else {
         return;
     };
-    g.god = Some(c);
+    g.seat = Seat::Crane(c);
     g.up_in = None;
     g.zoom = false;
     let pm = g.pm();
@@ -259,7 +259,7 @@ pub fn go_up(g: &mut Game) {
 /// or lets go, X picks the next demigod in range, D-pad up steps into it (or the nearest the hook),
 /// B goes over to your next city's crane.
 pub fn control(g: &mut Game, i: &Input, dt: f32) {
-    let Some(c) = g.god else {
+    let Some(c) = g.crane() else {
         return;
     };
     if i.up {
@@ -277,7 +277,7 @@ pub fn control(g: &mut Game, i: &Input, dt: f32) {
         if let Some(k) = mine.iter().position(|&k| k == c) {
             let n = mine[(k + 1) % mine.len()];
             if n != c {
-                g.god = Some(n);
+                g.seat = Seat::Crane(n);
                 g.cities[n].crane.look = g.cities[c].crane.look;
                 g.sfx(Sfx::StepOut, None);
                 return;
@@ -333,7 +333,7 @@ pub fn control(g: &mut Game, i: &Input, dt: f32) {
 
 /// Every crane's trolley, cable and hook, every boulder's fall, and mending at home.
 pub fn step(g: &mut Game, dt: f32) {
-    if g.cities.is_empty() {
+    if !g.city_game() {
         return;
     }
     for c in 0..g.cities.len() {
@@ -353,8 +353,9 @@ pub fn step(g: &mut Game, dt: f32) {
 
 fn swing(g: &mut Game, c: usize, dt: f32) {
     let top = g.cities[c].crane.top();
+    let manned = g.crane() == Some(c);
     let cr = &mut g.cities[c].crane;
-    if g.god != Some(c) {
+    if !manned {
         // Nobody at it: the trolley coasts to a stop.
         let s = cr.tv.len();
         if s > 0. {
@@ -486,7 +487,7 @@ fn fall(g: &mut Game, dt: f32) {
             let k = clamp(hit / 20., 0.2, 1.) * (0.5 + 0.5 * r / 2.2);
             crate::crowd::crush(g, pos, r + 0.4);
             g.sfx(Sfx::Drop(k), Some(pos));
-            let from = match g.god {
+            let from = match g.crane() {
                 Some(c) => g.cities[c].crane.hook,
                 None => g.eye,
             };
