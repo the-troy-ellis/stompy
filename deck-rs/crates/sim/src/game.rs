@@ -89,6 +89,12 @@ pub enum Sfx {
     Layer,
     Burst,
     Pop,
+    /// The digger curling up (true) or standing up (false).
+    Curl(bool),
+    /// Spinning up, a grain, 0 to 1 of the way to full (and a skid's grind).
+    Rev(f32),
+    /// Launched after spinning up, 0 to 1 of full.
+    Boost(f32),
     /// Loose ground sliding into a hole.
     Settle,
     /// Ground cut free falling.
@@ -125,6 +131,9 @@ impl Sfx {
             Sfx::Layer => "layer",
             Sfx::Burst => "burst",
             Sfx::Pop => "pop",
+            Sfx::Curl(_) => "curl",
+            Sfx::Rev(_) => "rev",
+            Sfx::Boost(_) => "boost",
             Sfx::Settle => "settle",
             Sfx::Collapse => "collapse",
         }

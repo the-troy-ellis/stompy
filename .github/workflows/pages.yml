@@ -6,10 +6,13 @@
 # 'tags' (only a v* release tag) or 'both'. A tag deploy also needs the
 # github-pages environment to allow tags (Settings > Environments).
 name: Pages
+# GitHub Pages needs a paid plan once the repository is private; only when something outside
+# deck-rs/ changes (the web version is deprecated).
 on:
   push:
     branches: [main]
     tags: ['v*']
+    paths: ['**', '!deck-rs/**', '!.github/workflows/deck-rs.yml']
   workflow_dispatch:
 permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: true }

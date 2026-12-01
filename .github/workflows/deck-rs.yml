@@ -1,6 +1,9 @@
 name: Steam Deck (Rust)
+# Checked on pull requests, and on main (which also publishes the build); not again on every
+# push to a branch with a PR open, to keep within the private repository's Actions minutes.
 on:
   push:
+    branches: [main]
     paths: ['deck-rs/**', '.github/workflows/deck-rs.yml']
   pull_request:
     paths: ['deck-rs/**', '.github/workflows/deck-rs.yml']

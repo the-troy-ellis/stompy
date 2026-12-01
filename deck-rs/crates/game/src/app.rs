@@ -342,6 +342,9 @@ pub struct Args {
     /// Free play as the digger (tools); and dive it in and bore ahead through the skip.
     pub digger: bool,
     pub dig_dive: bool,
+    /// Walk it ahead, standing; spin it up, holding LT (tools).
+    pub dig_walk: bool,
+    pub dig_rev: bool,
     /// Look at the digger from this many radians round from its nose (tools).
     pub dig_view: Option<f32>,
 }
@@ -398,6 +401,11 @@ pub struct App {
     dig_view: Option<Cam>,
     /// The tools' look at the digger from round it.
     dig_orbit: Option<f32>,
+    /// The tools' dive (`--dig-dive`): it keeps boring, full ahead, through the shot; and
+    /// `--dig-walk` and `--dig-rev`, held through it too.
+    dig_hold: bool,
+    dig_walk: bool,
+    dig_rev: bool,
 }
 
 /// The version, and which build: the CI run's number and the commit it was built from
@@ -1240,6 +1248,9 @@ impl App {
             dig_cam: Default::default(),
             dig_view: None,
             dig_orbit: None,
+            dig_hold: false,
+            dig_walk: false,
+            dig_rev: false,
         };
         // Developer mode's options first, then any the command line gives.
         app.apply_dev();
@@ -1301,6 +1312,8 @@ impl App {
             if a.digger {
                 dig_mode(&mut app.g);
                 app.dig_orbit = a.dig_view;
+                app.dig_hold = a.dig_dive;
+                (app.dig_walk, app.dig_rev) = (a.dig_walk, a.dig_rev);
             }
             if let Some((k, d)) = a.foe_near {
                 place_foe(&mut app.g, k, d);
@@ -1338,11 +1351,16 @@ impl App {
                 if app.demo {
                     demo_pilot(&mut app.g, &mut i);
                 }
+                if a.dig_walk {
+                    (i.thr, i.turn) = (1., 0.15);
+                }
+                i.missile |= a.dig_rev;
                 if a.dig_dive {
-                    // B once it's down on the ground dives it in; then full ahead, curving gently.
-                    // (and B again a moment later: a layer down, out of the sand).
-                    let dive = (0.5..0.52).contains(&t) || (1.2..1.22).contains(&t);
+                    // B once it's down on the ground dives it in; then full ahead, curving gently,
+                    // angled down a while (out of the sand), then level.
+                    let dive = (0.5..0.52).contains(&t);
                     (i.centre, i.thr, i.turn) = (dive, 1., if t > 1. { 0.3 } else { 0. });
+                    i.pitch = if (1.0..2.2).contains(&t) { -0.6 } else { 0. };
                     i.energy = t > 0.3; // the buckets out
                 }
                 update(&mut app.g, &i, 1. / 60.);
@@ -1392,6 +1410,13 @@ impl App {
                 } else if self.demo {
                     demo_pilot(&mut self.g, &mut i);
                 }
+                if self.dig_hold {
+                    (i.energy, i.thr) = (true, 1.);
+                }
+                if self.dig_walk {
+                    (i.thr, i.turn) = (1., 0.15);
+                }
+                i.missile |= self.dig_rev;
                 if zoom_pressed(&self.raw) {
                     self.g.zoom = !self.g.zoom;
                 }

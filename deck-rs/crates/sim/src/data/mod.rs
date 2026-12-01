@@ -1075,7 +1075,7 @@ keyed!(/// Every event that is felt.
     Feel { Step, NearStep, Blastoff, Land, FireAc, FireGauss, FireMg, FireBolt, Bolt, FireLrm, Hit, Shutdown, Restart,
         SectionLost, Death, Explosion, Punch, Punched, Stomp, Whiff, Blast, FusionFire, Wrecked,
         Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteOre, BiteBedrock, BiteScrap, Collapse,
-        Settle, Pop, Layer, Burst });
+        Settle, Pop, Layer, Burst, Curl, Rev, Boost });
 /// One row: each column multiplied by the event's intensity.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeelRow {
@@ -1198,6 +1198,13 @@ pub static FEEL: [FeelRow; Feel::N] = [
     fr(0.35, 0., 0.15, 0., 0., 0.2, 0.2, 0.5, 0., 0., 35., 0.),
     // burst: up through the roof.
     fr(0.6, 0., 0.6, 0., 0., 0.3, 0.4, 0.9, 0.3, 4., 80., 0.),
+    // curl: the shields closing into a ball, or opening as it stands; a clack and a little drop.
+    fr(0.25, 0., 0.1, 0., 0., 0.2, 0.15, 0.35, 0., 0., 30., 0.),
+    // rev: spinning up, a grain every 0.09 s, k = 0.25 + 0.75 of the way to full: a rising
+    // grind and a buzz in the hands.
+    fr(0., 0., 0.12, 0., 0., 0., 0.05, 0.25, 0., 1., 25., 0.),
+    // boost: let go, launched: k = 0.4 + 0.6 of the way to full.
+    fr(0.7, 0., 0.7, 0., 0., 0.35, 0.5, 1.1, 0.4, 5., 110., 0.),
 ];
 pub fn feel_row(e: Feel) -> &'static FeelRow {
     &FEEL[e.i()]

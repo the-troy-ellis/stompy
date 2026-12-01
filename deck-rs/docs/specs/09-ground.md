@@ -134,6 +134,8 @@ how it moves.
   - A rises a layer, B sinks a layer (about 4 m).
   - A tap steps one layer with a thunk as it settles; a hold keeps rising or
     sinking.
+  - (As built since: the right stick tilts its digging up and down instead
+    of the layer steps; see part 4.)
   - **A at the shallowest depth bursts it out of the ground**: earth sprays,
     it unfolds in the air and lands with the biggest thunk it makes (`pop`).
 - **Boring.** Rolling underground carves a round tunnel about 6 m across.
@@ -558,19 +560,41 @@ digger can't fight, so it never ends. The controls are in
   - it launches off lips;
   - let go and it slows; slow, it unfolds and stands, even on a slope;
   - A hops.
-- **Diving in** (with the buckets out, below). B on the ground, or rolling
-  into a bank fast enough (13 m/s with solid ground just ahead), or
-  slamming into a steep one. Earth sprays where it goes in.
-- **Underground it holds a layer** (the middle of layer *k* is 2 + 4*k* m
-  under where the surface was, 1 to 12, so 6 m to 50 m; bedrock is at 60).
-  - The stick steers: it eases to the stick's speed, slower to lose it than
-    to gain it, so a dive at speed carries.
-  - A tap of A or B steps a layer with a clunk (`layer`); held, it keeps
-    stepping, a layer every 0.28 s.
-  - A at the shallowest bursts out (`burst`): a chimney up through the
-    roof, a spray of what was over it, thrown up 15 m/s. It lands with
-    `pop`, the biggest thunk it makes.
-  - If its layer is out in the open (a pit dug deeper than it), it falls.
+- **Digging, one way everywhere** (the owner, 2026-11-30, after playing:
+  "the digging depth should be controlled by the right joystick instead of
+  the a and b buttons so you have finer control of the angles", and "there
+  is a bit of a disconnect with the digging and raising and lowering
+  digging. There are situations where maybe the angle is steep and im not
+  able to dig up or down just slowly in standard digging"). The layers and
+  the separate digging up a wall are gone; with the buckets out it always
+  bores the way it faces, at an angle the right stick sets.
+  - **The angle:** the right stick up digs up, down digs down, in
+    proportion, as steep as 66° at full tilt; centred, it bores level and
+    holds its depth. The angle follows the stick at 126° a second, so its
+    tunnels bend rather than kink. Mouse and keyboard: the mouse up and
+    down moves it and it stays there until the buckets go in; Up and Down
+    hold it like the stick.
+  - **Going in** (the clunk, `layer`, and a bite of what's ahead):
+    - pushing into a wall or bank, at any speed: it bores into it at the
+      stick's angle, up it, level into it or down; out of a pit, it's the
+      stick tilted up and pushing on;
+    - the right stick tilted down past about 17°, on the ground: it digs in
+      where it is at that angle;
+    - B on the ground: a dive. Earth sprays where it goes in and it goes in
+      steeply (52°, 12 m/s) until it's 6 m down, then takes the stick's
+      angle;
+    - slamming into a steep bank;
+    - RT pressed again in a tunnel: it bores on from where it is.
+  - The left stick steers and pushes: it eases to the stick's speed, slower
+    to lose it than to gain it, so going in at speed carries.
+  - **Coming out:** digging up through the surface, with open sky over it
+    and nothing more in front to dig, it comes out with the speed it had and
+    a little hop, a small crater at the mouth and a half-size `pop`. A
+    bursts it straight up and out from any depth (`burst`): a chimney up
+    through the roof, a spray of what was over it, thrown up 15 m/s, and it
+    lands with `pop`, the biggest thunk it makes. Into open space with
+    nothing ahead or under it (a pit, a cliff), it falls.
+  - Bedrock (60 m down) stops it; it has to angle up.
 - **Boring.** A tunnel 6 m across behind it, with what that cuts free
   falling, and the sand caving in behind it (part 3). What's ahead sets the
   pace: loose ground 1.1, earth 0.9, scrap 0.8, rock and ore 0.62 of its
@@ -606,7 +630,8 @@ digger can't fight, so it never ends. The controls are in
   about 11,300 triangles at full detail, 6,000 at medium, a test keeps it
   on the others' budget), in its side's paint with hazard-orange trim and
   lit eyes:
-  - **standing** (slow on open ground, not digging): upright on two crouched
+  - **standing** (its walking form, below; it was once just how it looked
+    slow on open ground): upright on two crouched
     legs with big flat feet, stepping as it walks; a domed head with a
     crest, a brow over two lit eyes, a jaw and cheek vents; its body is the
     bucket wheel, armour ridges round its rim, held in a frame (bearings,
@@ -614,8 +639,8 @@ digger can't fight, so it never ends. The controls are in
     piston each) out to the sides holding two big round shields, flattened
     to discs, ribbed with a hub boss and bolts; armoured thighs with knee
     drums, shins with guards and pistons, flat feet with three toes;
-  - **curled** (past 18 km/h, digging, scooping, riding a tunnel or
-    underground): the shields close in as the ball's two sides, slotted and
+  - **curled** (its rolling form: X, digging, spinning up; it was once
+    whenever it went past 18 km/h): the shields close in as the ball's two sides, slotted and
     two-tone so you see them roll; the bucket wheel is the band round its
     middle, with **scoops that pop up, spin and dig** (RT) and lie flush
     when it rolls (each scoop a tapered bucket with cheek plates, a hinge
@@ -652,27 +677,28 @@ digger can't fight, so it never ends. The controls are in
     walls come in a little on the 2 m grid).
 - **Getting out of what it dug** (the owner: "the digger gets stuck in some
   areas, for instance if you dig straight down").
-  - **Digging up:** with the buckets out, pushing the stick into a wall too
-    slowly to dive (a pit's side, a bank) digs a ramp up into it at about
-    40° and crawls up it, the bucket wheel raised. It keeps on while there's
-    ground ahead higher than it, so it comes out over the top: from a pit
-    14 m deep, in about five seconds.
+  - **Digging up:** with the buckets out, pushing into the pit's side with
+    the right stick tilted up bores up it and out over the top: from a pit
+    14 m deep, in under two seconds. (First built as its own ramp-digging
+    move; now it's the same digging as everywhere.)
   - **Straight down stays straight down:** a scoop goes ahead only when the
     stick is pushed. Before, the speed of falling into its own pit turned
     the rest of a chain into lunges that tunnelled forward and down, too
     steep to roll back up.
   - **Holding RT doesn't switch to boring:** only a fresh press of RT in a
-    tunnel starts it boring a layer, so digging up under its own overhang
-    keeps climbing.
+    tunnel starts it boring there.
   - **B with the buckets out dives anywhere on the ground,** pit or not.
   - **Buried** (loose ground slid in all round it), it's pushed up and out
     rather than through the ground.
   - Underground the camera sits straight behind it (back up the tunnel's
-    slope where it changed layer), pulled in short of any ground in the
+    slope where it dug up or down), pulled in short of any ground in the
     way.
-- **The HUD:** its name, its speed, a gauge of the layers down the right
-  with its depth, a scoop chain's count, and the keys.
+- **The HUD:** its name, its speed, a depth gauge down the right (the
+  surface to bedrock, a tick every 10 m) with its depth in metres, and,
+  boring, its digging angle (a line the way it's going and LEVEL, UP 30,
+  DOWN 45); a scoop chain's count, and the keys.
 - **Feel rows:** `pop`, `layer` and `burst`, all under the wrecking ball's.
+  `layer` is now the clunk of going in and, quieter, of a tube catching it.
 - **Riding its tunnels** (the owner: "Movement still isn't satisfying. It
   gets caught up in the tunnels"). Rolling a ball through a winding,
   sloping tunnel against its faceted walls lost speed at every touch (10
@@ -695,20 +721,92 @@ digger can't fight, so it never ends. The controls are in
     where sand has caved in over the path, it stops short;
   - it gets on in a tunnel near its path, or rolling into a mouth along it;
     a moment after bursting out or hopping off it won't, so it lands.
+  - **Like a pinball** (the owner, 2026-11-30: "Entering the tunnels should
+    be a little bit smoother since these are intended for travel, right now
+    there is a little bit of alignment you have to nail to go in a tunnel
+    and it makes the process a bit jerky. It should feel like a pinball
+    machine where the ball smoothly flys through existing tunnels"): a tube
+    catches it from 3.5 m off its path (was 2), keeps all its speed along
+    the tube unless it came in nearly across it, and it glides onto the
+    path over about a seventh of a second rather than snapping, with a
+    small squash and a quiet clunk.
+  - **Only where it's still a tube** (the owner: "the pipe mechanism works
+    well, except if you dig out an open space underground, then the pipe
+    becomes an invisible road you roll back and forth around in the pattern
+    you dug it out in"): a tube catches it only between walls close on both
+    sides (4.2 m out from its middle), and after 7.5 m along it with no wall
+    on either side, roofed over (a dug-out cavity, not a tunnel crossing or
+    a fork), it lets go and the digger rolls free, and isn't caught again
+    until it rolls into a tunnel. Out in the open by a mouth it still
+    catches.
 
   Through the same winding tunnel it now goes flat out (over 30 m/s) and
   never drops under 12.
-- **For the tools:** `--digger` plays free play as it; `--dig-dive` dives
-  it in and bores ahead through the `--skip` seconds; `--dig-view A` looks
+- **Walking, and spinning up** (the owner, 2026-12-01, asked whether ball
+  mode should be a button: "Lets try out walking as its own thing with the
+  spin up / boost as an option. Should we have some better physics for this
+  one since its very motion and control focused?"). It has two forms now,
+  and you choose:
+  - **X curls it up or stands it up.** It starts standing. Digging (RT)
+    and spinning up (LT) curl it up on their own, since the buckets are round
+    the ball; standing up is only ever X. Told to stand while rolling fast,
+    it brakes hard (22 m/s²) as a ball until it's down to walking pace, then
+    opens. Only curled does a tube catch it; standing up in one, it steps
+    off and walks. A clack-and-thud as the shields close or open (`curl`).
+  - **Standing, it walks:** up to 16 km/h ahead and 8 back, there in a
+    quarter of a second and stopped as quickly when let go; it turns on the
+    spot (2.6 radians a second); it doesn't drift sideways, slide or roll
+    downhill; it walks up ground to about 50° and treats anything steeper as
+    a wall (it doesn't climb it); A jumps and it lands on its feet. Scoops
+    work standing too.
+  - **Its feet are planted** (`legs` in the sim): a foot stays exactly where
+    it landed while the body moves over it, lifts when its turn in the
+    2.8 m step cycle comes, arcs 0.55 m up, and lands half a stride ahead.
+    The cycle runs by the ground covered, and by turning on the spot, so
+    faster walking is quicker steps, turning in place steps its feet round,
+    and standing still, a foot in the air puts itself down. Feet find the
+    ground under them, so in a tunnel they stand on its floor. Each footfall
+    is felt (`step`, the step sound, a little squash); the legs reach down to
+    them, knees forward (two bones, `gait::solve_knee`).
+  - **LT spins it up:** it curls, braces and stops (30 m/s²), and its spin
+    builds to full in 0.8 s, grinding higher and rumbling harder (`rev`),
+    grit spraying out behind; the left stick aims it; the HUD shows a SPIN
+    bar. Let go and it launches (`boost`, a thump and a whoosh, a ring of
+    dust) at 43 km/h from a short spin-up to 108 from a full one; a blip of
+    under a sixth does nothing. In a tube, it shoots off along it at once,
+    the way it faces, like a pinball off the plunger.
+- **Its own spin** (the better physics, written here rather than taken from a
+  library: the sim has none, and a general one would fight the dug ground
+  and the feel). The ball's spin is now its own state, not worked out from
+  the ground covered: how fast its surface turns can differ from how fast it
+  goes, and the ground's grip pulls them together (up to 80 m/s²), what it
+  takes from the spin going into the speed (the spin's share of its weight,
+  0.4). So a ball spun up in place skids, spraying grit, then grips away;
+  one landing with spin carries on; one dragged faster than it spins (a
+  hard landing at speed) skids too. When it isn't slipping it handles as
+  before. The drawn ball turns with its spin, so a spin-up spins it on the
+  spot.
+- **Smaller steps at speed:** faster than 0.4 m a frame it takes the frame in
+  up to eight steps against the ground. Contact already held at these speeds
+  (a test launches it at a trench's steep far bank and checks it's never
+  inside the ground, with or without them), so this is a margin for the
+  tunnels' top speed and anything faster later.
+- **For the tools:** `--dig-walk` walks it ahead and `--dig-rev` holds LT,
+  through the `--skip` seconds and the shot. `--digger` plays free play as it; `--dig-dive` dives
+  it in, angles down a while, and bores ahead through the `--skip` seconds
+  and the shot; `--dig-view A` looks
   at it from A radians round from its nose.
 - **Tests:**
-  - it rolls on the surface, hops and comes down, stops and opens up when
-    let go; your parked mech can't be targeted, and the sandbox doesn't
+  - curled (X), it rolls on the surface, hops and comes down, rolls to a
+    stop when let go and stands up on X; your parked mech can't be targeted, and the sandbox doesn't
     end;
-  - it dives, holds its layer, steps a layer a tap, keeps sinking held,
-    bores a tunnel under a roof, rises a layer a tap and bursts out from
-    the shallowest, landing with `pop`;
-  - rolling hard into a bank dives it in;
+  - it dives; the right stick tilted down digs it deeper, centred it holds
+    its depth, full down it eases to 66° a little at a time; it bores a
+    tunnel under a roof; tilted up it digs up and out through the surface
+    (not a burst) and rolls on; and A bursts it straight out from 12 m
+    down, landing with `pop`;
+  - rolling into a bank with the buckets out digs it in, and tilted up it
+    digs up the bank and out on top;
   - scoops chain in rhythm (1, 2, 3, 4) and start again when too slow, and
     a pit under a demigod knocks it down;
   - the bucket wheel spins as it digs, and the arms lower it to dig down
@@ -717,14 +815,29 @@ digger can't fight, so it never ends. The controls are in
     it rolls along its tunnel without digging, stops at the end, sits still
     on the floor, rolls back down it, and bores on when they go out again;
   - dug straight down (two chains of scoops), it stays over the pit, can't
-    roll out, and digs its way up and out with the buckets out;
+    roll out, and digs its way up and out with the buckets out and the
+    right stick tilted up;
   - it's slowest digging, quicker rolling on the surface, and quickest
     rolling through its tunnels (at least 1.4 times the surface);
   - its path is recorded as a tube; with the buckets in it rides it round
     every bend at over 30 m/s without dropping under 12, digging nothing,
     and launches out of the mouth it went in by;
   - at a junction, the stick straight on goes straight on and to the side
-    takes the branch.
+    takes the branch;
+  - a tube through a dug-out cavity lets it go there and doesn't catch it
+    again;
+  - rolling at a mouth fast, 2 m off its line and a little across it, the
+    tube catches it without losing a tenth of its speed or jumping more
+    than 0.8 m in a frame, and in and down it goes;
+  - standing, it walks at its pace with planted feet that never slide (a
+    test checks every planted foot every frame), steps as it goes, stops
+    when let go and stays put, steps round turning on the spot, and jumps
+    and lands on its feet; it won't walk up a trench's steep side;
+  - X curls it and stands it; at speed it brakes first, then stands;
+  - LT spins it up in place (aiming as it revs), and letting go launches it
+    with a skid to near 108 km/h; a blip does nothing and half a spin-up is
+    slower; in a tube it shoots off at once;
+  - launched at a steep bank, it's never inside the ground.
 - **Not yet:**
   - see-through ground between the camera and the digger at a bend (the
     camera follows the tunnel, so it's rarely needed);

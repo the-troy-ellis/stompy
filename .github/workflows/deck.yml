@@ -11,8 +11,10 @@
 # with Stompy-x86_64.AppImage.sha256 beside it.
 name: Steam Deck
 on:
+  # Only when something outside deck-rs/ changes (the web version is deprecated).
   push:
     branches: [main]
+    paths: ['**', '!deck-rs/**', '!.github/workflows/deck-rs.yml']
   pull_request:
     paths: ['deck/**', '.github/workflows/deck.yml']
   workflow_dispatch:

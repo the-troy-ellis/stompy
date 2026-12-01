@@ -26,7 +26,7 @@ impl DigCam {
             // Inside the tunnel (boring, or rolling along one): straight behind, pulled in short
             // of the first ground in the way, so it stays in the open space round the digger.
             let from = d.pos + v3(0., R * 0.3, 0.);
-            // Back the way the tunnel came (it slopes where it changed layer), if the trail
+            // Back the way the tunnel came (it slopes where it dug up or down), if the trail
             // behind is that way; else level.
             let trail = d.trail.iter().rev().find(|p| (**p - d.pos).len() > 6.);
             let dir = match trail {

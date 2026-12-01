@@ -85,16 +85,21 @@ when either side is gone.
 
 ### The digger (Free Play, DIGGER: ON)
 
-Third person. Your mech is parked off the field and nobody targets it.
+Third person. Your mech is parked off the field and nobody targets it. The
+digger starts standing: it walks on its feet, slow and sure-footed, and curls
+up into a ball to roll, dig and ride its tunnels.
 
 | Pad | Keys and mouse | On the surface | Underground |
 |---|---|---|---|
-| RT held | Left button held | The buckets out: digging engaged. Pushing the stick into a wall (a pit's side, a bank) it digs up it and crawls out over the top. | Bores, holding a layer. Let go and the buckets go in: it gets on its tunnel's path and rides it (below). Pressed again in a tunnel, it bores on from the layer it's at. |
-| Left stick | W A S D | Roll: up pushes, sideways turns. Downhill is faster; let go and it stops. | Boring: steer. Riding a tunnel: up pushes it along where it faces, round every bend on its own; held back, it brakes and turns round; sideways picks the way at a junction. It stops at a dead end and launches out of a mouth. |
-| A | Space | Hop. | Boring: up a layer (a tap a layer, a hold keeps rising); from the shallowest, burst out. In a tunnel: hop. |
-| B | C | With the buckets out, dive in (rolling hard into a bank does too). | Boring: down a layer (a tap a layer, a hold keeps sinking). |
+| X | R | Curl up into a ball, or stand up (rolling fast, it brakes first, then stands). Standing, it walks; curled, it rolls. | |
+| LT held | F, or the middle button | Spin up: it curls, braces and stops, and its spin builds (the SPIN bar, full in 0.8 s); the left stick aims it. Let go and it launches, gripping away with a skid, up to 108 km/h. In a tube it shoots off along it at once. A blip does nothing. | |
+| RT held | Left button held | The buckets out: digging engaged (it curls up if it's standing). Pushing into a wall or bank, it bores into it at the right stick's angle; the right stick tilted down digs it in where it is. | Bores the way it faces, at the right stick's angle. Let go and the buckets go in: it gets on its tunnel's path and rides it (below). Pressed again in a tunnel, it bores on from where it is. |
+| Left stick | W A S D | Standing: walk, up ahead, down back, sideways turns on the spot; let go and it stops where it is, even on a slope. Curled: roll, up pushes, sideways turns; downhill is faster; let go and it slows. | Boring: up pushes, sideways steers. Riding a tunnel: up pushes it along where it faces, round every bend on its own; held back, it brakes and turns round; sideways picks the way at a junction. It stops at a dead end and launches out of a mouth. |
+| Right stick up and down, or the gyro | The mouse up and down, or Up and Down | With the buckets out, tilted down, dig in at that angle. | Boring: the digging angle, up or down, as steep as 66° at full tilt; centred, level, so it holds its depth. Dug up through the surface, it comes out. |
+| A | Space | Hop (standing, a jump; it lands on its feet). | Boring: burst straight up and out, from any depth. In a tunnel: hop. |
+| B | C | With the buckets out, dive in: steeply, down under a roof, then at the right stick's angle. | |
 | R4, L4, right stick click | E | Scoop: a bite ahead and down, or straight down standing still. Pressed in rhythm they chain, bigger each time, up to four. | |
-| Right stick, or the gyro | The mouse | Swing the camera round; let go and it comes back behind. | The same. |
+| Right stick sideways, or the gyro | The mouse sideways | Swing the camera round; let go and it comes back behind. | The same. |
 
 A pit or a caved-in tunnel under a demigod knocks it down.
 

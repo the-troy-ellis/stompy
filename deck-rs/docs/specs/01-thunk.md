@@ -41,8 +41,11 @@ knockdown), heave (a press of the mash), up (on its feet again), and the
 ground's (`09-ground.md`, felt by distance, gone at 150 m): biteSand,
 biteEarth, biteRock, biteOre, biteBedrock, biteScrap, collapse (ground cut
 free coming down), settle (sand starting to slide); and the digger's: pop
-(landing after bursting out, the biggest thunk it makes), layer (settling
-into a new layer), burst (up through the roof).
+(landing after bursting out, the biggest thunk it makes), layer (the clunk
+of digging in; quieter, a tube catching it), burst (up through the roof),
+curl (the shields closing into a ball, or opening as it stands), rev (spinning
+up: a rising grind and buzz, a grain every 0.09 s), boost (let go, launched);
+and its footfalls use step.
 
 ## The rumble
 
