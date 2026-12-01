@@ -110,6 +110,10 @@ pub enum Sfx {
     Squish(u8),
     Mined,
     Grow,
+    /// The digger sensing ore near it, 0 far to 1 near.
+    Ping(f32),
+    /// Tiny robots cheering their demigod, 0 a few to 1 a crowd.
+    Chirp(f32),
     /// Loose ground sliding into a hole.
     Settle,
     /// Ground cut free falling.
@@ -155,6 +159,8 @@ impl Sfx {
             Sfx::Squish(_) => "squish",
             Sfx::Mined => "mined",
             Sfx::Grow => "grow",
+            Sfx::Ping(_) => "ping",
+            Sfx::Chirp(_) => "chirp",
             Sfx::Settle => "settle",
             Sfx::Collapse => "collapse",
         }

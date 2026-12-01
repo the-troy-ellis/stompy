@@ -767,6 +767,48 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
     if d.dig {
         h.text(16. * s, 34. * s, 2. * s, "DIGGING", AMBER);
     }
+    // Ore sensed in the ground near it: which way (an arrow, as the camera looks), how far, and
+    // whether it's above or below.
+    if let Some(at) = d.ore_near {
+        let to = at - d.pos;
+        let c = d.cam_yaw;
+        let (f, l) = (
+            to.x * c.sin() + to.z * c.cos(),
+            to.x * c.cos() - to.z * c.sin(),
+        );
+        let (cx, cy, r) = (h.w / 2., 96. * s, 26. * s);
+        let n = hypot2(f, l).max(1e-3);
+        let (ux, uy) = (-l / n, -f / n);
+        let tip = (cx + ux * r, cy + uy * r);
+        h.line(
+            cx - ux * r * 0.4,
+            cy - uy * r * 0.4,
+            tip.0,
+            tip.1,
+            3. * s,
+            AMBER,
+        );
+        for side in [-1f32, 1.] {
+            let (bx, by) = (-ux * 0.7 - uy * side * 0.5, -uy * 0.7 + ux * side * 0.5);
+            h.line(
+                tip.0,
+                tip.1,
+                tip.0 + bx * r * 0.45,
+                tip.1 + by * r * 0.45,
+                3. * s,
+                AMBER,
+            );
+        }
+        let v = if to.y < -3. {
+            "  BELOW"
+        } else if to.y > 3. {
+            "  ABOVE"
+        } else {
+            ""
+        };
+        let t = format!("ORE {} M{}", to.len().round() as i32, v);
+        h.text_c(cx, cy + r + 10. * s, 1.8 * s, &t, AMBER);
+    }
     // Your camp: the ore brought home and how many tiny robots it has (docs/specs/07-crowd.md;
     // the words are placeholders).
     if let Some(c) = g.crowd.camps.first() {

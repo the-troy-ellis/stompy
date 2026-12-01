@@ -1696,6 +1696,15 @@ fn ore_look(g: &mut stompy_sim::Game) -> Cam {
     stompy_sim::crowd::reveal(g, floor);
     let mid = camp + v3(10., 0., 0.);
     let mid = v3(mid.x, g.ter.height(mid.x, mid.z), mid.z);
+    // The digger by the camp, so the idle ones cheer it.
+    if let Some(d) = g.digger.as_mut() {
+        let at = camp + v3(-12., 0., 6.);
+        d.pos = v3(
+            at.x,
+            g.ter.height(at.x, at.z) + stompy_sim::digger::ROLL_R,
+            at.z,
+        );
+    }
     Cam {
         eye: mid + v3(-6., 9., -16.),
         at: mid + v3(0., 0.5, 0.),

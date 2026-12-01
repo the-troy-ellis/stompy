@@ -212,11 +212,28 @@ The owner: "Lets move onto the ore loop". `crates/sim/src/crowd.rs`, drawn by
   tunnels to it, they take the near one, the short way; ore home grows the
   camp; the digger fast flattens one in its way, slow nudges it aside;
   boring into an ore seam cuts a face.
-- **Not yet:** the walk and cheer poses (they bob and lean for now),
-  squishing under demigods' feet, the other side's camp, scattering and
-  cheering, the far-off simpler drawing, and ore doing more than growing
-  the camp. Nothing reads the ore under the ground for you yet: you find a
-  seam by boring into it (it chimes, and the cut face glints).
+- **Then (the owner: "Keep going"):**
+  - **The digger senses ore** within 20 m: every 0.4 s it feels round
+    itself (points on shells 4 to 20 m out) for ore still in the ground,
+    and pings, a chime and a light tick in the hands (`ping`), every 1.3 s
+    far to every 0.25 s near. The HUD shows an arrow the way it is (as the
+    camera looks), how far, and ABOVE or BELOW.
+  - **Walk and cheer poses**, baked: each shape is built in six frames of
+    its walk and a cheer (`models::cultist_posed`), the same mesh posed,
+    so a robot costs one mesh a frame whatever it's doing. The wheel turns
+    a spoke a cycle; the walkers step, arms swinging against their legs;
+    the stilts stride long; the hopper shuffles its struts in diagonal
+    pairs; the tripod skitters, each foot in turn. The frame follows how
+    far it's walked (each shape's stride, so its feet keep pace with the
+    ground). In the cheer, arms and tools go up, hopping.
+  - **Cheering:** idle ones within 25 m of their own demigod (the digger)
+    face it and cheer, a flurry of little beeps (`chirp`). The ones with
+    ore to fetch still go.
+  - **Stomped:** a demigod's planted foot flattens what's under it (1 m
+    across times its size): its own side's an honour, the other side's
+    stomped, both counted, a crunch where it lands.
+- **Not yet:** the other side's camp, scattering, kneeling in your path,
+  the far-off simpler drawing, and ore doing more than growing the camp.
 - For the tools: `--ore-look` digs an ore pit 20 m from the camp and
   watches from above.
 

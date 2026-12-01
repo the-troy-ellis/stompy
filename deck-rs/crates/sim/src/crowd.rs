@@ -86,6 +86,8 @@ pub struct Bot {
     pub carry: bool,
     /// How far it has walked (its gait's clock, drawing).
     pub walked: f32,
+    /// Cheering its demigod (seconds left): facing it, arms up, hopping.
+    pub cheer: f32,
     pub camp: usize,
 }
 #[derive(Clone, Debug, Default)]
@@ -93,8 +95,13 @@ pub struct Crowd {
     pub camps: Vec<Camp>,
     pub bots: Vec<Bot>,
     pub spots: Vec<Spot>,
-    /// How many the digger has flattened.
+    /// How many the digger has flattened, how many their own side's demigods have stepped on
+    /// (an honour: `docs/world.md`), and how many the other side's have.
     pub flattened: u32,
+    pub honoured: u32,
+    pub stomped: u32,
+    /// The time to the next cheering chirp (a crowd's, not each one's).
+    pub chirp_t: f32,
     /// Each camp's ways to each face of ore (`plan`), worked out again when the tunnels or the
     /// faces change, and every `REPLAN` s besides (ground can cave in).
     pub plans: Vec<Vec<Option<Vec<Way>>>>,
@@ -102,6 +109,10 @@ pub struct Crowd {
     pub plan_t: f32,
 }
 const REPLAN: f32 = 2.;
+/// Idle at the camp, they cheer their own demigod within this far of them.
+const CHEER_NEAR: f32 = 25.;
+/// A demigod's planted foot flattens what's within this of it (times its size).
+const FOOT_R: f32 = 1.;
 
 /// A camp of `START` at `pos`, on `team`.
 pub fn found_camp(g: &mut Game, pos: V3, team: u8) -> usize {
@@ -140,6 +151,7 @@ fn spawn(g: &mut Game, c: usize) {
         spot: None,
         carry: false,
         walked: 0.,
+        cheer: 0.,
         camp: c,
     });
 }
@@ -272,6 +284,29 @@ pub fn step(g: &mut Game, dt: f32) {
         return;
     }
     squish(g);
+    stomp(g);
+    // Their own demigod near (the digger, which is you): the idle ones face it and cheer.
+    g.crowd.chirp_t -= dt;
+    let near = g.digger.as_ref().map(|d| d.pos);
+    let mine = g.mechs[PLAYER].team;
+    let mut cheering = 0;
+    for bt in g.crowd.bots.iter_mut() {
+        bt.cheer = (bt.cheer - dt).max(0.);
+        let Some(at) = near.filter(|_| bt.job == Job::Idle && bt.team == mine) else {
+            continue;
+        };
+        let to = at - bt.pos;
+        if hypot2(to.x, to.z) < CHEER_NEAR {
+            bt.heading = to.x.atan2(to.z);
+            bt.cheer = 0.6;
+            cheering += 1;
+        }
+    }
+    if cheering > 0 && g.crowd.chirp_t <= 0. {
+        g.crowd.chirp_t = 0.35;
+        let at = g.crowd.camps[0].pos;
+        g.sfx(Sfx::Chirp((cheering as f32 / 16.).min(1.)), Some(at));
+    }
     // The ways to the ore, worked out again when anything they depend on changed.
     let key = (
         g.tubes.list.iter().map(|t| t.len()).sum::<usize>(),
@@ -436,6 +471,35 @@ fn length(from: V3, r: &[Way]) -> f32 {
     len
 }
 
+/// Under a demigod's planted foot: flattened. Their own side's foot: an honour; the other's:
+/// stomped. A crunch where it lands.
+fn stomp(g: &mut Game) {
+    let mut crunch: Vec<V3> = vec![];
+    let Game { mechs, crowd, .. } = g;
+    for m in mechs.iter().filter(|m| m.alive && !m.gone) {
+        let r = FOOT_R * m.ch.scale;
+        for f in m.feet.iter().take(m.geo.n_legs).filter(|f| !f.lifted) {
+            for bt in crowd.bots.iter_mut().filter(|b| b.job != Job::Flat) {
+                let under = hypot2(bt.pos.x - f.pos.x, bt.pos.z - f.pos.z) < r
+                    && (bt.pos.y - f.pos.y).abs() < 1.5;
+                if !under {
+                    continue;
+                }
+                (bt.job, bt.t, bt.carry) = (Job::Flat, FLAT_T, false);
+                bt.route.clear();
+                if bt.team == m.team {
+                    crowd.honoured += 1;
+                } else {
+                    crowd.stomped += 1;
+                }
+                crunch.push(f.pos);
+            }
+        }
+    }
+    for at in crunch {
+        g.sfx(Sfx::Squish(1), Some(at));
+    }
+}
 /// The digger rolling through them: curled and fast, flattened (an honour, a gatherer fewer: a
 /// crunch felt and heard); slower, nudged out of its way.
 fn squish(g: &mut Game) {

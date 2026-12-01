@@ -1171,32 +1171,32 @@ impl Scene {
         if self.mock_crowd.is_empty() && crowd.bots.is_empty() {
             return;
         }
+        use crate::models::{bot_frame, cultist_posed, BOT_FRAMES as F, CULTIST_SHAPES as N};
+        // Every shape in each side's paint in every frame (its walk, then its cheer), baked.
         let bots = self.bots.take().unwrap_or_else(|| {
-            use crate::models::{cultist, CULTIST_SHAPES as N};
-            (0..2 * N)
-                .map(|k| cultist(k % N, crate::look::paint((k / N) as u8)).upload(gl))
+            (0..2 * N * F)
+                .map(|k| {
+                    let (team, shape, frame) = (k / (N * F), (k / F) % N, k % F);
+                    cultist_posed(shape, crate::look::paint(team as u8), bot_frame(frame))
+                        .upload(gl)
+                })
                 .collect()
         });
-        let n = crate::models::CULTIST_SHAPES;
         let rock = PALS[g.biome.i()].rock;
         let ore = [0, 1, 2].map(|k| (rock[k] * 1.4 + 0.12).min(1.));
         const H: f32 = 1.6;
-        let mut draw = |s: &mut Scene, m: M4, shape: usize, team: u8, eyes: bool| {
+        let mut draw = |s: &mut Scene, m: M4, shape: usize, team: u8, frame: usize, eyes: bool| {
             if eyes {
                 for p in crate::models::cultist_pupils(shape) {
                     s.batch.fx(Fx::Disc, true, &(m * p), PUPIL, 1.);
                 }
             }
-            gl.draw(
-                &bots[shape % n + n * team.min(1) as usize],
-                &m,
-                [1., 1., 1.],
-                0.,
-            );
+            let k = (team.min(1) as usize * N + shape % N) * F + frame;
+            gl.draw(&bots[k], &m, [1., 1., 1.], 0.);
         };
         for &(at, yaw, shape, team, h) in &self.mock_crowd.clone() {
             let m = M4::t(at.x, at.y, at.z) * M4::ry(yaw) * M4::s1(h);
-            draw(self, m, shape, team, true);
+            draw(self, m, shape, team, 0, true);
         }
         for b in &crowd.bots {
             let d = hypot2(b.pos.x - eye.x, b.pos.z - eye.z);
@@ -1209,23 +1209,28 @@ impl Scene {
                 Job::Flat => {
                     // A pancake of its paint, lying where it was.
                     let m = base * M4::s(H * 1.35, H * 0.1, H * 1.35);
-                    draw(self, m, shape, b.team, false);
+                    draw(self, m, shape, b.team, 0, false);
                 }
                 _ => {
-                    let step = (b.walked * PI / 0.7).sin();
+                    // Its walk frame by how far it's walked (its feet keep pace with the
+                    // ground), a little bob; a cheer, hopping; leaning in to mine.
                     let walking = matches!(b.job, Job::Out | Job::Home);
-                    let (bob, sway) = if walking {
-                        (step.abs() * 0.06, step * 0.06)
+                    let cycle = b.walked / crate::models::BOT_STRIDE[shape % N];
+                    let (frame, bob) = if b.cheer > 0. {
+                        (F - 1, (g.time * 9. + b.walked).sin().abs() * 0.18)
+                    } else if walking {
+                        let f = (cycle.fract() * (F - 1) as f32) as usize % (F - 1);
+                        (f, (cycle * TAU * 2.).sin().abs() * 0.03)
                     } else {
-                        (0., 0.)
+                        (0, 0.)
                     };
                     let lean = if b.job == Job::Mining {
                         0.25 + 0.15 * (g.time * 8. + b.walked).sin()
                     } else {
                         0.
                     };
-                    let m = base * M4::t(0., bob, 0.) * M4::rz(sway) * M4::rx(lean) * M4::s1(H);
-                    draw(self, m, shape, b.team, true);
+                    let m = base * M4::t(0., bob, 0.) * M4::rx(lean) * M4::s1(H);
+                    draw(self, m, shape, b.team, frame, true);
                     if b.carry {
                         // The ore, held up over it on the way home.
                         let at = m.apply(v3(0., 1.25, 0.1));

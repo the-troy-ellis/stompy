@@ -2992,22 +2992,7 @@ fn the_digger_rolling_fast_flattens_tiny_robots_and_slow_nudges_them_aside() {
 fn boring_into_ore_cuts_a_face_the_robots_can_mine() {
     let mut g = dig_game(45);
     // Ore somewhere under the camp's ground, 10 to 30 m down.
-    let start = dg(&g).pos;
-    let mut found = None;
-    'search: for i in 0..40 {
-        for k in 0..40 {
-            let (x, z) = (start.x + i as f32 * 4. - 80., start.z + k as f32 * 4. - 80.);
-            let top = g.ter.undug(x, z);
-            for d in [12., 16., 20., 24., 28.] {
-                let p = v3(x, top - d, z);
-                if g.ter.material(p) == stompy_sim::ground::Mat::Ore {
-                    found = Some(p);
-                    break 'search;
-                }
-            }
-        }
-    }
-    let ore = found.expect("ore within reach of the start");
+    let ore = ore_near_start(&g);
     // Boring at it from 8 m off.
     let dd = g.digger.as_mut().unwrap();
     dd.heading = 0.;
@@ -3023,6 +3008,112 @@ fn boring_into_ore_cuts_a_face_the_robots_can_mine() {
         90,
     );
     assert!(!g.crowd.spots.is_empty(), "a face of ore, cut");
+}
+
+/// Ore somewhere 10 to 30 m down near where the digger starts.
+fn ore_near_start(g: &Game) -> V3 {
+    let start = dg(g).pos;
+    for i in 0..40 {
+        for k in 0..40 {
+            let (x, z) = (start.x + i as f32 * 4. - 80., start.z + k as f32 * 4. - 80.);
+            let top = g.ter.undug(x, z);
+            for d in [12., 16., 20., 24., 28.] {
+                let p = v3(x, top - d, z);
+                if g.ter.material(p) == stompy_sim::ground::Mat::Ore {
+                    return p;
+                }
+            }
+        }
+    }
+    panic!("no ore near the start");
+}
+
+#[test]
+fn the_digger_senses_ore_near_it_and_pings() {
+    // Held still at `at` a few seconds: the pings, and what it sensed.
+    let held = |g: &mut Game, at: V3| {
+        let dd = g.digger.as_mut().unwrap();
+        (dd.pos, dd.phase, dd.vel) = (at, Phase::Air, V3::ZERO);
+        g.events.clear();
+        for _ in 0..180 {
+            update(g, &input(), DT);
+            let dd = g.digger.as_mut().unwrap();
+            (dd.pos, dd.vel) = (at, V3::ZERO);
+        }
+        (sfx_count(g, "ping"), dg(g).ore_near)
+    };
+    let mut g = dig_game(46);
+    let ore = ore_near_start(&g);
+    let at = ore + v3(0., 0., 5.);
+    let (near, sensed) = held(&mut g, at);
+    let sensed = sensed.expect("it senses the ore");
+    assert!(
+        (sensed - at).len() <= 6.,
+        "the nearest, {}",
+        (sensed - at).len()
+    );
+    assert!(near >= 5, "pinging quickly: {near} in 3 s");
+    // High over the ground, nothing within reach: silence.
+    let top = g.ter.height(ore.x, ore.z);
+    let (none, sensed) = held(&mut g, v3(ore.x, top + 15., ore.z));
+    assert!(
+        sensed.is_none() && none == 0,
+        "nothing near, nothing sensed"
+    );
+}
+
+#[test]
+fn idle_tiny_robots_cheer_their_demigod_when_it_comes_near() {
+    let mut g = dig_game(47);
+    // The digger rolled up to the camp.
+    let camp = g.crowd.camps[0].pos;
+    let dd = g.digger.as_mut().unwrap();
+    dd.pos = camp + v3(10., 3., 0.);
+    g.events.clear();
+    steps(&mut g, &input(), 30);
+    let near: Vec<_> = g
+        .crowd
+        .bots
+        .iter()
+        .filter(|b| hypot2(b.pos.x - camp.x - 10., b.pos.z - camp.z) < 20.)
+        .collect();
+    assert!(
+        !near.is_empty() && near.iter().all(|b| b.cheer > 0.),
+        "cheering"
+    );
+    let d = dg(&g).pos;
+    for b in near {
+        let to = (d.x - b.pos.x).atan2(d.z - b.pos.z);
+        assert!(wrap(b.heading - to).abs() < 0.1, "facing it");
+    }
+    assert!(sfx_count(&g, "chirp") > 0);
+}
+
+#[test]
+fn a_demigods_foot_flattens_tiny_robots_its_own_an_honour() {
+    let stomp = |team: u8| {
+        let mut g = dig_game(48);
+        g.crowd.bots.truncate(1);
+        let camp = g.crowd.camps[0].pos;
+        let m = new_mech(&mut g, Ch::Kestrel, team, camp.x + 30., camp.z, 0.).unwrap();
+        g.mechs[m].ai.still = true;
+        steps(&mut g, &input(), 5);
+        // One stood right under its planted foot.
+        let f = g.mechs[m].feet[0].pos;
+        let bt = &mut g.crowd.bots[0];
+        (bt.pos, bt.think) = (f, 99.);
+        steps(&mut g, &input(), 2);
+        g
+    };
+    let g = stomp(1);
+    assert_eq!(g.crowd.bots[0].job, Job::Flat);
+    assert_eq!((g.crowd.stomped, g.crowd.honoured), (1, 0));
+    let g = stomp(0);
+    assert_eq!(
+        (g.crowd.stomped, g.crowd.honoured),
+        (0, 1),
+        "its own: an honour"
+    );
 }
 
 #[test]

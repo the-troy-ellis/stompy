@@ -685,6 +685,32 @@ impl Audio {
                 os.push((Sine, 700., 900., 0.07, 0.05, 0.));
                 os.push((Sine, 900., 1200., 0.07, 0.05, 0.09));
             }
+            // Ore sensed near: a clear chime, higher and louder the nearer.
+            Sfx::Ping(k) => {
+                os.push((
+                    Sine,
+                    880. + 440. * k,
+                    880. + 440. * k,
+                    0.18,
+                    0.03 + 0.05 * k,
+                    0.,
+                ));
+                os.push((
+                    Sine,
+                    1320. + 660. * k,
+                    1320. + 660. * k,
+                    0.12,
+                    0.015 + 0.02 * k,
+                    0.03,
+                ));
+            }
+            // Tiny robots cheering: a flurry of little rising beeps, more for more of them.
+            Sfx::Chirp(k) => {
+                for j in 0..(2. + 3. * k) as usize {
+                    let f = 1100. + 180. * j as f32;
+                    os.push((Square, f, f * 1.25, 0.05, 0.02 + 0.02 * k, j as f32 * 0.045));
+                }
+            }
             // Loose ground sliding into a hole: a long soft hiss.
             Sfx::Settle => ns.push((0.9, 0.05, 2600., 900., High, 0.)),
             // Ground cut free coming down: a low rumble and a crunch.

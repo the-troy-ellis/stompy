@@ -2952,8 +2952,43 @@ fn tool_arm(b: &mut Builder, tool: Tool, at: V3, paint: [f32; 3]) {
         }
     }
 }
+#[cfg(test)]
 pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
+    cultist_posed(shape, paint, BotPose::default())
+}
+/// A tiny robot's pose, baked into its own mesh (one mesh a frame, so thousands cost no more to
+/// draw than standing still): how far through its walk cycle (0 to 1: legs, wheel and arms), and
+/// how far into a cheer (arms and tools up).
+#[derive(Clone, Copy, Default)]
+pub struct BotPose {
+    pub step: f32,
+    pub cheer: f32,
+}
+/// The walk frames baked for each shape, and the cheer after them.
+pub const BOT_WALK_FRAMES: usize = 6;
+pub const BOT_FRAMES: usize = BOT_WALK_FRAMES + 1;
+/// The pose of frame `k` (the last is the cheer).
+pub fn bot_frame(k: usize) -> BotPose {
+    if k >= BOT_WALK_FRAMES {
+        BotPose {
+            step: 0.,
+            cheer: 1.,
+        }
+    } else {
+        BotPose {
+            step: k as f32 / BOT_WALK_FRAMES as f32,
+            cheer: 0.,
+        }
+    }
+}
+/// How far each shape goes in one walk cycle (m, at 1.6 m tall): the wheel a spoke's turn, the
+/// stilts a long stride, the tripod a quick skitter.
+pub const BOT_STRIDE: [f32; CULTIST_SHAPES] = [0.32, 1.6, 0.8, 0.95, 0.8, 1.1];
+pub fn cultist_posed(shape: usize, paint: [f32; 3], pose: BotPose) -> Builder {
     let mut b = Builder::default();
+    let s = pose.step * TAU;
+    let (swing, lift) = (s.sin(), s.cos());
+    let cheer = pose.cheer;
     let metal = [0.56, 0.57, 0.6];
     let dark = [0.17, 0.17, 0.2];
     let eye = [0.06, 0.06, 0.08];
@@ -2962,7 +2997,10 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
     let arms = |b: &mut Builder, y: f32, x: f32, len: f32, tool: Tool| {
         for side in [-1f32, 1.] {
             let sh = v3(side * x, y, 0.);
-            let hand = v3(side * (x + 0.07), y - len, 0.05);
+            // Swinging against its legs as it walks; up in a cheer.
+            let rest = v3(side * (x + 0.07), y - len, 0.05 + side * swing * 0.07);
+            let up = v3(side * (x + 0.12), y + len * 0.9, 0.08);
+            let hand = rest + (up - rest) * cheer;
             b.rod(sh, hand, 0.045, 4, dark);
             if side > 0. {
                 b.sphere(M4::t(hand.x, hand.y, hand.z) * M4::s1(0.075), metal, 5, 3);
@@ -2971,20 +3009,27 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
             }
         }
     };
+    // Stepping: one foot ahead, the other back, the one coming forward lifted.
     let legs = |b: &mut Builder, x: f32, h: f32| {
         for side in [-1f32, 1.] {
+            let (z, up) = (-side * swing * 0.08, (-side * lift).max(0.) * 0.05);
             b.cube1(
-                M4::t(side * x, h * 0.5 + 0.04, 0.) * M4::s(0.09, h, 0.1),
+                M4::t(side * x, h * 0.5 + 0.04 + up, z) * M4::s(0.09, h, 0.1),
                 dark,
             );
-            b.cube1(M4::t(side * x, 0.03, 0.03) * M4::s(0.13, 0.06, 0.2), metal);
+            b.cube1(
+                M4::t(side * x, 0.03 + up, 0.03 + z) * M4::s(0.13, 0.06, 0.2),
+                metal,
+            );
         }
     };
     match shape {
         // Wheelie: squat, on one big wheel, a wide flat head with a long visor. 0.85 tall.
         0 => {
+            // The wheel turns a spoke a cycle (its eight sides look the same a spoke on).
+            let turn = pose.step * TAU / 8.;
             b.cyl(
-                M4::t(0., 0.16, 0.) * M4::rz(PI / 2.) * M4::s(0.32, 0.12, 0.32),
+                M4::t(0., 0.16, 0.) * M4::rx(turn) * M4::rz(PI / 2.) * M4::s(0.32, 0.12, 0.32),
                 dark,
                 8,
                 1.,
@@ -3013,15 +3058,17 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
         // an aerial. 1.3 tall.
         1 => {
             for side in [-1f32, 1.] {
+                // Long strides.
+                let (z, up) = (-side * swing * 0.16, (-side * lift).max(0.) * 0.07);
                 b.rod(
                     v3(side * 0.08, 0.72, 0.),
-                    v3(side * 0.12, 0.04, 0.),
+                    v3(side * 0.12, 0.04 + up, z),
                     0.05,
                     4,
                     dark,
                 );
                 b.cube1(
-                    M4::t(side * 0.12, 0.025, 0.04) * M4::s(0.09, 0.05, 0.16),
+                    M4::t(side * 0.12, 0.025 + up, 0.04 + z) * M4::s(0.09, 0.05, 0.16),
                     metal,
                 );
             }
@@ -3055,10 +3102,13 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
         // "too human shaped. Why would a robot here have something tv looking?")
         3 => {
             for (sx, sz) in [(-1f32, -1f32), (1., -1.), (-1., 1.), (1., 1.)] {
-                // A splayed strut from under its corner down to the ground.
+                // A splayed strut from under its corner down to the ground, shuffling in
+                // diagonal pairs.
+                let pair = sx * sz;
+                let (z, up) = (pair * swing * 0.06, (pair * lift).max(0.) * 0.04);
                 b.rod(
                     v3(sx * 0.2, 0.3, sz * 0.15),
-                    v3(sx * 0.34, 0.02, sz * 0.27),
+                    v3(sx * 0.34, 0.02 + up, sz * 0.27 + z),
                     0.055,
                     4,
                     dark,
@@ -3090,7 +3140,7 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
             // The sensor bar across its front, where its eyes are.
             b.cube1(M4::t(0., 0.33, 0.215) * M4::s(0.32, 0.07, 0.05), eye);
             // The magnet, out ahead on a short arm from its front corner.
-            let (from, hand) = (v3(-0.17, 0.3, 0.2), v3(-0.22, 0.24, 0.34));
+            let (from, hand) = (v3(-0.17, 0.3, 0.2), v3(-0.22, 0.24 + 0.22 * cheer, 0.34));
             b.rod(from, hand, 0.045, 4, dark);
             tool_arm(&mut b, Tool::Magnet, hand, paint);
         }
@@ -3099,7 +3149,13 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
         4 => {
             for k in 0..3 {
                 let a = k as f32 / 3. * TAU + PI;
-                let foot = v3(a.sin() * 0.3, 0.02, a.cos() * 0.3);
+                // A skitter: each foot steps in turn.
+                let ph = s + k as f32 * TAU / 3.;
+                let foot = v3(
+                    a.sin() * 0.3,
+                    0.02 + ph.cos().max(0.) * 0.05,
+                    a.cos() * 0.3 + ph.sin() * 0.06,
+                );
                 b.rod(
                     v3(a.sin() * 0.08, 0.42, a.cos() * 0.08),
                     foot,
@@ -3123,15 +3179,10 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
             );
             b.cyl(M4::t(0., 0.85, 0.) * M4::s(0.22, 0.1, 0.22), paint, 7, 0.6);
             for side in [-1f32, 1.] {
-                b.rod(
-                    v3(side * 0.16, 0.62, 0.05),
-                    v3(side * 0.24, 0.48, 0.16),
-                    0.04,
-                    3,
-                    dark,
-                );
+                let claw = v3(side * 0.25, 0.46 + 0.34 * cheer, 0.18);
+                b.rod(v3(side * 0.16, 0.62, 0.05), claw, 0.04, 3, dark);
                 b.cube1(
-                    M4::t(side * 0.25, 0.46, 0.18) * M4::s(0.06, 0.06, 0.08),
+                    M4::t(claw.x, claw.y, claw.z) * M4::s(0.06, 0.06, 0.08),
                     metal,
                 );
             }
@@ -3195,6 +3246,24 @@ mod cultist_tests {
                     "shape {shape}: on its face, {at:?}"
                 );
             }
+        }
+    }
+    #[test]
+    fn every_tiny_robot_walks_and_cheers_in_baked_frames() {
+        for shape in 0..CULTIST_SHAPES {
+            let rest = cultist(shape, [0.3, 0.4, 0.6]);
+            let frames: Vec<Builder> = (0..BOT_FRAMES)
+                .map(|k| cultist_posed(shape, [0.3, 0.4, 0.6], bot_frame(k)))
+                .collect();
+            // Every frame the same mesh, posed differently: as cheap as standing still.
+            for f in &frames {
+                assert_eq!(f.tris(), rest.tris(), "shape {shape}");
+            }
+            assert!(
+                frames[1].d != frames[4].d,
+                "shape {shape} moves as it walks"
+            );
+            assert!(frames[BOT_WALK_FRAMES].d != rest.d, "shape {shape} cheers");
         }
     }
     #[test]
