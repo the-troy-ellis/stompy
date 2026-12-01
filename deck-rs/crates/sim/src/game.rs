@@ -651,6 +651,21 @@ pub struct VoiceBook {
     pub used: Vec<&'static str>,
 }
 
+/// What you're controlling.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Seat {
+    /// In your demigod (`Game::player`): the cockpit.
+    #[default]
+    Mech,
+    /// Driving the digger; your demigod is parked off the field.
+    Digger,
+    /// Up at a city's crane (which city); your demigod (the one you were last in) thinks for
+    /// itself.
+    Crane(usize),
+    /// Watching a battle with the free camera; your demigod is parked off the field, and the
+    /// match ends when either side is gone.
+    Watch,
+}
 pub struct Game {
     pub state: State,
     pub paused: bool,
@@ -695,11 +710,10 @@ pub struct Game {
     pub grid_ground: bool,
     /// The diggable ground at 2 m, not 4 (DEVELOPER, GROUND DETAIL). Kept the same way.
     pub grid_fine: bool,
-    /// Watching, not playing: the player's mech is parked off the field, nobody targets it, and
-    /// the match ends when either side is gone (`state::spectate`).
-    pub spectate: bool,
-    /// Playing the digger (docs/specs/09-ground.md, part 4): your mech is parked off the field
-    /// and nobody targets it (`state::dig_mode`).
+    /// What you're controlling (`Seat`): the controls, the camera and the HUD follow it.
+    pub seat: Seat,
+    /// The digger (docs/specs/09-ground.md, part 4), if there is one in the world; you drive it
+    /// in `Seat::Digger` (`state::dig_mode`).
     pub digger: Option<crate::digger::Digger>,
     /// Every tunnel's path (`tube.rs`): what the digger rides through them.
     pub tubes: crate::tube::Tubes,
@@ -708,9 +722,6 @@ pub struct Game {
     /// The cities, each with its crane, and the ore boulders the cranes carry (`city.rs`).
     pub cities: Vec<crate::city::City>,
     pub boulders: Vec<crate::city::Boulder>,
-    /// Up at a crane (which city's), not in a demigod. `player` is then the one you were last in,
-    /// thinking for itself.
-    pub god: Option<usize>,
     /// Your demigod destroyed: seconds until you're back up at a crane.
     pub up_in: Option<f32>,
     pub guide: Option<Guide>,
@@ -793,6 +804,31 @@ impl Game {
     }
     /// Whether an AI may take this mech as its target (a parked spectator's is out of it).
     pub fn targetable(&self, id: MechId) -> bool {
-        self.mechs[id].alive && !((self.spectate || self.digger.is_some()) && id == self.player)
+        self.mechs[id].alive && !(self.parked() && id == self.player)
+    }
+    /// Watching a battle, not playing (`state::spectate`).
+    pub fn watching(&self) -> bool {
+        self.seat == Seat::Watch
+    }
+    /// Driving the digger (`state::dig_mode`).
+    pub fn digging(&self) -> bool {
+        self.seat == Seat::Digger
+    }
+    /// The city whose crane you're up at, if you are (`city.rs`).
+    pub fn crane(&self) -> Option<usize> {
+        match self.seat {
+            Seat::Crane(c) => Some(c),
+            _ => None,
+        }
+    }
+    /// Your demigod (`player`) is parked off the field: you're watching or digging. Nobody
+    /// targets it.
+    pub fn parked(&self) -> bool {
+        matches!(self.seat, Seat::Watch | Seat::Digger)
+    }
+    /// A city game (Free Play's CITY): a sandbox that never ends, where losing your demigod
+    /// puts you back up at a crane.
+    pub fn city_game(&self) -> bool {
+        !self.cities.is_empty()
     }
 }

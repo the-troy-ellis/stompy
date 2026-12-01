@@ -43,10 +43,10 @@ fn tick_objectives(g: &mut Game) {
     if g.state != State::Play {
         return;
     }
-    if g.digger.is_some() || !g.cities.is_empty() {
+    if g.digging() || g.city_game() {
         return; // the digger's and the cities' free play are sandboxes: they never end
     }
-    if g.spectate {
+    if g.watching() {
         // Watching: over when either side is gone; "won" if yours is the one standing.
         let (yours, theirs) = (g.allies_left(), g.enemies_left());
         if yours > 0 && theirs > 0 {
@@ -148,18 +148,20 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     g.cbeams.clear();
     g.frame += 1;
     g.input = *i;
-    if g.digger.is_some() {
-        crate::digger::step(g, i, dt); // your mech is parked; the controls are the digger's
-        crate::crowd::step(g, dt);
-    } else if g.god.is_some() {
-        crate::city::control(g, i, dt); // up at a crane; the demigod you left thinks for itself
-    } else {
-        if i.up {
-            crate::city::go_up(g);
+    match g.seat {
+        Seat::Digger => {
+            crate::digger::step(g, i, dt); // your mech is parked; the controls are the digger's
+            crate::crowd::step(g, dt);
         }
-        drive(g, i, dt);
+        Seat::Crane(_) => crate::city::control(g, i, dt), // the demigod you left thinks for itself
+        Seat::Mech | Seat::Watch => {
+            if i.up {
+                crate::city::go_up(g);
+            }
+            drive(g, i, dt);
+        }
     }
-    if !g.cities.is_empty() {
+    if g.city_game() {
         crate::city::step(g, dt);
         crate::crowd::step(g, dt);
     }
@@ -190,7 +192,8 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     if g.lock_on && !was && g.p().alive {
         g.sfx(Sfx::Lock, None);
     }
-    let digging = g.digger.is_some() || g.god.is_some();
+    // Driving the digger or up at a crane, your demigod's own controls are off.
+    let digging = matches!(g.seat, Seat::Digger | Seat::Crane(_));
     if !g.paused && !digging {
         jet_lock(g, g.player);
     }
@@ -209,7 +212,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     let armed = live && g.p().melee.is_none() && g.p().down.is_none();
     let guiding = g.guide.is_some();
     g.pm().beam_on = armed && i.energy && !guiding;
-    if g.god.is_none() {
+    if g.crane().is_none() {
         fusion_tick(g, g.player, dt, armed && i.fusion && !guiding);
     }
     if armed && i.energy && !guiding {
@@ -218,14 +221,14 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     if armed && i.ballistic {
         fire_cat(g, Cat::Ballistic);
     }
-    if g.god.is_none() {
+    if g.crane().is_none() {
         missile_trigger(g, armed && (i.missile || i.missile_tap));
         steer_volley(g, dt);
     }
 
     for id in 0..g.mechs.len() {
         // A knocked-down AI mashes to get up, at a rate set by difficulty, thinking or not.
-        let ai = id != g.player || g.god.is_some();
+        let ai = id != g.player || g.crane().is_some();
         if ai && g.mechs[id].down.is_some() && g.rng.chance(AI_MASH[g.diff.i()] * dt) {
             crate::down::mash(g, id);
         }

@@ -11,7 +11,7 @@
 //! Every `GROW` ore brought home, another joins the camp ("Count and grow"). The digger rolling
 //! fast through them flattens them: an honour, and a gatherer fewer ("Yes, as world.md says").
 //!
-//! Sim only; `scene.rs` draws them (the six shapes, `models::cultist`).
+//! Sim only; `scene/crowd.rs` draws them (the six shapes, `models::cultist_posed`).
 use crate::data::*;
 use crate::feel::feel;
 use crate::game::*;

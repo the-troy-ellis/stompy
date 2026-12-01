@@ -1,6 +1,6 @@
 # Architecture
 
-A Rust workspace of two crates that only meet in `crates/game/src/app.rs`:
+A Rust workspace of two crates that only meet in `crates/game/src/app/`:
 
 - **`stompy-sim`** (`crates/sim`): the simulation. Headless, deterministic,
   tested. It has **no dependencies at all**, so it cannot reach SDL, GL or
@@ -19,7 +19,8 @@ deck-rs/
   crates/
     sim/                stompy-sim: the simulation, no dependencies
       src/data/         every tuned number, ported from the reference's src/data; names.rs (display names, voice pools)
-      tests/            sim.rs (the invariants and acceptance criteria), tone.rs (the tone guide)
+      tests/            sim/ (the invariants and acceptance criteria, one test program, a file per
+                        area: fighting, dug_ground, knockdown, digging, ore_loop, cities), tone.rs (the tone guide)
     game/               stompy: the binary
   tools/shot.sh         a screenshot under a virtual screen, for boxes with no display
   tools/build-release.sh  the release build and its package (CI runs it in the Steam Runtime)
@@ -57,6 +58,12 @@ deck-rs/
 
 - **`Game` is the one state object.** Only the sim mutates it; the renderer
   and HUD read it; input writes nothing to it directly (it makes an `Input`).
+- **What you control is `Game::seat`** (`Seat`): your demigod (`Mech`, the
+  cockpit), the digger (`Digger`), a city's crane (`Crane(city)`), or watching
+  (`Watch`). The sim's controls, the app's camera (`App::follow_seat`) and the
+  HUD each follow it, and `Game::parked` (watching or digging: your demigod is
+  off the field and nobody targets it), `watching`, `digging` and `crane` read
+  it. The digger itself is `Game::digger`, there whether or not you're in it.
 - **Mechs are indices** (`MechId`) into `Game::mechs`, never references.
   The player is `Game::player`: index 0 (`PLAYER`) at the start, changed only
   by stepping into another of your demigods from a city's crane (`city.rs`,
@@ -72,7 +79,7 @@ deck-rs/
   The sim pushes them onto `Game::events`; the app drains them every frame
   into the synthesiser, the HUD's messages and the pad's rumble. The tests
   read them.
-- **The frame** (`app.rs`): poll the platform → map the raw state to an
+- **The frame** (`app/mod.rs`): poll the platform → map the raw state to an
   `Input` → `update` at a fixed 1/60 (up to four steps after a hitch, presses
   on the first only) → drain the events → the audio's loops follow the state
   → `Scene::render` → `draw_hud` → the screen on top → swap, with vsync.
@@ -102,18 +109,18 @@ ELIMINATE is implemented.
 | File | Role |
 |---|---|
 | `main.rs` | Arguments, then `App::new` and `run`. |
-| `app.rs` | The settings file, the effects sink (events into sound, voice text and rumble), the screens, the fixed-step loop, the menu's turntable, the demo pilot and screenshots for the tools. |
+| `app/` | `mod.rs`: the effects sink (events into sound, voice text and rumble), starting a match, the fixed-step loop, the camera for what you're controlling (`follow_seat`), the menu's turntable. `prefs.rs`: the settings file. `menus.rs`: every screen but play. `tools.rs`: the command line (`Args`), the tools' set-ups (`--crowd-look`, `--ore-look`, `--dither-look`, `--crane-look`...), the demo pilot and screenshots. |
 | `platform.rs` | SDL: a 3.3 core context with vsync, the pad (hidapi for the Deck, so paddles, trackpad touch and the gyro come through), keyboard and mouse, rumble (the strongest buzz wins until it runs out). |
 | `controls.rs` | `Raw` → `Input` and the menus' presses. Pure, with unit tests. The Deck layout is at its top. |
 | `audio.rs` | The synthesiser in SDL's audio callback: oscillator and filtered-noise voices for the one-shots (the reference's recipes), the sub-bass thump through a soft clipper, the loops (hum, jets, servo, beam, sizzle, fusion scan) on a bus that ducks under impacts. No samples yet. |
 | `gl.rs` | One shader through glow: a colour per vertex, one light, the palette's sky and fog, the ordered 4 by 4 dither that is the look (the ground, sky and fog onto the place's ramp; a mech's light in fifths; fog and fades by pixel), a 2D mode for the HUD. Meshes, instancing, screenshots. |
 | `cockpit.rs` | The demigod's head round the eye, built in the view's own space and drawn with the camera: BARRY's porthole, ring and rivets, the dash's dials and lamps reading the machine, the maintenance tag on its springs. |
-| `models.rs` | Detailed models built on the box models' joints (BARRY so far), and the live pistons' anchors. |
+| `models/` | Detailed models built on the box models' joints, and the live pistons' anchors: `mechs.rs` (every demigod, their eyes and pupils), `digger.rs`, `robots.rs` (the tiny robots, posed and baked). |
 | `anim.rs` | Drawn-only motion with a profile per chassis: arm swing and lag, foot roll, live pistons, the antenna's whip, the pods' bounce, recoil. Springs carried frame to frame. |
-| `scene.rs`'s batch | A frame's drawing gathered by shape (each chassis's parts at two details, each effect lit or glowing) and flushed one instanced draw a shape; mechs past 120 m use their plain model. |
+| `scene/`'s batch | A frame's drawing gathered by shape (each chassis's parts at two details, each effect lit or glowing) and flushed one instanced draw a shape; mechs past 120 m use their plain model. |
 | `look.rs` | The look's table: a ramp of nine colours for each place at each time of day, and the tone range that spreads a place over it. |
 | `mesh.rs` | The builder (cube, cylinder, sphere, tri), every chassis's parts ported from the reference's `mesh/mechParts.js`, the effect shapes, the terrain in 16 chunks, the sky dome, the wrecks. |
-| `scene.rs` | The cockpit camera (kick, bob, shake, wobble, heat sway, squash, sag, the fall; the volley's nose camera), the world, each mech posed from its planted feet by IK, the cockpit's own arms, debris, wrecks, shots, beams, particles instanced by shape, shockwaves dithered away, the jets' landing ring. |
+| `scene/` | `mod.rs`: the cockpit camera (kick, bob, shake, wobble, heat sway, squash, sag, the fall; the volley's nose camera), the world, each mech posed from its planted feet by IK, the cockpit's own arms, debris, wrecks, shots, beams, particles instanced by shape, shockwaves dithered away, the jets' landing ring. A file a subject, each its part of `Scene`: `mechs.rs` (each mech posed, the knocked-down, the ragdolls), `effects.rs` (particles, debris, shots, beams, glints), `digger.rs`, `crowd.rs`, `cities.rs`. |
 | `hud.rs`, `font.rs` | A 5 by 7 pixel font as quads, lines and arcs as quads; the ring (heat, jets, speed, the damage diagram), the weapons by category, the radar, the crosshair, the target's brackets, the compass, the messages, the dithered flashes. |
 
 ## Releases

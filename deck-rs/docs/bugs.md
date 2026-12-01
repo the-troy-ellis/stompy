@@ -15,7 +15,7 @@ under the entry, marked as a note, but changes no code for it.
 | 7 | Some mechs' teal pupils are too big when far away. | Any mission or free play: other demigods past the distance where their pupils stop being expressive (60 m times their size) | 2026-12-01 |
 
 Note on 7 (an agent's look, no code changed): far off, each pupil is drawn as a still dot made
-wider if it would be under a pixel or two (`scene.rs`, `DOT_MIN`). How much wider is worked out
+wider if it would be under a pixel or two (`scene/mod.rs`, `DOT_MIN`). How much wider is worked out
 from the pupil's width along one of its axes only, and then the dot is widened that much along
 both. So a pupil that's narrow one way and long the other (a slit) is widened by the narrow
 side's factor in both directions, which would make its long side many times too big. That would

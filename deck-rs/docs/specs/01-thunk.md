@@ -57,7 +57,7 @@ from the hook: the deepest thump the crane makes, the view shaken, dust).
 
 ## The rumble
 
-`App::events` in `crates/game/src/app.rs`: the low motor from the bass column, the high
+`App::events` in `crates/game/src/app/mod.rs`: the low motor from the bass column, the high
 motor from the haptic column, for the haptic column's milliseconds; the
 strongest buzz in progress wins until it runs out. Charging the jets hums the
 pad. REDUCED MOTION turns the haptic column off and scales the camera
