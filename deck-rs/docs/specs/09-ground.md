@@ -613,8 +613,9 @@ digger can't fight, so it never ends. The controls are in
   weapon's crater still only drops it in.
 - **The camera** (`crates/game/src/digcam.rs`). On the surface, 16 m behind
   and 6.5 m up, never under the ground. Underground, 10 m back along the
-  trail it bored, inside the tunnel. The right stick swings it round, and
-  it comes back behind when let go. The thunks drop and shake it.
+  trail it bored, inside the tunnel. The right stick swings it round (since
+  2026-12-01 it holds there and then follows lazily; see "Steering, speed
+  and surfing" below). The thunks drop and shake it.
 - **The model** (the owner, 2026-11-30, after playing the first version:
   "the center of the sphere should look like a strip mining wheel... It
   digs by spinning that wheel and scooping. The two arms are the wheels it
@@ -791,7 +792,52 @@ digger can't fight, so it never ends. The controls are in
   (a test launches it at a trench's steep far bank and checks it's never
   inside the ground, with or without them), so this is a margin for the
   tunnels' top speed and anything faster later.
-- **For the tools:** `--dig-walk` walks it ahead and `--dig-rev` holds LT,
+- **Steering, speed and surfing** (the owner, 2026-12-01: "The digger
+  controls, motion and tunnel surfing need to be refined, it doesn't quite
+  feel satisfying enough yet"; asked what was off, they picked steering, no
+  sense of speed, and tunnel surfing being stiff, and the half-pipe for how
+  the tunnels should feel).
+  - **The stick points where to go, relative to the camera** (it was tank
+    steering: sideways turned it). It turns that way, quicker the slower it's
+    going, and pushes on as it comes round. Pulled back, it turns round and
+    comes toward the camera; rolling fast and pulled back, it brakes first.
+    Standing, it turns at 7 radians a second, its feet stepping round.
+    Underground and in a tube the camera's right behind, so it steers as
+    before: sideways steers (or leans, below), up pushes.
+  - **The camera** is the sim's now (`cam_yaw`), since the stick steers by
+    it. The right stick swings it, and it stays where it's swung for a
+    second. Then, moving, it lazily comes round after the way the digger's
+    going (at most a radian a second), but not when it's coming back toward
+    it, or "back" would swing round with it and it would go in circles.
+    Nearly still in the open, it stays put. Held to one side, the digger
+    makes a wide circle, about four seconds round. Underground and in a
+    tube it sits close behind.
+  - **Speed is felt:** the faster, the wider the view (up to 0.35 radians
+    more at full speed), the further back and lower the camera hangs on the
+    surface (5 m further), and a tremble flat out. A grain of sound and a
+    buzz in the hands (`roll`) every 0.16 s slow to 0.06 s flat out:
+    rolling, a rumble of grit, with dust thrown up behind it; in a tube, a
+    whoosh, higher and louder the faster, buzzing harder when it carves.
+  - **Tunnels are a half-pipe.** Riding a tube, it swings on the tube's
+    wall like a ball in a pipe (its swing, `bank`, is a pendulum as if in a
+    pipe 3.5 m deep, swinging about once in 2.8 s, and dying away). The
+    bottom pulls it back down. A bend at speed flings it up the outside wall
+    (the bend's pull is worked out from how the tube turns 3 m ahead and
+    behind), right round the top if fast enough. The stick sideways leans it
+    up that side: full lean holds it about 50° up. **Carving:** leaning into
+    a bend's outside wall while riding where it's flung gains speed (up to
+    12 m/s² in a hard bend, past what the stick can push to, up to the
+    tunnels' top speed); swinging against a bend, or leaning against it,
+    scrubs speed off. The ball leans in toward the tube's middle as it
+    rides up, and the view banks with it (0.6 of the swing, at most about
+    50°). At a junction the lean picks the way, as the stick did.
+  - The tunnels are 6 m across and the ball rolls with its middle 2.2 m
+    off the wall, so it can only ride 0.8 m up the wall; the deeper swing
+    and the banking view are what make it read as a half-pipe. Wider
+    tunnels would let it ride further up for real, at a cost to the ground's
+    budget: one to try if this isn't enough.
+- **For the tools:** `--dig-surf` puts it in a bending tube underground at
+  speed, pushing on. `--dig-walk` walks it ahead and `--dig-rev` holds LT,
   through the `--skip` seconds and the shot. `--digger` plays free play as it; `--dig-dive` dives
   it in, angles down a while, and bores ahead through the `--skip` seconds
   and the shot; `--dig-view A` looks
@@ -837,7 +883,18 @@ digger can't fight, so it never ends. The controls are in
   - LT spins it up in place (aiming as it revs), and letting go launches it
     with a skid to near 108 km/h; a blip does nothing and half a spin-up is
     slower; in a tube it shoots off at once;
-  - launched at a steep bank, it's never inside the ground.
+  - launched at a steep bank, it's never inside the ground;
+  - the stick steers relative to the camera: pulled back from still, it
+    turns round and rolls toward the camera; rolling fast and pulled back,
+    it brakes before it turns; held left, it goes left and the camera
+    swings after it; swung with the right stick, the camera holds, and up on
+    the stick then walks off the way it looks;
+  - in a tube, leaning holds it up the wall, and let go it swings back past
+    the bottom and settles;
+  - a bend at speed flings it up the outside wall, and coasting through it
+    leaning into the outside wall comes out quicker than not leaning, which
+    is quicker than leaning against it (by more than 3 m/s);
+  - rolling fast and riding a tube make their rush of sound.
 - **Not yet:**
   - see-through ground between the camera and the digger at a bend (the
     camera follows the tunnel, so it's rarely needed);

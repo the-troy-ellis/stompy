@@ -2097,7 +2097,10 @@ fn standing_it_walks_on_planted_feet_and_stops_where_its_let_go() {
     let at = dg(&g).pos;
     steps(&mut g, &input(), 120);
     assert!((dg(&g).pos - at).len() < 0.05, "stays put");
-    // Turning on the spot, its feet step round.
+    // The stick points where to go, relative to the camera: pointed left, it steps round to
+    // face that way and walks off that way.
+    let c = dg(&g).cam_yaw;
+    let left = v3(c.cos(), 0., -c.sin());
     let mut turned_steps = 0;
     for _ in 0..90 {
         update(
@@ -2111,7 +2114,8 @@ fn standing_it_walks_on_planted_feet_and_stops_where_its_let_go() {
         turned_steps += (dg(&g).last == Some(Did::Step)) as i32;
     }
     assert!(turned_steps >= 2, "steps as it turns: {turned_steps}");
-    assert!(hypot2(dg(&g).pos.x - at.x, dg(&g).pos.z - at.z) < 0.3);
+    let went = dg(&g).pos - at;
+    assert!(went.dot(left) > 2., "off to the left: {went:?}");
     // A hops it, and it lands on its feet.
     let did = tap(&mut g, a, &input(), 90);
     assert!(did.contains(&Did::Hop));
@@ -2242,6 +2246,192 @@ fn launched_at_a_bank_it_never_passes_into_the_ground() {
         let d = dg(&g);
         assert!(!g.ter.solid(d.pos), "inside the ground at frame {f}");
     }
+}
+
+#[test]
+fn the_stick_steers_relative_to_the_camera_and_the_camera_follows() {
+    // The owner, 2026-12-01: "Steering". Pulled back from standing still, it turns round and
+    // rolls toward the camera rather than backing up.
+    let mut g = dig_game(20);
+    curled(&mut g);
+    let c = dg(&g).cam_yaw;
+    let (ahead, left) = (v3(c.sin(), 0., c.cos()), v3(c.cos(), 0., -c.sin()));
+    let at = dg(&g).pos;
+    let back = Input {
+        thr: -1.,
+        ..input()
+    };
+    steps(&mut g, &back, 150);
+    let d = dg(&g);
+    assert!(
+        (d.pos - at).dot(ahead) < -5.,
+        "rolled back toward the camera"
+    );
+    assert!(
+        d.vel.dot(d.fwd()) > 3.,
+        "facing the way it's going, not backing"
+    );
+    // Rolling fast, pulled back: it brakes before it turns.
+    let mut g = dig_game(20);
+    curled(&mut g);
+    steps(&mut g, &Input { thr: 1., ..input() }, 180);
+    let (h0, v0) = (dg(&g).heading, dg(&g).speed());
+    steps(&mut g, &back, 20);
+    assert!(dg(&g).speed() < v0 - 3., "brakes");
+    assert!(wrap(dg(&g).heading - h0).abs() < 0.3, "before it turns");
+    // Pointed left and held, it goes left, and the camera comes round after it, lazily (held,
+    // it makes a wide circle).
+    let mut g = dig_game(20);
+    curled(&mut g);
+    let at = dg(&g).pos;
+    steps(
+        &mut g,
+        &Input {
+            turn: 1.,
+            ..input()
+        },
+        120,
+    );
+    let d = dg(&g);
+    assert!((d.pos - at).dot(left) > 10., "went left");
+    assert!(
+        wrap(d.cam_yaw - c) > 0.6 && wrap(d.cam_yaw - c) < 2.,
+        "the camera swings round after it: {}",
+        d.cam_yaw
+    );
+    // Swung round with the right stick, the camera holds there; then up on the stick walks it
+    // off the way the camera now looks.
+    let mut g = dig_game(20);
+    let c0 = dg(&g).cam_yaw;
+    steps(
+        &mut g,
+        &Input {
+            twist: 1.,
+            ..input()
+        },
+        20,
+    );
+    let c1 = dg(&g).cam_yaw;
+    assert!(wrap(c1 - c0).abs() > 0.5);
+    steps(&mut g, &input(), 90);
+    assert!((wrap(dg(&g).cam_yaw - c1)).abs() < 0.01, "holds");
+    let at = dg(&g).pos;
+    steps(&mut g, &Input { thr: 1., ..input() }, 120);
+    let went = dg(&g).pos - at;
+    assert!(
+        wrap(went.x.atan2(went.z) - c1).abs() < 0.3,
+        "off the way the camera looks"
+    );
+}
+
+/// A tube `path` dug out underground, the digger curled on it at the start, going `speed`
+/// along it.
+fn on_tube(g: &mut Game, path: Vec<V3>, speed: f32) {
+    for w in path.windows(2) {
+        g.ter.dig(w[0], w[1], 3.);
+    }
+    let t = (path[1] - path[0]).norm();
+    let start = path[0] + t * 2.;
+    g.tubes.list.push(path);
+    let dd = g.digger.as_mut().unwrap();
+    dd.pos = start - v3(0., 0.8, 0.);
+    dd.heading = t.x.atan2(t.z);
+    dd.cam_yaw = dd.heading;
+    (dd.ball, dd.vel, dd.roll_w) = (true, t * speed, speed);
+}
+/// Underground, 12 m down, below where the digger is: a straight stem 30 m ahead (+z) and then
+/// a bend to its right (toward -x) round a circle `r` across, `turn` radians of it.
+fn bend_path(g: &Game, r: f32, turn: f32) -> Vec<V3> {
+    let d = dg(g);
+    let o = v3(d.pos.x, g.ter.undug(d.pos.x, d.pos.z) - 12., d.pos.z);
+    let mut path: Vec<V3> = (0..15).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
+    let n = (r * turn / 2.).ceil() as usize;
+    path.extend((0..=n).map(|k| {
+        let a = k as f32 / n as f32 * turn;
+        o + v3(-(1. - a.cos()) * r, 0., 30. + a.sin() * r)
+    }));
+    path
+}
+
+#[test]
+fn in_a_tube_it_swings_on_the_wall_like_a_half_pipe() {
+    // The owner, 2026-12-01, picked the half-pipe for the tunnels.
+    let mut g = dig_game(21);
+    let path = bend_path(&g, 40., 0.1);
+    on_tube(&mut g, path, 0.);
+    steps(&mut g, &input(), 20);
+    assert!(dg(&g).rail.is_some());
+    // Leaning left (the stick), it rides up its left wall and holds there.
+    steps(
+        &mut g,
+        &Input {
+            turn: 1.,
+            ..input()
+        },
+        150,
+    );
+    let b = dg(&g).bank;
+    assert!(b > 0.5 && b < 1.3, "up the left wall: {b}");
+    // Let go, it swings back down and settles at the bottom.
+    let mut most = 0f32;
+    for _ in 0..240 {
+        update(&mut g, &input(), DT);
+        most = most.min(dg(&g).bank);
+    }
+    assert!(most < -0.05, "swings past the bottom: {most}");
+    assert!(dg(&g).bank.abs() < 0.1, "and settles: {}", dg(&g).bank);
+}
+
+#[test]
+fn a_bend_at_speed_flings_it_up_the_outside_wall_and_carving_it_gains() {
+    // Through a bend to the right at speed, it rides up the outside (left) wall.
+    let ride = |lean: f32| {
+        let mut g = dig_game(22);
+        let path = bend_path(&g, 30., 1.4);
+        let n = path.len();
+        on_tube(&mut g, path, 26.);
+        // Coasting, so the stick's push doesn't hide what the bend does.
+        let i = Input {
+            turn: lean,
+            ..input()
+        };
+        let (mut most, mut carved) = (0f32, 0f32);
+        for _ in 0..150 {
+            update(&mut g, &i, DT);
+            most = most.max(dg(&g).bank);
+            carved = carved.max(dg(&g).carve);
+            // Out of the bend, near the tube's end: how fast now.
+            if dg(&g).rail.is_none_or(|a| a.seg + 3 >= n) {
+                break;
+            }
+        }
+        (most, carved, dg(&g).vel.len())
+    };
+    let (up, _, free) = ride(0.);
+    assert!(up > 0.5, "flung up the outside wall: {up}");
+    // Leaning into the outside wall carves the bend and comes out quicker than leaning against
+    // it, which scrubs.
+    let (_, carved, with) = ride(1.);
+    let (_, _, against) = ride(-1.);
+    assert!(carved > 0.3, "carving: {carved}");
+    assert!(
+        with > free && free > against && with > against + 3.,
+        "with {with:.1}, free {free:.1}, against {against:.1} m/s"
+    );
+}
+
+#[test]
+fn speed_is_heard_and_felt() {
+    let mut g = dig_game(23);
+    curled(&mut g);
+    g.events.clear();
+    steps(&mut g, &Input { thr: 1., ..input() }, 240);
+    assert!(sfx_count(&g, "roll") > 10, "the rush of rolling");
+    let path = bend_path(&g, 40., 0.5);
+    on_tube(&mut g, path, 30.);
+    g.events.clear();
+    steps(&mut g, &Input { thr: 1., ..input() }, 60);
+    assert!(sfx_count(&g, "roll") > 8, "the whoosh in a tube");
 }
 
 #[test]

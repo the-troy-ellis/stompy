@@ -618,6 +618,44 @@ impl Audio {
                 ns.push((0.45, 0.15 + 0.25 * k, 500., 3500., Band, 0.));
                 os.push((Saw, 180. + 200. * k, 700. + 400. * k, 0.25, 0.06, 0.));
             }
+            // The rush of speed: rolling over the ground, a low rumble of grit; through a tube, a
+            // whoosh, higher and louder the faster.
+            Sfx::Roll { k, tube: false } => {
+                ns.push((
+                    0.14,
+                    0.03 + 0.07 * k,
+                    140. + 260. * k,
+                    120. + 240. * k,
+                    Low,
+                    0.,
+                ));
+                os.push((
+                    Sine,
+                    38. + 30. * k,
+                    36. + 28. * k,
+                    0.14,
+                    0.03 + 0.05 * k,
+                    0.,
+                ));
+            }
+            Sfx::Roll { k, tube: true } => {
+                ns.push((
+                    0.16,
+                    0.03 + 0.08 * k,
+                    500. + 1800. * k,
+                    600. + 2000. * k,
+                    Band,
+                    0.,
+                ));
+                os.push((
+                    Sine,
+                    45. + 40. * k,
+                    45. + 40. * k,
+                    0.15,
+                    0.02 + 0.05 * k,
+                    0.,
+                ));
+            }
             // Loose ground sliding into a hole: a long soft hiss.
             Sfx::Settle => ns.push((0.9, 0.05, 2600., 900., High, 0.)),
             // Ground cut free coming down: a low rumble and a crunch.

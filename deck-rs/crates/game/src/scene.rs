@@ -62,6 +62,8 @@ pub struct Cam {
     pub eye: V3,
     pub at: V3,
     pub fov: f32,
+    /// Turned about the way it looks, radians (+ tips the view's top to the left).
+    pub roll: f32,
 }
 fn fx_index(k: Fx) -> usize {
     FX_ALL.iter().position(|&f| f == k).unwrap()
@@ -1051,8 +1053,10 @@ impl Scene {
         let m = &meshes;
         let one = [1., 1., 1.];
         let sq = d.squash.x * 0.04;
+        // Swung up a tube's wall, it leans in toward the tube's middle.
         let base = M4::t(d.pos.x, d.pos.y, d.pos.z)
             * M4::ry(d.heading)
+            * M4::rz(d.bank)
             * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5);
         // How curled: 1 a ball, 0 standing; and how much it stands.
         let c = smooth(1. - d.open);
@@ -1391,7 +1395,12 @@ impl Scene {
     ) -> M4 {
         self.step_rags(g);
         let (eye, dir, up, fov) = match cam {
-            Some(c) => (c.eye, (c.at - c.eye).norm(), v3(0., 1., 0.), c.fov),
+            Some(c) => {
+                let dir = (c.at - c.eye).norm();
+                let right = dir.cross(v3(0., 1., 0.)).norm();
+                let up = right.cross(dir);
+                (c.eye, dir, up * c.roll.cos() - right * c.roll.sin(), c.fov)
+            }
             None => self.cockpit(g, fov_deg),
         };
         self.load_world(gl, g, eye);
@@ -1475,6 +1484,7 @@ impl Scene {
                 eye,
                 at: c,
                 fov: 0.75,
+                roll: 0.,
             }),
         )
     }
