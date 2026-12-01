@@ -21,6 +21,7 @@
 //!                        --dig-walk walks it ahead; --dig-rev spins it up, holding LT;
 //!                        --dig-surf puts it in a bending tube underground at speed;
 //!                        --dig-air throws it 25 m up, flipping forward;
+//!   --crowd-look A       a line-up of the tiny robots by a demigod's feet, looked at from A radians round;
 //!                        --dig-view A looks at it from A radians round from its nose, 13 m off
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
@@ -87,6 +88,7 @@ fn main() {
         dig_rev: false,
         dig_surf: false,
         dig_air: false,
+        crowd_look: None,
         dig_view: None,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -122,6 +124,7 @@ fn main() {
             "--dig-rev" => (a.digger, a.dig_rev) = (true, true),
             "--dig-surf" => (a.digger, a.dig_surf) = (true, true),
             "--dig-air" => (a.digger, a.dig_air) = (true, true),
+            "--crowd-look" => a.crowd_look = Some(num(it.next()) as f32),
             "--dig-view" => a.dig_view = Some(num(it.next()) as f32),
             "--demo" => a.demo = true,
             "--watch" => a.watch = Some(1.1),

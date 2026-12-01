@@ -134,6 +134,29 @@ Each part is its own PR, played before the next:
    lots), camps near each side's start; then the owner plays it on the Deck
    and the readout says how many it holds.
 
+## The first slice: tunnels with a purpose (2026-12-01)
+
+The owner, after the digger: "Lets do more tuning later after i test out
+tunnels that have a purpose." So the crowd starts with the ore loop's first
+piece: cultists who gather the ore the digger exposes and carry it home
+through its tunnels. Answered so far:
+
+- **Tunnels: access and shortcut.** Ore is underground: cultists can only
+  reach ore the digger has exposed (cut by a tunnel or a pit). They walk the
+  ground and its tunnels, so a tunnel from the camp to a seam is a short,
+  safe route and a faster harvest.
+- **What the ore does, before buildings: a count, and growth.** An ore count
+  at the camp, and every so much ore a new cultist joins.
+- **The digger squishes them in its tunnels,** as `../world.md` says:
+  curled and fast, it flattens cultists in its way (an honour, a gatherer
+  fewer).
+- **Their look first** ("Can we test out the three to see how they look"):
+  the three shapes are built (`models::cultist`: a round head, a box head, a
+  tall thin one with an aerial; bare metal, the side's paint on chest and
+  head, two dark eyes, 150 to 250 triangles) and shown at 1.6 m and 1 m by
+  BARRY's feet (`--crowd-look A`, past 3 for the scale shot). Their size and
+  manner wait on the owner's look.
+
 ## Ask
 
 1. **Their size.** About 1.6 m, up to a demigod's shin. Smaller (1 m, more

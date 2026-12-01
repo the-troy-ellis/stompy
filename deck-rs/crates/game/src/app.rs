@@ -349,6 +349,8 @@ pub struct Args {
     pub dig_surf: bool,
     /// Thrown 25 m up, curled, flipping forward (tools).
     pub dig_air: bool,
+    /// The tiny robots lined up by a demigod's feet, looked at from this many radians round (tools).
+    pub crowd_look: Option<f32>,
     /// Look at the digger from this many radians round from its nose (tools).
     pub dig_view: Option<f32>,
 }
@@ -405,6 +407,8 @@ pub struct App {
     dig_view: Option<Cam>,
     /// The tools' look at the digger from round it.
     dig_orbit: Option<f32>,
+    /// The tools' look at the tiny robots (`--crowd-look`).
+    crowd_cam: Option<Cam>,
     /// The tools' dive (`--dig-dive`): it keeps boring, full ahead, through the shot; and
     /// `--dig-walk` and `--dig-rev`, held through it too.
     dig_hold: bool,
@@ -1252,6 +1256,7 @@ impl App {
             dig_cam: Default::default(),
             dig_view: None,
             dig_orbit: None,
+            crowd_cam: None,
             dig_hold: false,
             dig_walk: false,
             dig_rev: false,
@@ -1332,6 +1337,9 @@ impl App {
                 }
                 app.dig_walk |= a.dig_walk;
                 app.dig_rev = a.dig_rev;
+            }
+            if let Some(a) = a.crowd_look {
+                app.crowd_cam = Some(crowd_lineup(&mut app.g, &mut app.scene, a));
             }
             if let Some((k, d)) = a.foe_near {
                 place_foe(&mut app.g, k, d);
@@ -1544,7 +1552,7 @@ impl App {
                         roll: 0.,
                     }
                 });
-                let free = free.or(pit).or(self.dig_view);
+                let free = free.or(pit).or(self.crowd_cam).or(self.dig_view);
                 let cam = free.or(self.watch.map(|from| {
                     let p = self.g.p();
                     let (a, r, up) = (p.yaw + from, 24. * p.ch.scale, 5.5 * p.ch.scale);
@@ -1662,6 +1670,55 @@ fn surf_tube(g: &mut stompy_sim::Game) {
     let d = g.digger.as_mut().unwrap();
     d.pos = o + f * 2. - v3(0., 0.8, 0.);
     (d.ball, d.vel, d.roll_w, d.cam_yaw) = (true, f * 26., 26., h);
+}
+
+/// The tools' `--crowd-look`: one of your demigods (BARRY) standing 30 m ahead, and before its
+/// feet the three tiny robots in each side's paint, at 1.6 m (proposed: up to its shin) in front
+/// and 1 m (toy-like) behind them, all facing the camera, which looks at them from `round`
+/// radians round, 7 m off. With `round` past 3, for scale: the robots stand right beside its
+/// feet in one row, 1.6 m then 1 m, and the camera stands back 16 m to see it all.
+fn crowd_lineup(g: &mut stompy_sim::Game, scene: &mut Scene, round: f32) -> Cam {
+    let p = g.p();
+    let (yaw, x, z) = (p.yaw, p.x, p.z);
+    let (f, l) = (v3(yaw.sin(), 0., yaw.cos()), v3(yaw.cos(), 0., -yaw.sin()));
+    let base = v3(x, 0., z) + f * 30.;
+    if let Some(m) = stompy_sim::state::new_mech(g, Ch::Kestrel, 0, base.x, base.z, yaw + PI) {
+        g.mechs[m].ai.still = true;
+    }
+    let scale = round > 3.;
+    let round = if scale { 0. } else { round };
+    let front = if scale { base } else { base - f * 5. };
+    let mut bots = vec![];
+    for (row, h, back) in [(0, 1.6, 0.), (1, 1., 1.8)] {
+        for k in 0..6 {
+            let at = if scale {
+                base + l * (4. + (row * 6 + k) as f32 * 0.9)
+            } else {
+                front + l * ((k as f32 - 2.5) * if row == 0 { 1.1 } else { 0.8 }) + f * back
+            };
+            let y = g.ter.height(at.x, at.z);
+            bots.push((v3(at.x, y, at.z), yaw + PI + round, k % 3, (k / 3) as u8, h));
+        }
+    }
+    scene.mock_crowd = bots;
+    if scale {
+        let mid = base + l * 6.;
+        let at = mid + v3(0., g.ter.height(mid.x, mid.z) + 4., 0.);
+        return Cam {
+            eye: at - f * 17. + v3(0., 0.5, 0.),
+            at,
+            fov: 1.0,
+            roll: 0.,
+        };
+    }
+    let look = yaw + PI + round;
+    let at = front + v3(0., g.ter.height(front.x, front.z) + 1.6, 0.);
+    Cam {
+        eye: at + v3(look.sin() * 7., 1.2, look.cos() * 7.),
+        at: at + v3(0., 1.2, 0.),
+        fov: 1.0,
+        roll: 0.,
+    }
 }
 
 #[cfg(test)]

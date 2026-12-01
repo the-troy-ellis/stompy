@@ -2845,3 +2845,140 @@ mod shoulders {
         }
     }
 }
+
+/// The tiny robots, the cities' people (`docs/specs/07-crowd.md`; the owner, 2026-12-01: "Can we
+/// test out the three to see how they look"). Three shapes, a metre tall here and scaled when
+/// drawn (proposed 1.6 m, up to a demigod's shin): a round head, a box head, and a tall thin one
+/// with an aerial. Bare metal with the side's paint on the chest and head, dark joints, two dark
+/// eyes (the teal pupil is the demigods' own). Standing on the origin, facing +z. About 150 to
+/// 250 triangles each.
+pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
+    let mut b = Builder::default();
+    let metal = [0.56, 0.57, 0.6];
+    let dark = [0.17, 0.17, 0.2];
+    let eye = [0.06, 0.06, 0.08];
+    let (tall, thin) = match shape {
+        2 => (1.12, 0.78),
+        _ => (1., 1.),
+    };
+    // Legs: short stubby boxes with flat feet.
+    for side in [-1f32, 1.] {
+        let x = side * 0.1 * thin;
+        b.cube1(
+            M4::t(x, 0.16 * tall, 0.) * M4::s(0.09, 0.3 * tall, 0.1),
+            dark,
+        );
+        b.cube1(M4::t(x, 0.03, 0.03) * M4::s(0.13, 0.06, 0.2), metal);
+    }
+    // The body: a barrel for the round head, a box for the box head, a thin post for the tall.
+    let body_y = 0.3 * tall;
+    let body_h = 0.34 * tall;
+    match shape {
+        0 => b.cyl(
+            M4::t(0., body_y + body_h * 0.5, 0.) * M4::s(0.34, body_h, 0.3),
+            metal,
+            8,
+            0.85,
+        ),
+        1 => b.cube(
+            M4::t(0., body_y + body_h * 0.5, 0.) * M4::s(0.36, body_h, 0.26),
+            metal,
+            0.85,
+            0.9,
+        ),
+        _ => b.cube(
+            M4::t(0., body_y + body_h * 0.5, 0.) * M4::s(0.24, body_h, 0.2),
+            metal,
+            0.8,
+            0.85,
+        ),
+    }
+    // The side's paint: a panel on the chest.
+    b.cube1(
+        M4::t(0., body_y + body_h * 0.55, 0.13 * thin) * M4::s(0.2 * thin, body_h * 0.45, 0.04),
+        paint,
+    );
+    // Arms: thin, hanging a little out, with round hands.
+    for side in [-1f32, 1.] {
+        let sh = v3(side * 0.2 * thin, body_y + body_h * 0.85, 0.);
+        let hand = v3(side * 0.27 * thin, body_y + 0.02, 0.04);
+        b.rod(sh, hand, 0.05, 4, dark);
+        b.sphere(M4::t(hand.x, hand.y, hand.z) * M4::s1(0.08), metal, 5, 3);
+    }
+    // The neck and head.
+    let neck = body_y + body_h;
+    b.cyl(
+        M4::t(0., neck + 0.03, 0.) * M4::s(0.08, 0.06, 0.08),
+        dark,
+        5,
+        1.,
+    );
+    let head_y = neck + 0.06;
+    match shape {
+        0 => {
+            // A round head in the side's paint, a visor band across it.
+            b.sphere(M4::t(0., head_y + 0.15, 0.) * M4::s1(0.32), paint, 8, 5);
+            b.cube1(
+                M4::t(0., head_y + 0.16, 0.12) * M4::s(0.24, 0.07, 0.08),
+                dark,
+            );
+            for x in [-0.06f32, 0.06] {
+                b.cube1(
+                    M4::t(x, head_y + 0.16, 0.165) * M4::s(0.045, 0.04, 0.02),
+                    eye,
+                );
+            }
+        }
+        1 => {
+            // A box head, painted, two round eyes and a grille mouth.
+            b.cube(
+                M4::t(0., head_y + 0.14, 0.) * M4::s(0.32, 0.26, 0.28),
+                paint,
+                0.92,
+                0.92,
+            );
+            for x in [-0.07f32, 0.07] {
+                b.cyl(
+                    M4::t(x, head_y + 0.17, 0.14) * M4::rx(PI / 2.) * M4::s(0.075, 0.03, 0.075),
+                    eye,
+                    6,
+                    1.,
+                );
+            }
+            b.cube1(
+                M4::t(0., head_y + 0.07, 0.141) * M4::s(0.14, 0.03, 0.01),
+                dark,
+            );
+        }
+        _ => {
+            // A small drum of a head, painted, one wide eye slot, and an aerial with a bead.
+            b.cyl(
+                M4::t(0., head_y + 0.1, 0.) * M4::s(0.2, 0.2, 0.2),
+                paint,
+                7,
+                0.9,
+            );
+            b.cube1(
+                M4::t(0., head_y + 0.12, 0.095) * M4::s(0.14, 0.04, 0.02),
+                eye,
+            );
+            let tip = v3(0.04, head_y + 0.5, -0.02);
+            b.rod(v3(0.03, head_y + 0.2, 0.), tip, 0.02, 3, dark);
+            b.sphere(M4::t(tip.x, tip.y, tip.z) * M4::s1(0.06), paint, 5, 3);
+        }
+    }
+    b
+}
+
+#[cfg(test)]
+mod cultist_tests {
+    use super::*;
+    #[test]
+    fn the_three_tiny_robots_are_cheap_enough_for_thousands() {
+        for shape in 0..3 {
+            let b = cultist(shape, [0.3, 0.4, 0.6]);
+            let n = b.tris();
+            assert!((80..=300).contains(&n), "shape {shape}: {n} triangles");
+        }
+    }
+}

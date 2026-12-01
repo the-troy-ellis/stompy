@@ -51,6 +51,11 @@ pub struct Scene {
     faces: Vec<Option<crate::pupil::Face>>,
     /// The digger's model, built the first time it's needed (`models::digger`).
     digger: Option<DiggerMeshes>,
+    /// The tiny robots' three shapes in each side's paint (`models::cultist`), built when first
+    /// drawn; and a line-up of them for the tools' look at them (`--crowd-look`): where, facing,
+    /// which shape, which side, how tall.
+    bots: Option<Vec<Mesh>>,
+    pub mock_crowd: Vec<(V3, f32, usize, u8, f32)>,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
     anims: Vec<Option<Anim>>,
     /// Each thrown or dying mech's ragdoll (drawn only).
@@ -368,6 +373,8 @@ impl Scene {
             anims: vec![],
             rags: vec![],
             digger: None,
+            bots: None,
+            mock_crowd: vec![],
             faces: vec![],
         }
     }
@@ -1429,6 +1436,25 @@ impl Scene {
         }
         if let Some(d) = &g.digger {
             self.draw_digger(gl, d);
+        }
+        if !self.mock_crowd.is_empty() {
+            let bots = self.bots.take().unwrap_or_else(|| {
+                (0..6)
+                    .map(|k| {
+                        crate::models::cultist(k % 3, crate::look::paint((k / 3) as u8)).upload(gl)
+                    })
+                    .collect()
+            });
+            for &(at, yaw, shape, team, h) in &self.mock_crowd {
+                let m = M4::t(at.x, at.y, at.z) * M4::ry(yaw) * M4::s1(h);
+                gl.draw(
+                    &bots[shape + 3 * team.min(1) as usize],
+                    &m,
+                    [1., 1., 1.],
+                    0.,
+                );
+            }
+            self.bots = Some(bots);
         }
         self.draw_debris(gl, g);
         self.draw_shots(g);
