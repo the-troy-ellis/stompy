@@ -31,10 +31,10 @@ fn in_map(g: &Game, x: f32, z: f32) -> (f32, f32) {
 /// The enemy this mech is fighting, or the player when it has none (the old single-enemy rule;
 /// callers check `has_foe` first where that matters).
 pub fn foe(g: &Game, id: MechId) -> MechId {
-    g.mechs[id].ai.target.unwrap_or(PLAYER)
+    g.mechs[id].ai.target.unwrap_or(g.player)
 }
 fn foe_of<'a>(g: &'a Game, e: &Mech) -> &'a Mech {
-    &g.mechs[e.ai.target.unwrap_or(PLAYER)]
+    &g.mechs[e.ai.target.unwrap_or(g.player)]
 }
 /// The nearest living enemy this mech can see, checking sight lines nearest first and only a
 /// few of them (the ground ray is the dear part).
@@ -141,7 +141,7 @@ fn perceive(g: &mut Game, id: MechId) -> Option<(f32, f32)> {
         let (ex, ez, team) = (g.mechs[id].x, g.mechs[id].z, g.mechs[id].team);
         for (i, o) in g.mechs.iter_mut().enumerate() {
             if i != id
-                && i != PLAYER
+                && i != g.player
                 && o.alive
                 && o.team == team
                 && !o.ai.aware

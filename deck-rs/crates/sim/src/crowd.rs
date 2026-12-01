@@ -288,7 +288,7 @@ pub fn step(g: &mut Game, dt: f32) {
     // Their own demigod near (the digger, which is you): the idle ones face it and cheer.
     g.crowd.chirp_t -= dt;
     let near = g.digger.as_ref().map(|d| d.pos);
-    let mine = g.mechs[PLAYER].team;
+    let mine = g.mechs[g.player].team;
     let mut cheering = 0;
     for bt in g.crowd.bots.iter_mut() {
         bt.cheer = (bt.cheer - dt).max(0.);
@@ -498,6 +498,44 @@ fn stomp(g: &mut Game) {
     }
     for at in crunch {
         g.sfx(Sfx::Squish(1), Some(at));
+    }
+}
+/// A face of ore gone (a boulder lifted off it): the robots on their way to it or working it turn
+/// for home, empty-handed.
+pub fn abandon(g: &mut Game, spot: usize) {
+    for b in 0..g.crowd.bots.len() {
+        let bt = &g.crowd.bots[b];
+        if bt.spot != Some(spot) || !matches!(bt.job, Job::Out | Job::Mining) {
+            continue;
+        }
+        let home = g.crowd.camps[bt.camp].pos;
+        let bt = &mut g.crowd.bots[b];
+        let walked: Vec<Way> = bt.route[..bt.step.min(bt.route.len())].to_vec();
+        bt.route = back(&walked, home);
+        (bt.job, bt.step, bt.carry, bt.t) = (Job::Home, 0, false, 0.);
+    }
+    g.crowd.plan_t = 0.;
+}
+/// Something heavy landing at `at`: the tiny robots under it (within `r`) flattened. An honour
+/// for yours.
+pub fn crush(g: &mut Game, at: V3, r: f32) {
+    let mine = g.mechs[g.player].team;
+    let mut n = 0;
+    for bt in g.crowd.bots.iter_mut().filter(|b| b.job != Job::Flat) {
+        if hypot2(bt.pos.x - at.x, bt.pos.z - at.z) > r || (bt.pos.y - at.y).abs() > r + 1. {
+            continue;
+        }
+        (bt.job, bt.t, bt.carry) = (Job::Flat, FLAT_T, false);
+        bt.route.clear();
+        if bt.team == mine {
+            g.crowd.honoured += 1;
+        } else {
+            g.crowd.stomped += 1;
+        }
+        n += 1;
+    }
+    if n > 0 {
+        g.sfx(Sfx::Squish(n.min(5) as u8), Some(at));
     }
 }
 /// The digger rolling through them: curled and fast, flattened (an honour, a gatherer fewer: a

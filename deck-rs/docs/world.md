@@ -104,6 +104,9 @@ and the few words on screen keep the board-book voice.
   get to the cities faster and people won't only use the big assault
   mechs". Speed is how often a demigod can fight, not just how it fights;
   the big ones hit hardest but every trip home is long.
+- **A first pass is built** (2026-12-01, `specs/10-city.md`): the crane's
+  handling, ore boulders it carries for the robots, stepping in within
+  range, going up to the nearest crane, mending near home.
 - **One crane in each city** (the owner, 2026-12-01). The view hops
   between your cities' cranes, so founding or winning a city is how you
   reach further: a new place to jump in from and to repair at.

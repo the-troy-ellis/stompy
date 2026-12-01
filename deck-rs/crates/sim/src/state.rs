@@ -10,6 +10,7 @@ use crate::{feel, gait};
 impl Game {
     pub fn new(seed: u32) -> Game {
         Game {
+            player: PLAYER,
             state: State::Brief,
             paused: false,
             won: false,
@@ -50,6 +51,10 @@ impl Game {
             digger: None,
             tubes: Default::default(),
             crowd: Default::default(),
+            cities: vec![],
+            boulders: vec![],
+            god: None,
+            up_in: None,
             guide: None,
             m_down: false,
             m_at: 0.,
@@ -203,6 +208,7 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
         geo,
         team,
         alive: true,
+        mending: false,
         gone: false,
         x,
         y,
@@ -476,13 +482,62 @@ pub fn dig_mode(g: &mut Game) {
     g.digger = Some(crate::digger::Digger::new(v3(x, y, z), yaw));
     // A camp of your tiny robots, 30 m behind where it starts (docs/specs/07-crowd.md).
     let camp = v3(x - yaw.sin() * 30., 0., z - yaw.cos() * 30.);
-    let team = g.mechs[PLAYER].team;
+    let team = g.mechs[g.player].team;
     crate::crowd::found_camp(g, camp, team);
     let (px, pz) = (g.ter.bx - 20., -g.ter.bz + 20.);
     let py = g.ter.height(px, pz);
     let p = g.pm();
     (p.x, p.y, p.z) = (px, py, pz);
-    gait::init_feet(&g.ter, &mut g.mechs[PLAYER]);
+    gait::init_feet(&g.ter, &mut g.mechs[g.player]);
+}
+/// Free Play's CITY (docs/specs/10-city.md, the first pass): your city where you stand, with its
+/// crane, and you up at it; a second city of yours 320 m to one side; a rival city 650 m ahead;
+/// ore boulders round each; two more of your demigods by your first city and one by the second.
+/// The free play's foes come as they always do. A sandbox: it never ends.
+pub fn city_mode(g: &mut Game) {
+    use crate::city::{boulder, found, BOULDER_ORE};
+    let p = g.p();
+    let (x, z, yaw, team, kind) = (p.x, p.z, p.yaw, p.team, p.key());
+    let (f, l) = (v3(yaw.sin(), 0., yaw.cos()), v3(yaw.cos(), 0., -yaw.sin()));
+    let here = v3(x, 0., z) + f * 12.;
+    let other = MECH_ORDER
+        .iter()
+        .copied()
+        .find(|&c| c != kind)
+        .unwrap_or(kind);
+    let rival = MECH_ORDER
+        .iter()
+        .copied()
+        .rev()
+        .find(|&c| c != kind)
+        .unwrap_or(kind);
+    let cities = [
+        (here, team, kind),
+        (here + l * 320., team, other),
+        (here + f * 650., 1 - team.min(1), rival),
+    ];
+    for (at, t, k) in cities {
+        found(g, at, t, k);
+    }
+    // Boulders: some under the jib's reach, some past it (worth carrying in).
+    for c in 0..g.cities.len() {
+        let at = g.cities[c].pos;
+        let n = if c == 0 { 7 } else { 3 };
+        for k in 0..n {
+            let a = k as f32 * 2.4 + c as f32;
+            let d = 24. + (k % 3) as f32 * 16.;
+            boulder(g, at + v3(a.cos() * d, 0., a.sin() * d), BOULDER_ORE);
+        }
+    }
+    // Your other demigods.
+    for (at, ch) in [
+        (here + l * 30. + f * 10., other),
+        (here - l * 30. + f * 10., kind),
+        (here + l * 320. + f * 20., other),
+    ] {
+        new_mech(g, ch, team, at.x, at.z, yaw);
+    }
+    g.god = Some(0);
 }
 pub fn spectate(g: &mut Game) {
     g.spectate = true;
@@ -490,5 +545,5 @@ pub fn spectate(g: &mut Game) {
     let y = g.ter.height(x, z);
     let p = g.pm();
     (p.x, p.y, p.z) = (x, y, z);
-    gait::init_feet(&g.ter, &mut g.mechs[PLAYER]);
+    gait::init_feet(&g.ter, &mut g.mechs[g.player]);
 }

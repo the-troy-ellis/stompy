@@ -664,6 +664,33 @@ impl Audio {
                     os.push((Square, f, f, 0.12, 0.05, 0.04 + k as f32 * 0.06));
                 }
             }
+            // The crane's hook closing: on a boulder, a heavy clank and the cable taking the
+            // weight (a low groan); on nothing, a light clack.
+            Sfx::Grab(true) => {
+                os.push((Square, 320., 240., 0.08, 0.12, 0.));
+                ns.push((0.06, 0.15, 3000., 1200., Band, 0.));
+                os.push((Saw, 70., 55., 0.45, 0.12, 0.06));
+            }
+            Sfx::Grab(false) => {
+                os.push((Square, 520., 430., 0.05, 0.06, 0.));
+                ns.push((0.04, 0.06, 3500., 1800., Band, 0.));
+            }
+            // A boulder landing: the deepest thud the crane makes, a crack, and the ground's rumble.
+            Sfx::Drop(k) => {
+                os.push((Sine, 75., 28., 0.55, 0.35 + 0.4 * k, 0.));
+                ns.push((0.08, 0.15 + 0.25 * k, 1800., 400., Band, 0.));
+                ns.push((0.7, 0.1 + 0.2 * k, 300., 60., Low, 0.05));
+            }
+            // Into a demigod from the crane: a rising sweep that drops into a seat-thump.
+            Sfx::StepIn => {
+                os.push((Sine, 220., 880., 0.22, 0.08, 0.));
+                os.push((Sine, 90., 40., 0.3, 0.3, 0.2));
+            }
+            // Back up to the crane: a falling sweep and a soft clunk of the cab.
+            Sfx::StepOut => {
+                os.push((Sine, 880., 220., 0.25, 0.07, 0.));
+                os.push((Square, 260., 200., 0.06, 0.05, 0.22));
+            }
             // Ramming a demigod: a deep hollow boom of the ball's shields on its plates, and a
             // rattle.
             Sfx::Ram(k) => {

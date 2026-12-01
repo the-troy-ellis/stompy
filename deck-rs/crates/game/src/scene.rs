@@ -59,6 +59,8 @@ pub struct Scene {
     /// drawn; and a line-up of them for the tools' look at them (`--crowd-look`): where, facing,
     /// which shape, which side, how tall.
     bots: Option<Vec<Mesh>>,
+    /// The cities' cranes, built on first use.
+    cranes: Option<crate::citygfx::CraneMeshes>,
     pub mock_crowd: Vec<(V3, f32, usize, u8, f32)>,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
     anims: Vec<Option<Anim>>,
@@ -380,6 +382,7 @@ impl Scene {
             rags: vec![],
             digger: None,
             bots: None,
+            cranes: None,
             mock_crowd: vec![],
             faces: vec![],
         }
@@ -1260,7 +1263,14 @@ impl Scene {
             }
         }
         // A face the digger cut: a few lumps of ore on the floor by it, while there's ore left.
-        for sp in crowd.spots.iter().filter(|s| s.left > 0) {
+        // (A boulder's is the boulder, drawn with the cranes.)
+        let boulder: Vec<usize> = g.boulders.iter().map(|b| b.spot).collect();
+        for (_, sp) in crowd
+            .spots
+            .iter()
+            .enumerate()
+            .filter(|(k, s)| s.left > 0 && !boulder.contains(k))
+        {
             for k in 0..3 {
                 let a = k as f32 * 2.1;
                 let m = M4::t(
@@ -1273,6 +1283,99 @@ impl Scene {
             }
         }
         self.bots = Some(bots);
+    }
+    /// The cities' cranes (docs/specs/10-city.md) and the ore boulders they carry; up at a crane,
+    /// a ring round the demigod you'd step into and round the ones in range.
+    fn draw_cities(&mut self, gl: &mut Gl, g: &Game, eye: V3, fog_far: f32) {
+        use stompy_sim::city;
+        if g.cities.is_empty() {
+            return;
+        }
+        let cm = self
+            .cranes
+            .take()
+            .unwrap_or_else(|| crate::citygfx::build(gl));
+        for c in &g.cities {
+            let cr = &c.crane;
+            if hypot2(cr.base.x - eye.x, cr.base.z - eye.z) > fog_far + 80. {
+                continue;
+            }
+            let t = c.team.min(1) as usize;
+            gl.draw(
+                &cm.mast[t],
+                &M4::t(cr.base.x, cr.base.y, cr.base.z),
+                [1., 1., 1.],
+                0.,
+            );
+            let top = cr.top();
+            let slew = (cr.trolley.x - top.x).atan2(cr.trolley.z - top.z);
+            gl.draw(
+                &cm.jib[t],
+                &(M4::t(top.x, top.y, top.z) * M4::ry(slew)),
+                [1., 1., 1.],
+                0.,
+            );
+            let tr = cr.trolley;
+            gl.draw(
+                &cm.trolley,
+                &(M4::t(tr.x, tr.y, tr.z) * M4::ry(slew)),
+                [1., 1., 1.],
+                0.,
+            );
+            // The cable, and the hook block hanging square along it.
+            let h = cr.hook + v3(0., 2.2, 0.);
+            gl.draw(
+                &cm.cable,
+                &crate::citygfx::rod_m(tr - v3(0., 0.6, 0.), h, 0.12),
+                [1., 1., 1.],
+                0.,
+            );
+            let d = (tr - h).norm();
+            let tilt = M4::rx(d.z.atan2(d.y)) * M4::rz(-d.x.atan2(d.y));
+            gl.draw(
+                &cm.hook,
+                &(M4::t(h.x, h.y, h.z) * M4::ry(slew) * tilt),
+                [1., 1., 1.],
+                0.,
+            );
+        }
+        // Ore boulders.
+        let rock = PALS[g.biome.i()].rock;
+        let ore = [0, 1, 2].map(|k| (rock[k] * 1.4 + 0.12).min(1.));
+        for (k, b) in g.boulders.iter().enumerate() {
+            let n = city::ore_in(g, k);
+            if n == 0 {
+                continue;
+            }
+            let r = b.r(n);
+            let m = M4::t(b.pos.x, b.pos.y, b.pos.z)
+                * M4::ry(k as f32 * 1.7)
+                * M4::s(r * 2.2, r * 1.7, r * 2.);
+            self.batch.fx(Fx::Rock, false, &m, ore, 0.);
+        }
+        // Up at a crane: rings on the ground round your demigods in range, the picked one bright.
+        if let Some(c) = g.god {
+            let list = city::in_range(g);
+            let pick = g.cities[c].crane.pick.or(list.first().copied());
+            gl.mode(Mode::Emissive);
+            for id in list {
+                let m = &g.mechs[id];
+                let r = m.radius() * 1.4;
+                let col = if Some(id) == pick {
+                    [0.55, 1., 0.85]
+                } else {
+                    [0.2, 0.45, 0.4]
+                };
+                gl.draw(
+                    fx_mesh(self, Fx::Ring),
+                    &(M4::t(m.x, m.y + 0.3, m.z) * M4::s(r, 1., r)),
+                    col,
+                    1.,
+                );
+            }
+            gl.mode(Mode::Lit);
+        }
+        self.cranes = Some(cm);
     }
     /// Ore seams glinting where the ground cuts them (docs/specs/09-ground.md): small stars in the
     /// ore's own colour, near the eye, on faces turned to it, each twinkling now and then.
@@ -1391,7 +1494,7 @@ impl Scene {
             roll += f.roll * 0.8 * f.buckle.max(if p.fallen.is_some() { 1. } else { 0. });
             e.y -= f.drop + if p.fallen.is_some() { f.angle * 2. } else { 0. };
         }
-        if let Some(d) = self.posed(p, PLAYER).filter(|_| p.dying.is_none()) {
+        if let Some(d) = self.posed(p, g.player).filter(|_| p.dying.is_none()) {
             // Knocked down: the eye rides the body through the fall, the lying and the get-up,
             // shaken as usual.
             let (base, _) = down_frames(p, &d);
@@ -1537,10 +1640,10 @@ impl Scene {
             if m.gone {
                 continue;
             }
-            if id == PLAYER && g.spectate {
+            if id == g.player && g.spectate {
                 continue; // parked off the field while you watch
             }
-            if id == PLAYER && cam.is_none() {
+            if id == g.player && cam.is_none() {
                 if g.guide.is_none() && m.alive {
                     self.draw_mech(gl, g, id, true);
                 }
@@ -1554,10 +1657,11 @@ impl Scene {
             self.draw_digger(gl, d);
         }
         self.draw_bots(gl, g, eye, fog[1]);
+        self.draw_cities(gl, g, eye, fog[1]);
         self.draw_debris(gl, g);
         self.draw_shots(g);
         let p = g.p();
-        if let (Some(at), true) = (p.jet.at, p.jet.charge > 0. || p.jet.blasted) {
+        if let (Some(at), true, None) = (p.jet.at, p.jet.charge > 0. || p.jet.blasted, g.god) {
             // Where this blast comes down: a ring on the ground, white on a stomp.
             let r = p.radius() * 1.2;
             gl.mode(Mode::Emissive);

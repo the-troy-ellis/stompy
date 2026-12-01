@@ -17,6 +17,12 @@ pub fn chassis_name(c: Ch) -> &'static str {
 }
 /// The digger (docs/specs/09-ground.md, part 4): a placeholder until the owner names it.
 pub const DIGGER_NAME: &str = "DIGGER";
+/// The crane in the sky over every city (docs/specs/10-city.md), and a city: placeholders until
+/// the owner names them.
+pub const CRANE_NAME: &str = "CRANE";
+pub fn city_name(kind: Ch) -> String {
+    format!("{} TOWN", chassis_name(kind))
+}
 /// Every one the owner's, confirmed.
 pub fn weapon_name(w: Wpn) -> &'static str {
     match w {

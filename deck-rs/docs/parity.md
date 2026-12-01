@@ -54,11 +54,11 @@ better on the way, not the same code.
 | Buildings at two scales: the tiny robots' (stompable) and the demigods' (temples, dead towers) | specs 36, 38 | **proposed** (specs/08-buildings.md: the cultists' homes, proportional to their count, and the temple factory), waiting on the owner's answers | P2 |
 | Cockpits: each demigod's head, from inside, in 3D | spec 17 (portrait, parked) | **all six built** (specs/05-cockpit.md) | P3 (refine after the Deck; prop sounds) |
 | Digging: BIG SCOOPER, hold to dig, dig up, dig feel | specs 20, 25, 28, 30 | not yet | P4 |
-| Tiny robots gathering ore and carrying it home | (the hauler, spec 20) | not yet | P4 |
+| Tiny robots gathering ore and carrying it home | (the hauler, spec 20) | **first slice built** (specs/07-crowd.md): faces the digger cuts and boulders the crane sets down | P4 |
 | The builder demigod and its buildings, which make tiny robots | specs 23, 31, 36 | not yet | P4 |
 | The temple: a factory making demigods from ore and salvage | specs 20, 33 | not yet | P4 |
-| Descending into any of your demigods (was SWAP) | spec 20 | not yet | P4 |
-| The god above: command view, orders | specs 22, 32 | not yet | P5 |
+| Descending into any of your demigods (was SWAP) | spec 20 | **first pass built** (specs/10-city.md): a jump to its view, only within a crane's range; up to the nearest crane | P4 |
+| The god above: command view, orders | specs 22, 32 | **first pass built** (specs/10-city.md): a crane planted in each city, its trolley, hook and boulders; mending near home; no orders yet | P5 |
 | Rival cities running the same loop; raids on temples; salvage | specs 20, 32, 33 | not yet | P5 |
 | Tunnelling, territory, stealing | specs 33, 37 | not yet | P5 |
 | The places: desert, glacier, volcanic plain, forest; the dead cities, relics | specs 07, 38, 39 | palettes only | P6 |

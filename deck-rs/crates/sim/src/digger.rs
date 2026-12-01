@@ -962,10 +962,10 @@ fn ram(g: &mut Game, d: &mut Digger) {
     if !d.ball {
         return; // standing, it's small enough to stand among them
     }
-    let mine = g.mechs[PLAYER].team;
+    let mine = g.mechs[g.player].team;
     for id in 0..g.mechs.len() {
         let m = &g.mechs[id];
-        if id == PLAYER || !m.alive {
+        if id == g.player || !m.alive {
             continue;
         }
         // The nearest point of it to the ball: on a line up its middle, its feet to its top.

@@ -60,6 +60,8 @@ pub struct Prefs {
     pub punchers: bool,
     /// Free Play's DIGGER (developer mode's): play the digger (docs/specs/09-ground.md, part 4).
     pub digger: bool,
+    /// Free Play's CITY (developer mode's): your cities and their cranes (docs/specs/10-city.md).
+    pub city: bool,
     pub cleared: u32,
     /// Developer mode (the owner, 2026-11-29: the default while the game is being made):
     /// everything unlocked, and the DEVELOPER screen's options applied.
@@ -111,6 +113,7 @@ impl Default for Prefs {
             watch: false,
             punchers: false,
             digger: false,
+            city: false,
             cleared: 0,
             dev: true,
             dev_readout: false,
@@ -189,7 +192,7 @@ fn place_foe(g: &mut Game, k: usize, d: f32) {
     let at = (x + yaw.sin() * d, z + yaw.cos() * d);
     if let Some(e) = stompy_sim::state::new_mech(g, ch, 1, at.0, at.1, yaw + PI) {
         g.mechs[e].ai.aware = true;
-        g.mechs[e].ai.target = Some(PLAYER);
+        g.mechs[e].ai.target = Some(g.player);
     }
 }
 impl Prefs {
@@ -237,6 +240,7 @@ impl Prefs {
                 "watch" => p.watch = v != 0.,
                 "punchers" => p.punchers = v != 0.,
                 "digger" => p.digger = v != 0.,
+                "city" => p.city = v != 0.,
                 "allies" => {
                     p.allies = clamp(v, 0., ALLY_STEPS[ALLY_STEPS.len() - 1] as f32) as usize
                 }
@@ -278,6 +282,7 @@ impl Prefs {
         let s = s
             + &format!("punchers={}\n", b(self.punchers))
             + &format!("digger={}\n", b(self.digger))
+            + &format!("city={}\n", b(self.city))
             + &format!("devOldGround={}\n", b(self.dev_old_ground))
             + &format!("devGround2m={}\n", b(self.dev_fine_ground))
             + &format!("devPattern={}\n", self.dev_pattern)
@@ -366,6 +371,12 @@ pub struct Args {
     pub pattern: Option<usize>,
     /// A scene with everything the dither touches, to compare its patterns on (tools).
     pub dither_look: bool,
+    /// Free play's CITY, up at your first city's crane (tools); and with a boulder on its hook,
+    /// swinging (tools).
+    pub city: bool,
+    pub crane_look: bool,
+    /// And stepped into the demigod nearest the hook (tools).
+    pub city_in: bool,
 }
 /// A line the cockpit voice will say, and when.
 struct Line {
@@ -418,6 +429,9 @@ pub struct App {
     /// The digger's camera, and where it looks from this frame.
     dig_cam: crate::digcam::DigCam,
     dig_view: Option<Cam>,
+    /// The view from a crane, while you're up at one.
+    god_cam: crate::godcam::GodCam,
+    god_view: Option<Cam>,
     /// The tools' look at the digger from round it.
     dig_orbit: Option<f32>,
     /// The tools' look at the tiny robots (`--crowd-look`).
@@ -541,6 +555,10 @@ impl App {
     fn digging(&self) -> bool {
         self.prefs.dev && self.prefs.digger && !self.prefs.watch
     }
+    /// Free Play's CITY, developer mode's too: your cities and their cranes.
+    fn city_on(&self) -> bool {
+        self.prefs.dev && self.prefs.city && !self.prefs.watch && !self.digging()
+    }
     /// Developer mode's options, applied to this run (never to a tools run, whose flags rule).
     fn apply_dev(&mut self) {
         if self.tool_run {
@@ -627,6 +645,10 @@ impl App {
         if self.prefs.mission.is_none() && self.digging() {
             dig_mode(&mut self.g);
         }
+        if self.prefs.mission.is_none() && self.city_on() {
+            city_mode(&mut self.g);
+        }
+        self.god_cam.reset();
         if self.prefs.dev && !self.g.spectate {
             if let Some(k) = self.prefs.dev_foe {
                 place_foe(&mut self.g, k, self.prefs.dev_foe_dist);
@@ -786,6 +808,7 @@ impl App {
                         if p.punchers { "ON" } else { "OFF" }.into(),
                     ));
                     rows.push(("DIGGER", if p.digger { "ON" } else { "OFF" }.into()));
+                    rows.push(("CITY", if p.city { "ON" } else { "OFF" }.into()));
                 }
                 rows.push(("GO", String::new()));
                 let go = rows.len() - 1;
@@ -795,6 +818,7 @@ impl App {
                     3. * s,
                     match (p.watch, battle, self.punchers_only()) {
                         _ if self.digging() => "FREE PLAY  DIGGER",
+                        _ if self.city_on() => "FREE PLAY  CITY",
                         (_, _, true) => "FREE PLAY  PUNCHERS ONLY",
                         (true, _, _) => "FREE PLAY  WATCH",
                         (_, true, _) => "FREE PLAY  BATTLE",
@@ -818,6 +842,7 @@ impl App {
                         5 => p.diff = Diff::ALL[step(p.diff.i(), Diff::N)],
                         6 if p.dev => p.punchers = !p.punchers,
                         7 if p.dev => p.digger = !p.digger,
+                        8 if p.dev => p.city = !p.city,
                         _ => {}
                     }
                 }
@@ -1271,6 +1296,8 @@ impl App {
             pit_cam: None,
             dig_cam: Default::default(),
             dig_view: None,
+            god_cam: Default::default(),
+            god_view: None,
             dig_orbit: None,
             crowd_cam: None,
             dig_hold: false,
@@ -1357,6 +1384,18 @@ impl App {
                 app.dig_walk |= a.dig_walk;
                 app.dig_rev = a.dig_rev;
             }
+            if a.city {
+                city_mode(&mut app.g);
+                if a.crane_look {
+                    crane_look(&mut app.g);
+                }
+                if let Some(&id) = stompy_sim::city::in_range(&app.g)
+                    .first()
+                    .filter(|_| a.city_in)
+                {
+                    stompy_sim::city::step_in(&mut app.g, id);
+                }
+            }
             if a.ore_look {
                 app.crowd_cam = Some(ore_look(&mut app.g));
             }
@@ -1406,6 +1445,17 @@ impl App {
                     (i.thr, i.turn) = (1., if a.dig_surf || a.dig_air { 0. } else { 0.15 });
                 }
                 i.missile |= a.dig_rev;
+                if a.crane_look {
+                    // The trolley run out and back in, then let go, so the boulder swings.
+                    let run = a.skip - 0.8;
+                    i.thr = if t < run * 0.5 {
+                        1.
+                    } else if t < run {
+                        -1.
+                    } else {
+                        0.
+                    };
+                }
                 if a.dig_dive {
                     // B once it's down on the ground dives it in; then full ahead, curving gently,
                     // angled down a while (out of the sand), then level.
@@ -1501,6 +1551,7 @@ impl App {
                         i.twist_by,
                         i.pitch_by,
                     ) = (false, false, false, false, 0., 0.);
+                    (i.up, i.next_city) = (false, false);
                 }
                 if n > 0 {
                     let ms = ((self.plat.now() - t_sim) * 1e3 / n as f64) as f32;
@@ -1524,11 +1575,19 @@ impl App {
                         None
                     }
                 };
+                self.god_view = match self.g.god {
+                    Some(c) => Some(self.god_cam.update(&self.g, c, dt as f32)),
+                    None => {
+                        self.god_cam.reset();
+                        None
+                    }
+                };
                 let p = self.g.p();
-                match (&self.cam, &self.dig_view) {
-                    (Some(c), _) => self.audio.listener(c.pos, c.yaw),
-                    (None, Some(v)) => self.audio.listener(v.eye, self.dig_cam.yaw()),
-                    (None, None) => self.audio.listener(self.g.eye, p.view_yaw()),
+                match (&self.cam, &self.dig_view, &self.god_view) {
+                    (Some(c), _, _) => self.audio.listener(c.pos, c.yaw),
+                    (None, Some(v), _) => self.audio.listener(v.eye, self.dig_cam.yaw()),
+                    (None, None, Some(v)) => self.audio.listener(v.eye, self.god_cam.yaw()),
+                    (None, None, None) => self.audio.listener(self.g.eye, p.view_yaw()),
                 }
                 if p.jet.charge > 0. && self.prefs.rumble {
                     let c = p.jet.charge;
@@ -1577,7 +1636,11 @@ impl App {
                         roll: 0.,
                     }
                 });
-                let free = free.or(pit).or(self.crowd_cam).or(self.dig_view);
+                let free = free
+                    .or(pit)
+                    .or(self.crowd_cam)
+                    .or(self.dig_view)
+                    .or(self.god_view);
                 let cam = free.or(self.watch.map(|from| {
                     let p = self.g.p();
                     let (a, r, up) = (p.yaw + from, 24. * p.ch.scale, 5.5 * p.ch.scale);
@@ -1695,6 +1758,47 @@ fn surf_tube(g: &mut stompy_sim::Game) {
     let d = g.digger.as_mut().unwrap();
     d.pos = o + f * 2. - v3(0., 0.8, 0.);
     (d.ball, d.vel, d.roll_w, d.cam_yaw) = (true, f * 26., 26., h);
+}
+
+/// The tools' `--crane-look`: the first city's crane with a boulder on its hook (the trolley run
+/// over the nearest one in reach, the hook dropped onto it, A pressed).
+fn crane_look(g: &mut stompy_sim::Game) {
+    use stompy_sim::city::{self, REACH};
+    let Some(cr) = g.cities.first().map(|c| c.crane.clone()) else {
+        return;
+    };
+    let near = (0..g.boulders.len())
+        .filter(|&b| {
+            hypot2(
+                g.boulders[b].pos.x - cr.base.x,
+                g.boulders[b].pos.z - cr.base.z,
+            ) < REACH
+        })
+        .min_by(|&a, &b| {
+            let d = |k: usize| {
+                hypot2(
+                    g.boulders[k].pos.x - cr.base.x,
+                    g.boulders[k].pos.z - cr.base.z,
+                )
+            };
+            d(a).total_cmp(&d(b))
+        });
+    let Some(b) = near else {
+        return;
+    };
+    let at = g.boulders[b].pos;
+    let r = g.boulders[b].r(city::ore_in(g, b));
+    let crane = &mut g.cities[0].crane;
+    crane.trolley = v3(at.x, crane.top().y, at.z);
+    crane.hook = at + v3(0., r + 0.5, 0.);
+    crane.cable = crane.trolley.y - crane.hook.y;
+    crane.look = (at.x - crane.base.x).atan2(at.z - crane.base.z) + 0.9;
+    let grab = Input {
+        jets: true,
+        ..Default::default()
+    };
+    city::control(g, &grab, 1. / 60.);
+    g.cities[0].crane.cable = 16.;
 }
 
 /// The tools' `--ore-look`: an ore pit dug 20 m from the digger's camp (a face of ore on its

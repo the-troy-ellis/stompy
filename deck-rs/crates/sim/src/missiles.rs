@@ -36,7 +36,7 @@ pub fn missile_trigger(g: &mut Game, down: bool) {
 }
 fn guided_live(g: &Game, vid: u32) -> Vec<usize> {
     (0..g.shots.len())
-        .filter(|&i| g.shots[i].vid == vid && g.shots[i].owner == PLAYER && g.shots[i].life > 0.)
+        .filter(|&i| g.shots[i].vid == vid && g.shots[i].owner == g.player && g.shots[i].life > 0.)
         .collect()
 }
 fn centroid(g: &Game, l: &[usize]) -> V3 {
@@ -165,7 +165,7 @@ pub fn fire_cat(g: &mut Game, cat: Cat) -> bool {
     let (aim, target) = (g.aim, if g.lock { g.target } else { None });
     for wi in 0..g.p().w.len() {
         if g.p().w[wi].def.cat == cat {
-            any |= fire(g, PLAYER, wi, aim, target);
+            any |= fire(g, g.player, wi, aim, target);
         }
     }
     any

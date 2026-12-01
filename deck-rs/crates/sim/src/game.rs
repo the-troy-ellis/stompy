@@ -38,6 +38,11 @@ pub struct Input {
     pub missile: bool,
     pub fusion: bool,
     pub missile_tap: bool,
+    /// D-pad up, a press: from inside a demigod, up to the nearest crane; up at a crane, into the
+    /// demigod picked (`city.rs`).
+    pub up: bool,
+    /// Up at a crane, a press: over to your next city's crane.
+    pub next_city: bool,
 }
 
 /// A sound the sim asks for.
@@ -108,6 +113,12 @@ pub enum Sfx {
     /// Tiny robots flattened under the digger (how many), a piece of ore mined, one more
     /// joining a camp.
     Squish(u8),
+    /// The crane: the hook closing on a boulder (or on nothing); a boulder landing, k by how hard
+    /// and how big; stepping into a demigod; going back up to a crane.
+    Grab(bool),
+    Drop(f32),
+    StepIn,
+    StepOut,
     Mined,
     Grow,
     /// The digger sensing ore near it, 0 far to 1 near.
@@ -157,6 +168,10 @@ impl Sfx {
             Sfx::Trick(_) => "trick",
             Sfx::Ram(_) => "ram",
             Sfx::Squish(_) => "squish",
+            Sfx::Grab(_) => "grab",
+            Sfx::Drop(_) => "drop",
+            Sfx::StepIn => "stepin",
+            Sfx::StepOut => "stepout",
             Sfx::Mined => "mined",
             Sfx::Grow => "grow",
             Sfx::Ping(_) => "ping",
@@ -370,6 +385,8 @@ pub struct Mech {
     pub geo: Geo,
     pub team: u8,
     pub alive: bool,
+    /// Mending, near one of its side's cities (`city.rs`).
+    pub mending: bool,
     /// Its death is over: it is a wreck now.
     pub gone: bool,
     pub x: f32,
@@ -640,6 +657,9 @@ pub struct Game {
     pub won: bool,
     pub end_t: f32,
     pub mechs: Vec<Mech>,
+    /// The demigod you are in (or were last in, while you're up at a crane): an index into
+    /// `mechs`. `PLAYER` (0) at the start; jumping in changes it (`city.rs`).
+    pub player: MechId,
     pub shots: Vec<Shot>,
     pub parts: Vec<Particle>,
     pub debris: Vec<Debris>,
@@ -685,6 +705,14 @@ pub struct Game {
     pub tubes: crate::tube::Tubes,
     /// The tiny robots, their camps, and the ore the digger has cut for them (`crowd.rs`).
     pub crowd: crate::crowd::Crowd,
+    /// The cities, each with its crane, and the ore boulders the cranes carry (`city.rs`).
+    pub cities: Vec<crate::city::City>,
+    pub boulders: Vec<crate::city::Boulder>,
+    /// Up at a crane (which city's), not in a demigod. `player` is then the one you were last in,
+    /// thinking for itself.
+    pub god: Option<usize>,
+    /// Your demigod destroyed: seconds until you're back up at a crane.
+    pub up_in: Option<f32>,
     pub guide: Option<Guide>,
     pub m_down: bool,
     pub m_at: f32,
@@ -716,17 +744,17 @@ pub struct Game {
 }
 impl Game {
     pub fn p(&self) -> &Mech {
-        &self.mechs[PLAYER]
+        &self.mechs[self.player]
     }
     pub fn pm(&mut self) -> &mut Mech {
-        &mut self.mechs[PLAYER]
+        &mut self.mechs[self.player]
     }
     pub fn sfx(&mut self, sfx: Sfx, at: Option<V3>) {
         self.events.push(Event::Sfx { sfx, at });
     }
     /// A sound placed at a mech: your own is centred, anyone else's is where it is.
     pub fn sfx_by(&mut self, who: MechId, sfx: Sfx, at: V3) {
-        self.sfx(sfx, if who == PLAYER { None } else { Some(at) });
+        self.sfx(sfx, if who == self.player { None } else { Some(at) });
     }
     pub fn say(&mut self, line: impl Into<String>, force: bool, delay: f32) {
         self.events.push(Event::Say {
@@ -760,11 +788,11 @@ impl Game {
         self.mechs
             .iter()
             .enumerate()
-            .filter(|(i, m)| *i != PLAYER && m.team == 0 && m.alive)
+            .filter(|(i, m)| *i != self.player && m.team == 0 && m.alive)
             .count()
     }
     /// Whether an AI may take this mech as its target (a parked spectator's is out of it).
     pub fn targetable(&self, id: MechId) -> bool {
-        self.mechs[id].alive && !((self.spectate || self.digger.is_some()) && id == PLAYER)
+        self.mechs[id].alive && !((self.spectate || self.digger.is_some()) && id == self.player)
     }
 }

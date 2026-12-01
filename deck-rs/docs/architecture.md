@@ -37,6 +37,7 @@ deck-rs/
 | `math.rs`, `rng.rs`, `spring.rs` | `V3` and `M4` (column-major, OpenGL's layout), mulberry32, damped springs. |
 | `terrain.rs` | The ground: a 96 by 96 grid of 24 m cells with value-noise heights and a flat zone round the start. `height` samples the same triangle split the mesh is built from. `ray` marches and bisects. |
 | `state.rs` | `Game::new`, `new_mech` (the stock loadout, the AI, the feet, the springs), `start_mission`, `start_free_play`, palettes by time of day, the fog. |
+| `city.rs` | Cities and their cranes (`specs/10-city.md`): the trolley, cable and hook, ore boulders the robots mine, stepping into a demigod within range and going back up, mending near home. |
 | `update.rs` | One frame: the player's controls into the mech, the aim ray, the lock, the triggers by category, every mech's think and step, beams, collisions, objectives, shots, deaths, pulses, particles, debris, wrecks, the camera numbers' decay. |
 | `geom.rs` | Frames, `muzzle_of`, `eye_of`, `center_of`, the upright-cylinder ray test, `ray_hit` (mechs then ground), `section_hit`, `lead_point`, line of sight. |
 | `gait.rs` | Planted feet and the distance clock: the swing, the footfall, the pendulum body on its springs; `solve_knee` for the renderer. |
@@ -57,8 +58,11 @@ deck-rs/
 - **`Game` is the one state object.** Only the sim mutates it; the renderer
   and HUD read it; input writes nothing to it directly (it makes an `Input`).
 - **Mechs are indices** (`MechId`) into `Game::mechs`, never references.
-  The player is always index 0 (`PLAYER`), and a mech stays in the list for
-  the whole match (the dead become wrecks), so an index is good for the match.
+  The player is `Game::player`: index 0 (`PLAYER`) at the start, changed only
+  by stepping into another of your demigods from a city's crane (`city.rs`,
+  `specs/10-city.md`); while you're up at a crane (`Game::god`) it is the one
+  you were last in, thinking for itself. A mech stays in the list for the
+  whole match (the dead become wrecks), so an index is good for the match.
 - **`Input`** (`controls.rs` → `update`): `thr`, `turn`, `twist`, `pitch`
   (-1..1 rates), `twist_by`, `pitch_by` (radians this frame, from the gyro
   and the mouse), the held triggers by category, and the presses.

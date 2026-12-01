@@ -223,9 +223,9 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
                 force,
                 0.,
                 None,
-                if id == PLAYER { None } else { Some(at) },
+                if id == g.player { None } else { Some(at) },
             );
-            if id == PLAYER {
+            if id == g.player {
                 g.sfx(Sfx::Land(force), None);
             } else {
                 g.sfx(
@@ -260,12 +260,12 @@ fn finish_step(g: &mut Game, id: MechId, dt: f32) {
     let m = &mut g.mechs[id];
     m.heat = (m.heat - if m.shutdown { 20. } else { m.sink_rate } * dt).max(0.);
     let at = m.pos();
-    let at = if id == PLAYER { None } else { Some(at) };
+    let at = if id == g.player { None } else { Some(at) };
     if !m.shutdown && m.heat >= 100. {
         // Heat 100 shuts the reactor down.
         m.shutdown = true;
         feel(g, Feel::Shutdown, Some(id), 1., 0., None, at);
-        if id == PLAYER {
+        if id == g.player {
             g.sfx(Sfx::Powerdown, None);
             voice(g, Vo::Shutdown, None, true, 0.);
         }
@@ -273,13 +273,13 @@ fn finish_step(g: &mut Game, id: MechId, dt: f32) {
         // 45 restarts it.
         m.shutdown = false;
         feel(g, Feel::Restart, Some(id), 1., 0., None, at);
-        if id == PLAYER {
+        if id == g.player {
             g.sfx(Sfx::Powerup, None);
             voice(g, Vo::Online, None, true, 0.);
         }
     }
     let m = &mut g.mechs[id];
-    if id == PLAYER && m.heat > 80. && !m.shutdown {
+    if id == g.player && m.heat > 80. && !m.shutdown {
         g.say(WARN_HEAT, false, 0.);
     }
     let m = &mut g.mechs[id];

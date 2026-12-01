@@ -24,6 +24,9 @@
 //!   --crowd-look A       a line-up of the tiny robots by a demigod's feet, looked at from A radians round;
 //!   --ore-look           as the digger, an ore pit dug 20 m from its camp, the camp watched from above;
 //!                        --dig-view A looks at it from A radians round from its nose, 13 m off
+//!   --city               free play's CITY: your cities and their cranes, you up at the first;
+//!                        --crane-look with a boulder on the hook, swinging, the trolley moving;
+//!                        --city-in stepped into the demigod nearest the hook
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
 //!   --pattern N          the dither's pattern (dither.rs: 0 the look, 1 to 6 to compare against it);
@@ -39,6 +42,7 @@
 mod anim;
 mod app;
 mod audio;
+mod citygfx;
 mod cockpit;
 mod controls;
 mod digcam;
@@ -46,6 +50,7 @@ mod dither;
 mod font;
 mod freecam;
 mod gl;
+mod godcam;
 mod groundbench;
 mod groundgfx;
 mod hud;
@@ -98,6 +103,9 @@ fn main() {
         dig_view: None,
         pattern: None,
         dither_look: false,
+        city: false,
+        crane_look: false,
+        city_in: false,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut it = args.iter();
@@ -153,6 +161,9 @@ fn main() {
             "--dither" => a.dither = Some(num(it.next()) as u32),
             "--pattern" => a.pattern = Some(num(it.next()) as usize),
             "--dither-look" => a.dither_look = true,
+            "--city" => a.city = true,
+            "--crane-look" => (a.city, a.crane_look) = (true, true),
+            "--city-in" => (a.city, a.city_in) = (true, true),
             "--detail" => a.detail = Some(num(it.next()) as u8),
             "--seed" => a.seed = num(it.next()) as u32,
             "--skip" => a.skip = num(it.next()) as f32,

@@ -53,7 +53,7 @@ pub fn on_shot_hit(g: &mut Game, s: &Shot, t: MechId, p: V3) {
             1.,
             if side == 0. { 1. } else { side },
             None,
-            if t == PLAYER { None } else { Some(p) },
+            if t == g.player { None } else { Some(p) },
         );
     }
     if d.knock > 0. && g.mechs[t].alive {
@@ -116,10 +116,10 @@ pub fn lose_section(g: &mut Game, id: MechId, sec: Sec, p: V3, src: Option<MechI
         1.,
         roll,
         None,
-        if id == PLAYER { None } else { Some(p) },
+        if id == g.player { None } else { Some(p) },
     );
     explode(g, p, false);
-    if id == PLAYER {
+    if id == g.player {
         let m = &g.mechs[id];
         if sec.is_leg() && m.hp[Sec::LL.i()] <= 0. && m.hp[Sec::RL.i()] <= 0. {
             voice(g, Vo::LegsLost, None, true, 0.);
@@ -136,7 +136,7 @@ pub fn lose_section(g: &mut Game, id: MechId, sec: Sec, p: V3, src: Option<MechI
                 0.,
             );
         }
-    } else if src == Some(PLAYER) {
+    } else if src == Some(g.player) {
         let text = format!(
             "{}: {} DESTROYED",
             chassis_name(g.mechs[id].key()),
@@ -165,7 +165,7 @@ fn begin_death(g: &mut Game, id: MechId) {
     }
 }
 pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
-    if id == PLAYER {
+    if id == g.player {
         end_guide(g, true);
         g.m_down = false;
     }
@@ -173,7 +173,15 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
     if let Some(s) = src {
         g.mechs[s].kill_t = g.time; // its eyes look pleased a beat after
     }
-    if id == PLAYER {
+    if id == g.player && !g.cities.is_empty() {
+        // The cities' free play: your demigod down, you go back up to a crane after a moment.
+        if g.god.is_none() {
+            g.up_in = Some(crate::city::UP_AFTER);
+            msg(g, "DEMIGOD DESTROYED", true);
+        }
+        return;
+    }
+    if id == g.player {
         let foe_shutdown = g.mechs.iter().any(|e| e.team != 0 && e.alive && e.shutdown);
         g.death = DeathInfo {
             melee: g.mechs[id].last_hit,
@@ -187,14 +195,14 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
         return;
     }
     let how = g.mechs[id].last_hit;
-    if src == Some(PLAYER) {
+    if src == Some(g.player) {
         g.stats.kills += 1;
         g.last_kill = Some(how);
     }
     // The cockpit reports the player's kills (and a foe that dies of nothing in particular), not
     // every death in a battle.
-    let enemy = g.mechs[id].team != g.mechs[PLAYER].team;
-    if !enemy || src.is_some_and(|s| s != PLAYER) {
+    let enemy = g.mechs[id].team != g.mechs[g.player].team;
+    if !enemy || src.is_some_and(|s| s != g.player) {
         return;
     }
     let key = match how {
@@ -229,7 +237,7 @@ pub fn damage(
     if !beam {
         hit_sparks(g, id, p, sec, amt);
     }
-    if src == Some(PLAYER) && id != PLAYER {
+    if src == Some(g.player) && id != g.player {
         if !beam {
             g.stats.hits += 1.;
             g.hit_stop = HIT_STOP;
@@ -249,10 +257,10 @@ pub fn damage(
             amt / 10. * HIT_BY_SECTION[sec.i()],
             side,
             None,
-            if id == PLAYER { None } else { Some(p) },
+            if id == g.player { None } else { Some(p) },
         );
     }
-    if id == PLAYER {
+    if id == g.player {
         g.stats.taken += amt;
         // Arms ring, legs thud, the torso is dull. Under beams, one clang on contact, then the sizzle.
         if !beam || !g.beam_on_at.is_some_and(|t| g.time - t < BEAM_CONTACT_GAP) {
@@ -270,7 +278,7 @@ pub fn damage(
     let hp = g.mechs[id].hp[sec.i()];
     if hp > 0. {
         let m = &g.mechs[id];
-        if id == PLAYER && sec == Sec::T && m.hp[Sec::T.i()] < m.max[Sec::T.i()] * 0.3 {
+        if id == g.player && sec == Sec::T && m.hp[Sec::T.i()] < m.max[Sec::T.i()] * 0.3 {
             g.say(WARN_DAMAGE, false, 0.);
         }
         return;
@@ -357,7 +365,7 @@ pub fn step_dying(g: &mut Game, dt: f32) {
                 );
                 shed_part(g, id, Part::Plate, at, v);
             }
-            if id == PLAYER {
+            if id == g.player {
                 feel(g, Feel::Death, Some(id), 1., 0., None, None);
             }
         }
@@ -377,7 +385,7 @@ pub fn step_dying(g: &mut Game, dt: f32) {
                 scorch(g, x, z, 5. * s);
                 g.sfx(Sfx::Boom { big: false }, Some(v3(x, y, z)));
                 let m = &mut g.mechs[id];
-                if id == PLAYER {
+                if id == g.player {
                     m.fallen = Some(d);
                 }
                 m.dying = None;
@@ -506,7 +514,7 @@ fn round_out(g: &mut Game, id: MechId, wi: usize, mz: V3, mut dir: V3) {
         big: d.burst_n == 0,
     };
     // The recoil's rock shows on whoever fires it; the camera only on the player.
-    if id == PLAYER || d.recoil > 0. {
+    if id == g.player || d.recoil > 0. {
         let ev = if d.bolt {
             Feel::FireBolt
         } else if d.recoil > 0. {
@@ -523,7 +531,7 @@ fn round_out(g: &mut Game, id: MechId, wi: usize, mz: V3, mut dir: V3) {
             1.,
             0.,
             Some([-dir.x, -dir.z]),
-            if id == PLAYER { None } else { Some(mz) },
+            if id == g.player { None } else { Some(mz) },
         );
     }
     if d.recoil > 0. {
@@ -593,7 +601,7 @@ pub fn fire(g: &mut Game, id: MechId, wi: usize, aim: V3, target: Option<MechId>
     if d.ammo > 0 {
         m.w[wi].ammo -= 1;
     }
-    if id == PLAYER {
+    if id == g.player {
         g.stats.shots += if d.count > 0 { d.count as f32 } else { 1. };
     }
     if d.kind == WKind::Shell {
@@ -613,7 +621,7 @@ pub fn fire(g: &mut Game, id: MechId, wi: usize, aim: V3, target: Option<MechId>
             dir,
             big: false,
         };
-        if id == PLAYER {
+        if id == g.player {
             g.last_volley = vid;
             feel(
                 g,
@@ -647,7 +655,7 @@ pub fn step_bursts(g: &mut Game, dt: f32) {
                 let w = m.w[wi];
                 let mz = muzzle_of(m, &w);
                 round_out(g, id, wi, mz, (w.burst_aim - mz).norm());
-                if id == PLAYER {
+                if id == g.player {
                     g.stats.shots += 1.;
                 }
                 let w = &mut g.mechs[id].w[wi];
@@ -669,13 +677,14 @@ pub fn step_shots(g: &mut Game, dt: f32) {
             } else if let Some(t) = s.target.filter(|&t| g.mechs[t].alive) {
                 let want = (center_of(&g.mechs[t]) - s.p).norm();
                 let sp = s.v.len();
-                s.v = (s.v.norm() + want * (dt * if s.owner == PLAYER { 1.7 } else { 0.9 })).norm()
+                s.v = (s.v.norm() + want * (dt * if s.owner == g.player { 1.7 } else { 0.9 }))
+                    .norm()
                     * sp;
             }
             s.smoke += dt;
             s.age += dt;
             // No trail for the first moments: the racks sit beside the cockpit.
-            if s.smoke > 0.05 && (s.age > 0.3 || s.owner != PLAYER) {
+            if s.smoke > 0.05 && (s.age > 0.3 || s.owner != g.player) {
                 s.smoke = 0.;
                 let r = &mut g.rng;
                 let v = v3(r.range(-0.5, 0.5), r.range(0., 1.), r.range(-0.5, 0.5));

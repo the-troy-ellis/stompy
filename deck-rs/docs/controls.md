@@ -107,6 +107,23 @@ up into a ball to roll, dig and ride its tunnels.
 
 A pit or a caved-in tunnel under a demigod knocks it down.
 
+### Up at a city's crane (Free Play, CITY: ON)
+
+`specs/10-city.md`. You start up at your first city's crane.
+
+| Pad | Keys | Does |
+|---|---|---|
+| Left stick | WASD | The trolley, as the view faces: it glides with momentum and coasts to a stop. |
+| Right stick | Arrows | Turn the view round the hook; zoom in and out. |
+| RT / LT | Left click / F | Lower / raise the hook. |
+| A | Space | Grab the boulder by the hook, or let go of the one on it. |
+| X | R | Pick the next of your demigods in range (nearest the hook first). |
+| D-pad up | Q | Step into the picked one, or the nearest the hook. |
+| B | Tab | Over to your next city's crane. |
+
+In a demigod's cockpit, **D-pad up** (Q) goes back up to the nearest of your
+cranes.
+
 ### The throttle is the stick
 
 The owner (2026-11-28): the throttle drops back to zero when the stick isn't

@@ -47,7 +47,7 @@ pub fn fusion_tick(g: &mut Game, id: MechId, dt: f32, on: bool) {
             end: m.fusion.end,
             ..FusionScan::default()
         };
-        if id == PLAYER {
+        if id == g.player {
             g.events.push(Event::FusionSound { on: false, p: 0. });
         }
         return;
@@ -93,7 +93,7 @@ pub fn fusion_tick(g: &mut Game, id: MechId, dt: f32, on: bool) {
     }
     f.slipping = f.mech.is_some() && f.off > 0.;
     let (scan_mech, slipping, ft) = (f.mech, f.slipping, f.t);
-    if let (true, Some(sm), false) = (id == PLAYER, scan_mech, slipping) {
+    if let (true, Some(sm), false) = (id == g.player, scan_mech, slipping) {
         // Locked and on it: draw the torso gently toward the target.
         let (c, e) = (center_of(&g.mechs[sm]), g.eye);
         let k = 1. - (-d.assist * dt).exp();
@@ -116,7 +116,7 @@ pub fn fusion_tick(g: &mut Game, id: MechId, dt: f32, on: bool) {
         );
         particle(g, pp, v, 0.3, 0.3, d.col, PKind::Fire, 0.);
     }
-    if id == PLAYER {
+    if id == g.player {
         g.events.push(Event::FusionSound { on: true, p });
     }
     if let (Some(t), true) = (scan_mech, ft >= d.scan) {
@@ -139,9 +139,9 @@ pub fn fusion_fire(g: &mut Game, id: MechId, wi: usize, mz: V3, t: MechId) {
         1.,
         0.,
         None,
-        if id == PLAYER { None } else { Some(mz) },
+        if id == g.player { None } else { Some(mz) },
     );
-    if id == PLAYER {
+    if id == g.player {
         g.events.push(Event::FusionSound { on: false, p: 0. });
         g.sfx(Sfx::FusionCrack, None);
         g.sfx(Sfx::Powerdown, None);
@@ -150,7 +150,7 @@ pub fn fusion_fire(g: &mut Game, id: MechId, wi: usize, mz: V3, t: MechId) {
     let cost = m.max[Sec::T.i()] * d.feedback;
     m.hp[Sec::T.i()] -= cost;
     let dead = m.hp[Sec::T.i()] <= 0.;
-    if id == PLAYER {
+    if id == g.player {
         g.stats.taken += cost;
         g.sfx(Sfx::Clang(Sec::T), None);
     }
@@ -159,7 +159,7 @@ pub fn fusion_fire(g: &mut Game, id: MechId, wi: usize, mz: V3, t: MechId) {
         destroy(g, id, None);
         return;
     }
-    if id == PLAYER {
+    if id == g.player {
         g.say(FUSION_LINE, true, 0.);
     }
 }

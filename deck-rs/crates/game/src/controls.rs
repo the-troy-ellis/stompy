@@ -177,6 +177,8 @@ pub fn to_input(r: &Raw, p: &ControlPrefs, dt: f32) -> Input {
             || r.kp(Key::E)
             || r.mb_press[Mb::X1 as usize],
         missile_tap: false,
+        up: r.p(Pb::Up) || r.kp(Key::Q),
+        next_city: r.p(Pb::B) || r.kp(Key::Tab),
     };
     // The gyro: rad/s about the pad's axes. Held flat, the vertical axis (y) turns, the sideways one (x) pitches.
     if let Some(gy) = r.gyro {
