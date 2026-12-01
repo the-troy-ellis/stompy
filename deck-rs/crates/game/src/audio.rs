@@ -664,6 +664,13 @@ impl Audio {
                     os.push((Square, f, f, 0.12, 0.05, 0.04 + k as f32 * 0.06));
                 }
             }
+            // Ramming a demigod: a deep hollow boom of the ball's shields on its plates, and a
+            // rattle.
+            Sfx::Ram(k) => {
+                os.push((Sine, 90., 38., 0.45, 0.3 + 0.3 * k, 0.));
+                os.push((Square, 240., 150., 0.18, 0.08 + 0.06 * k, 0.));
+                ns.push((0.3, 0.2 + 0.2 * k, 1400., 300., Band, 0.));
+            }
             // Loose ground sliding into a hole: a long soft hiss.
             Sfx::Settle => ns.push((0.9, 0.05, 2600., 900., High, 0.)),
             // Ground cut free coming down: a low rumble and a crunch.

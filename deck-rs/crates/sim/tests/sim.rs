@@ -2717,6 +2717,122 @@ fn a_tunnels_mouth_flings_it_into_the_air() {
     assert!(most > 8., "airborne: {most} m up");
 }
 
+/// A demigod standing still `ahead` m in front of the digger, on `team` (1 the enemy's).
+fn stood(g: &mut Game, ahead: f32, team: u8) -> MechId {
+    let d = dg(g).clone();
+    let at = d.pos + d.fwd() * ahead;
+    let id = new_mech(g, Ch::Kestrel, team, at.x, at.z, 0.).unwrap();
+    g.mechs[id].ai.still = true;
+    steps(g, &input(), 20);
+    id
+}
+/// The digger curled and rolling straight at what's ahead at `speed`.
+fn rolling_at(g: &mut Game, speed: f32) {
+    curled(g);
+    let dd = g.digger.as_mut().unwrap();
+    dd.cam_yaw = dd.heading;
+    dd.vel = dd.fwd() * speed;
+    dd.roll_w = speed;
+}
+
+#[test]
+fn rammed_fast_a_demigod_goes_down_slower_it_is_shoved_and_the_digger_bounces_off() {
+    // The owner, 2026-12-01: momentum hits, "a natural fit".
+    struct Ram {
+        did: Vec<Did>,
+        down: bool,
+        shoved: f32,
+        /// How near the ball's middle came to the demigod's, and whether it ended past it.
+        near: f32,
+        past: bool,
+        g: Game,
+    }
+    let ram = |speed: f32, team: u8, thr: f32| {
+        let mut g = dig_game(30);
+        let f = stood(&mut g, 16., team);
+        rolling_at(&mut g, speed);
+        let (mut did, mut down, mut shoved, mut near) = (vec![], false, 0f32, f32::MAX);
+        for _ in 0..90 {
+            update(&mut g, &Input { thr, ..input() }, DT);
+            did.extend(dg(&g).last);
+            down |= g.mechs[f].down.is_some();
+            let p = g.mechs[f].push;
+            shoved = shoved.max(hypot2(p[0], p[1]));
+            let (m, d) = (&g.mechs[f], dg(&g));
+            near = near.min(hypot2(m.x - d.pos.x, m.z - d.pos.z));
+        }
+        let (m, d) = (&g.mechs[f], dg(&g));
+        let past = (m.pos() - d.pos).dot(d.fwd()) < 0.;
+        Ram {
+            did,
+            down,
+            shoved,
+            near,
+            past,
+            g,
+        }
+    };
+    // At a launch's speed: down it goes; the digger bounces off with a boom.
+    let r = ram(28., 1, 1.);
+    assert!(r.did.contains(&Did::Ram(true)), "{:?}", r.did);
+    assert!(r.down, "knocked down");
+    assert!(sfx_count(&r.g, "ram") > 0);
+    // Slower: shoved and staggered, not down.
+    let r = ram(15., 1, 1.);
+    assert!(r.did.contains(&Did::Ram(false)), "{:?}", r.did);
+    assert!(!r.down && r.shoved > 1., "shoved: {}", r.shoved);
+    // A friend: nothing happens to it.
+    let r = ram(28., 0, 1.);
+    assert!(!r.down && r.shoved < 0.1, "a friend is left alone");
+    // Coasting slowly into one: it reaches it, is just stopped, and doesn't pass through.
+    let r = ram(9.9, 1, 0.);
+    assert!(!r.did.iter().any(|x| matches!(x, Did::Ram(_))) && !r.down);
+    assert!(r.near < 6., "it got there: {}", r.near);
+    assert!(!r.past, "it doesn't roll through it");
+}
+
+#[test]
+fn a_slam_beside_a_demigod_digs_a_pit_and_down_it_goes() {
+    let mut g = dig_game(31);
+    // (4.8 m off: beside it, just clear of it; landing on it is a ram)
+    let f = stood(&mut g, 4.8, 1);
+    // Up beside it, and slammed down.
+    let dd = g.digger.as_mut().unwrap();
+    dd.ball = true;
+    dd.pos.y += 25.;
+    dd.vel = V3::ZERO;
+    dd.phase = Phase::Air;
+    steps(&mut g, &input(), 10);
+    tap(&mut g, b, &input(), 0);
+    let (mut did, mut down) = (vec![], false);
+    for _ in 0..120 {
+        update(&mut g, &input(), DT);
+        did.extend(dg(&g).last);
+        down |= g.mechs[f].down.is_some();
+    }
+    assert!(did.contains(&Did::Slam), "{did:?}");
+    assert!(
+        !did.iter().any(|x| matches!(x, Did::Ram(_))),
+        "not a ram: the pit"
+    );
+    assert!(down, "the ground gave way under it");
+    // Slammed down right onto one: down it goes, from the blow.
+    let mut g = dig_game(31);
+    let f = stood(&mut g, 1., 1);
+    let dd = g.digger.as_mut().unwrap();
+    (dd.ball, dd.vel, dd.phase) = (true, V3::ZERO, Phase::Air);
+    dd.pos.y += 25.;
+    steps(&mut g, &input(), 10);
+    let mut did = tap(&mut g, b, &input(), 0);
+    let mut down = false;
+    for _ in 0..90 {
+        update(&mut g, &input(), DT);
+        did.extend(dg(&g).last);
+        down |= g.mechs[f].down.is_some();
+    }
+    assert!(did.contains(&Did::Ram(true)) && down, "{did:?}");
+}
+
 #[test]
 fn a_burn_lies_on_the_ground_even_from_a_death_in_the_air() {
     // Bug 4: a mech that exploded jumping left its burn floating in the air.

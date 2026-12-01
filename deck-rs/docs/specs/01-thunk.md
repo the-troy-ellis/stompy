@@ -48,7 +48,8 @@ up: a rising grind and buzz, a grain every 0.09 s), boost (let go, launched),
 roll (the rush of speed: a buzz quicker and stronger the faster, more carving
 a bend), trick (landing clean after turns in the air: a thump and a rising
 chord, a note a turn); its slam lands with pop, its dash and a tunnel mouth's
-fling use boost, a wipe uses land; and its footfalls use step.
+fling use boost, a wipe uses land, a ram uses punch (with its own boom, and
+the clang on the demigod it hits); and its footfalls use step.
 
 ## The rumble
 
