@@ -156,20 +156,26 @@ through its tunnels. Answered so far:
   want tons of them so the polygon count can't be too high". So **1.6 m**,
   and six body plans told apart by their outline, not detail
   (`models::cultist`): a squat one on a single
-  wheel, one on long stilts, a fat barrel, a TV head with rabbit ears, a
+  wheel, one on long stilts, a fat barrel, a hopper (below), a
   three-legged one with one big eye lamp, and a worker in a bucket hat.
   Bare metal, the side's paint, dark eyes. No hands holding tools (the
   owner: "A pick is too human like, I assume these robots would have
   dedicated tool arms"): each has a tool built into its right arm, drawn
   big enough to read: a shovel scoop (wheel), a long two-prong grabber
-  (stilts), a drill (barrel), a magnet (TV), its two claws (tripod), a pick
+  (stilts), a drill (barrel), a magnet (hopper), its two claws (tripod), a pick
   head (bucket). 220 to 290 triangles each.
+- **No TV** (the owner: "The tv one is too human shaped. Why would a robot
+  here have something tv looking?"). Nothing in this world would build a TV,
+  and the game keeps to things of its own. Their shapes come from their
+  work: it became a **hopper**, a hauler wide and low on four splayed
+  struts like a crab, an open bin of the side's paint on its back with ore
+  in it, no head, its eyes in a sensor bar across its front and its magnet
+  reaching out ahead.
 - **Teal pupils** (the owner: "They need teal pupils too. Its the robots
   soul"): glowing, as the demigods', each shape's in its own eye
   (`models::cultist_pupils`): two in the wheelie's visor, one slit in the
-  stilts' eye slot, two in the barrel's stripe, two big round ones on the
-  TV's screen, one in the tripod's lamp, two small ones under the bucket's
-  brim. Far off they'll be the same still teal dots as far demigods'. Far off they'll be drawn
+  stilts' eye slot, two in the barrel's stripe, two in the hopper's sensor
+  bar, one in the tripod's lamp, two small ones under the bucket's brim. Far off they'll be the same still teal dots as far demigods'. Far off they'll be drawn
   simpler still (as in the proposal). Shown with `--crowd-look A` (past 3:
   a scale shot beside BARRY's feet). Their manner waits on the owner.
 

@@ -2850,7 +2850,8 @@ mod shoulders {
 /// "is right but i want more distinct shapes for them" (and few polygons: there will be tons).
 /// So six body plans, each read at a glance by its outline rather than its detail, a metre or so
 /// tall here and drawn 1.6 times that: a squat one on a single wheel, one on long stilts, a fat
-/// barrel, a TV head with rabbit ears, a three-legged one with one big eye lamp, and a worker in
+/// barrel, a wide low hopper on four legs carrying an ore bin, a three-legged one with one big
+/// eye lamp, and a worker in
 /// a bucket hat. No hands holding tools (the owner: "A pick is too human like, I assume these
 /// robots would have dedicated tool arms"): each has a tool built into its right arm, fitting its
 /// shape: a shovel scoop, a long grabber, a drill, a magnet, two claws, a pick head. Bare metal
@@ -3048,34 +3049,50 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
             b.cube1(M4::t(0., 0.8, 0.16) * M4::s(0.26, 0.05, 0.06), eye);
             arms(&mut b, 0.55, 0.29, 0.14, Tool::Drill);
         }
-        // Telly: an old set for a head, wider than its body, the screen its face, and rabbit
-        // ears. 1.05 tall.
+        // Hopper: a hauler, wide and low on four short splayed legs like a crab, an open bin
+        // on its back for carrying ore home, no head: a sensor bar across its front holds its
+        // eyes, and its magnet reaches out ahead. 0.65 tall. (It replaced a TV head: the owner,
+        // "too human shaped. Why would a robot here have something tv looking?")
         3 => {
-            legs(&mut b, 0.09, 0.3);
-            b.cube(
-                M4::t(0., 0.5, 0.) * M4::s(0.28, 0.32, 0.22),
-                metal,
-                0.9,
-                0.9,
-            );
-            b.cube1(M4::t(0., 0.52, 0.115) * M4::s(0.14, 0.16, 0.02), paint);
-            arms(&mut b, 0.62, 0.16, 0.26, Tool::Magnet);
-            b.cube(
-                M4::t(0., 0.83, 0.) * M4::s(0.46, 0.34, 0.32),
-                paint,
-                0.92,
-                0.92,
-            );
-            b.cube1(M4::t(-0.04, 0.83, 0.16) * M4::s(0.3, 0.24, 0.02), eye);
-            b.cyl(
-                M4::t(0.17, 0.78, 0.16) * M4::rx(PI / 2.) * M4::s(0.05, 0.02, 0.05),
-                metal,
-                5,
-                1.,
-            );
-            for side in [-1f32, 1.] {
-                b.rod(v3(0., 1., 0.), v3(side * 0.14, 1.22, 0.), 0.018, 3, dark);
+            for (sx, sz) in [(-1f32, -1f32), (1., -1.), (-1., 1.), (1., 1.)] {
+                // A splayed strut from under its corner down to the ground.
+                b.rod(
+                    v3(sx * 0.2, 0.3, sz * 0.15),
+                    v3(sx * 0.34, 0.02, sz * 0.27),
+                    0.055,
+                    4,
+                    dark,
+                );
             }
+            b.cube(
+                M4::t(0., 0.32, 0.) * M4::s(0.48, 0.16, 0.4),
+                metal,
+                0.92,
+                0.92,
+            );
+            // The bin: four walls of the side's paint, open on top, a lump of ore in it.
+            for (x, z, w, d) in [
+                (0., 0.18, 0.46, 0.04),
+                (0., -0.18, 0.46, 0.04),
+                (0.21, 0., 0.04, 0.32),
+                (-0.21, 0., 0.04, 0.32),
+            ] {
+                b.cube1(M4::t(x, 0.5, z) * M4::s(w, 0.2, d), paint);
+            }
+            b.cube1(M4::t(0., 0.41, 0.) * M4::s(0.38, 0.02, 0.32), dark);
+            b.lump(
+                M4::t(0.04, 0.48, -0.02) * M4::s(0.2, 0.14, 0.18),
+                [0.35, 0.3, 0.28],
+                0,
+                0.25,
+                3.,
+            );
+            // The sensor bar across its front, where its eyes are.
+            b.cube1(M4::t(0., 0.33, 0.215) * M4::s(0.32, 0.07, 0.05), eye);
+            // The magnet, out ahead on a short arm from its front corner.
+            let (from, hand) = (v3(-0.17, 0.3, 0.2), v3(-0.22, 0.24, 0.34));
+            b.rod(from, hand, 0.045, 4, dark);
+            tool_arm(&mut b, Tool::Magnet, hand, paint);
         }
         // Tripod: three thin legs splayed out, a drum body, one big eye lamp in a ring of the
         // side's paint, two little claws. 1.0 tall.
@@ -3143,8 +3160,7 @@ pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
 /// robots soul"): each shape's in its own eye, as `pupils` places the demigods'. Discs (as
 /// `Fx::Disc`, in the robot's frame before it's scaled to 1.6 m), drawn glowing over the eye:
 /// two in the wheelie's visor, one slit in the stilts' eye slot, two in the barrel's stripe, two
-/// big round ones on the TV's screen, one filling the tripod's lamp, two small ones under the
-/// bucket's brim.
+/// in the hopper's sensor bar, one in the tripod's lamp, two small ones under the bucket's brim.
 pub fn cultist_pupils(shape: usize) -> Vec<M4> {
     use std::f32::consts::FRAC_PI_2;
     let disc = |x: f32, y: f32, z: f32, w: f32, h: f32| {
@@ -3156,10 +3172,7 @@ pub fn cultist_pupils(shape: usize) -> Vec<M4> {
         0 => pair(0.08, 0.76, 0.163, 0.07, 0.045),
         1 => vec![disc(0., 1.06, 0.088, 0.07, 0.028)],
         2 => pair(0.065, 0.8, 0.193, 0.055, 0.04),
-        3 => vec![
-            disc(-0.11, 0.86, 0.173, 0.08, 0.08),
-            disc(0.03, 0.86, 0.173, 0.08, 0.08),
-        ],
+        3 => pair(0.08, 0.33, 0.243, 0.06, 0.04),
         4 => vec![disc(0., 0.72, 0.188, 0.085, 0.085)],
         _ => pair(0.042, 0.8, 0.148, 0.05, 0.03),
     }
@@ -3176,7 +3189,7 @@ mod cultist_tests {
             for m in p {
                 let at = m.apply(V3::ZERO);
                 assert!(
-                    at.z > 0.08 && at.y > 0.6,
+                    at.z > 0.08 && at.y > 0.25,
                     "shape {shape}: on its face, {at:?}"
                 );
             }
