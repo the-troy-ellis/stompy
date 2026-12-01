@@ -939,6 +939,36 @@ digger can't fight, so it never ends. The controls are in
     beside a demigod; or dump the gyro and ram it. It still can't be hurt
     (nothing targets it yet), so there's no risk but the daze: one to add.
   - Damage: none. It knocks down; others do the hurting.
+- **Smooth tunnels, and the gyro's poise** (the owner, 2026-12-01: "What
+  about the digger rolling and tumbling when the gyro isn't engaged and when
+  it is it rolls upright or banks along curves and roll smoothly through
+  tunnels. How can we smooth out the movement in the tunnels? It still
+  catches a bit in a way that ruins the momentum").
+  - **Why it caught:** the smooth wall was built round the recorded path,
+    which is straight pieces 2 m long with a corner at every point, so the
+    wall had a crease at every corner on the inside of a bend and where a
+    tunnel levels out or tips down; rolling along, the ball caught in them.
+    Measured riding back through a tunnel bored winding and down, up and
+    level: 4 catches, 9.5 m/s lost in all, the worst 13 to 8 m/s where it
+    levelled out.
+  - **The path is rounded off** (`Tubes::near_smooth`): round the piece the
+    ball is by, the corners are cut, twice over, and its way eases from
+    piece to piece, so the wall bends smoothly.
+  - **Its walls turn it rather than stopping it:** a touch on a tube's wall
+    going into it at under 0.35 of its speed is a glance and keeps 85% to
+    all of it; on the gyro, touches up to 0.7 do. Not the floor it rests its
+    weight on.
+  - The same ride now: no catches, gyro or not. A test rides it and fails at
+    any drop of 0.6 m/s in a frame in the tunnel.
+  - **Without the gyro, a free ball:** hit hard (over 6 m/s into it) it's
+    knocked wobbling off true (rocked back hit from ahead, pitched over
+    slammed down rolling on, rolled away hit from a side), and out on the
+    open ground it bounces back 0.2 of the hit; not in a tunnel, which stays
+    smooth.
+  - **On the gyro:** the wobble dies at once (it stays upright), it doesn't
+    bounce, and rolling round a curve it leans into it like a wheel, as
+    much as the turn throws it out (at most 0.6 radians), the view leaning a
+    little with it.
 - **For the tools:** `--dig-air` throws it 25 m up, flipping forward.
   `--dig-surf` puts it in a bending tube underground at
   speed, pushing on. `--dig-walk` walks it ahead and `--dig-rev` holds LT,
@@ -1015,6 +1045,11 @@ digger can't fight, so it never ends. The controls are in
     off with a boom; slower, shoved and staggered, not down; a friend is
     left alone; coasting slowly into one it's stopped and doesn't pass
     through;
+  - ridden back through a tunnel bored winding and down, up and level, it
+    never catches, gyro or not;
+  - a free ball hitting a bank hard is knocked wobbling; on the gyro it
+    stays upright; rolling fast round a curve on the gyro it leans into it,
+    and without it doesn't;
   - a slam beside an enemy (just clear of it) digs a pit and down it goes,
     by the pit, not a ram; slammed right onto one, down it goes by the
     blow.

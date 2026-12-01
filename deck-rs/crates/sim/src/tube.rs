@@ -2,7 +2,8 @@
 //! every tunnel the digger bores, recorded as a line of points down its middle. The digger
 //! doesn't ride it (the owner, 2026-12-01: no invisible tracks): rolling against a tunnel's
 //! walls where they're really there, it meets the smooth round wall the tunnel was bored as
-//! rather than the faceted ground, so the tunnels are the quick way about; and the line helps
+//! (the line rounded off, `near_smooth`, so the wall has no creases at its corners) rather than
+//! the faceted ground, so the tunnels are the quick way about; and the line helps
 //! at a mouth and a fork (`digger.rs`).
 use crate::math::*;
 
@@ -126,6 +127,100 @@ impl Tubes {
     }
 }
 
+/// The nearest place on a tube to a point, on the tube's path rounded off: the recorded path is
+/// straight pieces 2 m long with a corner at every point, and a wall built round it would have a
+/// crease at every corner on the inside of a bend (or where it levels out) for a ball rolling
+/// along it to catch on. Rounded (corners cut, twice over, round the piece it's nearest), the path
+/// bends smoothly, so the wall does.
+#[derive(Clone, Copy, Debug)]
+pub struct Near {
+    /// The recorded piece it's by (for what's ahead and behind), the point on the rounded path,
+    /// the path's way there (unit, from start to end) and how far the point is.
+    pub at: At,
+    pub p: V3,
+    pub t: V3,
+    pub dist: f32,
+}
+impl Tubes {
+    /// The nearest place on any tube's rounded path within `reach` of `p`.
+    pub fn near_smooth(&self, p: V3, reach: f32) -> Option<Near> {
+        let mut best: Option<Near> = None;
+        // The nearest recorded piece of each tube near enough (its rounded path is never more
+        // than a little off it).
+        let mut each: Vec<(At, f32)> = vec![];
+        for (a, d) in self.near(p, reach + 1.) {
+            match each.iter_mut().find(|e| e.0.tube == a.tube) {
+                Some(e) if d < e.1 => *e = (a, d),
+                Some(_) => {}
+                None => each.push((a, d)),
+            }
+        }
+        for (a, _) in each {
+            let pts = &self.list[a.tube];
+            let (lo, hi) = (a.seg.saturating_sub(2), (a.seg + 3).min(pts.len() - 1));
+            let mut w: Vec<V3> = pts[lo..=hi].to_vec();
+            for _ in 0..2 {
+                w = chaikin(&w);
+            }
+            for k in 0..w.len().saturating_sub(1) {
+                let (q0, q1) = (w[k], w[k + 1]);
+                let ab = q1 - q0;
+                let len2 = ab.dot(ab).max(1e-6);
+                let u = clamp((p - q0).dot(ab) / len2, 0., 1.);
+                let q = q0 + ab * u;
+                let d = (p - q).len();
+                if d > reach || best.is_some_and(|b| d >= b.dist) {
+                    continue;
+                }
+                // The way, eased from the piece before to the piece after across this one, so it
+                // turns smoothly too.
+                let here = ab.norm();
+                let before = if k > 0 {
+                    (w[k] - w[k - 1]).norm()
+                } else {
+                    here
+                };
+                let after = if k + 2 < w.len() {
+                    (w[k + 2] - w[k + 1]).norm()
+                } else {
+                    here
+                };
+                let t = if u < 0.5 {
+                    lerp3(before, here, 0.5 + u)
+                } else {
+                    lerp3(here, after, u - 0.5)
+                }
+                .norm();
+                best = Some(Near {
+                    at: a,
+                    p: q,
+                    t,
+                    dist: d,
+                });
+            }
+        }
+        best
+    }
+}
+/// Corners cut: each piece's quarter and three-quarter points, the ends kept.
+fn chaikin(w: &[V3]) -> Vec<V3> {
+    if w.len() < 3 {
+        return w.to_vec();
+    }
+    let mut out = vec![w[0]];
+    for k in 0..w.len() - 1 {
+        let (a, b) = (w[k], w[k + 1]);
+        if k > 0 {
+            out.push(lerp3(a, b, 0.25));
+        }
+        if k + 2 < w.len() {
+            out.push(lerp3(a, b, 0.75));
+        }
+    }
+    out.push(w[w.len() - 1]);
+    out
+}
+
 fn lerp3(a: V3, b: V3, t: f32) -> V3 {
     a + (b - a) * t
 }
@@ -153,6 +248,19 @@ mod tests {
         assert!(off && (t.point(c) - v3(10.5, 0., 0.)).len() < 0.01);
         let (_, off) = t.advance(a, -50.);
         assert!(off);
+        // Rounded, the path near a corner is a little inside it, and its way turns smoothly.
+        let mut r = Tubes::default();
+        r.list.push(vec![
+            v3(0., 0., 0.),
+            v3(0., 0., 2.),
+            v3(2., 0., 2.),
+            v3(4., 0., 2.),
+        ]);
+        let n = r.near_smooth(v3(0., 0., 2.), 3.).unwrap();
+        assert!(n.dist > 0.1, "the corner is cut: {}", n.dist);
+        let n1 = r.near_smooth(v3(0.6, 0., 1.6), 3.).unwrap();
+        let n2 = r.near_smooth(v3(0.8, 0., 1.8), 3.).unwrap();
+        assert!(n1.t.dot(n2.t) > 0.95, "no sudden turn");
         // A single point isn't a tube.
         t.bore(v3(40., 0., 0.));
         t.close(v3(40., 0., 0.));

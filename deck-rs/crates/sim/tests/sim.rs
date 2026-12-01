@@ -2857,3 +2857,117 @@ fn a_burn_lies_on_the_ground_even_from_a_death_in_the_air() {
     stompy_sim::dig::crater(&mut g, v3(x, y, z), 6.);
     assert!(g.scorch.is_empty(), "gone with its ground");
 }
+#[test]
+fn back_through_a_winding_rising_and_falling_tunnel_it_never_catches() {
+    // The owner, 2026-12-01: "How can we smooth out the movement in the tunnels? It still
+    // catches a bit in a way that ruins the momentum". A tunnel bored winding left and right and
+    // down, up and level, then ridden back through: its speed never drops by more than 0.6 m/s in
+    // a frame (before, it caught 4 times, losing 9.5 m/s in all).
+    for gyro in [false, true] {
+        let mut g = dig_game(13);
+        let dig = Input {
+            thr: 1.,
+            energy: true,
+            ..input()
+        };
+        tap(&mut g, b, &dig, 30);
+        for k in 0..8 {
+            let turn = if k % 2 == 0 { 0.7 } else { -0.7 };
+            let pitch = [-0.6, 0.5, 0.][k % 3];
+            steps(&mut g, &Input { turn, pitch, ..dig }, 50);
+        }
+        steps(&mut g, &input(), 120);
+        // Facing back down it, toward its mouth, and off.
+        let pts = g.tubes.list[0].clone();
+        let back = pts[pts.len() - 4] - pts[pts.len() - 1];
+        let dd = g.digger.as_mut().unwrap();
+        dd.heading = back.x.atan2(back.z);
+        dd.cam_yaw = dd.heading;
+        steps(&mut g, &Input { thr: 1., ..input() }, 40);
+        let go = Input {
+            thr: 1.,
+            missile: gyro,
+            ..input()
+        };
+        let (mut prev, mut top, mut frames) = (dg(&g).vel.len(), 0f32, 0);
+        for f in 0..400 {
+            update(&mut g, &go, DT);
+            let d = dg(&g);
+            let v = d.vel.len();
+            if !d.roofed(&g) && d.in_tube <= 0. {
+                break;
+            }
+            // (in the tunnel: out at its mouth is the dive's rough crater)
+            if d.roofed(&g) {
+                assert!(
+                    v > prev - 0.6,
+                    "caught at frame {f}: {prev} to {v} (gyro {gyro})"
+                );
+            }
+            (prev, top, frames) = (v, top.max(v), frames + 1);
+        }
+        assert!(
+            frames > 100 && top > 20.,
+            "rode it: {frames} frames, {top} m/s"
+        );
+    }
+}
+
+#[test]
+fn without_the_gyro_it_tumbles_and_on_it_it_stays_upright_and_leans_into_curves() {
+    // The owner, 2026-12-01: "the digger rolling and tumbling when the gyro isn't engaged and
+    // when it is it rolls upright or banks along curves".
+    let hit = |gyro: bool| {
+        let mut g = dig_game(7);
+        trench(&mut g);
+        curled(&mut g);
+        // Fast at the trench's far bank: a hard hit.
+        let dd = g.digger.as_mut().unwrap();
+        dd.vel = dd.fwd() * 22.;
+        dd.roll_w = 22.;
+        dd.rev = if gyro { 1. } else { 0. };
+        let mut most = 0f32;
+        for _ in 0..150 {
+            update(
+                &mut g,
+                &Input {
+                    missile: gyro,
+                    ..input()
+                },
+                DT,
+            );
+            let w = dg(&g).wobble;
+            most = most.max(w[0].abs().max(w[1].abs()));
+        }
+        most
+    };
+    let (free, held) = (hit(false), hit(true));
+    assert!(free > 0.1, "a free ball is knocked wobbling: {free}");
+    assert!(
+        held < free * 0.3,
+        "the gyro holds it upright: {held} vs {free}"
+    );
+    // Rolling fast round a curve on the gyro, it leans into it; without, it doesn't.
+    let curve = |gyro: bool| {
+        let mut g = dig_game(32);
+        curled(&mut g);
+        steps(&mut g, &Input { thr: 1., ..input() }, 150);
+        let mut lean = 0f32;
+        for _ in 0..60 {
+            update(
+                &mut g,
+                &Input {
+                    thr: 1.,
+                    turn: 0.6,
+                    missile: gyro,
+                    ..input()
+                },
+                DT,
+            );
+            lean = lean.max(dg(&g).lean.abs());
+        }
+        lean
+    };
+    assert!(curve(true) > 0.1, "leans into it: {}", curve(true));
+    assert!(curve(false) < 0.01);
+}

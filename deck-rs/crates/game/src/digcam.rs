@@ -70,7 +70,8 @@ impl DigCam {
             // Up its left wall, its "up" leans right, toward the tube's middle: so does the view.
             clamp(-d.bank * BANK, -0.9, 0.9)
         } else {
-            0.
+            // Leaning into a curve on the gyro, the view leans a little with it.
+            d.lean * 0.35
         };
         if !self.ready {
             (self.eye, self.at, self.fov, self.ready) = (eye, at, fov, true);
