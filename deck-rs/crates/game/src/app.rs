@@ -1673,10 +1673,9 @@ fn surf_tube(g: &mut stompy_sim::Game) {
 }
 
 /// The tools' `--crowd-look`: one of your demigods (BARRY) standing 30 m ahead, and before its
-/// feet the three tiny robots in each side's paint, at 1.6 m (proposed: up to its shin) in front
-/// and 1 m (toy-like) behind them, all facing the camera, which looks at them from `round`
-/// radians round, 7 m off. With `round` past 3, for scale: the robots stand right beside its
-/// feet in one row, 1.6 m then 1 m, and the camera stands back 16 m to see it all.
+/// feet the tiny robots' shapes, 1.6 m tall, yours in front and theirs behind, all facing the
+/// camera, which looks at them from `round` radians round, 8 m off. With `round` past 3, for
+/// scale: they stand right beside its feet in one row, and the camera stands back to see it all.
 fn crowd_lineup(g: &mut stompy_sim::Game, scene: &mut Scene, round: f32) -> Cam {
     let p = g.p();
     let (yaw, x, z) = (p.yaw, p.x, p.z);
@@ -1689,15 +1688,17 @@ fn crowd_lineup(g: &mut stompy_sim::Game, scene: &mut Scene, round: f32) -> Cam 
     let round = if scale { 0. } else { round };
     let front = if scale { base } else { base - f * 5. };
     let mut bots = vec![];
-    for (row, h, back) in [(0, 1.6, 0.), (1, 1., 1.8)] {
-        for k in 0..6 {
+    // Yours in front, theirs behind; all 1.6 m (the owner, 2026-12-01).
+    let n = crate::models::CULTIST_SHAPES;
+    for team in 0..2u8 {
+        for k in 0..n {
             let at = if scale {
-                base + l * (4. + (row * 6 + k) as f32 * 0.9)
+                base + l * (4. + (team as usize * n + k) as f32 * 1.)
             } else {
-                front + l * ((k as f32 - 2.5) * if row == 0 { 1.1 } else { 0.8 }) + f * back
+                front + l * ((k as f32 - (n as f32 - 1.) / 2.) * 1.15) + f * (team as f32 * 2.)
             };
             let y = g.ter.height(at.x, at.z);
-            bots.push((v3(at.x, y, at.z), yaw + PI + round, k % 3, (k / 3) as u8, h));
+            bots.push((v3(at.x, y, at.z), yaw + PI + round, k, team, 1.6));
         }
     }
     scene.mock_crowd = bots;
@@ -1714,7 +1715,7 @@ fn crowd_lineup(g: &mut stompy_sim::Game, scene: &mut Scene, round: f32) -> Cam 
     let look = yaw + PI + round;
     let at = front + v3(0., g.ter.height(front.x, front.z) + 1.6, 0.);
     Cam {
-        eye: at + v3(look.sin() * 7., 1.2, look.cos() * 7.),
+        eye: at + v3(look.sin() * 8., 1.2, look.cos() * 8.),
         at: at + v3(0., 1.2, 0.),
         fov: 1.0,
         roll: 0.,

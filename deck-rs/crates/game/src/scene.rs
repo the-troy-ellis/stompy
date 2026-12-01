@@ -1439,16 +1439,16 @@ impl Scene {
         }
         if !self.mock_crowd.is_empty() {
             let bots = self.bots.take().unwrap_or_else(|| {
-                (0..6)
-                    .map(|k| {
-                        crate::models::cultist(k % 3, crate::look::paint((k / 3) as u8)).upload(gl)
-                    })
+                use crate::models::{cultist, CULTIST_SHAPES as N};
+                (0..2 * N)
+                    .map(|k| cultist(k % N, crate::look::paint((k / N) as u8)).upload(gl))
                     .collect()
             });
             for &(at, yaw, shape, team, h) in &self.mock_crowd {
                 let m = M4::t(at.x, at.y, at.z) * M4::ry(yaw) * M4::s1(h);
+                let n = crate::models::CULTIST_SHAPES;
                 gl.draw(
-                    &bots[shape + 3 * team.min(1) as usize],
+                    &bots[shape % n + n * team.min(1) as usize],
                     &m,
                     [1., 1., 1.],
                     0.,

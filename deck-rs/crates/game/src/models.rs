@@ -2846,125 +2846,200 @@ mod shoulders {
     }
 }
 
-/// The tiny robots, the cities' people (`docs/specs/07-crowd.md`; the owner, 2026-12-01: "Can we
-/// test out the three to see how they look"). Three shapes, a metre tall here and scaled when
-/// drawn (proposed 1.6 m, up to a demigod's shin): a round head, a box head, and a tall thin one
-/// with an aerial. Bare metal with the side's paint on the chest and head, dark joints, two dark
-/// eyes (the teal pupil is the demigods' own). Standing on the origin, facing +z. About 150 to
-/// 250 triangles each.
+/// The tiny robots, the cities' people (`docs/specs/07-crowd.md`). The owner, 2026-12-01: 1.6 m
+/// "is right but i want more distinct shapes for them" (and few polygons: there will be tons).
+/// So six body plans, each read at a glance by its outline rather than its detail, a metre or so
+/// tall here and drawn 1.6 times that: a squat one on a single wheel, one on long stilts, a fat
+/// barrel, a TV head with rabbit ears, a three-legged one with one big eye lamp, and a worker in
+/// a bucket hat carrying a pick. Bare metal with the side's paint, dark joints, dark eyes (the
+/// teal pupil is the demigods' own). Standing on the origin, facing +z. 120 to 260 triangles.
+pub const CULTIST_SHAPES: usize = 6;
 pub fn cultist(shape: usize, paint: [f32; 3]) -> Builder {
     let mut b = Builder::default();
     let metal = [0.56, 0.57, 0.6];
     let dark = [0.17, 0.17, 0.2];
     let eye = [0.06, 0.06, 0.08];
-    let (tall, thin) = match shape {
-        2 => (1.12, 0.78),
-        _ => (1., 1.),
+    // A pair of thin arms from the shoulders down to round hands.
+    let arms = |b: &mut Builder, y: f32, x: f32, len: f32| {
+        for side in [-1f32, 1.] {
+            let sh = v3(side * x, y, 0.);
+            let hand = v3(side * (x + 0.07), y - len, 0.05);
+            b.rod(sh, hand, 0.045, 4, dark);
+            b.sphere(M4::t(hand.x, hand.y, hand.z) * M4::s1(0.075), metal, 5, 3);
+        }
     };
-    // Legs: short stubby boxes with flat feet.
-    for side in [-1f32, 1.] {
-        let x = side * 0.1 * thin;
-        b.cube1(
-            M4::t(x, 0.16 * tall, 0.) * M4::s(0.09, 0.3 * tall, 0.1),
-            dark,
-        );
-        b.cube1(M4::t(x, 0.03, 0.03) * M4::s(0.13, 0.06, 0.2), metal);
-    }
-    // The body: a barrel for the round head, a box for the box head, a thin post for the tall.
-    let body_y = 0.3 * tall;
-    let body_h = 0.34 * tall;
+    let legs = |b: &mut Builder, x: f32, h: f32| {
+        for side in [-1f32, 1.] {
+            b.cube1(
+                M4::t(side * x, h * 0.5 + 0.04, 0.) * M4::s(0.09, h, 0.1),
+                dark,
+            );
+            b.cube1(M4::t(side * x, 0.03, 0.03) * M4::s(0.13, 0.06, 0.2), metal);
+        }
+    };
     match shape {
-        0 => b.cyl(
-            M4::t(0., body_y + body_h * 0.5, 0.) * M4::s(0.34, body_h, 0.3),
-            metal,
-            8,
-            0.85,
-        ),
-        1 => b.cube(
-            M4::t(0., body_y + body_h * 0.5, 0.) * M4::s(0.36, body_h, 0.26),
-            metal,
-            0.85,
-            0.9,
-        ),
-        _ => b.cube(
-            M4::t(0., body_y + body_h * 0.5, 0.) * M4::s(0.24, body_h, 0.2),
-            metal,
-            0.8,
-            0.85,
-        ),
-    }
-    // The side's paint: a panel on the chest.
-    b.cube1(
-        M4::t(0., body_y + body_h * 0.55, 0.13 * thin) * M4::s(0.2 * thin, body_h * 0.45, 0.04),
-        paint,
-    );
-    // Arms: thin, hanging a little out, with round hands.
-    for side in [-1f32, 1.] {
-        let sh = v3(side * 0.2 * thin, body_y + body_h * 0.85, 0.);
-        let hand = v3(side * 0.27 * thin, body_y + 0.02, 0.04);
-        b.rod(sh, hand, 0.05, 4, dark);
-        b.sphere(M4::t(hand.x, hand.y, hand.z) * M4::s1(0.08), metal, 5, 3);
-    }
-    // The neck and head.
-    let neck = body_y + body_h;
-    b.cyl(
-        M4::t(0., neck + 0.03, 0.) * M4::s(0.08, 0.06, 0.08),
-        dark,
-        5,
-        1.,
-    );
-    let head_y = neck + 0.06;
-    match shape {
+        // Wheelie: squat, on one big wheel, a wide flat head with a long visor. 0.85 tall.
         0 => {
-            // A round head in the side's paint, a visor band across it.
-            b.sphere(M4::t(0., head_y + 0.15, 0.) * M4::s1(0.32), paint, 8, 5);
-            b.cube1(
-                M4::t(0., head_y + 0.16, 0.12) * M4::s(0.24, 0.07, 0.08),
-                dark,
-            );
-            for x in [-0.06f32, 0.06] {
-                b.cube1(
-                    M4::t(x, head_y + 0.16, 0.165) * M4::s(0.045, 0.04, 0.02),
-                    eye,
-                );
-            }
-        }
-        1 => {
-            // A box head, painted, two round eyes and a grille mouth.
-            b.cube(
-                M4::t(0., head_y + 0.14, 0.) * M4::s(0.32, 0.26, 0.28),
-                paint,
-                0.92,
-                0.92,
-            );
-            for x in [-0.07f32, 0.07] {
-                b.cyl(
-                    M4::t(x, head_y + 0.17, 0.14) * M4::rx(PI / 2.) * M4::s(0.075, 0.03, 0.075),
-                    eye,
-                    6,
-                    1.,
-                );
-            }
-            b.cube1(
-                M4::t(0., head_y + 0.07, 0.141) * M4::s(0.14, 0.03, 0.01),
-                dark,
-            );
-        }
-        _ => {
-            // A small drum of a head, painted, one wide eye slot, and an aerial with a bead.
             b.cyl(
-                M4::t(0., head_y + 0.1, 0.) * M4::s(0.2, 0.2, 0.2),
+                M4::t(0., 0.16, 0.) * M4::rz(PI / 2.) * M4::s(0.32, 0.12, 0.32),
+                dark,
+                8,
+                1.,
+            );
+            b.cyl(
+                M4::t(0., 0.16, 0.) * M4::rz(PI / 2.) * M4::s(0.14, 0.14, 0.14),
+                metal,
+                6,
+                1.,
+            );
+            for side in [-1f32, 1.] {
+                b.cube1(M4::t(side * 0.1, 0.27, 0.) * M4::s(0.04, 0.22, 0.06), metal);
+            }
+            b.cube(M4::t(0., 0.5, 0.) * M4::s(0.36, 0.3, 0.28), metal, 0.9, 0.9);
+            b.cube1(M4::t(0., 0.5, 0.145) * M4::s(0.22, 0.16, 0.02), paint);
+            b.cube(
+                M4::t(0., 0.75, 0.) * M4::s(0.46, 0.16, 0.3),
                 paint,
-                7,
+                0.95,
+                0.95,
+            );
+            b.cube1(M4::t(0., 0.76, 0.15) * M4::s(0.36, 0.06, 0.02), eye);
+            arms(&mut b, 0.6, 0.2, 0.2);
+        }
+        // Stilts: a little round body high on two long thin legs, long arms, a small head with
+        // an aerial. 1.3 tall.
+        1 => {
+            for side in [-1f32, 1.] {
+                b.rod(
+                    v3(side * 0.08, 0.72, 0.),
+                    v3(side * 0.12, 0.04, 0.),
+                    0.05,
+                    4,
+                    dark,
+                );
+                b.cube1(
+                    M4::t(side * 0.12, 0.025, 0.04) * M4::s(0.09, 0.05, 0.16),
+                    metal,
+                );
+            }
+            b.sphere(M4::t(0., 0.82, 0.) * M4::s(0.3, 0.28, 0.26), metal, 7, 4);
+            b.cube1(M4::t(0., 0.84, 0.12) * M4::s(0.16, 0.1, 0.04), paint);
+            arms(&mut b, 0.9, 0.15, 0.4);
+            b.cyl(
+                M4::t(0., 1.05, 0.) * M4::s(0.16, 0.14, 0.16),
+                paint,
+                6,
+                0.85,
+            );
+            b.cube1(M4::t(0., 1.06, 0.075) * M4::s(0.1, 0.035, 0.02), eye);
+            b.rod(v3(0., 1.12, 0.), v3(0.03, 1.32, -0.02), 0.02, 3, dark);
+            b.sphere(M4::t(0.03, 1.33, -0.02) * M4::s1(0.05), paint, 5, 3);
+        }
+        // Barrel: a fat round body on stubby legs, a little dome head with no neck and one
+        // wide eye stripe, stubby arms. 0.95 tall.
+        2 => {
+            legs(&mut b, 0.12, 0.16);
+            b.cyl(M4::t(0., 0.45, 0.) * M4::s(0.56, 0.5, 0.56), metal, 9, 1.);
+            for y in [0.27f32, 0.63] {
+                b.cyl(M4::t(0., y, 0.) * M4::s(0.6, 0.06, 0.6), paint, 9, 1.);
+            }
+            b.sphere(M4::t(0., 0.72, 0.) * M4::s(0.4, 0.36, 0.4), paint, 8, 3);
+            b.cube1(M4::t(0., 0.8, 0.16) * M4::s(0.26, 0.05, 0.06), eye);
+            arms(&mut b, 0.55, 0.29, 0.14);
+        }
+        // Telly: an old set for a head, wider than its body, the screen its face, and rabbit
+        // ears. 1.05 tall.
+        3 => {
+            legs(&mut b, 0.09, 0.3);
+            b.cube(
+                M4::t(0., 0.5, 0.) * M4::s(0.28, 0.32, 0.22),
+                metal,
+                0.9,
                 0.9,
             );
-            b.cube1(
-                M4::t(0., head_y + 0.12, 0.095) * M4::s(0.14, 0.04, 0.02),
-                eye,
+            b.cube1(M4::t(0., 0.52, 0.115) * M4::s(0.14, 0.16, 0.02), paint);
+            arms(&mut b, 0.62, 0.16, 0.26);
+            b.cube(
+                M4::t(0., 0.83, 0.) * M4::s(0.46, 0.34, 0.32),
+                paint,
+                0.92,
+                0.92,
             );
-            let tip = v3(0.04, head_y + 0.5, -0.02);
-            b.rod(v3(0.03, head_y + 0.2, 0.), tip, 0.02, 3, dark);
-            b.sphere(M4::t(tip.x, tip.y, tip.z) * M4::s1(0.06), paint, 5, 3);
+            b.cube1(M4::t(-0.04, 0.83, 0.16) * M4::s(0.3, 0.24, 0.02), eye);
+            b.cyl(
+                M4::t(0.17, 0.78, 0.16) * M4::rx(PI / 2.) * M4::s(0.05, 0.02, 0.05),
+                metal,
+                5,
+                1.,
+            );
+            for side in [-1f32, 1.] {
+                b.rod(v3(0., 1., 0.), v3(side * 0.14, 1.22, 0.), 0.018, 3, dark);
+            }
+        }
+        // Tripod: three thin legs splayed out, a drum body, one big eye lamp in a ring of the
+        // side's paint, two little claws. 1.0 tall.
+        4 => {
+            for k in 0..3 {
+                let a = k as f32 / 3. * TAU + PI;
+                let foot = v3(a.sin() * 0.3, 0.02, a.cos() * 0.3);
+                b.rod(
+                    v3(a.sin() * 0.08, 0.42, a.cos() * 0.08),
+                    foot,
+                    0.04,
+                    4,
+                    dark,
+                );
+            }
+            b.cyl(M4::t(0., 0.6, 0.) * M4::s(0.34, 0.4, 0.34), metal, 8, 0.8);
+            b.cyl(
+                M4::t(0., 0.72, 0.15) * M4::rx(PI / 2.) * M4::s(0.28, 0.04, 0.28),
+                paint,
+                8,
+                1.,
+            );
+            b.cyl(
+                M4::t(0., 0.72, 0.175) * M4::rx(PI / 2.) * M4::s(0.18, 0.02, 0.18),
+                eye,
+                8,
+                1.,
+            );
+            b.cyl(M4::t(0., 0.85, 0.) * M4::s(0.22, 0.1, 0.22), paint, 7, 0.6);
+            for side in [-1f32, 1.] {
+                b.rod(
+                    v3(side * 0.16, 0.62, 0.05),
+                    v3(side * 0.24, 0.48, 0.16),
+                    0.04,
+                    3,
+                    dark,
+                );
+                b.cube1(
+                    M4::t(side * 0.25, 0.46, 0.18) * M4::s(0.06, 0.06, 0.08),
+                    metal,
+                );
+            }
+        }
+        // Bucket: a worker, a bucket for a hat with an eye slot under its rim, a pick over its
+        // shoulder. 1.0 tall.
+        _ => {
+            legs(&mut b, 0.1, 0.3);
+            b.cube(
+                M4::t(0., 0.5, 0.) * M4::s(0.32, 0.32, 0.24),
+                metal,
+                0.85,
+                0.9,
+            );
+            b.cube1(M4::t(0., 0.52, 0.125) * M4::s(0.18, 0.18, 0.02), paint);
+            arms(&mut b, 0.62, 0.18, 0.24);
+            b.cyl(M4::t(0., 0.74, 0.) * M4::s(0.22, 0.12, 0.22), metal, 6, 1.);
+            b.cyl(M4::t(0., 0.9, 0.) * M4::s(0.34, 0.24, 0.34), paint, 8, 1.3);
+            b.cube1(M4::t(0., 0.8, 0.13) * M4::s(0.16, 0.035, 0.03), eye);
+            // The pick: a handle up from its right hand over its shoulder, a head across.
+            let (hand, top) = (v3(-0.25, 0.38, 0.05), v3(-0.12, 1.02, -0.12));
+            b.rod(hand, top, 0.03, 4, [0.4, 0.3, 0.2]);
+            b.cube1(
+                M4::t(top.x, top.y, top.z) * M4::ry(0.4) * M4::s(0.34, 0.05, 0.05),
+                dark,
+            );
         }
     }
     b
@@ -2975,7 +3050,7 @@ mod cultist_tests {
     use super::*;
     #[test]
     fn the_three_tiny_robots_are_cheap_enough_for_thousands() {
-        for shape in 0..3 {
+        for shape in 0..CULTIST_SHAPES {
             let b = cultist(shape, [0.3, 0.4, 0.6]);
             let n = b.tris();
             assert!((80..=300).contains(&n), "shape {shape}: {n} triangles");

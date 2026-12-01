@@ -150,12 +150,17 @@ through its tunnels. Answered so far:
 - **The digger squishes them in its tunnels,** as `../world.md` says:
   curled and fast, it flattens cultists in its way (an honour, a gatherer
   fewer).
-- **Their look first** ("Can we test out the three to see how they look"):
-  the three shapes are built (`models::cultist`: a round head, a box head, a
-  tall thin one with an aerial; bare metal, the side's paint on chest and
-  head, two dark eyes, 150 to 250 triangles) and shown at 1.6 m and 1 m by
-  BARRY's feet (`--crowd-look A`, past 3 for the scale shot). Their size and
-  manner wait on the owner's look.
+- **Their look first** ("Can we test out the three to see how they look").
+  Three shapes were built and shown at 1.6 m and 1 m by BARRY's feet. The
+  owner: "1.6m is right but i want more distinct shapes for them, but we
+  want tons of them so the polygon count can't be too high". So **1.6 m**,
+  and six body plans told apart by their outline, not detail
+  (`models::cultist`, 200 to 272 triangles each): a squat one on a single
+  wheel, one on long stilts, a fat barrel, a TV head with rabbit ears, a
+  three-legged one with one big eye lamp, and a worker in a bucket hat with
+  a pick. Bare metal, the side's paint, dark eyes. Far off they'll be drawn
+  simpler still (as in the proposal). Shown with `--crowd-look A` (past 3:
+  a scale shot beside BARRY's feet). Their manner waits on the owner.
 
 ## Ask
 
