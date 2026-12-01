@@ -45,6 +45,10 @@ pub struct Scene {
     jitter: f32,
     /// The dither's cell in pixels (0: smooth), from SETTINGS.
     pub cell: u32,
+    /// The dither's pattern (`dither.rs`; 0 is the look), from DEVELOPER or `--pattern`.
+    pub pattern: usize,
+    /// Frames drawn, for a pattern that changes every frame.
+    pub frame: u32,
     /// Model detail: 0 the boxes, 1 or 2 the detailed models where there are some.
     pub detail: u8,
     /// Each mech's face (`pupil.rs`): its mood and how its pupils show it, by index.
@@ -369,6 +373,8 @@ impl Scene {
             up: v3(0., 1., 0.),
             jitter: 0.,
             cell: 2,
+            pattern: 0,
+            frame: 0,
             detail: 2,
             anims: vec![],
             rags: vec![],
@@ -1430,6 +1436,8 @@ impl Scene {
         gl.sky(g.pal.zen, g.pal.hor);
         let (ramp, tone) = crate::look::look_for(g);
         gl.look(self.cell, &ramp, tone);
+        self.frame = self.frame.wrapping_add(1);
+        gl.pattern(self.pattern, self.frame);
         gl.world(false);
         gl.mode(Mode::Sky);
         gl.depth(false, false);

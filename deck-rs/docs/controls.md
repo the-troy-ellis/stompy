@@ -47,6 +47,8 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
   digs), for the next match.
 - GROUND DETAIL: 2 M (the default) or 4 M, the diggable ground's cells,
   for the next match.
+- DITHER PATTERN: the dither's pattern, BAYER 4X4 (the look) or one of six
+  others to compare it against (`specs/02-look.md`). Right away.
 - GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,
   part 1); the lines show on the screen and are saved as
   `~/.config/stompy-rs/ground-test.txt`. It takes a few seconds.

@@ -26,6 +26,9 @@
 //!                        --dig-view A looks at it from A radians round from its nose, 13 m off
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
+//!   --pattern N          the dither's pattern (dither.rs: 0 the look, 1 to 6 to compare against it);
+//!                        --dither-look a scene with everything it touches: sky, ground, fog, lit
+//!                        demigods near and far, tiny robots, a crater, smoke dissolving
 //! The last five are for the tools (tools/shot.sh): screenshots on a box with no display.
 // Indexed loops over parallel arrays and long drawing signatures read better here than the alternatives.
 #![allow(
@@ -39,6 +42,7 @@ mod audio;
 mod cockpit;
 mod controls;
 mod digcam;
+mod dither;
 mod font;
 mod freecam;
 mod gl;
@@ -92,6 +96,8 @@ fn main() {
         crowd_look: None,
         ore_look: false,
         dig_view: None,
+        pattern: None,
+        dither_look: false,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut it = args.iter();
@@ -145,6 +151,8 @@ fn main() {
             "--watch-from" => a.watch = Some(num(it.next()) as f32),
             "--debug" => a.debug = true,
             "--dither" => a.dither = Some(num(it.next()) as u32),
+            "--pattern" => a.pattern = Some(num(it.next()) as usize),
+            "--dither-look" => a.dither_look = true,
             "--detail" => a.detail = Some(num(it.next()) as u8),
             "--seed" => a.seed = num(it.next()) as u32,
             "--skip" => a.skip = num(it.next()) as f32,

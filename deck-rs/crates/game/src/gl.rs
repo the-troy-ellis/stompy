@@ -29,6 +29,9 @@ struct Uniforms {
     fog: glow::UniformLocation,
     fog_range: glow::UniformLocation,
     dither: glow::UniformLocation,
+    pat: glow::UniformLocation,
+    pat_n: glow::UniformLocation,
+    frame: glow::UniformLocation,
     zen: glow::UniformLocation,
     hor: glow::UniformLocation,
     cell: glow::UniformLocation,
@@ -69,8 +72,19 @@ const FS: &str = r#"#version 330 core
 in vec3 vCol; in float vDist; in float vDiff; in float vEm; in float vCov; out vec4 o;
 uniform vec3 uFog; uniform vec2 uFogRange; uniform int uMode; uniform float uDither; uniform vec3 uZen; uniform vec3 uHor;
 uniform vec3 uShade; uniform int uCell; uniform int uWorld; uniform vec3 uRamp[9]; uniform vec3 uTone;
-const float B[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-float bayer(ivec2 p) { return (B[(p.y & 3) * 4 + (p.x & 3)] + 0.5) / 16.0; }
+// The pattern (`dither.rs`): a square of uPatN by uPatN thresholds, a byte each, tiled over the
+// screen. uPatN 0: white noise, a hash of the pixel and the frame.
+uniform uvec4 uPat[64]; uniform int uPatN; uniform int uFrame;
+float bayer(ivec2 p) {
+  if (uPatN == 0) {
+    uint h = uint(p.x) * 1973u + uint(p.y) * 9277u + uint(uFrame) * 26699u;
+    h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16;
+    return (float(h & 1023u) + 0.5) / 1024.0;
+  }
+  int m = uPatN - 1, i = (p.y & m) * uPatN + (p.x & m);
+  uint w = uPat[i >> 4][(i >> 2) & 3];
+  return (float((w >> (uint(i & 3) * 8u)) & 255u) + 0.5) / 256.0;
+}
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 // A brightness onto the ramp: the two colours it falls between, picked by the dither.
 vec3 ramp(float l, float th) {
@@ -143,6 +157,9 @@ impl Gl {
                 fog: loc("uFog")?,
                 fog_range: loc("uFogRange")?,
                 dither: loc("uDither")?,
+                pat: loc("uPat")?,
+                pat_n: loc("uPatN")?,
+                frame: loc("uFrame")?,
                 zen: loc("uZen")?,
                 hor: loc("uHor")?,
                 cell: loc("uCell")?,
@@ -227,6 +244,17 @@ impl Gl {
             self.gl.uniform_3_f32_slice(Some(&self.u.ramp), &flat);
             self.gl
                 .uniform_3_f32(Some(&self.u.tone), tone[0], tone[1], tone[2]);
+        }
+    }
+    /// The dither's pattern (`dither.rs`; 0 is the look) and the frame, for white noise's.
+    pub fn pattern(&self, k: usize, frame: u32) {
+        let (n, w) = crate::dither::table(k);
+        unsafe {
+            self.gl.uniform_1_i32(Some(&self.u.pat_n), n);
+            self.gl.uniform_1_i32(Some(&self.u.frame), frame as i32);
+            if n > 0 {
+                self.gl.uniform_4_u32_slice(Some(&self.u.pat), w);
+            }
         }
     }
     /// The ground (onto the ramp) or everything else (its own colours).

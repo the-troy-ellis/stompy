@@ -83,6 +83,8 @@ pub struct Prefs {
     pub dev_old_ground: bool,
     /// The diggable ground at 2 m (the default since the Deck held it as well as 4 m), or 4.
     pub dev_fine_ground: bool,
+    /// The dither's pattern (`dither.rs`): 0 is the look, the rest are to compare against it.
+    pub dev_pattern: usize,
 }
 impl Default for Prefs {
     fn default() -> Prefs {
@@ -121,6 +123,7 @@ impl Default for Prefs {
             dev_seed: 0,
             dev_old_ground: false,
             dev_fine_ground: true,
+            dev_pattern: 0,
         }
     }
 }
@@ -249,6 +252,9 @@ impl Prefs {
                 "devSeed" => p.dev_seed = v.max(0.) as u32,
                 "devOldGround" => p.dev_old_ground = v != 0.,
                 "devGround2m" => p.dev_fine_ground = v != 0.,
+                "devPattern" => {
+                    p.dev_pattern = clamp(v, 0., (crate::dither::N - 1) as f32) as usize
+                }
                 _ => {}
             }
         }
@@ -274,6 +280,7 @@ impl Prefs {
             + &format!("digger={}\n", b(self.digger))
             + &format!("devOldGround={}\n", b(self.dev_old_ground))
             + &format!("devGround2m={}\n", b(self.dev_fine_ground))
+            + &format!("devPattern={}\n", self.dev_pattern)
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
             b(self.dev),
@@ -355,6 +362,10 @@ pub struct Args {
     pub ore_look: bool,
     /// Look at the digger from this many radians round from its nose (tools).
     pub dig_view: Option<f32>,
+    /// The dither's pattern for this run (tools; `dither.rs`).
+    pub pattern: Option<usize>,
+    /// A scene with everything the dither touches, to compare its patterns on (tools).
+    pub dither_look: bool,
 }
 /// A line the cockpit voice will say, and when.
 struct Line {
@@ -545,6 +556,7 @@ impl App {
         };
         self.scene.detail = if on { p.dev_detail } else { 2 };
         self.scene.cockpit_pose = if on { p.dev_pose } else { None };
+        self.scene.pattern = if on { p.dev_pattern } else { 0 };
     }
     fn start(&mut self) {
         // The diggable ground, unless developer mode asks for the old one.
@@ -1000,6 +1012,7 @@ impl App {
                         "GROUND DETAIL",
                         if p.dev_fine_ground { "2 M" } else { "4 M" }.into(),
                     ),
+                    ("DITHER PATTERN", crate::dither::NAMES[p.dev_pattern].into()),
                     (
                         "GROUND TEST",
                         if self.ground_wait > 0 {
@@ -1022,11 +1035,11 @@ impl App {
                 }
                 if !self.ground_lines.is_empty() {
                     let hh = self.ground_lines.len() as f32 * 17. * s + 16. * s;
-                    self.hud.rect(64. * s, 352. * s, w - 128. * s, hh, BLACK);
+                    self.hud.rect(64. * s, 376. * s, w - 128. * s, hh, BLACK);
                 }
                 for (i, line) in self.ground_lines.iter().enumerate() {
                     self.hud
-                        .text(80. * s, 360. * s + i as f32 * 17. * s, 1.5 * s, line, GREEN);
+                        .text(80. * s, 384. * s + i as f32 * 17. * s, 1.5 * s, line, GREEN);
                 }
                 self.hud.text(
                     80. * s,
@@ -1068,11 +1081,12 @@ impl App {
                         7 => p.dev_seed = (p.dev_seed as i32 + di).clamp(0, 999) as u32,
                         8 => p.dev_old_ground = !p.dev_old_ground,
                         9 => p.dev_fine_ground = !p.dev_fine_ground,
+                        10 => p.dev_pattern = wrap(p.dev_pattern as i32 + di, crate::dither::N),
                         _ => {}
                     }
                     self.apply_dev();
                 }
-                if m.accept && self.sel == 10 && self.ground_wait == 0 {
+                if m.accept && self.sel == 11 && self.ground_wait == 0 {
                     self.click();
                     self.ground_wait = 2;
                 }
@@ -1279,6 +1293,9 @@ impl App {
         if let Some(d) = a.dither {
             app.prefs.dither = d.min(3);
         }
+        if let Some(k) = a.pattern {
+            app.scene.pattern = k.min(crate::dither::N - 1);
+        }
         if let Some(k) = a.mech {
             app.sel = k % Ch::N;
             app.prefs.chassis = MECH_ORDER[app.sel];
@@ -1342,6 +1359,9 @@ impl App {
             }
             if a.ore_look {
                 app.crowd_cam = Some(ore_look(&mut app.g));
+            }
+            if a.dither_look {
+                app.crowd_cam = Some(dither_look(&mut app.g, &mut app.scene));
             }
             if let Some(a) = a.crowd_look {
                 app.crowd_cam = Some(crowd_lineup(&mut app.g, &mut app.scene, a));
@@ -1709,6 +1729,83 @@ fn ore_look(g: &mut stompy_sim::Game) -> Cam {
         eye: mid + v3(-6., 9., -16.),
         at: mid + v3(0., 0.5, 0.),
         fov: 1.0,
+        roll: 0.,
+    }
+}
+
+/// The tools' `--dither-look`: everything the dither touches in one view, to compare its patterns
+/// on (`--pattern`). A camera low behind your demigod, looking past it at the sky's gradient;
+/// demigods standing still from 25 m to 420 m, out into the fog; tiny robots at your feet; a
+/// crater; and a row of smoke puffs, each further through dissolving than the one before.
+fn dither_look(g: &mut stompy_sim::Game, scene: &mut Scene) -> Cam {
+    use stompy_sim::effects::particle;
+    use stompy_sim::game::PKind;
+    let p = g.p();
+    let (yaw, x, z) = (p.yaw, p.x, p.z);
+    let (f, l) = (v3(yaw.sin(), 0., yaw.cos()), v3(yaw.cos(), 0., -yaw.sin()));
+    let base = v3(x, 0., z);
+    let ground = |g: &stompy_sim::Game, at: V3| v3(at.x, g.ter.height(at.x, at.z), at.z);
+    // The free-play foes hold still where they are.
+    for m in g.mechs.iter_mut().skip(1) {
+        m.ai.still = true;
+    }
+    // Demigods near to far, either side, theirs facing you and yours facing away.
+    let stand = [
+        (Ch::Kestrel, 1u8, 28., -9.),
+        (Ch::ALL[2], 0, 60., 14.),
+        (Ch::ALL[4], 1, 130., -40.),
+        (Ch::ALL[1], 1, 200., 50.),
+        (Ch::ALL[5], 1, 300., -60.),
+        (Ch::ALL[3], 1, 420., 30.),
+    ];
+    for (ch, team, ahead, side) in stand {
+        let at = base + f * ahead + l * side;
+        let face = if team == 0 { yaw } else { yaw + PI };
+        if let Some(m) = stompy_sim::state::new_mech(g, ch, team, at.x, at.z, face) {
+            g.mechs[m].ai.still = true;
+        }
+    }
+    // A crater ahead and to the left.
+    let pit = ground(g, base + f * 30. + l * 26.);
+    g.ter.dig(pit + v3(0., 2., 0.), pit - v3(0., 4., 0.), 7.);
+    // Smoke: a row of puffs, solid on the left, nearly gone on the right (a puff dissolves over
+    // the last 45% of its life; these never age, the tools' frames are few).
+    for k in 0..9 {
+        let at = ground(g, base + f * 22. + l * (14. - k as f32 * 3.2)) + v3(0., 3.5, 0.);
+        let age = 0.5 + k as f32 * 0.055;
+        let grey = [0.5, 0.47, 0.45];
+        particle(
+            g,
+            at,
+            V3::ZERO,
+            600. * (1. - age),
+            2.2,
+            grey,
+            PKind::Smoke,
+            0.,
+        );
+        if let Some(q) = g.parts.last_mut() {
+            q.life0 = 600.;
+        }
+    }
+    // Tiny robots at your demigod's feet, both teams, every shape.
+    let n = crate::models::CULTIST_SHAPES;
+    let mut bots = vec![];
+    for team in 0..2u8 {
+        for k in 0..n {
+            let at = base
+                + f * (7. + team as f32 * 2.5)
+                + l * ((k as f32 - (n as f32 - 1.) / 2.) * 1.6 + 5.);
+            bots.push((ground(g, at), yaw + PI + 0.4, k, team, 1.6));
+        }
+    }
+    scene.mock_crowd = bots;
+    // Up behind and beside your demigod (it stands at the right edge), looking out to the horizon.
+    let eye = ground(g, base - f * 16. + l * 14.) + v3(0., 9., 0.);
+    Cam {
+        eye,
+        at: eye + f * 40. - v3(0., 2.5, 0.),
+        fov: 1.1,
         roll: 0.,
     }
 }
