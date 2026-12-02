@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Agreed, being built** (2026-12-02). The owner: "the diggers movement feels like a bunch of different pieces without a cohesive engine. Is the a more in depth design or rewrite that would get us on the right track?"; then, after the outline below, "Lets do it"; and on building it beside the old one: "no i agree with you it needs to be rebuilt, no need to do it side by side". |
+| Status | **Built, waiting for the owner to play it** (2026-12-02; see *As built*). The owner: "the diggers movement feels like a bunch of different pieces without a cohesive engine. Is the a more in depth design or rewrite that would get us on the right track?"; then, after the outline below, "Lets do it"; and on building it beside the old one: "no i agree with you it needs to be rebuilt, no need to do it side by side". |
 | Milestone | P2, part 4 (the digger, `09-ground.md`): a rewrite of how the curled digger moves |
 | Depends on | `09-ground.md` (the ground and its density; the digger as built), `01-thunk.md` (every feel row it fires), `../world.md` (the digger is all movement) |
 
@@ -212,6 +212,79 @@ Each of these is a test today or becomes one (intent, not exact numbers):
 
 One PR, every step committed on the way.
 
+## As built (2026-12-02)
+
+Steps 1 to 4 are done and in `crates/sim/src/digger.rs` (`roll`) and
+`crates/sim/src/terrain.rs` (`nearest`); step 5, the owner playing it, is next.
+Where the build differs from the plan above, it says why.
+
+### What it is
+
+- **One ground.** Every contact, curled or walking, is `Terrain::nearest`:
+  the ground's density sampled round the ball's shell (26 directions, then
+  followed round to the closest point), its normal the density's gradient over
+  half a cell. Deep in a tunnel the density isn't a distance, so the ball reads
+  it at its shell, where it is. Tested against what's solid, and rolled round a
+  tunnel's ring and over a lip without jumps (`dug_ground.rs`).
+- **The wheel.** Its spin is the rim's speed (`roll_w`), one number about the
+  axis across its heading, not the vector the plan had: a vector spin was
+  more than the tumble needed, and the drawn tumble stays as it was. Friction
+  at the contact couples spin and speed as a ball's would (`HEFT` 0.67), up
+  to `GRIP_MU` 1.2 times how hard it's pressed on; past that it skids.
+  Launches, landings and dumps all go through it.
+- **The motor** is power-limited: up to `MOTOR_ACC` 50 m/s², and no more than
+  `MOTOR_POWER` 260 over its speed (more with the gyro, `GYRO_POWER` 0.8, and
+  in tunnels, `TUNNEL_POWER` 2). It drives toward the stick's speed (20 m/s on
+  the surface, 34 in tunnels) and never brakes down to it, so downhill and
+  launched it goes faster still.
+- **The buckets' grip**: driving, they press it onto what it touches
+  (`GRIP` 1.2 g, plus `GYRO_GRIP` 0.6 g at full spin), reaching 0.3 m for it,
+  fading out under an overhang. Climbing, going over the lip, wall rides and
+  dropping off when let go all come from it. No mantle, no cling, no wall
+  rules.
+- **Rolling resistance** `ROLL_DRAG` 0.18 (0.06 in tunnels); let go below
+  3 m/s it settles to a stop.
+
+### What physics didn't give, so it stays (named, as assists)
+
+- **The glance rule.** The dug ground is a grid's surface: its facets meet at
+  creases a ball at speed feels as knocks. A hit going in at less than 35% of
+  its speed (75% in a tunnel or on the gyro) turns it and keeps 85% to all of
+  its speed. Without it, tunnels caught again.
+- **Tread**: on gentle open ground, grip across its heading, so it rolls
+  where it points rather than sliding off sideways. Never in a tunnel.
+- **In a tunnel** it faces the way it's going, and leaning is a steady push up
+  that side of the wall (`LEAN_PUSH` 12 m/s²), not the motor; carving into a
+  bend's wall gains a little.
+- **The funnel** at a mouth now steers it while it draws it in (the stick
+  would otherwise steer it straight back out).
+- Steering, the hop, the wall kick, the slam, the flips and landings, the
+  kicker and the soft cap, as the plan said.
+
+### What it measures
+
+- **Never catches**: ridden back through a tunnel bored winding, rising and
+  falling, it now loses 4.0 m/s in sudden drops in all (7.2 on the gyro);
+  the old engine lost 9.5 in four catches. Most of the gyro's is one crease
+  where the bore turned and rose at once, met at 27 m/s: 4.6 m/s over 4
+  frames. No frame costs more than 8% rolling; landing off a wall keeps 88%.
+- `digger.rs` is 1,846 lines (was 1,920) with 94 constants (was 103); about
+  twenty are the ball's own. Walking, boring, the camera, the gyro and the
+  tricks keep theirs. Smaller than before, not as much as hoped.
+- 112 sim tests pass, the old ones restated as what it should do rather than
+  the numbers it did it with.
+
+### Found on the way
+
+- **Tunnels in loose ground fill in.** Sand, snow and ash slump into what's
+  dug (an existing ground rule); the old engine's smoothed tube hid it by
+  rolling on the tube's path, not the ground. The new one feels the slumped
+  fill, so in the desert, the glacier and the volcanic place a bored tunnel is
+  rough to roll through. The tunnel tests run in the Forest. Whether bored
+  tunnels should hold in loose ground is the owner's call (Ask 5).
+- The tube's rounded path (`near_smooth`) is gone with the old wall; the
+  recorded line stays for mouths, forks and the tiny robots.
+
 ## Risks
 
 - **Feel moves.** Physics brings its own feel; what's tuned now will feel
@@ -234,3 +307,6 @@ One PR, every step committed on the way.
    mouth's kicker)?
 4. **A free ball**: more physical than now (it tumbles, skids and bounces
    more when knocked about), or about as tame as now?
+5. **Tunnels in sand, snow and ash**: should a bored tunnel hold its shape
+   there (as in the Forest), or fill in as loose ground does now, so they're
+   rough to roll through?
