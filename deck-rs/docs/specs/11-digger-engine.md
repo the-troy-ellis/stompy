@@ -325,6 +325,49 @@ Measured: shoved sideways at 6 m/s while rolling, a ball goes on 2.8 m in a seco
 tunnel: 9.0 m/s of sudden drops off the gyro (nearly all landings after short flights round
 the creases), 2.0 on it (the old engine: 9.5).
 
+### Tunnels to try (2026-12-02, DEVELOPER)
+
+The owner: "the tunnels still feel unsatisfying and maybe its the way the tunnels are
+structured?" Measured, they were:
+
+- **Too tight.** 6 m across round a 4.4 m ball: 0.65 to 0.8 m of room off the middle. Leaning
+  hard it rises 0.7 m up the wall; there's no half-pipe in that.
+- **Stepped where they bend and fall.** The ground's 2 m cells can't draw a 6 m tube smoothly:
+  bored turning while going down, its floor jumped 25° in 0.2 m (smooth in 10 m ones: 0.7°).
+- **Bent tighter than a ball can ride.** Boring at speed it turned round curves about 7 m
+  across and pitched over crests about 5.5 m across: at 20 m/s a ball is thrown off those at
+  about four times gravity, and its flights and landings were most of the speed it lost.
+
+The owner: "Lets try those options. Also what about an additional force like a pneumatic tube
+that goes in the direction the ball entered in to help push the ball through the tunnel?"
+Three DEVELOPER switches, all off by default (`DigOpts`; `--tunnel`, `--gentle`, `--push`):
+
+- **TUNNEL SIZE** 6, 8 or 10 m across (`TUNNEL_SIZES`): the bore, the dive's hole, the
+  burst's chimney, the tiny robots' tunnel floors and the camera in a tunnel all follow it.
+  Leaning in one, it rides 0.7, 1.9 and 2.9 m up the wall.
+- **GENTLE BORE**: at speed it turns no tighter than an 18 m radius (`BEND_R`) and pitches no
+  tighter than 24 m (`CREST_R`): at 12 m/s, 0.67 rad/s and 0.5 against 1.7 and 2.2.
+- **TUNNEL PUSH** (`tube_push`): in a tunnel it's pushed along the tunnel's line, 8 m/s² up to
+  28 m/s (`PUSH`, `PUSH_TOP`), the way it went in; rolled on (its spin with it), so none of the
+  push goes into spinning it up. Only along: across it's free, so it's no track. Held back it
+  lets go; sent back the other way it turns with it. Caught by it: a soft whoosh (boost's sound
+  and feel, small).
+
+The winding tunnel ridden back through (the test above), each way:
+
+| Tunnel | Gentle | Push | Drops off the gyro | On the gyro | Top speed (off / on) |
+|---|---|---|---|---|---|
+| 6 m | off | off | 9.0 m/s | 2.0 | 20.8 / 27.3 |
+| 10 m | off | off | 4.8 | 0.6 | 21.0 / 23.9 |
+| 6 m | on | off | 0.6 | 0.0 | 23.8 / 29.6 |
+| 10 m | on | off | 0.0 | 0.0 | 23.3 / 29.4 |
+| 10 m | on | on | 0.6 | 0.0 | 28.8 / 29.3 (out in 107 frames, not 170) |
+
+Gentle boring does the most; the size gives the half-pipe; the push makes it quicker. To
+decide on the Deck, then make the chosen ones the default. A 10 m tunnel moves 2.8 times the
+ground of a 6 m one, caves in under demigods more readily, and needs to look right being dug
+by a 4.4 m ball (the buckets reaching out, say): open questions if it's chosen.
+
 ### What it measures
 
 - **Never catches**: ridden back through a tunnel bored winding, rising and
@@ -373,3 +416,5 @@ the creases), 2.0 on it (the old engine: 9.5).
 5. **Tunnels in sand, snow and ash**: should a bored tunnel hold its shape
    there (as in the Forest), or fill in as loose ground does now, so they're
    rough to roll through?
+6. **Tunnels**: which of TUNNEL SIZE, GENTLE BORE and TUNNEL PUSH become how
+   it is (*Tunnels to try*)?

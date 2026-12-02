@@ -244,6 +244,17 @@ impl App {
         self.g.grid_ground = !(self.prefs.dev && self.prefs.dev_old_ground);
         // 2 m unless developer mode asks for 4.
         self.g.grid_fine = !self.prefs.dev || self.prefs.dev_fine_ground;
+        // The digger's tunnels as they are, unless developer mode asks to try others.
+        let p = &self.prefs;
+        self.g.dig_opts = if p.dev {
+            stompy_sim::digger::DigOpts {
+                tunnel_r: stompy_sim::digger::TUNNEL_SIZES[p.dev_tunnel],
+                gentle: p.dev_gentle,
+                push: p.dev_push,
+            }
+        } else {
+            Default::default()
+        };
         let seed = match self.prefs.dev_seed {
             n if self.prefs.dev && n > 0 => n,
             _ => (self.plat.now() * 7919.) as u32 + 13,

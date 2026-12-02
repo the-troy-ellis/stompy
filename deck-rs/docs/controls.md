@@ -51,8 +51,14 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
   compare. Right away.
 - DITHER PATTERN: the dither's pattern, BAYER 4X4 (the look) or one of six
   others to compare it against (`specs/02-look.md`). Right away.
+- TUNNEL SIZE: the digger's tunnels 6 M across (as they are), 8 M or 10 M,
+  for the next match (`specs/11-digger-engine.md`).
+- GENTLE BORE: boring at speed, the digger turns and pitches no tighter than
+  a ball can ride, so its tunnels come out as gentle curves. Next match.
+- TUNNEL PUSH: in its tunnels the curled digger is pushed on along the
+  tunnel, the way it went in (held back, the push lets go). Next match.
 - GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,
-  part 1); the lines show on the screen and are saved as
+  part 1); the lines show on the screen while it's picked and are saved as
   `~/.config/stompy-rs/ground-test.txt`. It takes a few seconds.
 
 In developer mode, FREE PLAY also has **PUNCHERS ONLY** (the owner,

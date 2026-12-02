@@ -5,7 +5,7 @@
 //! ground's thunks shake it. Speed is felt: the faster, the wider the view and the further back
 //! it hangs, with a tremble flat out; in a tube it banks with the digger's swing up the wall.
 use crate::scene::Cam;
-use stompy_sim::digger::{Digger, Phase, R};
+use stompy_sim::digger::{Digger, Phase};
 use stompy_sim::math::*;
 use stompy_sim::Game;
 
@@ -37,7 +37,7 @@ impl DigCam {
         let (eye, at, k) = if d.phase == Phase::Under || d.roofed(g) {
             // Inside the tunnel (boring, or rolling along one): straight behind, pulled in short
             // of the first ground in the way, so it stays in the open space round the digger.
-            let from = d.pos + v3(0., R * 0.3, 0.);
+            let from = d.pos + v3(0., g.dig_opts.tunnel_r * 0.3, 0.);
             // Back the way the tunnel came (it slopes where it dug up or down), if the trail
             // behind is that way; else level.
             let trail = d.trail.iter().rev().find(|p| (**p - d.pos).len() > 6.);

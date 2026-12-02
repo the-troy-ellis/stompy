@@ -31,8 +31,6 @@ const PER_SPOT: usize = 4;
 const SPOT_MERGE: f32 = 4.;
 /// Tunnel points this near each other (of two tunnels) join: a fork or a crossing.
 const JOIN: f32 = 3.5;
-/// How deep a tunnel's floor is under its middle (the digger's bore radius).
-const FLOOR: f32 = crate::digger::R;
 /// The digger flattens them going faster than this, curled; slower, it nudges them aside.
 pub const SQUISH_SPEED: f32 = 8.;
 /// A flattened one lies this long, then it's gone.
@@ -184,11 +182,13 @@ fn open(g: &Game, p: V3) -> bool {
 /// every robot.
 pub fn plan(g: &Game, from: V3) -> Vec<Option<Vec<Way>>> {
     let spots: Vec<V3> = g.crowd.spots.iter().map(|s| s.pos).collect();
+    // How deep a tunnel's floor is under its middle (the digger's bore radius).
+    let floor = g.dig_opts.tunnel_r;
     // Every tunnel point, as a place on its floor, and which join which.
     let mut nodes: Vec<(usize, V3)> = vec![];
     for (t, pts) in g.tubes.list.iter().enumerate() {
         for p in pts {
-            nodes.push((t, *p - v3(0., FLOOR - 0.1, 0.)));
+            nodes.push((t, *p - v3(0., floor - 0.1, 0.)));
         }
     }
     let n = nodes.len();
@@ -237,7 +237,7 @@ pub fn plan(g: &Game, from: V3) -> Vec<Option<Vec<Way>>> {
             }
             // The tunnel point by it that's quickest to reach.
             let goal = (0..n)
-                .filter(|&i| dist[i].is_finite() && (nodes[i].1 - to).len() < SPOT_MERGE + FLOOR)
+                .filter(|&i| dist[i].is_finite() && (nodes[i].1 - to).len() < SPOT_MERGE + floor)
                 .min_by(|&a, &b| {
                     (dist[a] + (nodes[a].1 - to).len())
                         .total_cmp(&(dist[b] + (nodes[b].1 - to).len()))

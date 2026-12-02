@@ -1373,3 +1373,130 @@ fn let_go_on_a_wall_it_drops_off() {
     assert!(d.pos.y < y - 2., "it dropped: {} from {y}", d.pos.y);
     assert!(d.wall.is_none(), "off the wall");
 }
+
+/// A straight tube 80 m ahead (+z), 14 m down, `r` in radius, and the digger curled on its floor
+/// at its start going `speed` along it; the tube's middle at the start.
+fn wide_tube(g: &mut Game, r: f32, speed: f32) -> V3 {
+    g.dig_opts.tunnel_r = r;
+    let d = dg(g).clone();
+    let o = v3(d.pos.x, g.ter.undug(d.pos.x, d.pos.z) - 14., d.pos.z);
+    let path: Vec<V3> = (0..=40).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
+    for w in path.windows(2) {
+        g.ter.dig(w[0], w[1], r);
+    }
+    g.tubes.list.push(path);
+    let dd = g.digger.as_mut().unwrap();
+    dd.pos = o + v3(0., 0., 4.) - v3(0., r - stompy_sim::digger::ROLL_R, 0.);
+    (dd.heading, dd.cam_yaw, dd.ball) = (0., 0., true);
+    dd.vel = v3(0., 0., speed);
+    dd.spin_to(v3(0., 1., 0.), v3(0., 0., 1.), speed);
+    o
+}
+
+#[test]
+fn in_a_wider_tunnel_it_rides_higher_up_the_walls() {
+    // The owner, 2026-12-02, of the tunnels: "maybe its the way the tunnels are structured?";
+    // "Lets try those options". A 6 m tunnel leaves the 4.4 m ball 0.8 m of room: leaning hard
+    // it barely rises. A 10 m one is a half-pipe.
+    let lean = |r: f32| {
+        let mut g = tunnel_game(14);
+        wide_tube(&mut g, r, 16.);
+        let y0 = dg(&g).pos.y;
+        let mut high = 0f32;
+        for _ in 0..90 {
+            let i = Input {
+                thr: 1.,
+                turn: 1.,
+                ..input()
+            };
+            update(&mut g, &i, DT);
+            high = high.max(dg(&g).pos.y - y0);
+        }
+        high
+    };
+    let (narrow, wide) = (lean(3.), lean(5.));
+    assert!(narrow < 1., "a 6 m tunnel: {narrow} m up its wall");
+    assert!(
+        wide > narrow + 1.5,
+        "a 10 m one: {wide} m up, against {narrow}"
+    );
+}
+
+#[test]
+fn bored_gently_it_turns_and_pitches_no_tighter_than_a_ball_can_ride() {
+    let bore_turning = |gentle: bool| {
+        let mut g = tunnel_game(10);
+        g.dig_opts.gentle = gentle;
+        let dig = Input {
+            thr: 1.,
+            energy: true,
+            ..input()
+        };
+        tap(&mut g, b, &dig, 30);
+        steps(&mut g, &bore(-0.3), 40);
+        steps(&mut g, &dig, 40);
+        let h0 = dg(&g).heading;
+        steps(&mut g, &Input { turn: 1., ..dig }, 30);
+        let turned = wrap(dg(&g).heading - h0).abs();
+        let p0 = dg(&g).pitch;
+        steps(&mut g, &bore(0.8), 15);
+        let pitched = (dg(&g).pitch - p0).abs();
+        assert_eq!(dg(&g).phase, Phase::Under);
+        (turned, pitched, dg(&g).vel.len())
+    };
+    let (sharp_t, sharp_p, _) = bore_turning(false);
+    let (turned, pitched, sp) = bore_turning(true);
+    // Half a second's turn and a quarter second's pitch, at the most a ball can ride.
+    assert!(
+        turned <= sp / 18. * 0.5 + 0.02,
+        "turned {turned} at {sp} m/s"
+    );
+    assert!(
+        pitched <= sp / 24. * 0.25 + 0.02,
+        "pitched {pitched} at {sp} m/s"
+    );
+    assert!(
+        sharp_t > turned * 1.5 && sharp_p > pitched * 1.5,
+        "{sharp_t} {sharp_p}"
+    );
+}
+
+#[test]
+fn the_tunnel_push_carries_it_on_the_way_it_went_in_and_lets_go_held_back() {
+    // The owner, 2026-12-02: "what about an additional force like a pneumatic tube that goes in
+    // the direction the ball entered in to help push the ball through the tunnel?"
+    let coast = |push: bool, back: bool| {
+        let mut g = tunnel_game(14);
+        g.dig_opts.push = push;
+        wide_tube(&mut g, 3., 10.);
+        let i = if back {
+            Input {
+                thr: -1.,
+                ..input()
+            }
+        } else {
+            input()
+        };
+        g.events.clear();
+        steps(&mut g, &i, 90);
+        (dg(&g).vel.z, sfx_count(&g, "boost"))
+    };
+    let (free, _) = coast(false, false);
+    let (pushed, whoosh) = coast(true, false);
+    let (held_back, _) = coast(true, true);
+    assert!(free < 10., "let go, it slows: {free}");
+    assert!(pushed > 18., "pushed on: {pushed}");
+    assert!(whoosh > 0, "caught by it with a whoosh");
+    assert!(held_back < free, "held back, the push lets go: {held_back}");
+    // Sent back the other way (knocked back, say), it turns with it rather than fighting it.
+    let mut g = tunnel_game(14);
+    g.dig_opts.push = true;
+    wide_tube(&mut g, 3., 10.);
+    steps(&mut g, &input(), 30);
+    let dd = g.digger.as_mut().unwrap();
+    dd.vel = v3(0., 0., -8.);
+    let f = dd.fwd() * -1.;
+    dd.spin_to(v3(0., 1., 0.), f, 8.);
+    steps(&mut g, &input(), 30);
+    assert!(dg(&g).vel.z < -9., "pushed on back: {}", dg(&g).vel.z);
+}

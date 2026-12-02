@@ -384,6 +384,18 @@ impl App {
                         crate::citygfx::SHAPE_NAMES[p.dev_crane].into(),
                     ),
                     (
+                        "TUNNEL SIZE",
+                        format!(
+                            "{} M",
+                            stompy_sim::digger::TUNNEL_SIZES[p.dev_tunnel] as i32 * 2
+                        ),
+                    ),
+                    (
+                        "GENTLE BORE",
+                        if p.dev_gentle { "ON" } else { "OFF" }.into(),
+                    ),
+                    ("TUNNEL PUSH", if p.dev_push { "ON" } else { "OFF" }.into()),
+                    (
                         "GROUND TEST",
                         if self.ground_wait > 0 {
                             "RUNNING".into()
@@ -403,13 +415,15 @@ impl App {
                         self.ground_lines = crate::groundbench::run_and_save();
                     }
                 }
-                if !self.ground_lines.is_empty() {
+                // (its lines over the rows below it, so only while GROUND TEST is picked)
+                let ground_row = rows.len() - 1;
+                if self.sel == ground_row && !self.ground_lines.is_empty() {
                     let hh = self.ground_lines.len() as f32 * 17. * s + 16. * s;
                     self.hud.rect(64. * s, 400. * s, w - 128. * s, hh, BLACK);
-                }
-                for (i, line) in self.ground_lines.iter().enumerate() {
-                    self.hud
-                        .text(80. * s, 408. * s + i as f32 * 17. * s, 1.5 * s, line, GREEN);
+                    for (i, line) in self.ground_lines.iter().enumerate() {
+                        self.hud
+                            .text(80. * s, 408. * s + i as f32 * 17. * s, 1.5 * s, line, GREEN);
+                    }
                 }
                 self.hud.text(
                     80. * s,
@@ -453,11 +467,17 @@ impl App {
                         9 => p.dev_fine_ground = !p.dev_fine_ground,
                         10 => p.dev_pattern = wrap(p.dev_pattern as i32 + di, crate::dither::N),
                         11 => p.dev_crane = wrap(p.dev_crane as i32 + di, crate::citygfx::SHAPES),
+                        12 => {
+                            let n = stompy_sim::digger::TUNNEL_SIZES.len();
+                            p.dev_tunnel = wrap(p.dev_tunnel as i32 + di, n)
+                        }
+                        13 => p.dev_gentle = !p.dev_gentle,
+                        14 => p.dev_push = !p.dev_push,
                         _ => {}
                     }
                     self.apply_dev();
                 }
-                if m.accept && self.sel == 12 && self.ground_wait == 0 {
+                if m.accept && self.sel == rows.len() - 1 && self.ground_wait == 0 {
                     self.click();
                     self.ground_wait = 2;
                 }
