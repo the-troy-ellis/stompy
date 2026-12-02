@@ -711,6 +711,8 @@ pub struct Game {
     pub grid_ground: bool,
     /// The diggable ground at 2 m, not 4 (DEVELOPER, GROUND DETAIL). Kept the same way.
     pub grid_fine: bool,
+    /// How the digger's tunnels are bored and ridden (DEVELOPER's). Kept the same way.
+    pub dig_opts: crate::digger::DigOpts,
     /// What you're controlling (`Seat`): the controls, the camera and the HUD follow it.
     pub seat: Seat,
     /// The digger (docs/specs/09-ground.md, part 4), if there is one in the world; you drive it

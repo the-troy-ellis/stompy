@@ -1,5 +1,6 @@
 //! The saved settings (`~/.config/stompy-rs/settings.txt`) and the lists the menus step through.
 use super::*;
+use stompy_sim::digger::TUNNEL_SIZES;
 
 /// The saved settings: a few key=value lines in ~/.config/stompy-rs/settings.txt.
 #[derive(Clone)]
@@ -56,6 +57,11 @@ pub struct Prefs {
     pub dev_old_ground: bool,
     /// The diggable ground at 2 m (the default since the Deck held it as well as 4 m), or 4.
     pub dev_fine_ground: bool,
+    /// The digger's tunnels, to compare (`stompy_sim::digger::DigOpts`): their size (an index
+    /// into `TUNNEL_SIZES`), gentle boring, and the tunnel push.
+    pub dev_tunnel: usize,
+    pub dev_gentle: bool,
+    pub dev_push: bool,
     /// The dither's pattern (`dither.rs`): 0 is the look, the rest are to compare against it.
     pub dev_pattern: usize,
     /// The cranes' shape (`citygfx.rs`): two to choose from.
@@ -100,6 +106,9 @@ impl Default for Prefs {
             dev_old_ground: false,
             dev_fine_ground: true,
             dev_pattern: 0,
+            dev_tunnel: 0,
+            dev_gentle: false,
+            dev_push: false,
             dev_crane: 0,
         }
     }
@@ -218,6 +227,11 @@ impl Prefs {
                 "devSeed" => p.dev_seed = v.max(0.) as u32,
                 "devOldGround" => p.dev_old_ground = v != 0.,
                 "devGround2m" => p.dev_fine_ground = v != 0.,
+                "devTunnel" => {
+                    p.dev_tunnel = clamp(v, 0., (TUNNEL_SIZES.len() - 1) as f32) as usize
+                }
+                "devGentle" => p.dev_gentle = v != 0.,
+                "devPush" => p.dev_push = v != 0.,
                 "devCrane" => {
                     p.dev_crane = clamp(v, 0., (crate::citygfx::SHAPES - 1) as f32) as usize
                 }
@@ -251,6 +265,9 @@ impl Prefs {
             + &format!("devOldGround={}\n", b(self.dev_old_ground))
             + &format!("devGround2m={}\n", b(self.dev_fine_ground))
             + &format!("devPattern={}\n", self.dev_pattern)
+            + &format!("devTunnel={}\n", self.dev_tunnel)
+            + &format!("devGentle={}\n", b(self.dev_gentle))
+            + &format!("devPush={}\n", b(self.dev_push))
             + &format!("devCrane={}\n", self.dev_crane)
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",

@@ -22,6 +22,8 @@
 //!                        --dig-surf puts it in a bending tube underground at speed;
 //!                        --dig-air throws it 25 m up;
 //!                        --dig-climb puts it at the foot of a trench's wall, climbing it;
+//!                        --tunnel R its tunnels R m in radius; --gentle bored gently; --push
+//!                        the tunnel push (DEVELOPER's TUNNEL SIZE, GENTLE BORE, TUNNEL PUSH);
 //!   --crowd-look A       a line-up of the tiny robots by a demigod's feet, looked at from A radians round;
 //!   --ore-look           as the digger, an ore pit dug 20 m from its camp, the camp watched from above;
 //!                        --dig-view A looks at it from A radians round from its nose, 13 m off
@@ -104,6 +106,9 @@ fn main() {
         dig_surf: false,
         dig_air: false,
         dig_climb: false,
+        tunnel_r: None,
+        gentle: false,
+        push: false,
         crowd_look: None,
         ore_look: false,
         dig_view: None,
@@ -151,6 +156,9 @@ fn main() {
             "--dig-surf" => (a.digger, a.dig_surf) = (true, true),
             "--dig-air" => (a.digger, a.dig_air) = (true, true),
             "--dig-climb" => (a.digger, a.dig_climb) = (true, true),
+            "--tunnel" => a.tunnel_r = it.next().and_then(|v| v.parse().ok()),
+            "--gentle" => a.gentle = true,
+            "--push" => a.push = true,
             "--crowd-look" => a.crowd_look = Some(num(it.next()) as f32),
             "--ore-look" => (a.digger, a.ore_look) = (true, true),
             "--dig-view" => a.dig_view = Some(num(it.next()) as f32),

@@ -56,6 +56,11 @@ pub struct Args {
     pub dig_air: bool,
     /// Curled at the foot of a trench's wall, climbing it, the stick held (tools).
     pub dig_climb: bool,
+    /// The digger's tunnels this wide (radius, m), bored gently, pushed along (tools; DEVELOPER's
+    /// TUNNEL SIZE, GENTLE BORE, TUNNEL PUSH).
+    pub tunnel_r: Option<f32>,
+    pub gentle: bool,
+    pub push: bool,
     /// The tiny robots lined up by a demigod's feet, looked at from this many radians round (tools).
     pub crowd_look: Option<f32>,
     /// As the digger: an ore pit 20 m from its camp, the camp watched from above (tools).
@@ -200,6 +205,11 @@ pub(super) fn apply(app: &mut App, a: Args) {
             );
         }
         if a.digger {
+            if let Some(r) = a.tunnel_r {
+                app.g.dig_opts.tunnel_r = r;
+            }
+            app.g.dig_opts.gentle |= a.gentle;
+            app.g.dig_opts.push |= a.push;
             dig_mode(&mut app.g);
             app.dig_orbit = a.dig_view;
             app.dig_hold = a.dig_dive;
@@ -371,12 +381,13 @@ fn surf_tube(g: &mut stompy_sim::Game) {
         let a = k as f32 / 40. * 2.5;
         o + l * (-(1. - a.cos()) * 30.) + f * (30. + a.sin() * 30.)
     }));
+    let r = g.dig_opts.tunnel_r;
     for w in path.windows(2) {
-        g.ter.dig(w[0], w[1], 3.);
+        g.ter.dig(w[0], w[1], r);
     }
     g.tubes.list.push(path);
     let d = g.digger.as_mut().unwrap();
-    d.pos = o + f * 2. - v3(0., 0.8, 0.);
+    d.pos = o + f * 2. - v3(0., r - stompy_sim::digger::ROLL_R, 0.);
     (d.ball, d.vel, d.cam_yaw) = (true, f * 26., h);
     d.spin_to(v3(0., 1., 0.), f, 26.);
 }
