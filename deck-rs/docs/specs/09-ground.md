@@ -701,7 +701,11 @@ digger can't fight, so it never ends. The controls are in
     digger, the ground near that line is dithered away (most of it, fading
     to solid at its edge; a cone 1.6 m round at the camera to 3.2 m at the
     digger, stopping 3.5 m short of it), eased in and out over a few frames
-    (`Gl::cut`, the scene's `cut_k`).
+    (`Gl::cut`, the scene's `cut_k`). With the camera inside the ground, the
+    ground is drawn from behind too, as the place's dark earth dithered about
+    half there, and the sky and fog are the earth's darkest tones: it reads as
+    being in the ground, not as tunnels floating in the air (the owner: "the
+    ground beyond the walls cant just look like open space").
 - **The HUD:** its name, its speed, a depth gauge down the right (the
   surface to bedrock, a tick every 10 m) with its depth in metres, and,
   boring, its digging angle (a line the way it's going and LEVEL, UP 30,

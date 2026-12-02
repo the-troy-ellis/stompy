@@ -512,6 +512,13 @@ impl Scene {
         if let Some(at) = cut {
             gl.cut(at, CUT_R, self.cut_k);
         }
+        // The camera inside the ground (behind the digger, through a tunnel's wall): the
+        // ground's far sides drawn too, as dithered earth, so it reads as being in the ground,
+        // not in the air round a tunnel (the owner, 2026-12-02).
+        let inside = g.ter.solid(eye);
+        if inside {
+            gl.two_sided(true);
+        }
         gl.world(true);
         if let Some(gfx) = &self.grid_gfx {
             for m in gfx.visible(eye, self.look, fog_far) {
@@ -538,6 +545,9 @@ impl Scene {
             );
         }
         gl.world(false);
+        if inside {
+            gl.two_sided(false);
+        }
         if cut.is_some() {
             gl.cut(V3::ZERO, 0., 0.);
         }
@@ -634,11 +644,19 @@ impl Scene {
         self.look = dir;
         self.up = self.right.cross(dir).norm();
         let fog = fog_of(g);
-        gl.begin(w, h, g.pal.hor);
-        gl.camera(&vp, eye);
-        gl.light(g.pal.light, g.pal.shade, g.pal.hor, fog[0], fog[1]);
-        gl.sky(g.pal.zen, g.pal.hor);
         let (ramp, tone) = crate::look::look_for(g);
+        // In the ground (the digger's camera behind it, through a tunnel's wall): no sky, no air;
+        // the earth all round, its darkest tones dithered, and the fog the earth's too, so the
+        // tunnels don't look like pipes in the air (the owner, 2026-12-02).
+        let (zen, hor) = if g.ter.solid(eye) {
+            (ramp[0], ramp[2])
+        } else {
+            (g.pal.zen, g.pal.hor)
+        };
+        gl.begin(w, h, hor);
+        gl.camera(&vp, eye);
+        gl.light(g.pal.light, g.pal.shade, hor, fog[0], fog[1]);
+        gl.sky(zen, hor);
         gl.look(self.cell, &ramp, tone);
         self.frame = self.frame.wrapping_add(1);
         gl.pattern(self.pattern, self.frame);

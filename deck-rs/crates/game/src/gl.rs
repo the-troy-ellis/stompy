@@ -116,6 +116,13 @@ void main() {
     }
   }
   if (uMode == 3) { o = vec4(vCol, 1.0); return; }
+  if (uWorld == 1 && !gl_FrontFacing) {
+    // The ground seen from inside it (the camera in rock, both sides drawn): earth, dark and
+    // dithered, about half there, so what's beyond shows through and the tunnels don't float.
+    if (th2 >= 0.55) discard;
+    o = vec4(th < 0.5 ? uRamp[1] : uRamp[2], 1.0);
+    return;
+  }
   float f = clamp((vDist - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
   f = f * f * (3.0 - 2.0 * f);
   vec3 c;
@@ -286,6 +293,16 @@ impl Gl {
             self.gl
                 .uniform_4_f32(Some(&self.u.cut), at.x, at.y, at.z, r);
             self.gl.uniform_1_f32(Some(&self.u.cut_k), k);
+        }
+    }
+    /// Both sides of what's drawn (the ground seen from inside it), or only the front.
+    pub fn two_sided(&self, on: bool) {
+        unsafe {
+            if on {
+                self.gl.disable(glow::CULL_FACE)
+            } else {
+                self.gl.enable(glow::CULL_FACE)
+            }
         }
     }
     /// The ground (onto the ramp) or everything else (its own colours).
