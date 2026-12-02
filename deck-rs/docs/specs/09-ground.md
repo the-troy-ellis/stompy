@@ -711,7 +711,14 @@ digger can't fight, so it never ends. The controls are in
     ground it sees the hatch, not open air (the owner: "the ground beyond the
     walls cant just look like open space"); the tunnels it sees into from
     there are drawn clean ("The tunnel shouldn't have the hatch just the
-    ground").
+    ground"), but for the hatch fraying a little way in from their edges so
+    they don't start at a hard line ("can we have the dithering fraying a bit
+    into the tunnel"): the ground's far sides drawn again as the hatch,
+    pushed on along the line of sight, where that's past the tunnel wall
+    behind (`Gl::fray`): most of its lines to 0.35 m in, fewer to 0.9 m, a
+    few to 1.8 m (`FRAY`), so only where the tunnel's that thin along the
+    line, near its edges. Three more passes of the ground, only with the
+    camera in it.
 - **The HUD:** its name, its speed, a depth gauge down the right (the
   surface to bedrock, a tick every 10 m) with its depth in metres, and,
   boring, its digging angle (a line the way it's going and LEVEL, UP 30,
