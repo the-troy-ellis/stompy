@@ -471,6 +471,23 @@ impl Digger {
         let vt = self.vel - n * self.vel.dot(n);
         self.w = n.cross(vt) * (1. / ROLL_R);
     }
+    /// Its roll as it's heard: how fast it's rolling, a share of its top speed where it is, and
+    /// whether in a tunnel; `None` when it isn't rolling to be heard (standing, boring, braced,
+    /// out in the open air, or slow). The game plays it as one smooth rumble, rising with its
+    /// speed (the owner, 2026-12-02, of the ticks it was: "it sounds too much like a roller
+    /// coaster").
+    pub fn roll_sound(&self) -> Option<(f32, bool)> {
+        if self.phase == Phase::Under || self.rev > 0. || self.open > 0.5 || !self.ball {
+            return None;
+        }
+        let tube = self.in_tube > 0.;
+        let k = clamp(
+            self.vel.len() / if tube { TUNNEL_MAX } else { ROLL_MAX },
+            0.,
+            1.,
+        );
+        (k >= 0.1 && (self.phase != Phase::Air || tube)).then_some((k, tube))
+    }
     /// Whether there's ground over it: in a tunnel, not out under the sky.
     pub fn roofed(&self, g: &Game) -> bool {
         g.ter.height(self.pos.x, self.pos.z) > self.pos.y + ROLL_R + 0.5
@@ -1721,8 +1738,8 @@ fn rush(g: &mut Game, d: &mut Digger, dt: f32) {
     if d.rush > 0. {
         return;
     }
+    // (felt in the hands; heard as one smooth rumble, `roll_sound`, not a tick a grain)
     d.rush = lerp(0.16, 0.06, k);
-    g.sfx(Sfx::Roll { k, tube }, None);
     me(g, Feel::Roll, k * (0.6 + 0.6 * d.carve));
     if !tube && k > 0.35 {
         let col = crate::effects::dust_col(g, 0.8);

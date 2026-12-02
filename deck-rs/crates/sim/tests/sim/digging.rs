@@ -1074,16 +1074,22 @@ fn a_bend_at_speed_flings_it_up_the_outside_wall_and_carving_it_gains() {
 
 #[test]
 fn speed_is_heard_and_felt() {
+    // Heard as one smooth rumble rising with its speed (the game's loop, from `roll_sound`), not
+    // a tick a grain (the owner, 2026-12-02: "it sounds too much like a roller coaster").
     let mut g = tunnel_game(23);
     curled(&mut g);
-    g.events.clear();
     steps(&mut g, &Input { thr: 1., ..input() }, 240);
-    assert!(sfx_count(&g, "roll") > 10, "the rush of rolling");
+    let (k, tube) = dg(&g).roll_sound().expect("heard rolling");
+    assert!(k > 0.5 && !tube, "the rush of rolling: {k}");
     let path = bend_path(&g, 40., 0.5);
     on_tube(&mut g, path, 30.);
-    g.events.clear();
     steps(&mut g, &Input { thr: 1., ..input() }, 60);
-    assert!(sfx_count(&g, "roll") > 8, "the whoosh in a tube");
+    let (k, tube) = dg(&g).roll_sound().expect("heard in a tube");
+    assert!(k > 0.5 && tube, "the whoosh in a tube: {k}");
+    // Standing, it isn't heard rolling.
+    let mut g = tunnel_game(23);
+    steps(&mut g, &input(), 30);
+    assert!(dg(&g).roll_sound().is_none());
 }
 
 /// Curled, up in the air `h` m over where it is, going `speed` ahead.

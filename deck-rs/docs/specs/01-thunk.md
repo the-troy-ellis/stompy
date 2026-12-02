@@ -45,8 +45,10 @@ free coming down), settle (sand starting to slide); and the digger's: pop
 of digging in; quieter, a tube catching it), burst (up through the roof),
 curl (the shields closing into a ball, or opening as it stands), rev (spinning
 up: a rising grind and buzz, a grain every 0.09 s), boost (let go, launched),
-roll (the rush of speed: a buzz quicker and stronger the faster, more carving
-a bend); a dump in the air uses boost, a knock that sets a free ball tumbling
+roll (the rush of speed: a buzz in the hands quicker and stronger the faster,
+more carving a bend; heard as one smooth rumble rising with its speed, deeper
+over the ground and airier in a tunnel, not a tick a grain: the owner,
+2026-12-02, "it sounds too much like a roller coaster"); a dump in the air uses boost, a knock that sets a free ball tumbling
 uses land, a ram uses punch (with its own boom, and the clang on the demigod
 it hits); its footfalls use step; and climbing a
 wall, climb (a bucket biting every 0.12 s: a small jolt and a tick in the
