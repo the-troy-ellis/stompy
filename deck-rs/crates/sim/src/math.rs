@@ -136,6 +136,17 @@ pub fn dir_of(yaw: f32, pitch: f32) -> V3 {
     )
 }
 
+/// `v` turned about the axis `r` by `|r|` radians (Rodrigues).
+pub fn rotate(v: V3, r: V3) -> V3 {
+    let a = r.len();
+    if a < 1e-7 {
+        return v;
+    }
+    let k = r * (1. / a);
+    let (s, c) = a.sin_cos();
+    v * c + k.cross(v) * s + k * (k.dot(v) * (1. - c))
+}
+
 /// A 4x4 column-major matrix (OpenGL's layout).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct M4(pub [f32; 16]);
@@ -164,6 +175,12 @@ impl M4 {
     }
     pub fn s1(k: f32) -> M4 {
         M4::s(k, k, k)
+    }
+    /// The rotation (and nothing else) whose columns are these axes.
+    pub fn basis(x: V3, y: V3, z: V3) -> M4 {
+        M4([
+            x.x, x.y, x.z, 0., y.x, y.y, y.z, 0., z.x, z.y, z.z, 0., 0., 0., 0., 1.,
+        ])
     }
     pub fn ry(a: f32) -> M4 {
         let (s, c) = a.sin_cos();

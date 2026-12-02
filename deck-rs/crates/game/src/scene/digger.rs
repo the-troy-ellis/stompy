@@ -35,12 +35,11 @@ impl Scene {
         let m = &meshes;
         let one = [1., 1., 1.];
         let sq = d.squash.x * 0.04;
-        // Swung up a tube's wall, it leans in toward the tube's middle.
+        // Its shell as the sim turns it: rolling any way as a free ball, a wheel on the gyro,
+        // upright standing.
+        let [x, y, z] = d.shell;
         let base = M4::t(d.pos.x, d.pos.y, d.pos.z)
-            * M4::ry(d.heading)
-            * M4::rz(d.bank - d.lean)
-            * M4::rx(d.tumble[0])
-            * M4::rz(d.tumble[1])
+            * M4::basis(x, y, z)
             * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5);
         // How curled: 1 a ball, 0 standing; and how much it stands.
         let c = smooth(1. - d.open);
@@ -49,12 +48,10 @@ impl Scene {
         let grip = |side: f32| v3(side * 1.95, 0.25, 0.15);
         let shoulder = |side: f32| v3(side * 0.65, 0.6, -0.05);
         // The shields: the ball's sides, rolling; standing, out on its arms, flattened to discs.
-        let roll = wrap(d.spin) * c;
         for (k, side) in [-1f32, 1.].into_iter().enumerate() {
             let at = grip(side) * w;
             let sm = base
                 * M4::t(at.x, at.y, at.z)
-                * M4::rx(roll)
                 * M4::s(lerp(0.32, 1., c), lerp(0.8, 1., c), lerp(0.8, 1., c));
             gl.draw(&m.shield[k], &sm, one, 0.);
         }

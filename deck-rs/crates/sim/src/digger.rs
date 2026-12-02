@@ -166,21 +166,13 @@ pub const SENSE: f32 = 20.;
 const SENSE_T: f32 = 0.4;
 /// Without the gyro (the owner, 2026-12-01: "the digger rolling and tumbling when the gyro isn't
 /// engaged and when it is it rolls upright or banks along curves and roll smoothly through
-/// tunnels"; 2026-12-02, of a free ball more physical: "yes"), a free ball: a hard hit (faster
-/// than `RATTLE` m/s into it) sets it tumbling, `TUMBLE_KICK` rad/s for each m/s, the way the hit
-/// turns it. Let go (not driving: its buckets aren't biting), it also bounces back `BOUNCE` of the
-/// hit, and the knock takes `KNOCK_SPIN` of its wheel's spin for each m/s against the way it
-/// rolls (at most
-/// `KNOCK_SPIN_MAX`), so it skids till it grips again. Tumbling, it turns over freely, in the air
-/// too; on the ground the ground slows it (`TUMBLE_DRAG` a second), and slow, it rights itself.
-/// On the gyro it doesn't bounce, it's held upright, and it leans into curves at most `LEAN_MAX`
-/// radians.
+/// tunnels"; 2026-12-02: "the ball should roll like a ball unless the gyro is engaged"), a free
+/// ball: its spin is its own, any way, so knocked it tumbles and skids as a ball does (the
+/// grip at what it hits turns its spin). Let go (not driving: its buckets aren't biting), a hard
+/// hit (faster than `RATTLE` m/s into it) bounces it back `BOUNCE` of the hit. On the gyro it
+/// doesn't bounce, its axle is held level, and it leans into curves at most `LEAN_MAX` radians.
 const RATTLE: f32 = 6.;
 const BOUNCE: f32 = 0.4;
-const KNOCK_SPIN: f32 = 0.03;
-const KNOCK_SPIN_MAX: f32 = 0.6;
-const TUMBLE_KICK: f32 = 0.8;
-const TUMBLE_DRAG: f32 = 2.;
 const LEAN_MAX: f32 = 0.6;
 /// The most it moves in one step against the ground: faster than this a frame, it takes the frame
 /// in smaller steps, so it can't pass through a wall at speed.
@@ -227,9 +219,15 @@ pub struct Digger {
     pub dig: bool,
     /// Curled up in a ball (X, or digging, or spinning up), or standing on its feet.
     pub ball: bool,
-    /// How fast the ball's surface turns, m/s along where it faces: its speed when it grips, more
-    /// when it's spun up, a skid between.
-    pub roll_w: f32,
+    /// The ball's spin (radians a second about this axis): a ball's, any way at all; on the gyro,
+    /// a wheel's, about its axle. Gripping, it's the spin that rolls it at its speed.
+    pub w: V3,
+    /// Its shell's axes in the world (its axle through the shields, its up, its front), turned
+    /// by its spin as it rolls, held level by the gyro, upright standing (drawing).
+    pub shell: [V3; 3],
+    /// What it last touched (its normal), kept through the air: in a tunnel its spin is carried
+    /// round from it to what it touches next.
+    pub touched: V3,
     /// The gyro: how far its middle wheel is spun up (LT held), 0 to 1 (0 not spinning).
     pub rev: f32,
     /// The ground it's on (its normal), and that ground if it's a wall (steeper than about 63°).
@@ -251,11 +249,7 @@ pub struct Digger {
     pub ping_t: f32,
     /// Dazed after ramming something (seconds left): the stick does nothing.
     pub daze: f32,
-    /// Its tumble off upright (about its side and its way, radians) and how fast: knocked by
-    /// hard hits when the gyro's not spun, a free ball turns over; the gyro holds it upright.
-    /// And its lean into a curve on the gyro, like a wheel's (drawing, and the camera).
-    pub tumble: [f32; 2],
-    pub tumble_v: [f32; 2],
+    /// Its lean into a curve on the gyro, like a wheel's (drawing, and the camera).
     pub lean: f32,
     /// A launch waiting for this frame's movement: the speed it goes at. And the gyro dumped in
     /// the air: how much faster it goes when it lands.
@@ -270,8 +264,6 @@ pub struct Digger {
     pub cyc: f32,
     /// How far out the buckets are, 0 in to 1 out (drawing).
     pub buckets: f32,
-    /// The ball's turn about its axle as it rolls (its two halves), for drawing.
-    pub spin: f32,
     /// The bucket wheel's turn, and how fast it turns (radians a second): it spins as it bores
     /// and with each scoop.
     pub wheel: f32,
@@ -361,7 +353,9 @@ impl Digger {
             diving: 0.,
             dig: false,
             ball: false,
-            roll_w: 0.,
+            w: V3::ZERO,
+            shell: [v3(1., 0., 0.), v3(0., 1., 0.), v3(0., 0., 1.)],
+            touched: v3(0., 1., 0.),
             rev: 0.,
             floor: None,
             wall: None,
@@ -373,8 +367,6 @@ impl Digger {
             sense_t: 0.,
             ping_t: 0.,
             daze: 0.,
-            tumble: [0.; 2],
-            tumble_v: [0.; 2],
             lean: 0.,
             launch: None,
             dumped: 0.,
@@ -382,7 +374,6 @@ impl Digger {
             feet_ok: false,
             cyc: 0.45,
             buckets: 0.,
-            spin: 0.,
             wheel: 0.,
             wheel_v: 0.,
             lift: Spring::new(60., 0.8),
@@ -414,6 +405,24 @@ impl Digger {
     /// Its speed over the ground.
     pub fn speed(&self) -> f32 {
         hypot2(self.vel.x, self.vel.z)
+    }
+    /// How fast its spin turns its surface along `dir` on ground with normal `n` (m/s): the speed
+    /// it would roll at that way, gripping.
+    pub fn rim(&self, dir: V3, n: V3) -> f32 {
+        self.w.cross(n).dot(dir) * ROLL_R
+    }
+    /// Its rim's speed along where it faces, on the level (m/s): its rolling speed, gripping.
+    pub fn roll_w(&self) -> f32 {
+        self.rim(self.fwd(), v3(0., 1., 0.))
+    }
+    /// Spun to roll `sp` m/s along `dir` on ground with normal `n`, and no other way.
+    pub fn spin_to(&mut self, n: V3, dir: V3, sp: f32) {
+        self.w = n.cross(dir).norm() * (sp / ROLL_R);
+    }
+    /// Spun to roll exactly as it's going over ground with normal `n` (no slip).
+    pub fn rolling(&mut self, n: V3) {
+        let vt = self.vel - n * self.vel.dot(n);
+        self.w = n.cross(vt) * (1. / ROLL_R);
     }
     /// Whether there's ground over it: in a tunnel, not out under the sky.
     pub fn roofed(&self, g: &Game) -> bool {
@@ -481,7 +490,7 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     } else if d.rev > 0. {
         if i.missile || d.rev < REV_MIN || d.dig {
             d.rev = 0.; // too short, or digging: nothing
-            d.roll_w = d.vel.dot(d.fwd());
+            d.rolling(v3(0., 1., 0.));
         } else {
             boost(g, &mut d);
         }
@@ -523,7 +532,7 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     if d.phase != Phase::Under {
         ram(g, &mut d);
     }
-    tumble(&mut d, dt);
+    shell(&mut d, dt);
     // On the gyro it leans into a curve like a wheel: as much as its turn throws it out.
     let turning = wrap(d.heading - was_heading) / dt.max(1e-4);
     let want = if d.rev > 0.2 && d.phase == Phase::Rolling && d.in_tube <= 0. {
@@ -550,8 +559,6 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     } else if g.tubes.open.is_some() {
         g.tubes.close(d.pos);
     }
-    // The ball turns with its spin.
-    d.spin += d.roll_w * dt / ROLL_R;
     // Standing on the ground, its feet walk it.
     let standing = d.open > 0.5 && d.phase == Phase::Rolling;
     if standing {
@@ -603,15 +610,21 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     // Standing (or about to: it stands once it's slow enough).
     let walking = !d.ball && d.speed() <= WALK_MAX + 1.;
     // Spinning the gyro up from still: braced where it is.
-    let braced = d.rev > 0. && d.speed() < BRACE && grounded;
+    // (on the ground or just off it: a free ball resting in a tube's round floor can lift a
+    // hand's width off it for a frame, and its stored spin mustn't grip and go)
+    let braced = d.rev > 0. && d.speed() < BRACE && (grounded || near_ground(g, d));
     // In the air, curled: the stick does nothing; it goes where it was thrown.
     let flying = !grounded && d.ball && !walking;
-    // Steering (an assist): the stick points where to go, relative to the camera (the owner,
-    // 2026-12-01, of the tank steering: "Steering"); its heading (its wheel's way) turns that
-    // way, quicker the slower it's going, and pushes on as it comes round; pointed back against
-    // the way it's rolling, it brakes first.
+    // Steering: the stick points where to go, relative to the camera (the owner, 2026-12-01, of
+    // the tank steering: "Steering"). A free ball (the owner, 2026-12-02: "the ball should roll
+    // like a ball unless the gyro is engaged") is pushed the way it points: no heading to turn,
+    // it rolls any way, and turning is pushing against the way it's going. On the gyro it's a
+    // wheel (an assist): its heading turns that way, quicker the slower it's going, and pushes on
+    // as it comes round; pointed back against the way it's rolling, it brakes first.
     let along = d.vel.dot(d.fwd());
+    let gyro = d.rev > 0.2;
     let (mut thr, mut shove) = (0., 0.);
+    let mut aim = None;
     // In its tunnels (an assist: the half-pipe, the owner, 2026-12-01): it faces the way it's
     // going, the stick up drives it on, sideways pushes it up that side of the wall (a steady
     // push: full lean holds it about 35° up), held back brakes it and then turns it round.
@@ -639,6 +652,14 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
             thr = f.max(0.);
             shove = l;
         }
+    } else if let (Some((want, m)), true) = (stick(d, i), d.ball && !gyro && !braced && grounded) {
+        // A free ball: pushed the way the stick points. Its heading (where it digs, where the
+        // camera looks) is the way it goes; slow, the way it's pushed.
+        aim = Some(v3(want.sin(), 0., want.cos()));
+        thr = m;
+        let h = v3(d.vel.x, 0., d.vel.z);
+        let face = if h.len() > 2. { h.x.atan2(h.z) } else { want };
+        d.heading += wrap(face - d.heading) * (6. * dt).min(1.);
     } else if let Some((want, m)) = stick(d, i) {
         let off = wrap(want - d.heading);
         // The gyro spun up at speed steers stiffer: it resists being turned.
@@ -687,24 +708,25 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
         }
     }
     if let Some(sp) = d.launch.take() {
+        let n = d.floor.unwrap_or(v3(0., 1., 0.));
+        let way = drive_dir(fwd, n);
         if d.roofed(g) && grounded {
             // In a tunnel, off at once the way it faces, like a pinball off the plunger.
-            let n = d.floor.unwrap_or(v3(0., 1., 0.));
-            let way = drive_dir(fwd, n);
             d.vel = d.vel - way * d.vel.dot(way) + way * sp;
-            d.roll_w = sp;
+            d.spin_to(n, way, sp);
         } else {
             // Launched: all that spin, gripping away with a skid. (A ball spinning `u` at its rim
             // and going `v` grips to (v + HEFT u) / (1 + HEFT).)
-            let v0 = d.vel.dot(fwd);
-            d.roll_w = (sp * (1. + HEFT) - v0) / HEFT;
+            let v0 = d.vel.dot(way);
+            d.spin_to(n, way, (sp * (1. + HEFT) - v0) / HEFT);
         }
     }
     if grounded && walking {
         walk(g, d, thr, dt);
     } else {
         let pitch = want_pitch(d, i);
-        if roll(g, d, thr, shove, braced, pitch, dt) {
+        let aim = aim.unwrap_or(fwd);
+        if roll(g, d, thr, aim, shove, braced, pitch, dt) {
             return; // rolled into a bank with the buckets out: in it goes
         }
     }
@@ -739,12 +761,18 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     }
 }
 
+/// Whether it's within half a metre of the ground.
+fn near_ground(g: &Game, d: &Digger) -> bool {
+    g.ter.nearest(d.pos, ROLL_R, 0.5).is_some()
+}
+
 /// Which way the wheel drives on ground with normal `n`, heading `fwd`: along the ground the way
-/// it faces; facing into a bank or a wall, up it (and along it as far as it faces along it).
+/// it faces; facing into a bank or a wall, up it (and along it as far as it faces along it). Not
+/// under an overhang, where up is off it: there, along it the way it faces.
 fn drive_dir(fwd: V3, n: V3) -> V3 {
     let along = fwd - n * fwd.dot(n);
     let up = v3(0., 1., 0.) - n * n.y;
-    let into = (-fwd.dot(n)).max(0.);
+    let into = (-fwd.dot(n)).max(0.) * clamp((n.y + 0.2) / 0.3, 0., 1.);
     let dir = along
         + if up.len() > 1e-3 {
             up.norm() * into
@@ -758,20 +786,23 @@ fn drive_dir(fwd: V3, n: V3) -> V3 {
     }
 }
 
-/// The engine (docs/specs/11-digger-engine.md): the curled digger as a wheel-like ball of radius
-/// `ROLL_R`. Its spin (`roll_w`, m/s at its rim about its axle) and its speed are tied by the
-/// ground's grip where it touches: the slip between them is taken out by friction, as much as
-/// `GRIP_MU` times how hard it's pressed on (its weight into the ground, what it hits it with,
-/// the buckets' grip); past that it skids, and sideways it drifts. The stick drives the wheel
-/// (a motor of `MOTOR_ACC` at most and `MOTOR_POWER`, so it climbs slower than it rolls); driving
-/// (or on the gyro) its buckets press it onto what it touches (`GRIP`), so it holds to walls and
-/// round lips and climbs; let go, it drops off. Every surface is the same smooth ground.
+/// The engine (docs/specs/11-digger-engine.md): the curled digger as a ball of radius `ROLL_R`.
+/// Its spin (`w`, any way at all) and its speed are tied by the ground's grip where it touches:
+/// the slip between them is taken out by friction, as much as `GRIP_MU` times how hard it's
+/// pressed on (its weight into the ground, what it hits it with, the buckets' grip); past that it
+/// skids. The stick drives its spin to roll it the way it points (`aim`; a motor of `MOTOR_ACC`
+/// at most and `MOTOR_POWER`, so it climbs slower than it rolls); driving (or on the gyro) its
+/// buckets press it onto what it touches (`GRIP`), so it holds to walls and round lips and
+/// climbs; let go, it drops off. On the gyro its spin is held about the axle across its heading:
+/// a wheel, gripping across its way. Every surface is the same smooth ground.
 ///
 /// Returns true if it dug in (rolled into a bank with the buckets out, at `pitch`).
+#[allow(clippy::too_many_arguments)]
 fn roll(
     g: &mut Game,
     d: &mut Digger,
     thr: f32,
+    aim: V3,
     shove: f32,
     braced: bool,
     pitch: f32,
@@ -779,6 +810,7 @@ fn roll(
 ) -> bool {
     let was_air = d.phase == Phase::Air;
     let tunnel = d.roofed(g) || d.drawn > 0.;
+    let gyro = d.rev > 0.2;
     let (push, drag) = if tunnel {
         (TUNNEL_PUSH_MAX, TUNNEL_DRAG)
     } else {
@@ -804,20 +836,26 @@ fn roll(
     let n_steps = ((d.vel.len() * dt) / SUBSTEP).ceil().clamp(1., 8.) as usize;
     let h = dt / n_steps as f32;
     let (mut touching, mut floor, mut hit) = (false, None::<V3>, 0f32);
+    // Where it last touched (in a tunnel its spin is carried round with it, below).
+    let mut last_n = d.touched;
     for _ in 0..n_steps {
         d.vel.y -= GRAV * h;
-        // The ground near it: pressed onto it, the wheel driven along it, rolling slowed.
+        // The ground near it: pressed onto it, its spin driven, rolling slowed.
         let near = g.ter.nearest(d.pos, ROLL_R, reach);
         if let Some((_, n)) = near {
             // The buckets bite into floors, banks and walls; under an overhang the ball's weight
             // pulls it off the bite.
             let bite = clamp((n.y + 0.45) / 0.3, 0., 1.);
             d.vel = d.vel - n * (press * bite * h);
-            // The motor drives it up to the stick's speed (or back, held back), never holds it
-            // down to it: downhill, launched or landing quick it goes faster still.
-            if driving && (target - d.roll_w) * thr > 0. {
-                let a = MOTOR_ACC.min(power / d.roll_w.abs().max(1.));
-                d.roll_w += clamp(target - d.roll_w, -a * h, a * h);
+            // The motor spins it to roll the way it's driven, up to the stick's speed (or back,
+            // held back); it never holds it down to it: downhill, launched or landing quick it
+            // goes faster still.
+            let md = drive_dir(aim, n);
+            let u = d.rim(md, n);
+            if driving && (target - u) * thr > 0. {
+                let a = MOTOR_ACC.min(power / u.abs().max(1.));
+                let du = clamp(target - u, -a * h, a * h);
+                d.w += n.cross(md).norm() * (du / ROLL_R);
             }
             // Leaning in a tunnel: a steady push up that side of the wall.
             if shove != 0. {
@@ -825,22 +863,22 @@ fn roll(
                 d.vel += side * (shove * LEAN_PUSH * h);
             }
             // (Let go, it slows quicker; but not while it skids away from a launch.)
-            let slip = d.vel.dot(drive_dir(d.fwd(), n)) - d.roll_w;
-            let settle = thr == 0. && shove == 0. && slip.abs() < 2.;
-            let k = (1. - drag * h * if settle { 2.5 } else { 1. }).max(0.);
             let vt = d.vel - n * d.vel.dot(n);
+            let slip = (vt - d.w.cross(n) * ROLL_R).len();
+            let settle = thr == 0. && shove == 0. && slip < 2.;
+            let k = (1. - drag * h * if settle { 2.5 } else { 1. }).max(0.);
             d.vel = d.vel - vt * (1. - k);
-            d.roll_w *= k;
+            d.w = d.w * k;
             let vt = d.vel - n * d.vel.dot(n);
             let sp = vt.len();
             if settle && sp < SETTLE && sp > 1e-4 {
                 let k = (sp - SETTLE_ACC * h).max(0.) / sp;
                 d.vel = d.vel - vt * (1. - k);
-                d.roll_w *= k;
+                d.w = d.w * k;
             }
         }
         d.pos += d.vel * h;
-        // Out of the ground, and what it hit it with lost (a hard hit rattles a free ball).
+        // Out of the ground, and what it hit it with lost (a hard hit bounces a free ball).
         let mut jn = 0.;
         let mut n_hit = None;
         for _ in 0..3 {
@@ -865,18 +903,14 @@ fn roll(
                 // of it, the more glancing the more), a wall or a slope it comes down onto alike;
                 // on the gyro, firmer hits glance too. Head-on, or dropped flat onto the ground,
                 // what went in is lost.
-                let glance = if d.rev > 0.2 || tunnel {
-                    GLANCE_SLICK
-                } else {
-                    GLANCE
-                };
+                let glance = if gyro || tunnel { GLANCE_SLICK } else { GLANCE };
                 if d.ball && was > 3. && into < was * glance {
                     let k = 1. - 0.15 * into / was;
                     d.vel = d.vel.norm() * (was * k);
                 } else {
                     hit = hit.max(into);
-                    if into > RATTLE && d.ball && d.rev <= 0.2 && !d.roofed(g) {
-                        rattle(d, n, into, driving);
+                    if into > RATTLE && d.ball && !gyro && !d.roofed(g) && !driving {
+                        d.vel += n * (into * BOUNCE);
                     }
                 }
             }
@@ -916,36 +950,87 @@ fn roll(
             continue;
         }
         if !d.ball {
-            // Told to stand up: no wheel to grip with; it brakes until it's slow enough to.
+            // Told to stand up: no grip to roll with; it brakes until it's slow enough to.
             let vt = d.vel - n * d.vel.dot(n);
             let sp = vt.len();
             let k = (sp - UNCURL_BRAKE * h).max(0.) / sp.max(1e-6);
             d.vel = d.vel - vt * (1. - k);
-            d.roll_w = d.vel.dot(d.fwd());
+            d.rolling(n);
             continue;
         }
-        // The ground's grip where it touches: the slip along its way (spin against speed) and
-        // across it, taken out as far as friction allows.
-        let dir = drive_dir(d.fwd(), n);
-        let side = n.cross(dir).norm();
-        let slip = d.vel.dot(dir) - d.roll_w;
-        let across = d.vel.dot(side);
-        let tread = if tunnel {
-            0.
-        } else {
-            clamp((n.y - TREAD_LO) / (TREAD_HI - TREAD_LO), 0., 1.)
+        // On the gyro, a wheel: its spin held about the axle across its heading, so across its
+        // way it grips rather than rolls. On steep banks and walls the hold lets go, as the old
+        // tread did; in a tunnel it rolls the way it's going and slides freely across (the
+        // half-pipe: up the walls, along a bend's outside wall met head on).
+        let vt = d.vel - n * d.vel.dot(n);
+        let wheel = gyro.then(|| {
+            let way = if tunnel && vt.len() > 2. {
+                vt.norm()
+            } else {
+                drive_dir(d.fwd(), n)
+            };
+            let hold = if tunnel {
+                1.
+            } else {
+                clamp((n.y - TREAD_LO) / (TREAD_HI - TREAD_LO), 0., 1.)
+            };
+            let across = if tunnel { 0. } else { hold };
+            (n.cross(way).norm(), way, hold, across)
+        });
+        // (the spin turned onto the axle, not trimmed to it: a wheel's spin turns with it)
+        // (rolling it on along its way, or back: whichever it was spinning more)
+        let axle = |d: &mut Digger| {
+            if let Some((ax, way, hold, _)) = wheel {
+                let roll = d.w - n * d.w.dot(n); // (its twist about the ground isn't rolling)
+                let on = ax * (roll.len() * d.rim(way, n).signum());
+                d.w = on * hold + d.w * (1. - hold);
+            }
         };
-        let (jd, js) = (-slip * HEFT / (1. + HEFT), -across * tread);
+        // In a tunnel (an assist: the half-pipe), as what it touches turns round the tube's
+        // curve its spin turns with it, so it rolls on round the wall as it rolled on the floor
+        // rather than scrubbing against it at every facet.
+        // (it rolls the same way along what it touches now as it rolled along what it touched
+        // before, as far as that way lies along this; its twist about the ground is kept)
+        if let Some((ax, way, hold, _)) = wheel {
+            // (a wheel keeps its rolling speed, whatever it touches now)
+            let roll = d.w - last_n * d.w.dot(last_n);
+            let sign = d.w.cross(last_n).dot(way).signum();
+            d.w = ax * (roll.len() * sign) * hold + d.w * (1. - hold);
+        } else if tunnel && (last_n - n).len() > 1e-4 {
+            let u = d.w.cross(last_n) * ROLL_R;
+            let ut = u - n * u.dot(n);
+            d.w = n.cross(ut) * (1. / ROLL_R) + n * d.w.dot(last_n);
+        }
+        last_n = n;
+        // The ground's grip where it touches: the slip of its underside over the ground (its
+        // speed against its spin), taken out as far as friction allows. A ball's spin takes up
+        // a share of the push (`HEFT`); a wheel's axle can't turn across, so across its way the
+        // ground takes it all.
+        let slip = vt - d.w.cross(n) * ROLL_R;
+        let share = HEFT / (1. + HEFT);
+        let f = match wheel {
+            // (across: all of it gripped, none in a tunnel, a ball's share between)
+            Some((ax, way, _, across)) => {
+                way * (-slip.dot(way) * share)
+                    - ax * (slip.dot(ax) * (across + (1. - across) * share))
+            }
+            None => slip * -share,
+        };
+        let mut f = f;
         let most = GRIP_MU * (jn + (press + GRAV * n.y.max(0.)) * h);
-        let j = hypot2(jd, js);
-        let k = if j > most { most / j } else { 1. };
-        d.vel += dir * (jd * k) + side * (js * k);
-        d.roll_w -= jd * k / HEFT;
-        if slip.abs() > 6. {
-            skid(g, d, slip, h);
+        let fl = f.len();
+        if fl > most {
+            f = f * (most / fl);
+        }
+        d.vel += f;
+        d.w = d.w - n.cross(f) * (1. / (HEFT * ROLL_R));
+        axle(d);
+        if slip.len() > 6. {
+            skid(g, d, slip.dot(d.fwd()), h);
         }
     }
     // Rolling or in the air: landing, the wall it's on, the bank of the ground under it.
+    d.touched = last_n;
     d.floor = floor;
     d.wall = floor.filter(|n| n.y < 0.45);
     d.climbing = driving && d.wall.is_some();
@@ -984,51 +1069,63 @@ fn roll(
         }
     } else {
         d.phase = Phase::Air;
-        // In the air its wheel keeps turning with it (so it lands rolling, not skidding).
-        let along = d.vel.dot(d.fwd());
-        d.roll_w += (along - d.roll_w) * (3. * dt).min(1.);
+        // In the air a free ball's spin is its own, but in a tunnel (an assist: the half-pipe)
+        // it's eased to its flight, so it lands on the far wall rolling, not scrubbing. On the
+        // gyro the wheel keeps turning with it (so it lands rolling, not skidding).
+        if tunnel && !gyro {
+            let n = d.touched;
+            let vt = d.vel - n * d.vel.dot(n);
+            let want = n.cross(vt) * (1. / ROLL_R);
+            d.w += (want - d.w) * (3. * dt).min(1.);
+        } else if gyro {
+            // (its rolling speed eased to its speed along its heading, its axle where it was)
+            let n = d.touched;
+            let way = drive_dir(d.fwd(), n);
+            let along = d.vel.dot(d.fwd());
+            let roll = d.w - n * d.w.dot(n);
+            let u = roll.len() * d.w.cross(n).dot(way).signum() * ROLL_R;
+            d.spin_to(n, way, u + (along - u) * (3. * dt).min(1.));
+        }
     }
     false
 }
 
-/// A free ball hit hard (faster than `RATTLE`): it bounces a little and is knocked wobbling.
-fn rattle(d: &mut Digger, n: V3, into: f32, driving: bool) {
-    // Let go (thrown, coasting, dropped), it bounces, and the knock takes spin out of its
-    // wheel: it skids till it grips again. Driving, its buckets bite and hold it on.
-    let f = d.fwd();
-    if !driving {
-        d.vel += n * (into * BOUNCE);
-        // (as much as the hit is against the way it rolls: met head on, not landed on)
-        let against = into * (-n.dot(f)).max(0.);
-        d.roll_w *= 1. - (KNOCK_SPIN * against).min(KNOCK_SPIN_MAX);
+/// Its shell turned by its spin (`shell`, drawing). On the gyro its axle is held level, across
+/// its way and leaning into a curve; standing (or standing up), it's turned upright, facing its
+/// way.
+fn shell(d: &mut Digger, dt: f32) {
+    let r = d.w * dt;
+    for a in d.shell.iter_mut() {
+        *a = rotate(*a, r);
     }
-    let side = v3(f.z, 0., -f.x);
-    let k = into * TUMBLE_KICK;
-    // Hit from ahead it rocks back; dropped down rolling on, it pitches over the way it's going;
-    // hit from a side, it rolls away from it.
-    let on = if d.vel.dot(f) >= 0. { 1. } else { -1. };
-    d.tumble_v[0] += (-n.dot(f) + 0.6 * n.y.max(0.) * on) * k;
-    d.tumble_v[1] += n.dot(side) * k;
-}
-
-/// Its tumble: a free ball turns over freely once knocked, in the air too; on the ground the
-/// ground slows it, and slow it rights itself. The gyro, or standing, holds it upright.
-fn tumble(d: &mut Digger, dt: f32) {
-    let held = d.rev > 0.2 || !d.ball;
-    let ground = d.phase != Phase::Air;
-    // How hard it's pulled back upright, and how much the turning's slowed.
-    let (k, damp) = if held {
-        (400., 40.)
-    } else if ground {
-        (45. * clamp(1. - d.vel.len() / 8., 0., 1.), TUMBLE_DRAG)
-    } else {
-        (0., 0.)
+    let up = v3(0., 1., 0.);
+    let fwd = d.fwd();
+    let level = up.cross(fwd).norm();
+    // Turns the shell so its axis `k` comes toward `to`, a share `t` of the way.
+    let turn = |sh: &mut [V3; 3], k: usize, to: V3, t: f32| {
+        let c = sh[k].cross(to);
+        let ang = c.len().atan2(sh[k].dot(to));
+        if c.len() > 1e-6 {
+            let r = c.norm() * (ang * t);
+            for a in sh.iter_mut() {
+                *a = rotate(*a, r);
+            }
+        }
     };
-    for a in 0..2 {
-        let off = wrap(d.tumble[a]); // from the nearest upright
-        d.tumble_v[a] += (-k * off - damp * d.tumble_v[a]) * dt;
-        d.tumble[a] = wrap(d.tumble[a] + d.tumble_v[a] * dt);
+    if !d.ball || d.open > 0.05 {
+        let t = (8. * dt).min(1.);
+        turn(&mut d.shell, 0, level, t);
+        turn(&mut d.shell, 1, up, t);
+    } else if d.rev > 0.2 {
+        let n = d.floor.unwrap_or(up);
+        let way = drive_dir(fwd, n);
+        let ax = rotate(n.cross(way).norm(), way * -d.lean);
+        turn(&mut d.shell, 0, ax, (12. * d.rev * dt).min(1.));
     }
+    // (kept square)
+    let x = d.shell[0].norm();
+    let y = (d.shell[1] - x * x.dot(d.shell[1])).norm();
+    d.shell = [x, y, x.cross(y)];
 }
 
 /// Standing, walking: the stick sets its pace, ahead or back, and it gets there quickly and stops
@@ -1044,7 +1141,7 @@ fn walk(g: &mut Game, d: &mut Digger, thr: f32, dt: f32) {
     let along = d.vel.dot(fwd);
     let along = along + clamp(want - along, -WALK_ACC * dt, WALK_ACC * dt);
     d.vel = v3(fwd.x * along, 0., fwd.z * along);
-    d.roll_w = 0.;
+    d.w = V3::ZERO;
     d.pos += d.vel * dt;
     // Down onto the ground under it (following it down a slope), and out of any it's in.
     let mut floor = None;
@@ -1119,7 +1216,7 @@ fn ram(g: &mut Game, d: &mut Digger) {
         // It bounces off, dazed.
         let k = clamp(closing / RAM_KNOCK, 0., 1.);
         d.vel = d.vel - dir * (closing * 1.35) + v3(0., 3. + 3. * k, 0.);
-        d.roll_w = d.vel.dot(d.fwd());
+        d.rolling(v3(0., 1., 0.));
         d.rev = 0.;
         d.phase = Phase::Air;
         d.grip_off = GRIP_OFF;
@@ -1389,7 +1486,7 @@ fn rush(g: &mut Game, d: &mut Digger, dt: f32) {
 /// Curling up into a ball: a clunk as the shields close.
 fn curl(g: &mut Game, d: &mut Digger) {
     d.ball = true;
-    d.roll_w = d.vel.dot(d.fwd());
+    d.rolling(v3(0., 1., 0.));
     d.last = Some(Did::Curl);
     d.squash.kick(3.);
     me(g, Feel::Curl, 0.7);
@@ -1412,9 +1509,14 @@ fn rev(g: &mut Game, d: &mut Digger, dt: f32) {
         d.grain = 0.;
     }
     d.rev = (d.rev + dt / REV_T).min(1.);
-    let braced = d.phase == Phase::Rolling && d.speed() < BRACE;
+    let braced = (d.phase == Phase::Rolling || near_ground(g, d)) && d.speed() < BRACE;
     if braced {
-        d.roll_w = lerp(BOOST_MIN, BOOST, d.rev) * (1. + HEFT) / HEFT;
+        let fwd = d.fwd();
+        d.spin_to(
+            v3(0., 1., 0.),
+            fwd,
+            lerp(BOOST_MIN, BOOST, d.rev) * (1. + HEFT) / HEFT,
+        );
     }
     d.grain -= dt;
     if d.grain <= 0. {
@@ -1677,7 +1779,8 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
     };
     let sp = sp + clamp(want - sp, -rate * dt, rate * dt);
     d.vel = dir * sp;
-    d.roll_w = sp;
+    let fwd = d.fwd();
+    d.spin_to(v3(0., 1., 0.), fwd, sp);
     let from = d.pos;
     d.pos += d.vel * dt;
     // Boring: the tunnel behind it, and ground that gives way over anyone standing on it.

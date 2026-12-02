@@ -288,6 +288,43 @@ Where the build differs from the plan above, it says why.
   before, only landings did. On the gyro, none of this: it's held upright
   and doesn't bounce.
 
+### A ball, not a wheel (2026-12-02, after build 224)
+
+The owner played it: "the ball should roll like a ball unless the gyro is engaged, you have it
+rolling like it has wheels". It was a wheel: its spin was one number about the axle across
+its heading, the stick turned that heading, and grip across its way (tread) held it to its
+line. Now, as the plan above had it:
+
+- **Its spin is a vector** (`w`), any way at all. Grip at the contact ties it to its speed
+  whichever way it slides (a sphere's: the ground's push is shared with its spin, `HEFT`).
+- **The stick pushes it the way it points** (camera-relative): the motor spins it to roll that
+  way. There's no heading to turn; turning is pushing against the way it's going, so at speed
+  it swings round wide. Its heading only says where it digs and where the camera looks (the
+  way it goes; slow, the way it's pushed).
+- **No tread.** Shoved sideways it goes on sideways, rolling.
+- **Its shell turns with its spin** (`shell`, drawn whole): it rolls over any way it goes, and
+  tumbles when knocked, because it spins.
+- **On the gyro it's a wheel**, as before: its spin held about the axle across its heading
+  (turned onto it, not trimmed), the heading steered, grip across its way on gentle ground;
+  in a tunnel it rolls the way it's going and slides freely across (the half-pipe). The gyro
+  holds the shell's axle level and leans it into curves.
+- **In a tunnel (an assist)**, a free ball's spin is carried round with what it touches: it
+  rolls the same way along the wall it's on now as along the one before, so the round tube
+  doesn't scrub it at every facet; in the air there its spin eases to its flight. Without
+  these, a ball rolling along the floor met the side wall spinning the wrong way and lost
+  most of its speed.
+- **The climbing rule** (facing into a bank, the motor drives up it) fades out under
+  overhangs: on a tunnel's ceiling side it aimed the wheel off across the ceiling.
+- Braced on the gyro, it now holds within half a metre of the ground too: a ball resting in a
+  tube's round floor lifts off it for a frame now and then, and its stored spin mustn't grip
+  and go.
+- The knock's tumble kick and knocked-out spin are gone: a ball's own spin does both.
+
+Measured: shoved sideways at 6 m/s while rolling, a ball goes on 2.8 m in a second; the wheel,
+1.0. Dropped into a trench, a ball bounces 6.8 m/s; the wheel doesn't. Through the winding
+tunnel: 9.0 m/s of sudden drops off the gyro (nearly all landings after short flights round
+the creases), 2.0 on it (the old engine: 9.5).
+
 ### What it measures
 
 - **Never catches**: ridden back through a tunnel bored winding, rising and

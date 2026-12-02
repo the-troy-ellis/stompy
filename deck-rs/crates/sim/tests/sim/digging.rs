@@ -326,11 +326,13 @@ fn with_the_buckets_in_it_rolls_along_its_tunnel_without_digging() {
         "it stops at the tunnel's end: {}",
         (dg(&g).pos - end).dot(fwd)
     );
-    // And sits still on the floor, not bouncing between floor and roof.
+    // And sits on the floor, not bouncing between floor and roof. (Held on at the dead end, it
+    // had climbed the end wall a little; let go, it drops back down onto the floor first.)
+    steps(&mut g, &input(), 30);
     let y0 = dg(&g).pos.y;
     for _ in 0..30 {
         update(&mut g, &input(), DT);
-        assert!((dg(&g).pos.y - y0).abs() < 0.3, "{} {y0}", dg(&g).pos.y);
+        assert!((dg(&g).pos.y - y0).abs() < 0.5, "{} {y0}", dg(&g).pos.y);
     }
     // Back along it (held back it turns round, then ahead): it rolls the length of its
     // tunnel without cutting into the walls.
@@ -529,8 +531,14 @@ fn at_a_junction_the_stick_picks_the_way() {
         "straight on: {straight:?}"
     );
     let left = ride(1.);
-    // (the branch bends away left: 21 m along it, it's 7 m off the straight)
-    assert!(left.x > 5. && left.z > 50., "off to the side: {left:?}");
+    // In the branch: nearer its line than the straight's (the branch bends away left round a
+    // circle 34 m across from 40 m on; 21 m along it, it's 7 m off the straight).
+    let a = ((left.z - 40.) / 34.).clamp(-1., 1.).asin();
+    let branch_x = (1. - a.cos()) * 34.;
+    assert!(
+        left.z > 50. && (left.x - branch_x).abs() < left.x.abs(),
+        "off to the side: {left:?} (the branch is at x {branch_x})"
+    );
 }
 
 #[test]
@@ -559,7 +567,7 @@ fn a_tube_through_a_dug_out_cavity_lets_it_go_and_it_rolls_free() {
     // No track: the tunnel's walls guide it, and out in the cavity nothing does. It goes on
     // the way it was going, not round the zigzag its tube took.
     // (The rolling engine has no tubes in it at all: only the ground's own shape guides it.)
-    let mut widest = 0f32;
+    let (mut widest, mut far) = (0f32, 0f32);
     for _ in 0..240 {
         update(&mut g, &go, DT);
         let d = dg(&g);
@@ -567,9 +575,11 @@ fn a_tube_through_a_dug_out_cavity_lets_it_go_and_it_rolls_free() {
         if z > 36. && z < 60. {
             widest = widest.max((d.pos.x - o.x).abs());
         }
+        far = far.max(z);
         assert_ne!(d.phase, Phase::Under);
     }
-    assert!(dg(&g).pos.z - o.z > 60., "on through the cavity");
+    // (a ball: at the cavity's far wall it rolls up it and back)
+    assert!(far > 60., "on through the cavity: {far}");
     assert!(widest < 3., "straight on, not round the zigzag: {widest}");
 }
 
@@ -596,7 +606,8 @@ fn rolling_across_an_old_tube_in_a_dug_out_space_nothing_pulls_it() {
     dd.pos = o + v3(-12., -0.8, 12.);
     dd.heading = way.x.atan2(way.z);
     dd.cam_yaw = dd.heading;
-    (dd.ball, dd.vel, dd.roll_w) = (true, way * 12., 12.);
+    (dd.ball, dd.vel) = (true, way * 12.);
+    dd.spin_to(v3(0., 1., 0.), way, 12.);
     steps(&mut g, &input(), 10);
     let mut worst = 0f32;
     for _ in 0..120 {
@@ -634,7 +645,9 @@ fn a_mouth_funnels_it_in_from_off_to_the_side_and_it_keeps_its_speed() {
     dd.pos = o + v3(2.2, 0., 0.);
     dd.heading = -0.06;
     dd.vel = dd.fwd() * 16.;
-    (dd.ball, dd.roll_w) = (true, 16.);
+    dd.ball = true;
+    let f = dd.fwd();
+    dd.spin_to(v3(0., 1., 0.), f, 16.);
     let go = Input { thr: 1., ..input() };
     let (mut caught, mut deepest) = (None, f32::MAX);
     for f in 0..180 {
@@ -793,7 +806,7 @@ fn lt_spins_it_up_in_place_and_letting_go_launches_it() {
     let d = dg(&g).clone();
     assert!(d.ball && d.rev == 1., "spun up all the way: {}", d.rev);
     assert!(hypot2(d.pos.x - at.x, d.pos.z - at.z) < 0.5, "in place");
-    assert!(d.roll_w > BOOST, "spinning: {}", d.roll_w);
+    assert!(d.roll_w() > BOOST, "spinning: {}", d.roll_w());
     assert!(wrap(d.heading - h0).abs() > 0.3, "it aims as it revs");
     assert!(sfx_count(&g, "rev") > 3);
     // Let go: launched, skidding and then gripping away.
@@ -804,7 +817,7 @@ fn lt_spins_it_up_in_place_and_letting_go_launches_it() {
         update(&mut g, &input(), DT);
         let d = dg(&g);
         did.extend(d.last);
-        skid |= d.roll_w > d.vel.dot(d.fwd()) + 5.;
+        skid |= d.roll_w() > d.vel.dot(d.fwd()) + 5.;
         top = top.max(d.speed());
     }
     assert!(did.contains(&Did::Boost));
@@ -957,7 +970,8 @@ pub(crate) fn on_tube(g: &mut Game, path: Vec<V3>, speed: f32) {
     dd.pos = start - v3(0., 0.8, 0.);
     dd.heading = t.x.atan2(t.z);
     dd.cam_yaw = dd.heading;
-    (dd.ball, dd.vel, dd.roll_w) = (true, t * speed, speed);
+    (dd.ball, dd.vel) = (true, t * speed);
+    dd.spin_to(v3(0., 1., 0.), t, speed);
 }
 
 /// Underground, 12 m down, below where the digger is: a straight stem 30 m ahead (+z) and then
@@ -1099,9 +1113,13 @@ fn the_gyro_spins_up_on_the_move_steers_stiffer_and_dumps_into_speed() {
         dg(&g).rev == 1. && v1 > v0 * 0.9,
         "spun up on the move: {v0} to {v1}"
     );
+    // On the gyro it's a wheel whose heading turns (ROLL_TURN, 2.3 rad/s at speed), and at full
+    // spin 0.55 slower: half a second turns it about 0.52 rad, not 1.15. A free ball has no
+    // heading to turn: it goes where it's pushed, its way swinging round as the push turns it.
+    assert!(turned_gyro < 0.8, "stiffer: {turned_gyro}");
     assert!(
-        turned_gyro < turned_free * 0.8,
-        "stiffer: {turned_gyro} vs {turned_free}"
+        turned_free > 0.2,
+        "a free ball goes where it's pushed: {turned_free}"
     );
     // Let go: the spin dumps into speed on top of what it had.
     let before = dg(&g).speed();
@@ -1160,7 +1178,8 @@ fn on_the_gyro_it_rides_a_wall() {
         dd.pos = d.pos + v3(0., -6., 4.);
         (dd.ball, dd.heading, dd.cam_yaw) = (true, 0.4, 0.4);
         dd.vel = dd.fwd() * 22.;
-        dd.roll_w = 22.;
+        let f = dd.fwd();
+        dd.spin_to(v3(0., 1., 0.), f, 22.);
         if gyro {
             dd.rev = 1.;
         }
@@ -1200,9 +1219,11 @@ fn on_the_gyro_it_rides_a_wall() {
     let (high_free, _) = ride(false);
     let (high, on_wall) = ride(true);
     assert!(on_wall > 5, "rides the wall on the gyro: {on_wall} frames");
+    // (a free ball driving climbs it nearly as well now, its buckets gripping either way; the
+    // gyro's more grip takes it at least as high)
     assert!(
-        high > high_free + 0.3,
-        "higher up the wall: {high} vs {high_free}"
+        high >= high_free,
+        "as high up the wall: {high} vs {high_free}"
     );
 }
 
@@ -1222,7 +1243,8 @@ pub(crate) fn rolling_at(g: &mut Game, speed: f32) {
     let dd = g.digger.as_mut().unwrap();
     dd.cam_yaw = dd.heading;
     dd.vel = dd.fwd() * speed;
-    dd.roll_w = speed;
+    let f = dd.fwd();
+    dd.spin_to(v3(0., 1., 0.), f, speed);
 }
 
 #[test]
@@ -1296,7 +1318,7 @@ fn at_the_foot_of_a_wall(g: &mut Game) -> (f32, f32) {
     let dd = g.digger.as_mut().unwrap();
     dd.pos = d.pos + v3(3., -6., 20.);
     (dd.ball, dd.heading, dd.cam_yaw) = (true, PI / 2., PI / 2.);
-    (dd.vel, dd.roll_w) = (V3::ZERO, 0.);
+    (dd.vel, dd.w) = (V3::ZERO, V3::ZERO);
     steps(g, &input(), 60);
     (dg(g).pos.y, d.pos.y)
 }
