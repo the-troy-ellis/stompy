@@ -16,6 +16,9 @@ pub const CH: usize = 16;
 const CH3: usize = CH * CH * CH;
 /// Density units a cell: a corner one cell inside the surface is +64.
 const UNIT: f32 = 64.;
+/// The field's slope is taken this many cells either side: wider smooths over the facets a
+/// sloping tunnel's walls come in on the grid (a ball at speed feels them), narrower is sharper.
+const FIELD_SPAN: f32 = 0.5;
 /// How far under the surface bedrock begins (the owner: start with 60 m).
 pub const DIG_DEPTH: f32 = 60.;
 /// Loose ground settling (sand, snow, ash): the most corners waiting to be looked at in a step
@@ -545,13 +548,13 @@ impl Grid {
     /// The ground as one smooth field round `p` (docs/specs/11-digger-engine.md): how far `p` is
     /// from the surface (metres, + out in the air, - in the ground) and the surface's normal
     /// (out of the ground). From the same density the drawn surface is made from: its slope over
-    /// half a cell is the normal, and the density over that slope the distance (the density is a
+    /// a cell either side (`FIELD_SPAN`) is the normal, and the density over that slope the distance (the density is a
     /// distance only roughly: the ground's undug top is measured straight up, a bite's from its
     /// middle). Good near the surface (within a cell or so); further off it isn't a distance (in
     /// the middle of a tunnel the grid can't tell how far the walls are), so a ball asks about
     /// its own surface (`Terrain::nearest`), not its middle.
     pub fn field(&self, p: V3) -> (f32, V3) {
-        let h = self.cell * 0.5;
+        let h = self.cell * FIELD_SPAN;
         let d = |q: V3| self.density(q) * self.cell / UNIT;
         let grad = v3(
             d(p + v3(h, 0., 0.)) - d(p - v3(h, 0., 0.)),
