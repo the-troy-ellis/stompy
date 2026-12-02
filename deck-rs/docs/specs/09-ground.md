@@ -873,6 +873,10 @@ digger can't fight, so it never ends. The controls are in
   - Out of the ground's way, a dead end stops it (it rocks a moment and
     settles); out of a mouth it rolls out; A hops in a tube; LT spins it up
     in one and letting go shoots it off along it at once.
+- **A rewrite is proposed** (the owner, 2026-12-02: the digger's movement
+  "feels like a bunch of different pieces without a cohesive engine"): one
+  physical rolling ball with the game's helps kept apart, in
+  `11-digger-engine.md`. What follows is the engine as built until then.
 - **Climbing walls** (the owner, 2026-12-02: "I think the digger should be
   able to roll climb up walls"). Curled, with the stick held into a wall (the
   buckets in: with them out it bores into it instead), its grip takes it up
