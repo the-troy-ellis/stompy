@@ -675,6 +675,11 @@ impl Audio {
                 os.push((Square, 520., 430., 0.05, 0.06, 0.));
                 ns.push((0.04, 0.06, 3500., 1800., Band, 0.));
             }
+            // The digger's bucket biting into a wall it climbs: a short gritty scrape and a clink.
+            Sfx::Climb(k) => {
+                ns.push((0.07, 0.06 + 0.05 * k, 2200., 700., Band, 0.));
+                os.push((Square, 380. + 120. * k, 300., 0.04, 0.03, 0.));
+            }
             // A boulder landing: the deepest thud the crane makes, a crack, and the ground's rumble.
             Sfx::Drop(k) => {
                 os.push((Sine, 75., 28., 0.55, 0.35 + 0.4 * k, 0.));

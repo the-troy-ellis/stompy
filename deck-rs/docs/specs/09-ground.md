@@ -873,6 +873,25 @@ digger can't fight, so it never ends. The controls are in
   - Out of the ground's way, a dead end stops it (it rocks a moment and
     settles); out of a mouth it rolls out; A hops in a tube; LT spins it up
     in one and letting go shoots it off along it at once.
+- **Climbing walls** (the owner, 2026-12-02: "I think the digger should be
+  able to roll climb up walls"). Curled, with the stick held into a wall (the
+  buckets in: with them out it bores into it instead), its grip takes it up
+  the wall, gyro or not:
+  - it climbs at up to 6 m/s (10 m/s on the gyro), building to it at
+    16 m/s², pressed to the wall, with only 0.2 of its weight still pulling;
+  - held at an angle to the wall, it climbs at that angle;
+  - at the top it rolls on over the lip (carried 4 m/s on, still going up at
+    least 2.5 m/s), so it comes out of a trench or a pit and keeps going;
+  - let go of the stick and it drops off (its full weight back);
+  - not overhangs (a face leaning out over it more than 0.3);
+  - a bucket bites every 0.12 s while it climbs: a short gritty scrape and a
+    clink, a tick in the hands (the climb feel row), the ball squashed a
+    little against the wall, grit falling from where it bit.
+
+  Rolled at a wall fast, a curved foot throws it up it as a ramp would, as
+  before; the climb is the slow, held way up. The gyro's wall ride (fast,
+  along a wall) is unchanged. `--dig-climb` puts it at the foot of a
+  trench's wall, climbing it, watched from the far rim.
 - **The gyro, and acrobatics** (the owner, 2026-12-01, asked "Would it be a
   fun mechanic if the center section can spin and act as a gyro when rolling
   fast?"; I suggested it ride walls, steady it and steer stiffer, and dump

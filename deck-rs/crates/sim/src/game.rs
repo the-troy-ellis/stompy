@@ -117,6 +117,8 @@ pub enum Sfx {
     /// and how big; stepping into a demigod; going back up to a crane.
     Grab(bool),
     Drop(f32),
+    /// The digger climbing a wall: a bucket biting, k by how fast it climbs.
+    Climb(f32),
     StepIn,
     StepOut,
     Mined,
@@ -170,6 +172,7 @@ impl Sfx {
             Sfx::Squish(_) => "squish",
             Sfx::Grab(_) => "grab",
             Sfx::Drop(_) => "drop",
+            Sfx::Climb(_) => "climb",
             Sfx::StepIn => "stepin",
             Sfx::StepOut => "stepout",
             Sfx::Mined => "mined",

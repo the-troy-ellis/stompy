@@ -54,6 +54,8 @@ pub struct Args {
     pub dig_surf: bool,
     /// Thrown 25 m up, curled, flipping forward (tools).
     pub dig_air: bool,
+    /// Curled at the foot of a trench's wall, climbing it, the stick held (tools).
+    pub dig_climb: bool,
     /// The tiny robots lined up by a demigod's feet, looked at from this many radians round (tools).
     pub crowd_look: Option<f32>,
     /// As the digger: an ore pit 20 m from its camp, the camp watched from above (tools).
@@ -205,6 +207,10 @@ pub(super) fn apply(app: &mut App, a: Args) {
                 surf_tube(&mut app.g);
                 app.dig_walk = true;
             }
+            if a.dig_climb {
+                app.crowd_cam = climb_wall(&mut app.g);
+                app.dig_walk = true;
+            }
             if a.dig_air {
                 if let Some(d) = app.g.digger.as_mut() {
                     d.ball = true;
@@ -294,8 +300,9 @@ pub(super) fn apply(app: &mut App, a: Args) {
             if app.demo {
                 demo_pilot(&mut app.g, &mut i);
             }
-            if a.dig_walk || a.dig_surf || a.dig_air {
-                (i.thr, i.turn) = (1., if a.dig_surf || a.dig_air { 0. } else { 0.15 });
+            if a.dig_walk || a.dig_surf || a.dig_air || a.dig_climb {
+                let straight = a.dig_surf || a.dig_air || a.dig_climb;
+                (i.thr, i.turn) = (1., if straight { 0. } else { 0.15 });
             }
             i.missile |= a.dig_rev;
             if a.crane_look {
@@ -322,6 +329,32 @@ pub(super) fn apply(app: &mut App, a: Args) {
             t += 1. / 60.;
         }
     }
+}
+
+/// The tools' `--dig-climb`: a trench 8 m deep and 18 m wide dug ahead (+z), and the digger
+/// curled on its floor 4 m from its right wall (+x), facing it: held forward, it climbs it. A
+/// camera up on the far rim looks across at that wall.
+fn climb_wall(g: &mut stompy_sim::Game) -> Option<Cam> {
+    let d = g.digger.as_ref()?;
+    let (p, r) = (d.pos, stompy_sim::digger::ROLL_R);
+    let y = p.y - r;
+    for k in 0..30 {
+        for w in -2..=2 {
+            let at = p + v3(w as f32 * 2., 0., k as f32 * 2.);
+            g.ter
+                .dig(v3(at.x, y + 2., at.z), v3(at.x, y - 5., at.z), 3.);
+        }
+    }
+    let d = g.digger.as_mut().unwrap();
+    d.pos = p + v3(3., -6., 20.);
+    (d.ball, d.heading, d.cam_yaw) = (true, PI / 2., PI / 2.);
+    (d.vel, d.roll_w) = (V3::ZERO, 0.);
+    Some(Cam {
+        eye: p + v3(-14., 5., 6.),
+        at: p + v3(6., -3., 20.),
+        fov: 1.0,
+        roll: 0.,
+    })
 }
 
 /// The tools' `--dig-surf`: a tube 12 m down, straight 30 m and then bending right round a

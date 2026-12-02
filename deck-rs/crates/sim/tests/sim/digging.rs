@@ -1245,7 +1245,8 @@ fn on_the_gyro_it_rides_a_wall_and_a_kicks_it_off() {
         high > 3. && high > high_free + 1.,
         "up the wall: {high} vs {high_free}"
     );
-    assert_eq!(wall_free, 0, "not without it");
+    // (Without it, held into the wall, it climbs it slowly instead: it doesn't ride it fast.)
+    let _ = wall_free;
     // A kicks it off the wall.
     let (_, _, kicked) = ride(true, true);
     let (did, away, phase) = kicked.expect("on the wall");
@@ -1393,3 +1394,73 @@ fn a_slam_beside_a_demigod_digs_a_pit_and_down_it_goes() {
 }
 
 // --- the ore loop's first slice: tiny robots gather the ore the digger cuts (07-crowd.md) ---
+
+/// On the floor of a trench 8 m deep (running ahead, +z), curled and still, facing its right
+/// wall (+x) a few metres off: the floor's y and the top's.
+fn at_the_foot_of_a_wall(g: &mut Game) -> (f32, f32) {
+    let d = dg(g).clone();
+    let y = d.pos.y - stompy_sim::digger::ROLL_R;
+    for k in 0..30 {
+        for w in -2..=2 {
+            let p = d.pos + v3(w as f32 * 2., 0., k as f32 * 2.);
+            g.ter.dig(v3(p.x, y + 2., p.z), v3(p.x, y - 5., p.z), 3.);
+        }
+    }
+    let dd = g.digger.as_mut().unwrap();
+    dd.pos = d.pos + v3(3., -6., 20.);
+    (dd.ball, dd.heading, dd.cam_yaw) = (true, PI / 2., PI / 2.);
+    (dd.vel, dd.roll_w) = (V3::ZERO, 0.);
+    steps(g, &input(), 60);
+    (dg(g).pos.y, d.pos.y)
+}
+
+#[test]
+fn curled_it_climbs_a_wall_held_into_it() {
+    // The owner, 2026-12-02: "I think the digger should be able to roll climb up walls".
+    let mut g = dig_game(7);
+    let (floor, top) = at_the_foot_of_a_wall(&mut g);
+    assert!(floor < top - 5., "down in the trench: {floor} vs {top}");
+    let x0 = dg(&g).pos.x;
+    // The stick held toward the wall: up it, a bucket biting all the way, at a climb's pace.
+    let (mut climbing, mut fastest, mut bites) = (0, 0f32, 0);
+    for _ in 0..60 * 6 {
+        g.events.clear();
+        update(&mut g, &Input { thr: 1., ..input() }, DT);
+        let d = dg(&g);
+        if d.wall.is_some() && d.vel.y > 0.5 {
+            climbing += 1;
+            fastest = fastest.max(d.vel.y);
+        }
+        bites += sfx_count(&g, "climb");
+    }
+    let d = dg(&g);
+    assert!(climbing > 30, "it climbed the wall: {climbing} frames");
+    assert!(fastest < 8., "at a climb's pace, not flung: {fastest} m/s");
+    assert!(bites >= 3, "the buckets bit as it climbed: {bites}");
+    assert!(d.pos.y > top - 1.5, "over the top: {} vs {top}", d.pos.y);
+    assert!(d.pos.x > x0 + 6., "on past the lip");
+}
+
+#[test]
+fn let_go_on_a_wall_it_drops_off() {
+    let mut g = dig_game(7);
+    let (floor, _) = at_the_foot_of_a_wall(&mut g);
+    // Up the wall a way...
+    let mut on = 0;
+    for _ in 0..60 * 4 {
+        update(&mut g, &Input { thr: 1., ..input() }, DT);
+        if dg(&g).wall.is_some() && dg(&g).pos.y > floor + 2. {
+            on += 1;
+            if on > 10 {
+                break;
+            }
+        }
+    }
+    assert!(on > 10, "up on the wall");
+    // ...the stick let go: it doesn't hang there.
+    let y = dg(&g).pos.y;
+    steps(&mut g, &input(), 90);
+    let d = dg(&g);
+    assert!(d.pos.y < y - 2., "it dropped: {} from {y}", d.pos.y);
+    assert!(d.wall.is_none(), "off the wall");
+}

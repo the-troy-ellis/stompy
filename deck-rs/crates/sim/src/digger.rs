@@ -134,6 +134,21 @@ const WIPE: f32 = 0.55;
 const SLAM: f32 = 28.;
 const WALL_JUMP: f32 = 9.;
 const KICK: f32 = 5.;
+/// Climbing (the owner, 2026-12-02: "I think the digger should be able to roll climb up walls"):
+/// curled, with the stick held into a wall (buckets in), its grip takes it up the wall, up to
+/// `CLIMB_TOP` m/s (`CLIMB_TOP_GYRO` on the gyro) at `CLIMB_ACC`, most of its weight held (only
+/// `CLIMB_WEIGHT` of it still pulls). Held at an angle to the wall, it climbs at that angle. Let go
+/// and it drops off. Not overhangs. A bucket bites every `CLIMB_GRAIN` s: a scrape, a tick in the
+/// hands, grit falling.
+const CLIMB_TOP: f32 = 6.;
+const CLIMB_TOP_GYRO: f32 = 10.;
+const CLIMB_ACC: f32 = 16.;
+const CLIMB_WEIGHT: f32 = 0.2;
+const CLIMB_GRAIN: f32 = 0.12;
+/// Off the top of a wall it's climbing: carried on over the lip at this (m/s, toward where the
+/// wall was), still going up at least `MANTLE_UP`.
+const MANTLE: f32 = 4.;
+const MANTLE_UP: f32 = 2.5;
 /// Its attacks (the owner, 2026-12-01, of making its movement count in a fight: "1 and 2 feel
 /// like a natural fit"). Rammed into a demigod at more than `RAM_MIN` m/s (closing on it), it
 /// shoves it and staggers it; at `RAM_KNOCK` (86 km/h: a launch, a dump, downhill, a fling) it
@@ -215,8 +230,12 @@ pub struct Digger {
     pub roll_w: f32,
     /// The gyro: how far its middle wheel is spun up (LT held), 0 to 1 (0 not spinning).
     pub rev: f32,
-    /// Riding a wall on the gyro: the wall's normal. None off one.
+    /// Riding a wall on the gyro, or climbing one: the wall's normal. None off one.
     pub wall: Option<V3>,
+    /// Curled with the stick held into a wall: climbing it if it's on one (`CLIMB_TOP`); and
+    /// until its next bucket bites.
+    pub climbing: bool,
+    pub climb_t: f32,
     /// In the air: how long, its tumble (a flip about its side, a roll about its way, radians)
     /// and how fast it's tumbling; whether it has dashed this jump, and whether it's slamming
     /// down.
@@ -359,6 +378,8 @@ impl Digger {
             roll_w: 0.,
             rev: 0.,
             wall: None,
+            climbing: false,
+            climb_t: 0.,
             air_t: 0.,
             tumble: [0.; 2],
             tumble_v: [0.; 2],
@@ -452,6 +473,10 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
         return;
     };
     d.last = None;
+    // Climbing lasts while the stick is held (over a lip it may be off the wall a moment).
+    if hypot2(i.thr, i.turn) < 0.3 || !d.ball {
+        d.climbing = false;
+    }
     let (a, b, scoop) = (i.jets, i.centre, i.punch);
     let (pa, pb, ps) = (a && !d.was[0], b && !d.was[1], scoop && !d.was[2]);
     d.was = [a, b, scoop];
@@ -691,6 +716,11 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
             d.roll_w = sp * (1. + SPIN_I) - d.vel.dot(fwd) * SPIN_I;
         }
     }
+    // Curled, the stick held into what's ahead (not digging it): it will climb a wall. (In the
+    // air the stick flips it: climbing carries on from the ground while the stick is held.)
+    if grounded {
+        d.climbing = d.ball && !walking && !tube && !d.dig && thr > 0.3;
+    }
     if grounded && walking {
         // Walking: the stick sets its pace, ahead or back, and it gets there quickly and stops
         // where it's let go; it doesn't drift sideways or slide.
@@ -723,10 +753,22 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
             }
         }
     } else if grounded {
-        // On a wall, "ahead" is along the wall.
+        // On a wall, "ahead" is along the wall; climbing, up it (and along it as far as it faces
+        // along it).
         let fwd = match d.wall {
+            Some(n) if d.climbing => {
+                let up = (v3(0., 1., 0.) - n * n.y).norm();
+                let side = fwd - n * fwd.dot(n) - up * fwd.dot(up);
+                (up + side).norm()
+            }
             Some(n) => (fwd - n * fwd.dot(n)).norm(),
             None => fwd,
+        };
+        let climb = d.wall.is_some() && d.climbing;
+        let (acc, push) = match (climb, d.rev > 0.2) {
+            (true, true) => (CLIMB_ACC, CLIMB_TOP_GYRO),
+            (true, false) => (CLIMB_ACC, CLIMB_TOP),
+            _ => (acc, push),
         };
         // The stick drives its spin and its speed together, up to a speed; downhill it goes
         // faster still.
@@ -735,9 +777,12 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
             d.vel += fwd * (thr * acc * dt);
             d.roll_w += thr * acc * dt;
         }
-        // Riding a wall on the gyro: pressed to it.
+        // Riding a wall on the gyro, or climbing it: pressed to it.
         if let Some(n) = d.wall {
             d.vel = d.vel - n * (CLING * dt);
+        }
+        if climb {
+            climb_grain(g, d, dt);
         }
         // Its grip swings its rolling round to where it faces (on the ground: on a wall it
         // rolls where it's going).
@@ -823,12 +868,14 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     // How glancing a touch on a tube's wall keeps its speed (a share of its speed into the wall).
     let glance = if d.rev > 0.2 { GLANCE_GYRO } else { GLANCE };
     let mut tube_touch = false;
-    // On a wall, the gyro holds it up against some of its weight.
-    let weight = if d.wall.is_some() {
-        1. - WALL_GRAV * d.rev
-    } else {
-        1.
+    // On a wall, the gyro holds it up against some of its weight; climbing, its grip most of it.
+    let weight = match (d.wall.is_some(), d.climbing) {
+        (true, true) => CLIMB_WEIGHT.min(1. - WALL_GRAV * d.rev),
+        (true, false) => 1. - WALL_GRAV * d.rev,
+        _ => 1.,
     };
+    // Climbing, a wall it's driving into is what it rolls on, even with the ground still under it.
+    let mut climb_wall: Option<V3> = None;
     for _ in 0..n {
         if !hold {
             d.vel.y -= GRAV * weight * h;
@@ -894,6 +941,9 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
                     hit = hit.max(into);
                 }
             }
+            if d.climbing && n.y < 0.45 && n.y > -0.3 && d.fwd().dot(n) < -0.3 {
+                climb_wall = Some(n);
+            }
             if floor.is_none_or(|f: V3| n.y > f.y) {
                 floor = Some(n);
             }
@@ -901,6 +951,9 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     }
     if hold {
         d.vel.y = 0.;
+    }
+    if climb_wall.is_some() {
+        floor = climb_wall;
     }
     // Following the ground down a gentle slope (or round a wall it's riding) rather than
     // skipping off it.
@@ -920,14 +973,24 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     // walls too.
     let footing = if walking {
         WALK_SLOPE
-    } else if gyro_fast {
+    } else if gyro_fast || d.climbing {
         -0.3
     } else {
         0.45
     };
+    let was_wall = d.wall;
+    let was_wall_at = was_wall.is_some();
     d.wall = None;
     match floor {
         Some(n) if n.y > footing => {
+            // Off a wall it's climbing onto the slope at its top: it rolls over, rather than
+            // carrying on straight up off it.
+            if d.climbing && was_wall_at {
+                let away = d.vel.dot(n);
+                if away > 0. {
+                    d.vel = d.vel - n * away;
+                }
+            }
             if d.phase == Phase::Air {
                 land(g, d, hit);
                 if d.phase == Phase::Under {
@@ -939,7 +1002,14 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
                 d.wall = Some(n);
             }
         }
-        _ => d.phase = Phase::Air,
+        _ => {
+            // Climbing, off the top of the wall: on over the lip.
+            if let (true, Some(n)) = (d.climbing, was_wall) {
+                d.vel = d.vel - n * MANTLE;
+                d.vel.y = d.vel.y.max(MANTLE_UP);
+            }
+            d.phase = Phase::Air;
+        }
     }
     // Out of a tunnel's mouth going up: flung into the air.
     if d.tube_left < 0.5 && d.kick_cool <= 0. && d.ball && d.vel.y > 2. && !d.roofed(g) {
@@ -1256,6 +1326,28 @@ fn sense(g: &mut Game, d: &mut Digger, dt: f32) {
         g.sfx(Sfx::Ping(k), None);
         me(g, Feel::Ping, 0.3 + 0.7 * k);
     }
+}
+/// Climbing a wall: a bucket bites every `CLIMB_GRAIN` s, a scrape and a tick in the hands, the
+/// ball squashed a little against the wall, grit falling from where it bit.
+fn climb_grain(g: &mut Game, d: &mut Digger, dt: f32) {
+    d.climb_t -= dt;
+    if d.climb_t > 0. {
+        return;
+    }
+    d.climb_t = CLIMB_GRAIN;
+    let k = clamp(d.vel.len() / CLIMB_TOP, 0.3, 1.);
+    g.sfx(Sfx::Climb(k), None);
+    me(g, Feel::Climb, k);
+    d.squash.kick(1.2);
+    let Some(n) = d.wall else {
+        return;
+    };
+    let col = crate::effects::dust_col(g, 0.8);
+    let at = d.pos - n * ROLL_R;
+    let r = &mut g.rng;
+    let v = n * r.range(1., 2.5) + v3(r.range(-1., 1.), r.range(-1., 0.5), r.range(-1., 1.));
+    let life = r.range(0.4, 0.8);
+    crate::effects::particle(g, at, v, life, 0.5, col, PKind::Dust, 9.);
 }
 fn rush(g: &mut Game, d: &mut Digger, dt: f32) {
     if d.phase == Phase::Under || d.rev > 0. || d.open > 0.5 {
