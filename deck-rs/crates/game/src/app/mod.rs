@@ -229,6 +229,7 @@ impl App {
             return;
         }
         let (p, on) = (&self.prefs, self.prefs.dev);
+        self.g.drive = drive_of(p);
         self.debug = on && p.dev_readout;
         self.demo = on && p.dev_demo;
         self.watch = if on {
@@ -246,6 +247,8 @@ impl App {
         self.g.grid_ground = !(self.prefs.dev && self.prefs.dev_old_ground);
         // 2 m unless developer mode asks for 4.
         self.g.grid_fine = !self.prefs.dev || self.prefs.dev_fine_ground;
+        // The demigods' drive: the new one, unless developer mode asks for the old.
+        self.g.drive = drive_of(&self.prefs);
         // The digger's tunnels as they are, unless developer mode asks to try others.
         let p = &self.prefs;
         self.g.dig_opts = if p.dev {
@@ -681,6 +684,16 @@ impl App {
         if !self.tool_run {
             self.prefs.save();
         }
+    }
+}
+
+/// The demigods' drive (docs/specs/12-mech-drive.md): the new one, unless developer mode asks for
+/// the old (DEVELOPER's MECH DRIVE).
+fn drive_of(p: &Prefs) -> stompy_sim::drive::Drive {
+    if p.dev && p.dev_old_drive {
+        stompy_sim::drive::Drive::Old
+    } else {
+        stompy_sim::drive::Drive::New
     }
 }
 

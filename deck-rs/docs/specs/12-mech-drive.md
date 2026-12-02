@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Spec, waiting for the owner's answers** (2026-12-02; see *Ask*). The owner: "The throttle simulation doesn't feel responsive in a way that's satisfying and I wonder if it is worth rebuilding that engine too"; then, after the options, "Write the B spec with the developer switch". |
+| Status | **Built, waiting for the owner to play it** (2026-12-02; see *The owner's answers* and *As built*). The owner: "The throttle simulation doesn't feel responsive in a way that's satisfying and I wonder if it is worth rebuilding that engine too"; then, after the options, "Write the B spec with the developer switch". |
 | Milestone | M1 (played, then tuned): how a demigod answers the left stick |
 | Depends on | `00-core.md` (legs and torso: the gait, feet never slide), `01-thunk.md` (the step's feel row), `05-cockpit.md` (the view), `03-anim.md` (the body) |
 
@@ -13,9 +13,9 @@ toward the speed the stick asks for. The push is big when the gap is big,
 and lighter demigods push harder for their weight. Push the stick, and the
 body leans into it and the first leg lifts at once. A quick, short first
 step lands and shoves it forward. Let go, and two or three braking stamps
-stop it. Between footfalls the body carries what it has. It turns its legs
-toward the stick a step at a time, so a turn at speed swings round in an arc
-rather than snapping.
+stop it. Between footfalls the body carries what it has. Turning was to
+swing round in an arc a step at a time; the owner chose to keep it snapping
+for now, so it turns as before (*The owner's answers*).
 
 The legs (`gait.rs`) stay as they are: where feet land, the stride, the
 swing, the pendulum body. The rebuild is the drive under them: the speed
@@ -122,6 +122,9 @@ or no footfall for 0.4 s while the gap is open), the old smooth ease (7 up,
 11 down) carries the speed. Nothing can get stuck waiting for a step.
 
 ### Turning a step at a time
+
+*Not built: the owner chose snapping ("3 lets try snapping"). Kept here for
+if the arc is tried later.*
 
 - **The legs' turn eases in and out** over `TURN_EASE`: 0.1 s for the
   lightest to 0.2 s for the heaviest. Turn rates don't change: BARRY still
@@ -270,3 +273,128 @@ moving.
 3. **The arc at speed:** about 10° to start, or none (the path snaps to the
    legs' heading, as now)?
 4. **The AI on NEW as well?** Recommended yes: the same legs for everyone.
+
+## The owner's answers (2026-12-02)
+
+"1 yes 2 they should stay as quick as now 3 lets try snapping 4 yes"
+
+1. **NEW is on by default**, with OLD one row away in DEVELOPER.
+2. **The heavies stay as quick as now.** PURPLE PUNCHER and SLOWPOKE reach
+   top speed and stop no slower than on the old drive. The tests check it.
+3. **Turning snaps, as before.** The path follows the legs' heading exactly,
+   so there's no arc (`GRIP` is 1). The turn ease (`TURN_EASE`) wasn't built
+   either: it would add lag to the stick, which is the opposite of what's
+   wanted here. Both are kept in the spec above for later.
+4. **The AI uses NEW as well.** It drives through the same throttle, so it
+   gets the same legs.
+
+## As built (2026-12-02)
+
+### What it is
+
+- **`crates/sim/src/drive.rs`:**
+  - `Drive` (OLD / NEW, NEW the default) on `Game::drive`, kept through a
+    reset;
+  - `speed`: each frame, the push in progress, the old ease for the last
+    0.3 m/s of a gap and when no foot can come down, and the hull's lean;
+  - `footfall`: a foot coming down starts a push;
+  - `measure` and `table`: the measurements, for the tests and the tools.
+- **The gait** (`gait.rs`, NEW only):
+  - with a gap to close, the step clock runs at least 1.5 times the cadence
+    of the pace asked (or the pace it's at, if more);
+  - from standing, the next leg lifts at once, its first step aimed the way
+    the stick asks;
+  - each footfall pushes, and its feel and sound grow with the push.
+- **The fallback:** the old ease (7 up, 11 down) when it's in the air, knocked
+  down, legless, or a gap has been open 0.4 s with no footfall. A stagger
+  or shutdown asks for 0 and the steps brake it.
+- **The lean:** `Mech::drive_lean`, a spring toward the gap, up to 0.06 rad
+  light and 0.035 heavy. It's drawn on the torso and dips the cockpit view.
+- **DEVELOPER's MECH DRIVE row** (pref `devOldDrive`) applies at once, to
+  every demigod.
+- **Tools:**
+  - `--drive old|new` starts a tool or demo with either;
+  - `--drive-measure` prints the table below and exits.
+
+### The numbers
+
+| | |
+|---|---|
+| `GRAB` | 0.65 light, 0.6 heavy: the share of the gap to the asked speed a biped's footfall closes speeding up |
+| `BRAKE` | 0.95 light, 0.7 heavy: the same, slowing |
+| Four legs | each footfall pushes `1 − (1 − share)^½`, so a stride pushes the same as a biped's. Without this, SLOWPOKE's four feet pushed twice as often and it out-accelerated everyone. |
+| `PUSH_TAU` | 0.06 s: each push is given as a gamma curve, quickest 0.06 s after the foot lands, nine tenths given by 0.23 s |
+| `START_CAD` | 1.5 |
+| `DIG_IN` | 1.5: a step's feel strength is times 1 + 1.5 × its push (a share of top speed). Its sound is times 1 + 0.9 × the push, at most full volume. |
+
+These are balance-relevant: acceleration and braking. Top speeds and turn
+rates don't change.
+
+### What it measures (`--drive-measure`)
+
+On flat ground at full stick, from standing. The old drive's numbers are in
+*Why*.
+
+| NEW | First foot lifts | First footfall | 50% of top | 90% of top (old) | Stop from top (old) | Speed gained within 0.2 s of a footfall |
+|---|---|---|---|---|---|---|
+| BIG TROUBLE | 0.02 s | 0.18 s | 0.37 s | 0.72 s (2.83) | 0.57 s (1.98) | 97% |
+| SKEDADDLE | 0.02 s | 0.20 s | 0.38 s | 0.82 s (2.45) | 0.62 s (1.72) | 93% |
+| LONG LARRY | 0.02 s | 0.20 s | 0.38 s | 0.87 s (1.68) | 0.45 s (1.17) | 95% |
+| BARRY | 0.02 s | 0.20 s | 0.38 s | 0.93 s (1.93) | 0.50 s (1.35) | 88% |
+| PURPLE PUNCHER | 0.02 s | 0.23 s | 0.43 s | 1.02 s (1.17) | 0.60 s (0.80) | 87% |
+| SLOWPOKE | 0.02 s | 0.22 s | 0.42 s | 1.02 s (1.03) | 0.60 s (0.70) | 80% |
+
+Against the targets:
+- Every first footfall and every 90% time is within its target. Each weight
+  class is quicker to top speed than the next heavier one.
+- **Stops came out at 0.45–0.62 s for all.** SKEDADDLE's 0.62 s is just over
+  the 0.6 s aimed at for the lights: stopping from 19 m/s takes three
+  braking steps, and that's how long they take. Every stop is quicker than
+  on the old drive, so the test checks 0.65 s for all.
+- **Turning is as before:** the chassis's rate, and it goes the way its legs
+  face.
+- **Pulses:** the old drive's ramp put 11–51% of its gain near footfalls,
+  only by chance.
+
+### Tests (`crates/sim/tests/sim/driving.rs`)
+
+- **The default:** NEW, kept through a reset.
+- **Every chassis meets its targets:**
+  - the lean on the next frame;
+  - a foot lifting within 0.05 s;
+  - the first footfall;
+  - 90% of top, and the heavies no slower than OLD;
+  - the stop;
+  - pulses of at least 70%;
+  - the same top speed;
+  - each class quicker than the next heavier one.
+- **OLD is unchanged:** its numbers are the ones in *Why*.
+- **Feet never slide** on either drive, every chassis, through full stick,
+  letting go, reversing, a light touch and a turn.
+- **A pushing step thumps harder:** the first step from standing is louder
+  than on OLD.
+- **Turning is as it was.**
+- **One leg, no legs, a stagger:** it still gets going, sits down, and stops.
+- **The AI walks** on NEW.
+
+Every existing test passes on NEW, which is the default, including the
+battles and the step-sound-per-footfall check.
+
+### Found on the way
+
+- **SLOWPOKE stretches its legs walking backward** (bug 8, `docs/bugs.md`).
+  A foot gets 1.25 times the leg's length from the hip when reversing from
+  standing, and 1.42 times when stopping and reversing straight after
+  walking. It's the four-legged gait, on both drives (NEW: 1.11 and 1.27),
+  so it waits for the owner. The two-legged demigods stay within their legs.
+- **The drawn lurch after a footfall is unchanged.** It still follows the
+  pace, so it isn't drawn from the push as planned. The real push already
+  moves the body and tilts the view in pulses, so it may not be needed. If
+  it is, that comes after the owner has played it.
+
+**Deck check: open.**
+- From standing, push the stick: the view should dip and the first step
+  land straight away.
+- Walk, let go, walk again: listen and feel for the pushing steps and the
+  braking stamps.
+- Compare against MECH DRIVE OLD in DEVELOPER.

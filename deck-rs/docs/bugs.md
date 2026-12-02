@@ -13,6 +13,7 @@ under the entry, marked as a note, but changes no code for it.
 | # | What happened | Where | Found |
 |---|---|---|---|
 | 7 | Some mechs' teal pupils are too big when far away. | Any mission or free play: other demigods past the distance where their pupils stop being expressive (60 m times their size) | 2026-12-01 |
+| 8 | SLOWPOKE's legs stretch longer than they are when it walks backward: a foot ends up to 1.25 times the leg's length from its hip reversing from standing, 1.42 times when stopping and reversing straight after walking. Found by an agent, not the owner: it happens with the old drive and the new one (1.11 and 1.27 times), so it's the four-legged gait walking backward, not the drive. The two-legged demigods stay within their legs. | Any demigod fight or free play as SLOWPOKE, walking backward; measured on flat ground (`feet_never_slide_on_either_drive`'s stop-and-go run) | 2026-12-02 |
 
 Note on 7 (an agent's look, no code changed): far off, each pupil is drawn as a still dot made
 wider if it would be under a pixel or two (`scene/mod.rs`, `DOT_MIN`). How much wider is worked out

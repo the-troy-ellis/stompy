@@ -24,11 +24,13 @@ push is the throttle (zero when let go; back is a slow reverse, 0.35). The
 right stick (and the gyro, and the mouse) twists and pitches the torso
 within ±1.9 and -0.4..0.45 rad; walking forward with the twist left alone
 for 0.6 s, the torso swings back over the legs (`docs/controls.md`). Speed follows the
-throttle slowly (7 m/s² up, 11 down), a climb slows a walker (a 20% grade
+throttle at the feet: each footfall pushes toward it, and a step starts as
+soon as the stick asks (the new drive, `12-mech-drive.md`; the old drive,
+DEVELOPER's MECH DRIVE OLD, eases it at 7 m/s² up and 11 down), a climb slows a walker (a 20% grade
 halves it; quads keep their grip), heat over 85 slows everything to 65%.
 
 A planted foot never moves. One gait clock per mech advances by distance
-travelled; each leg swings over its share of the cycle and lands where its
+travelled (with the new drive, at least at the cadence of the speed asked); each leg swings over its share of the cycle and lands where its
 rest spot will be at touchdown plus a stance's worth ahead. The hull vaults
 over the planted leg on a spring each footfall pushes down (the pendulum
 body); the torso follows late on a softer spring and nods as it lags. A leg

@@ -62,6 +62,9 @@ pub struct Prefs {
     pub dev_tunnel: usize,
     pub dev_gentle: bool,
     pub dev_push: bool,
+    /// The demigods' old drive, the smooth ramp, instead of the steps pushing
+    /// (`stompy_sim::drive::Drive`; docs/specs/12-mech-drive.md).
+    pub dev_old_drive: bool,
     /// The dither's pattern (`dither.rs`): 0 is the look, the rest are to compare against it.
     pub dev_pattern: usize,
     /// The cranes' shape (`citygfx.rs`): two to choose from.
@@ -108,6 +111,7 @@ impl Default for Prefs {
             dev_pattern: 0,
             dev_tunnel: 1,
             dev_gentle: true,
+            dev_old_drive: false,
             dev_push: false,
             dev_crane: 0,
         }
@@ -232,6 +236,7 @@ impl Prefs {
                 }
                 "devGentle" => p.dev_gentle = v != 0.,
                 "devPush" => p.dev_push = v != 0.,
+                "devOldDrive" => p.dev_old_drive = v != 0.,
                 "devCrane" => {
                     p.dev_crane = clamp(v, 0., (crate::citygfx::SHAPES - 1) as f32) as usize
                 }
@@ -268,6 +273,7 @@ impl Prefs {
             + &format!("devTunnel={}\n", self.dev_tunnel)
             + &format!("devGentle={}\n", b(self.dev_gentle))
             + &format!("devPush={}\n", b(self.dev_push))
+            + &format!("devOldDrive={}\n", b(self.dev_old_drive))
             + &format!("devCrane={}\n", self.dev_crane)
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",

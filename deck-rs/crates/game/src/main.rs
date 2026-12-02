@@ -111,6 +111,7 @@ fn main() {
         dig_fork: false,
         gentle: false,
         push: false,
+        drive: None,
         crowd_look: None,
         ore_look: false,
         dig_view: None,
@@ -162,6 +163,20 @@ fn main() {
             "--gentle" => a.gentle = true,
             "--dig-fork" => (a.digger, a.dig_fork) = (true, true),
             "--push" => a.push = true,
+            "--drive" => {
+                use stompy_sim::drive::Drive;
+                a.drive = match it.next().map(|s| s.as_str()) {
+                    Some("old") => Some(Drive::Old),
+                    _ => Some(Drive::New),
+                }
+            }
+            "--drive-measure" => {
+                // How every demigod answers the stick, old drive and new (docs/specs/12), then exit.
+                for line in stompy_sim::drive::table() {
+                    println!("{line}");
+                }
+                return;
+            }
             "--crowd-look" => a.crowd_look = Some(num(it.next()) as f32),
             "--ore-look" => (a.digger, a.ore_look) = (true, true),
             "--dig-view" => a.dig_view = Some(num(it.next()) as f32),
