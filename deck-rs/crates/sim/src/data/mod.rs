@@ -1075,7 +1075,7 @@ keyed!(/// Every event that is felt.
     Feel { Step, NearStep, Blastoff, Land, FireAc, FireGauss, FireMg, FireBolt, Bolt, FireLrm, Hit, Shutdown, Restart,
         SectionLost, Death, Explosion, Punch, Punched, Stomp, Whiff, Blast, FusionFire, Wrecked,
         Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteOre, BiteBedrock, BiteScrap, Collapse,
-        Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Grab, Drop, Climb });
+        Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Grab, Drop, Climb, Fork });
 /// One row: each column multiplied by the event's intensity.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeelRow {
@@ -1206,8 +1206,10 @@ pub static FEEL: [FeelRow; Feel::N] = [
     // boost: let go, launched: k = 0.4 + 0.6 of the way to full.
     fr(0.7, 0., 0.7, 0., 0., 0.35, 0.5, 1.1, 0.4, 5., 110., 0.),
     // roll: the rush of speed, a grain every 0.16 s slow to 0.06 s flat out, k = its share of
-    // its top speed (more carving a bend in a tube): a buzz in the hands, a tremble.
-    fr(0., 0., 0.06, 0., 0., 0., 0.03, 0.12, 0., 0., 14., 0.),
+    // its top speed (more carving a bend in a tube): a buzz in the hands, a tremble. No bass: a
+    // thump a grain ticked like a roller coaster (the owner, 2026-12-02); it's heard as the
+    // game's one smooth rumble (`Digger::roll_sound`).
+    fr(0., 0., 0.06, 0., 0., 0., 0.03, 0., 0., 0., 14., 0.),
     // squish: the digger flattening tiny robots, k = 0.4 + 0.2 each (up to 1): a small crunch
     // inside the roll, felt more than seen.
     fr(0.15, 0., 0.12, 0., 0., 0.08, 0.1, 0.3, 0., 1., 25., 0.),
@@ -1224,6 +1226,9 @@ pub static FEEL: [FeelRow; Feel::N] = [
     // climb: the digger climbing a wall, a bucket biting every 0.12 s, k = how fast it climbs (at
     // least 0.3): a small jolt, a tick in the hands.
     fr(0.08, 0., 0.06, 0., 0., 0., 0.05, 0.15, 0., 0., 16., 0.),
+    // fork: a fork in the digger's tunnel ahead, seen as it comes into sight: a firm tick in the
+    // hands, nothing in the view.
+    fr(0., 0., 0., 0., 0., 0., 0., 0.06, 0., 0., 14., 0.),
 ];
 pub fn feel_row(e: Feel) -> &'static FeelRow {
     &FEEL[e.i()]

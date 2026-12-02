@@ -114,13 +114,18 @@ struct Loops {
     fusion: f32,
     fusion_p: f32,
     bed: f32,
+    /// The digger rolling (`Digger::roll_sound`): how loud, its share of its top speed, and how
+    /// much it's in a tunnel (0 out, 1 in: eased, so going in and out blends).
+    roll: f32,
+    roll_k: f32,
+    roll_tube: f32,
 }
 impl Loops {
     fn ease(&mut self, to: &Loops, k: f32) {
         macro_rules! e { ($($f:ident),*) => { $(self.$f += (to.$f - self.$f) * k;)* } }
         e!(
             hum, hum_rate, jet, jet_rate, servo, servo_rate, beam, beam_k, sizzle, sizzle_k,
-            fusion, fusion_p, bed
+            fusion, fusion_p, bed, roll, roll_k, roll_tube
         );
     }
 }
@@ -132,11 +137,12 @@ pub struct Synth {
     duck: (f32, f32),                 // level, time since
     want: Loops,
     lp: Loops,
-    ph: [f32; 7],
+    ph: [f32; 8],
     jet: Biquad,
     siz: Biquad,
     beam: Biquad,
     bed: Biquad,
+    roll: Biquad,
     seed: u32,
 }
 impl Synth {
@@ -278,6 +284,18 @@ impl AudioCallback for Synth {
                 let x = self.rnd();
                 loops += self.bed.run(x) * lp.bed;
             }
+            if lp.roll > 0.001 {
+                // The digger rolling: one smooth rumble (no ticks), deeper and darker slow,
+                // higher and brighter fast; in a tunnel, airier, the walls close round it.
+                if tick {
+                    let (k, t) = (lp.roll_k, lp.roll_tube);
+                    let f = (110. + 240. * k) * (1. - t) + (380. + 1300. * k) * t;
+                    self.roll.set(Filt::Low, f, 0.8 + 0.6 * t);
+                }
+                self.ph[7] += (36. + 34. * lp.roll_k) * dt;
+                let x = self.rnd();
+                loops += (self.roll.run(x) * 1.5 + wave(Wave::Sine, self.ph[7]) * 0.45) * lp.roll;
+            }
             let dg = self.duck_gain();
             self.duck.1 += dt;
             out[n] = ((l + loops * dg) * self.vol).tanh();
@@ -304,11 +322,12 @@ impl Audio {
             duck: (1., 1.),
             want: Loops::default(),
             lp: Loops::default(),
-            ph: [0.; 7],
+            ph: [0.; 8],
             jet: Biquad::default(),
             siz: Biquad::default(),
             beam: Biquad::default(),
             bed: Biquad::default(),
+            roll: Biquad::default(),
             seed: 12345,
         };
         let dev = sdl.audio().and_then(|a| {
@@ -620,42 +639,6 @@ impl Audio {
             }
             // The rush of speed: rolling over the ground, a low rumble of grit; through a tube, a
             // whoosh, higher and louder the faster.
-            Sfx::Roll { k, tube: false } => {
-                ns.push((
-                    0.14,
-                    0.03 + 0.07 * k,
-                    140. + 260. * k,
-                    120. + 240. * k,
-                    Low,
-                    0.,
-                ));
-                os.push((
-                    Sine,
-                    38. + 30. * k,
-                    36. + 28. * k,
-                    0.14,
-                    0.03 + 0.05 * k,
-                    0.,
-                ));
-            }
-            Sfx::Roll { k, tube: true } => {
-                ns.push((
-                    0.16,
-                    0.03 + 0.08 * k,
-                    500. + 1800. * k,
-                    600. + 2000. * k,
-                    Band,
-                    0.,
-                ));
-                os.push((
-                    Sine,
-                    45. + 40. * k,
-                    45. + 40. * k,
-                    0.15,
-                    0.02 + 0.05 * k,
-                    0.,
-                ));
-            }
             // The crane's hook closing: on a boulder, a heavy clank and the cable taking the
             // weight (a low groan); on nothing, a light clack.
             Sfx::Grab(true) => {
@@ -710,6 +693,11 @@ impl Audio {
                 os.push((Sine, 900., 1200., 0.07, 0.05, 0.09));
             }
             // Ore sensed near: a clear chime, higher and louder the nearer.
+            // A fork in the tunnel ahead: two bright notes, rising, like a station's chime.
+            Sfx::Fork => {
+                os.push((Sine, 660., 660., 0.12, 0.08, 0.));
+                os.push((Sine, 990., 990., 0.16, 0.07, 0.09));
+            }
             Sfx::Ping(k) => {
                 os.push((
                     Sine,
@@ -904,10 +892,78 @@ impl Audio {
                 melt_frac(p),
             );
             w.bed = 0.035;
+            if let Some((k, tube)) = g
+                .digging()
+                .then_some(())
+                .and(g.digger.as_ref())
+                .and_then(|d| d.roll_sound())
+            {
+                (w.roll, w.roll_k, w.roll_tube) = (0.03 + 0.09 * k, k, if tube { 1. } else { 0. });
+            }
         }
         self.with(|s| {
             (w.fusion, w.fusion_p) = (s.want.fusion, s.want.fusion_p);
             s.want = w;
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Renders the digger's roll, out in the open and then in a tunnel, speeding up, to a WAV
+    /// to listen to (`cargo test -p stompy roll_rumble -- --ignored`; `ROLL_WAV` the file).
+    #[test]
+    #[ignore]
+    fn roll_rumble_to_wav() {
+        let mut s = Synth {
+            vol: 0.8,
+            oscs: vec![],
+            noises: vec![],
+            thump: (55., 0., 0., 0.2, 0.),
+            duck: (1., 1.),
+            want: Loops::default(),
+            lp: Loops::default(),
+            ph: [0.; 8],
+            jet: Biquad::default(),
+            siz: Biquad::default(),
+            beam: Biquad::default(),
+            bed: Biquad::default(),
+            roll: Biquad::default(),
+            seed: 12345,
+        };
+        let mut pcm: Vec<i16> = vec![];
+        let blocks = RATE as usize * 8 / 512;
+        for b in 0..blocks {
+            let t = b as f32 / blocks as f32;
+            let tube = t >= 0.5;
+            let k = 0.2 + 0.8 * ((t * 2.) % 1.);
+            s.want = Loops {
+                roll: 0.03 + 0.09 * k,
+                roll_k: k,
+                roll_tube: if tube { 1. } else { 0. },
+                ..Loops::default()
+            };
+            let mut out = [0f32; 1024];
+            s.callback(&mut out);
+            pcm.extend(out.iter().map(|x| (x * 32767.) as i16));
+        }
+        let path = std::env::var("ROLL_WAV").unwrap_or("roll.wav".into());
+        let data: Vec<u8> = pcm.iter().flat_map(|x| x.to_le_bytes()).collect();
+        let mut w = vec![];
+        w.extend(b"RIFF");
+        w.extend(&(36 + data.len() as u32).to_le_bytes());
+        w.extend(b"WAVEfmt ");
+        w.extend(&16u32.to_le_bytes());
+        w.extend(&1u16.to_le_bytes());
+        w.extend(&2u16.to_le_bytes());
+        w.extend(&(RATE as u32).to_le_bytes());
+        w.extend(&(RATE as u32 * 4).to_le_bytes());
+        w.extend(&4u16.to_le_bytes());
+        w.extend(&16u16.to_le_bytes());
+        w.extend(b"data");
+        w.extend(&(data.len() as u32).to_le_bytes());
+        w.extend(data);
+        std::fs::write(path, w).unwrap();
     }
 }

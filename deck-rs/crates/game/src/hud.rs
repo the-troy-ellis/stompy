@@ -776,38 +776,20 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
     if d.dig {
         h.text(16. * s, 34. * s, 2. * s, "DIGGING", AMBER);
     }
+    // A fork in the tunnel ahead: the way on its line takes it (an arrow, as the camera looks),
+    // and how far (the words are placeholders).
+    if let Some(f) = d.fork {
+        let (cx, cy, r) = (h.w / 2., h.h * 0.3, 22. * s);
+        arrow(h, d.cam_yaw, f.way, cx, cy, r, s, GREEN);
+        let t = format!("FORK {} M", f.dist.round() as i32);
+        h.text_c(cx, cy + r + 10. * s, 1.8 * s, &t, GREEN);
+    }
     // Ore sensed in the ground near it: which way (an arrow, as the camera looks), how far, and
     // whether it's above or below.
     if let Some(at) = d.ore_near {
         let to = at - d.pos;
-        let c = d.cam_yaw;
-        let (f, l) = (
-            to.x * c.sin() + to.z * c.cos(),
-            to.x * c.cos() - to.z * c.sin(),
-        );
         let (cx, cy, r) = (h.w / 2., 96. * s, 26. * s);
-        let n = hypot2(f, l).max(1e-3);
-        let (ux, uy) = (-l / n, -f / n);
-        let tip = (cx + ux * r, cy + uy * r);
-        h.line(
-            cx - ux * r * 0.4,
-            cy - uy * r * 0.4,
-            tip.0,
-            tip.1,
-            3. * s,
-            AMBER,
-        );
-        for side in [-1f32, 1.] {
-            let (bx, by) = (-ux * 0.7 - uy * side * 0.5, -uy * 0.7 + ux * side * 0.5);
-            h.line(
-                tip.0,
-                tip.1,
-                tip.0 + bx * r * 0.45,
-                tip.1 + by * r * 0.45,
-                3. * s,
-                AMBER,
-            );
-        }
+        arrow(h, d.cam_yaw, to, cx, cy, r, s, AMBER);
         let v = if to.y < -3. {
             "  BELOW"
         } else if to.y > 3. {
@@ -918,4 +900,36 @@ fn watch_hud(h: &mut Hud, gl: &mut Gl, g: &Game, o: &HudOpts) {
     h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
     readout(h, g, o, s);
     h.flush(gl, 1.);
+}
+
+/// An arrow at (`cx`, `cy`), `r` long, pointing the way `to` lies as the camera looks (yaw `c`):
+/// up the screen for ahead.
+#[allow(clippy::too_many_arguments)]
+fn arrow(h: &mut Hud, c: f32, to: V3, cx: f32, cy: f32, r: f32, s: f32, col: [f32; 3]) {
+    let (f, l) = (
+        to.x * c.sin() + to.z * c.cos(),
+        to.x * c.cos() - to.z * c.sin(),
+    );
+    let n = hypot2(f, l).max(1e-3);
+    let (ux, uy) = (-l / n, -f / n);
+    let tip = (cx + ux * r, cy + uy * r);
+    h.line(
+        cx - ux * r * 0.4,
+        cy - uy * r * 0.4,
+        tip.0,
+        tip.1,
+        3. * s,
+        col,
+    );
+    for side in [-1f32, 1.] {
+        let (bx, by) = (-ux * 0.7 - uy * side * 0.5, -uy * 0.7 + ux * side * 0.5);
+        h.line(
+            tip.0,
+            tip.1,
+            tip.0 + bx * r * 0.45,
+            tip.1 + by * r * 0.45,
+            3. * s,
+            col,
+        );
+    }
 }
