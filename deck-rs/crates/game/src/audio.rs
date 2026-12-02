@@ -656,14 +656,6 @@ impl Audio {
                     0.,
                 ));
             }
-            // Landed clean after turns in the air: a thump and a rising chord, a note a turn.
-            Sfx::Trick(n) => {
-                os.push((Sine, 70., 35., 0.3, 0.35, 0.));
-                for k in 0..n.min(3) {
-                    let f = 330. * [1., 1.26, 1.5][k as usize];
-                    os.push((Square, f, f, 0.12, 0.05, 0.04 + k as f32 * 0.06));
-                }
-            }
             // The crane's hook closing: on a boulder, a heavy clank and the cable taking the
             // weight (a low groan); on nothing, a light clack.
             Sfx::Grab(true) => {
@@ -674,6 +666,11 @@ impl Audio {
             Sfx::Grab(false) => {
                 os.push((Square, 520., 430., 0.05, 0.06, 0.));
                 ns.push((0.04, 0.06, 3500., 1800., Band, 0.));
+            }
+            // The digger's bucket biting into a wall it climbs: a short gritty scrape and a clink.
+            Sfx::Climb(k) => {
+                ns.push((0.07, 0.06 + 0.05 * k, 2200., 700., Band, 0.));
+                os.push((Square, 380. + 120. * k, 300., 0.04, 0.03, 0.));
             }
             // A boulder landing: the deepest thud the crane makes, a crack, and the ground's rumble.
             Sfx::Drop(k) => {

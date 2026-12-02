@@ -261,3 +261,111 @@ fn sand_slumps_into_a_crater_and_feet_on_it_follow_it_down() {
     assert!(sfx_count(&g, "settle") > 0, "it hissed");
     assert_eq!(grid(&g), 0, "and settled");
 }
+
+// --- the ground as one smooth field (docs/specs/11-digger-engine.md) ----------------------------
+
+/// The diggable ground at 2 m, as played (`grid_game`'s is 4 m).
+fn fine_game(seed: u32) -> Game {
+    let mut g = Game::new(seed);
+    (g.grid_ground, g.grid_fine) = (true, true);
+    start_free_play(
+        &mut g,
+        Biome::Dusk,
+        TimeOfDay::Dusk,
+        Weather::Clear,
+        0,
+        seed,
+        Ch::Kestrel,
+        Diff::Normal,
+        false,
+    );
+    g
+}
+
+#[test]
+fn the_field_agrees_with_what_is_solid() {
+    let mut g = fine_game(3);
+    let p = g.p().pos();
+    g.ter.dig(p + v3(10., -2., 0.), p + v3(30., -6., 0.), 3.);
+    let (mut checked, mut wrong) = (0, 0);
+    for i in 0..40 {
+        for j in 0..20 {
+            for k in 0..10 {
+                let q = p + v3(i as f32 - 5., j as f32 * 0.5 - 8., k as f32 * 0.7 - 3.);
+                let (dist, n) = g.ter.field(q);
+                assert!((n.len() - 1.).abs() < 1e-3);
+                if dist.abs() < 0.3 {
+                    continue; // right at the surface: either
+                }
+                checked += 1;
+                if (dist < 0.) != g.ter.solid(q) {
+                    wrong += 1;
+                }
+            }
+        }
+    }
+    assert!(
+        checked > 3000 && wrong == 0,
+        "{wrong} of {checked} on the wrong side"
+    );
+}
+
+#[test]
+fn a_ball_meets_the_ground_smoothly_round_a_tunnel_and_over_a_lip() {
+    const BALL: f32 = 2.2;
+    let mut g = fine_game(3);
+    let p = g.p().pos();
+    let top = g.ter.height(p.x, p.z);
+    // A straight tunnel 3 m round, 10 m down. A 2.2 m ball 0.9 m off its middle, all round:
+    // 0.1 m into the wall, pushed back toward the middle, the normal turning smoothly.
+    let (a, b) = (v3(p.x, top - 10., p.z - 20.), v3(p.x, top - 10., p.z + 20.));
+    g.ter.dig(a, b, 3.);
+    let mid = (a + b) * 0.5;
+    let mut last: Option<V3> = None;
+    let mut worst: f32 = 0.;
+    for k in 0..=72 {
+        let t = k as f32 / 72. * TAU;
+        let out = v3(t.sin(), t.cos(), 0.);
+        let (gap, n) = g
+            .ter
+            .nearest(mid + out * 0.9, BALL, 0.5)
+            .expect("touching the wall");
+        assert!(gap < 0.15 && gap > -0.45, "{gap} m at {k}");
+        assert!(
+            n.dot(out * -1.) > 0.85,
+            "pushed back toward the middle at {k}: {n:?}"
+        );
+        if let Some(l) = last {
+            worst = worst.max(l.dot(n).clamp(-1., 1.).acos());
+        }
+        last = Some(n);
+    }
+    assert!(
+        worst < 0.35,
+        "the normal jumps {worst} rad in 5 degrees round the bore"
+    );
+    // A pit 6 m round: a ball resting on the ground, moved a quarter metre at a time out over
+    // its lip: the normal never jumps.
+    let c = v3(p.x + 40., g.ter.height(p.x + 40., p.z), p.z);
+    g.ter.dig(c + v3(0., 2., 0.), c - v3(0., 6., 0.), 6.);
+    let (mut last, mut worst) = (None::<V3>, 0f32);
+    for k in 0..60 {
+        let x = c.x - 14. + k as f32 * 0.25;
+        // Down until it just touches.
+        let mut q = v3(x, c.y + 6., c.z);
+        while g.ter.nearest(q, BALL, 0.).is_none() && q.y > c.y - 12. {
+            q.y -= 0.05;
+        }
+        let Some((_, n)) = g.ter.nearest(q, BALL, 0.) else {
+            continue;
+        };
+        if let Some(l) = last {
+            worst = worst.max(l.dot(n).clamp(-1., 1.).acos());
+        }
+        last = Some(n);
+    }
+    assert!(
+        worst < 0.5,
+        "the normal jumps {worst} rad in a quarter metre over the lip"
+    );
+}

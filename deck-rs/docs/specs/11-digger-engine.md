@@ -1,0 +1,338 @@
+# The digger's engine: one rolling ball
+
+| | |
+|---|---|
+| Status | **Built, waiting for the owner to play it** (2026-12-02; see *As built* and *The owner's answers*). The owner: "the diggers movement feels like a bunch of different pieces without a cohesive engine. Is the a more in depth design or rewrite that would get us on the right track?"; then, after the outline below, "Lets do it"; and on building it beside the old one: "no i agree with you it needs to be rebuilt, no need to do it side by side". |
+| Milestone | P2, part 4 (the digger, `09-ground.md`): a rewrite of how the curled digger moves |
+| Depends on | `09-ground.md` (the ground and its density; the digger as built), `01-thunk.md` (every feel row it fires), `../world.md` (the digger is all movement) |
+
+## Summary
+
+The curled digger becomes **one physical model of a rolling ball**: a ball with
+real spin, touching the ground at a point, driven by a motor in its wheel,
+held to what it rolls on by its buckets' grip, steadied by its gyro. What the
+owner asked for one piece at a time (rolling, launches, half-pipe tunnels,
+wall rides, climbing, tumbling, staying upright on the gyro) comes out of
+that one model instead of each being its own rule. On top of it sits a small
+layer of **assists**, kept apart and named: the game's deliberate helps and
+tricks, which physics doesn't give.
+
+The walking form, boring underground (`Phase::Under`), scooping, sensing ore
+and everything the crowd does with the digger stay as they are.
+
+## Why: what's there now
+
+The digger (`crates/sim/src/digger.rs`) is 1,920 lines with **103 tuning
+constants**, **63 fields** of state and **about 70 checks of which mode it's
+in**. Each thing the owner asked for was added as its own rule on top of the
+last, and it shows in play:
+
+- **It's a sliding point, not a rolling ball.** The digger is a point that
+  slides and is pushed out of the ground; rolling is a spin number nudged
+  toward its speed (`roll_w`, `SLIP_K`). So a rolling ball's behaviour (grip,
+  skids, spin turning into speed, tumbling) never comes for free: each is
+  written by hand.
+- **The same situation is different code by mode.** A ball against a wall
+  is the tube's smoothed wall (`tube_wall`, the glance rule), the gyro's wall
+  ride (`WALL_MIN`, `CLING`, `WALL_GRAV`, `WALL_CARRY`), the climb (`CLIMB_*`,
+  `MANTLE`) or plain terrain, each with its own numbers, so a wall feels
+  different depending on which rule caught you.
+- **The seams are where it feels broken.** Every rule switches on at a
+  threshold: what counts as a wall (`n.y < 0.45`), the gyro at 9 m/s, a
+  tube's mouth (the funnel), the top of a climb (the mantle, a patch to get
+  over the lip). Crossing one, the physics changes under you.
+- **Two grounds.** In a tube the wall is smoothed from its path (Chaikin
+  rounding); everywhere else it's the ground's own contact, which takes its
+  normal from 26 fixed directions round the ball, so it comes in steps.
+  Stepped normals are what catch and rattle it at tunnel edges and mouths.
+
+## The model
+
+### The body
+
+A ball of radius `ROLL_R` (2.2 m, as now), mass 1, with:
+
+- **position and velocity**;
+- **spin**, a vector (not a number): how the shell turns, any way at all,
+  with an inertia `I = HEFT · R²` (`HEFT` about 0.4, a solid ball; less makes
+  it quicker to spin up and to skid);
+- **orientation** of its shell, carried from the spin, so it tumbles because
+  it spins, and what's drawn is what's simulated;
+- the **gyro's store**: the inner wheel's spin (LT), apart from the shell's.
+
+Integrated in fixed substeps as now (at most `SUBSTEP` 0.4 m a step, up to
+8 a frame), gravity `GRAV` 18 m/s² as now.
+
+### One ground, smooth everywhere
+
+Every contact reads **one smooth field**: the ground's own density (the
+same numbers the drawn surface is made from, `ground.rs`), sampled
+trilinearly, its normal the density's gradient taken over half a cell. The
+same query for open ground, pits, trenches and tubes: no tube paths in the
+contact (they stay for the robots' routes), no stepped normals. The surface
+it rolls on is the drawn one within a few centimetres (the invariant: ground
+queries match the mesh; a test pins how close).
+
+### Contact, friction, bounce
+
+At each substep, if the ball is into the ground:
+
+1. **Out of it**, along the normal, and the speed into it removed (a hard hit
+   keeps a little as a bounce, `BOUNCE` 0.2 as now, open ground only).
+2. **Friction at the contact point.** The ground slides past the ball's
+   underside at `v + ω × (−R n)`. Friction pushes against that slide, as much
+   as `GRIP_MU` times how hard the ball is pressed on (gravity's share into
+   the surface plus the buckets' grip, below). Within that limit it rolls
+   without slipping; past it, it skids. Launches spinning faster than it's
+   going, landings spinning slower, carving, a spun-up dump: all of it is
+   this one rule.
+3. **Rolling resistance**, a little (`ROLL_DRAG`), so it slows when let go.
+
+### The motor: the stick drives the wheel
+
+The stick sets **a target spin** for the shell about the axis across the way
+it should roll (on whatever it's touching), and a motor torque (`MOTOR`,
+capped at `TOP_SPIN`) turns the shell toward it. Friction does the rest:
+on the flat it rolls up to its top speed; downhill gravity adds speed;
+uphill and up walls gravity takes it, so it climbs slower; let go, the motor
+stops and rolling resistance and the slope have it.
+
+### The buckets' grip
+
+The one game-specific force: **curled and driving, the buckets bite** and
+press the ball onto what it touches, `GRIP` m/s² along the contact normal
+(about 1.2 g; zero with the stick let go). It counts toward how hard it's
+pressed, so it adds friction, and it holds it to the surface:
+
+- **Climbing** is grip that beats gravity: on a wall, friction from the press
+  (`GRIP_MU · GRIP`) holds its weight and the motor drives it up. With `GRIP`
+  1.2 g and `GRIP_MU` 1.2 it holds on up to a slight overhang and lets go past
+  about `n.y` −0.4 (gravity pulls it off faster than the buckets hold): the
+  limit comes out of the numbers, not a rule.
+- **Over the lip** the press follows the surface round the edge: no mantle.
+- **Let go** and the press goes: it drops off a wall, slides down a steep
+  bank.
+- **A wall at speed** (today's gyro wall ride) is grip plus momentum: it
+  carries along and up a wall until its speed runs out. The gyro adds to the
+  grip (below), so on the gyro it rides further.
+- **Tunnels are half-pipes because they're round**: pressed to the curved
+  wall, carried round a bend by its speed. No lean force, no carve rule, no
+  glance rule: leaning (the stick sideways) is the motor driving it up that
+  side.
+
+The buckets out (RT) still bore into a wall pushed into, as now.
+
+### The gyro
+
+LT spins up the inner wheel (the gyro's store), as now, full in 0.8 s. While
+it's spun:
+
+- **It steadies the shell**: a torque that keeps it upright and leans it into
+  curves, strongest at full spin. Without it a free ball tumbles when knocked
+  (the shell's own spin); with it, it stays upright. Today's wobble and lean
+  springs become this.
+- **It adds grip** (`GYRO_GRIP`, a share more), so it rides walls further.
+- **Still, it braces**: the shell held while the store builds.
+- **Let go, it dumps**: the store goes into the shell's spin, and friction
+  turns that into speed (on the ground: the launch, a burst moving); in the
+  air, into a dash (an assist, below).
+
+### In the air
+
+No contact: gravity and the shell's own spin. The flips and the clean
+landing are assists (below).
+
+### The assists
+
+The game's deliberate helps and tricks, kept in one place, after the
+physics each step, each with its name and its numbers:
+
+- **Steering**: the stick points where to go as the camera looks, and the
+  heading (the motor's axis) turns that way at a rate, slower fast; pulled
+  back, it brakes and turns round. (Camera-relative steering, as now.)
+- **Hop** (A), **wall kick** (A on a wall), **slam** (B in the air),
+  **air dash** (the dump in the air), as now.
+- **Flips** (the stick in the air) and the **clean landing**'s bonus (each
+  whole turn, more speed), and the **wipe** (landed mid-turn: a skid).
+- **A tunnel's mouth**: drawn in when it rolls at it (today's funnel), and
+  flung up out of one going up (the kicker).
+- **At a fork**, leaning picks the branch (today's fork assist), if the
+  round tube alone doesn't.
+- **Speed above top** eases back over a second (today's soft cap).
+- **Ramming** and **squishing** read its velocity, as now.
+
+If the physics turns out to give one of these on its own (the mouth, the
+fork), it's dropped.
+
+### What it costs to tune
+
+Instead of 103 constants, the ball has about fifteen physical ones (`HEFT`,
+`GRIP_MU`, `ROLL_DRAG`, `MOTOR`, `TOP_SPIN`, `GRIP`, `GYRO_GRIP`, the
+gyro's spin-up, store, steadying and dump, `BOUNCE`), plus each assist's own
+few. Most can be felt directly: grip, motor, how heavy the wheel is.
+
+## What must survive
+
+Each of these is a test today or becomes one (intent, not exact numbers):
+
+- Rolls on the surface, faster downhill, slows let go; hops.
+- Still on the gyro it braces; let go it launches; moving, a dump adds
+  speed; in a tube, off along it; in the air, a dash.
+- In a tube it swings up the wall like a half-pipe and holds there leaning;
+  through a bend at speed it rides up the outside wall; carving gains.
+- **Never catches in a tunnel** (the regression of 2026-12-01: through bends
+  and forks and mouths, no sudden loss of speed).
+- Curled and held into a wall, it climbs it, over the top; let go, it drops
+  off; not past a slight overhang.
+- On the gyro, fast, it rides along a wall and up it; A kicks it off.
+- A free ball hit hard tumbles and wobbles; on the gyro it stays upright and
+  leans into curves.
+- *(Dropped, 2026-12-02: the mouth's fling, flips, clean landings, the wipe,
+  the slam and its pits. See* The owner's answers*.)*
+- Rams knock demigods down; it flattens tiny robots at speed and nudges them
+  slow.
+- Unchanged: walking (feet never slide), boring, scooping, sensing ore.
+
+## How it's built
+
+**In place of the old one** (the owner: "no need to do it side by side"):
+
+1. **The smooth ground**: the field's distance and normal, tested against
+   the drawn mesh (how close) and for smoothness (rolled round a tube's ring
+   and over a pit's lip, the normal never jumps).
+2. **The ball**: body, contact, friction, motor, steering, grip (climbing,
+   walls, tunnels as half-pipes, the lip), the gyro (brace, dump, steadying,
+   its grip), replacing the old curled movement.
+3. **The assists**: hop, kick, slam, flips and landings, mouths, forks, soft
+   cap.
+4. **The old curled movement deleted** with its constants; the tests that
+   pin its numbers dropped, the ones that say what it should do kept (and
+   passing on the new engine).
+5. **The owner plays it** on the Deck and it's tuned.
+
+One PR, every step committed on the way.
+
+## As built (2026-12-02)
+
+Steps 1 to 4 are done and in `crates/sim/src/digger.rs` (`roll`) and
+`crates/sim/src/terrain.rs` (`nearest`); step 5, the owner playing it, is next.
+Where the build differs from the plan above, it says why.
+
+### What it is
+
+- **One ground.** Every contact, curled or walking, is `Terrain::nearest`:
+  the ground's density sampled round the ball's shell (26 directions, then
+  followed round to the closest point), its normal the density's gradient over
+  half a cell. Deep in a tunnel the density isn't a distance, so the ball reads
+  it at its shell, where it is. Tested against what's solid, and rolled round a
+  tunnel's ring and over a lip without jumps (`dug_ground.rs`).
+- **The wheel.** Its spin is the rim's speed (`roll_w`), one number about the
+  axis across its heading, not the vector the plan had: a vector spin was
+  more than the tumble needed, and the drawn tumble stays as it was. Friction
+  at the contact couples spin and speed as a ball's would (`HEFT` 0.67), up
+  to `GRIP_MU` 1.2 times how hard it's pressed on; past that it skids.
+  Launches, landings and dumps all go through it.
+- **The motor** is power-limited: up to `MOTOR_ACC` 50 m/s², and no more than
+  `MOTOR_POWER` 260 over its speed (more with the gyro, `GYRO_POWER` 0.8, and
+  in tunnels, `TUNNEL_POWER` 2). It drives toward the stick's speed (20 m/s on
+  the surface, 34 in tunnels) and never brakes down to it, so downhill and
+  launched it goes faster still.
+- **The buckets' grip**: driving, they press it onto what it touches
+  (`GRIP` 1.2 g, plus `GYRO_GRIP` 0.6 g at full spin), reaching 0.3 m for it,
+  fading out under an overhang. Climbing, going over the lip, wall rides and
+  dropping off when let go all come from it. No mantle, no cling, no wall
+  rules.
+- **Rolling resistance** `ROLL_DRAG` 0.18 (0.06 in tunnels); let go below
+  3 m/s it settles to a stop.
+
+### What physics didn't give, so it stays (named, as assists)
+
+- **The glance rule.** The dug ground is a grid's surface: its facets meet at
+  creases a ball at speed feels as knocks. A hit going in at less than 35% of
+  its speed (75% in a tunnel or on the gyro) turns it and keeps 85% to all of
+  its speed. Without it, tunnels caught again.
+- **Tread**: on gentle open ground, grip across its heading, so it rolls
+  where it points rather than sliding off sideways. Never in a tunnel.
+- **In a tunnel** it faces the way it's going, and leaning is a steady push up
+  that side of the wall (`LEAN_PUSH` 12 m/s²), not the motor; carving into a
+  bend's wall gains a little.
+- **The funnel** at a mouth now steers it while it draws it in (the stick
+  would otherwise steer it straight back out).
+- **The fork**: where its tunnel meets another (two tubes within 4 m, both
+  going on ahead), leaning turns it toward the branch on that side (3 a
+  second at full lean) and draws it onto that branch's line, as a mouth
+  does. The round tube alone didn't pick the branch.
+- Steering, the hop (now straight off whatever it's on: on a wall, away from
+  it) and the soft cap, as the plan said.
+
+### The owner's answers (2026-12-02)
+
+- **The target is tunnel surfing** "when it works well".
+- **The tricks start fresh** ("lets start fresh and work from there since we
+  are completely changing how the motion is modeled"; only the tricks, the
+  tunnel helps stay). Gone: the air flips, the clean landing's bonus and its
+  TURNS on the HUD, the wipe, the air dash, the slam and its pits, the wall
+  kick, the mouth's kicker; their sound (`trick`) and feel row with them. In
+  the air the stick does nothing now. B in the air does nothing. The gyro
+  dumped in the air is held till it lands, then it launches off as from the
+  ground (`DUMP` faster than it landed). Tricks come back only from play.
+- **A free ball is more physical** ("yes"). Without the gyro, a hard hit
+  (over 6 m/s into it) sets it tumbling, 0.8 rad/s for each m/s, and it turns
+  right over (it was held within 0.8 rad of upright before); in the air it
+  keeps turning, on the ground the ground slows it (2 a second) and, slow, it
+  rights itself. Let go (not driving: its buckets aren't biting), it bounces
+  back 0.4 of the hit (was 0.2) and a hit against the way it rolls takes 3%
+  of its wheel's spin for each m/s (at most 60%), so it skids till it grips
+  again. Driving, it doesn't bounce: the buckets hold it, so it still
+  climbs. Hard knocks while rolling now thump (the landing's feel and sound);
+  before, only landings did. On the gyro, none of this: it's held upright
+  and doesn't bounce.
+
+### What it measures
+
+- **Never catches**: ridden back through a tunnel bored winding, rising and
+  falling, it now loses 4.0 m/s in sudden drops in all (7.2 on the gyro);
+  the old engine lost 9.5 in four catches. Most of the gyro's is one crease
+  where the bore turned and rose at once, met at 27 m/s: 4.6 m/s over 4
+  frames. No frame costs more than 8% rolling; landing off a wall keeps 88%.
+- `digger.rs` is 1,771 lines (was 1,920) with 91 constants (was 103); about
+  twenty are the ball's own. Walking, boring, the camera and the gyro keep
+  theirs. Smaller than before, not as much as hoped.
+- 109 sim tests pass, the old ones restated as what it should do rather than
+  the numbers it did it with (the tricks' three dropped with them). Through a
+  winding tunnel from a standstill it reaches 21.9 m/s; the old test's 22
+  had counted the kicker's fling at the mouth.
+
+### Found on the way
+
+- **Tunnels in loose ground fill in.** Sand, snow and ash slump into what's
+  dug (an existing ground rule); the old engine's smoothed tube hid it by
+  rolling on the tube's path, not the ground. The new one feels the slumped
+  fill, so in the desert, the glacier and the volcanic place a bored tunnel is
+  rough to roll through. The tunnel tests run in the Forest. Whether bored
+  tunnels should hold in loose ground is the owner's call (Ask 5).
+- The tube's rounded path (`near_smooth`) is gone with the old wall; the
+  recorded line stays for mouths, forks and the tiny robots.
+
+## Risks
+
+- **Feel moves.** Physics brings its own feel; what's tuned now will feel
+  different and will need tuning again on the Deck. The old engine stays in
+  git history if anything is wanted back.
+- **Some assists may stay.** A tunnel's mouth and a fork may still want
+  help; they'll be few and named.
+- **Cost**: a rewrite of the curled digger's movement, several sessions.
+- **The ground's density** is trilinear, so its gradient bends at cell
+  edges; taken over half a cell it should be smooth enough to roll on. If it
+  isn't, a smoother sample (more points, or tricubic) is the fix, in the
+  field, not in the digger.
+
+## Ask
+
+1. *(Answered: rebuilt in place, not side by side.)*
+2. *(Answered: tunnel surfing, when it works well.)*
+3. *(Answered: the tricks start fresh.)*
+4. *(Answered: more physical.)*
+5. **Tunnels in sand, snow and ash**: should a bored tunnel hold its shape
+   there (as in the Forest), or fill in as loose ground does now, so they're
+   rough to roll through?
