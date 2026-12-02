@@ -38,6 +38,8 @@ struct Uniforms {
     world: glow::UniformLocation,
     ramp: glow::UniformLocation,
     tone: glow::UniformLocation,
+    cut: glow::UniformLocation,
+    cut_k: glow::UniformLocation,
 }
 pub struct Gl {
     pub gl: glow::Context,
@@ -51,10 +53,11 @@ const VS: &str = r#"#version 330 core
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec3 aCol;
 layout(location=3) in vec4 m0; layout(location=4) in vec4 m1; layout(location=5) in vec4 m2; layout(location=6) in vec4 m3; layout(location=7) in vec4 aInst;
 uniform mat4 uVP; uniform vec3 uEye; uniform vec3 uLight; uniform vec3 uShade; uniform int uMode;
-out vec3 vCol; out float vDist; out float vDiff; out float vEm; out float vCov;
+out vec3 vCol; out float vDist; out float vDiff; out float vEm; out float vCov; out vec3 vWp;
 void main() {
   mat4 M = mat4(m0, m1, m2, m3);
   vec4 wp = M * vec4(aPos, 1.0);
+  vWp = wp.xyz;
   vec3 n = normalize(mat3(M) * aNrm);
   vec3 col = aCol * aInst.rgb;
   // The instance's last number packs its glow (0..1) and, above 2, sixteenths still drawn.
@@ -69,7 +72,10 @@ void main() {
   else gl_Position = uVP * wp;
 }"#;
 const FS: &str = r#"#version 330 core
-in vec3 vCol; in float vDist; in float vDiff; in float vEm; in float vCov; out vec4 o;
+in vec3 vCol; in float vDist; in float vDiff; in float vEm; in float vCov; in vec3 vWp; out vec4 o;
+// The line of sight cut: ground between the eye and uCut.xyz (within uCut.w of the line, a cone
+// narrower near the eye, stopping short of the end) is dithered away, as much as uCutK.
+uniform vec3 uEye; uniform vec4 uCut; uniform float uCutK;
 uniform vec3 uFog; uniform vec2 uFogRange; uniform int uMode; uniform float uDither; uniform vec3 uZen; uniform vec3 uHor;
 uniform vec3 uShade; uniform int uCell; uniform int uWorld; uniform vec3 uRamp[9]; uniform vec3 uTone;
 // The pattern (`dither.rs`): a square of uPatN by uPatN thresholds, a byte each, tiled over the
@@ -97,6 +103,18 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy) / max(uCell, 1);
   float th = bayer(p), th2 = bayer(p.yx + ivec2(2, 1));
   if (th >= min(uDither, vCov)) discard;
+  if (uWorld == 1 && uCutK > 0.0) {
+    vec3 dl = uCut.xyz - uEye;
+    float len2 = dot(dl, dl);
+    float t = dot(vWp - uEye, dl) / max(len2, 1e-4);
+    float stop = 1.0 - 3.5 / max(sqrt(len2), 3.6);
+    if (t > 0.0 && t < stop) {
+      float r = uCut.w * mix(0.5, 1.0, t / stop);
+      float dd = length(vWp - (uEye + dl * t));
+      float cut = (1.0 - smoothstep(r * 0.5, r, dd)) * 0.85 * uCutK;
+      if (th2 < cut) discard;
+    }
+  }
   if (uMode == 3) { o = vec4(vCol, 1.0); return; }
   float f = clamp((vDist - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
   f = f * f * (3.0 - 2.0 * f);
@@ -166,7 +184,10 @@ impl Gl {
                 world: loc("uWorld")?,
                 ramp: loc("uRamp")?,
                 tone: loc("uTone")?,
+                cut: loc("uCut")?,
+                cut_k: loc("uCutK")?,
             };
+            gl.uniform_1_f32(Some(&u.cut_k), 0.);
             gl.enable(glow::DEPTH_TEST);
             gl.enable(glow::CULL_FACE);
             gl.cull_face(glow::BACK);
@@ -255,6 +276,16 @@ impl Gl {
             if n > 0 {
                 self.gl.uniform_4_u32_slice(Some(&self.u.pat), w);
             }
+        }
+    }
+    /// The line of sight to `at` through the ground: ground near the line from the eye to it,
+    /// within `r` m (narrower near the eye), dithered away, as much as `k` (0 none, 1 most of
+    /// it). Only the ground's drawn this way, and only short of `at` itself.
+    pub fn cut(&self, at: V3, r: f32, k: f32) {
+        unsafe {
+            self.gl
+                .uniform_4_f32(Some(&self.u.cut), at.x, at.y, at.z, r);
+            self.gl.uniform_1_f32(Some(&self.u.cut_k), k);
         }
     }
     /// The ground (onto the ramp) or everything else (its own colours).

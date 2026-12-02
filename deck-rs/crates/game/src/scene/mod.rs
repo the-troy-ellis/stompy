@@ -18,6 +18,9 @@ mod digger;
 mod effects;
 mod mechs;
 
+/// How far round the line of sight to the digger the ground is dithered away, at the digger's
+/// end (half that at the camera's).
+const CUT_R: f32 = 3.2;
 pub struct Scene {
     parts: Vec<Option<MechParts>>,
     /// The plain models, drawn far off (`LOD_FAR`).
@@ -26,6 +29,9 @@ pub struct Scene {
     batch: Batch,
     /// Where the camera is this frame (for the detail by distance).
     eye: V3,
+    /// How much the ground between the camera and the digger is dithered away (0 none, 1 all
+    /// it will): eased in while ground blocks the line of sight underground, out when it doesn't.
+    cut_k: f32,
     /// The cockpit's own guns this frame: where the real muzzle is (the sim fires from it) and
     /// where the drawn barrel's tip is, so your beams leave the barrels you see (bug 2).
     cockpit_guns: Vec<(V3, V3)>,
@@ -379,6 +385,7 @@ impl Scene {
             inst: Vec::with_capacity(20 * MAX_PARTS),
             right: v3(1., 0., 0.),
             look: v3(0., 0., 1.),
+            cut_k: 0.,
             up: v3(0., 1., 0.),
             jitter: 0.,
             cell: 2,
@@ -481,6 +488,30 @@ impl Scene {
 
     fn draw_world(&mut self, gl: &mut Gl, g: &Game, eye: V3, fog_far: f32) {
         let half = g.ter.hx / TER_CHUNKS as f32;
+        // Underground, playing the digger: ground between the camera and it is dithered away
+        // while it blocks the line of sight (the owner, 2026-12-02: "just have line of sight to
+        // the digger dithered").
+        let mut cut = None;
+        if let Some(d) = g.digger.as_ref().filter(|_| g.digging()) {
+            let under = d.phase == stompy_sim::digger::Phase::Under || d.roofed(g);
+            let to = d.pos - eye;
+            let len = to.len();
+            let blocked = under
+                && len > 4.
+                && (1..)
+                    .map(|k| k as f32 * 0.5)
+                    .take_while(|t| *t < len - 3.)
+                    .any(|t| g.ter.solid(eye + to * (t / len)));
+            self.cut_k = (self.cut_k + if blocked { 0.15 } else { -0.1 }).clamp(0., 1.);
+            if self.cut_k > 0. {
+                cut = Some(d.pos);
+            }
+        } else {
+            self.cut_k = 0.;
+        }
+        if let Some(at) = cut {
+            gl.cut(at, CUT_R, self.cut_k);
+        }
         gl.world(true);
         if let Some(gfx) = &self.grid_gfx {
             for m in gfx.visible(eye, self.look, fog_far) {
@@ -507,6 +538,9 @@ impl Scene {
             );
         }
         gl.world(false);
+        if cut.is_some() {
+            gl.cut(V3::ZERO, 0., 0.);
+        }
         for w in &g.wrecks {
             let k = self.ensure(gl, w.ch, w.team);
             let sink = (1. - w.settle) * 0.8;

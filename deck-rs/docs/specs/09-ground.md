@@ -693,8 +693,15 @@ digger can't fight, so it never ends. The controls are in
   - **Buried** (loose ground slid in all round it), it's pushed up and out
     rather than through the ground.
   - Underground the camera sits straight behind it (back up the tunnel's
-    slope where it dug up or down), pulled in short of any ground in the
-    way.
+    slope where it dug up or down), its full 10 m back through ground or
+    not. (It used to be pulled in short of the ground in the way, and got
+    stuck inside the digger's body; the owner, 2026-12-02: "Its on if the
+    camera goes through the walls of the tunnel, just have line of sight to
+    the digger dithered".) While ground blocks its line of sight to the
+    digger, the ground near that line is dithered away (most of it, fading
+    to solid at its edge; a cone 1.6 m round at the camera to 3.2 m at the
+    digger, stopping 3.5 m short of it), eased in and out over a few frames
+    (`Gl::cut`, the scene's `cut_k`).
 - **The HUD:** its name, its speed, a depth gauge down the right (the
   surface to bedrock, a tick every 10 m) with its depth in metres, and,
   boring, its digging angle (a line the way it's going and LEVEL, UP 30,

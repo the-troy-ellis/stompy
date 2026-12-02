@@ -1,6 +1,9 @@
 //! The digger's camera (docs/specs/09-ground.md, part 4): third person. On the surface it trails
-//! behind and above; underground it sits behind it inside the tunnel, which is open space, pulled
-//! in short of any ground in the way, so it sees the digger ahead. It looks the way the sim's
+//! behind and above; underground it sits its full distance behind it, back along the way it came,
+//! through ground or not (the owner, 2026-12-02: it got stuck inside the digger's body when it
+//! was pulled in short of the ground in the way; "Its on if the camera goes through the walls of
+//! the tunnel, just have line of sight to the digger dithered": the scene dithers the ground
+//! between it and the digger away). It looks the way the sim's
 //! `cam_yaw` says (the stick steers relative to it); the right stick swings it round; the
 //! ground's thunks shake it. Speed is felt: the faster, the wider the view and the further back
 //! it hangs, with a tremble flat out; in a tube it banks with the digger's swing up the wall.
@@ -35,8 +38,8 @@ impl DigCam {
         let rush = clamp(d.vel.len() / if d.in_tube > 0. { 42. } else { 32. }, 0., 1.);
         let back = v3(yaw.sin(), 0., yaw.cos());
         let (eye, at, k) = if d.phase == Phase::Under || d.roofed(g) {
-            // Inside the tunnel (boring, or rolling along one): straight behind, pulled in short
-            // of the first ground in the way, so it stays in the open space round the digger.
+            // Underground (boring, or rolling along a tunnel): straight behind, its full
+            // distance, through ground if the tunnel bends (the ground in the way is dithered).
             let from = d.pos + v3(0., g.dig_opts.tunnel_r * 0.3, 0.);
             // Back the way the tunnel came (it slopes where it dug up or down), if the trail
             // behind is that way; else level.
@@ -45,16 +48,7 @@ impl DigCam {
                 Some(p) if (*p - d.pos).norm().dot(back * -1.) > 0.5 => (*p - d.pos).norm(),
                 _ => back * -1.,
             };
-            let mut eye = from;
-            let mut t = 0.;
-            while t < TUNNEL_BACK {
-                t += 0.5;
-                let p = from + dir * t;
-                if g.ter.solid(p + v3(0., 0.6, 0.)) || g.ter.solid(p - v3(0., 0.6, 0.)) {
-                    break;
-                }
-                eye = from + dir * (t - 0.4).max(0.);
-            }
+            let eye = from + dir * TUNNEL_BACK;
             // A fork ahead: it looks a little toward the way on its line takes it, more the nearer.
             let look = match d.fork {
                 Some(f) if f.dist < 24. => {
