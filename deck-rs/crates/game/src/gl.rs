@@ -78,6 +78,7 @@ in vec3 vCol; in float vDist; in float vDiff; in float vEm; in float vCov; in ve
 // narrower near the eye, stopping short of the end) is cut away to the hatch, as much as uCutK.
 uniform vec3 uEye; uniform vec4 uCut; uniform float uCutK;
 // The camera's inside the ground: what's past everything (the sky) is the ground too, hatched.
+// (Only that: the tunnels it sees into from there are drawn clean.)
 uniform int uInside;
 uniform vec3 uFog; uniform vec2 uFogRange; uniform int uMode; uniform float uDither; uniform vec3 uZen; uniform vec3 uHor;
 uniform vec3 uShade; uniform int uCell; uniform int uWorld; uniform vec3 uRamp[9]; uniform vec3 uTone;
@@ -122,13 +123,6 @@ void main() {
     }
   }
   if (uMode == 3) { o = vec4(vCol, 1.0); return; }
-  if (uWorld == 1 && !gl_FrontFacing) {
-    // The ground seen from inside it (the camera in rock, both sides drawn): the hatch, in its
-    // dark earth, so what's beyond shows between the lines and the tunnels don't float.
-    if (!hatch) discard;
-    o = vec4(uRamp[2], 1.0);
-    return;
-  }
   float f = clamp((vDist - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
   f = f * f * (3.0 - 2.0 * f);
   vec3 c;
@@ -308,16 +302,6 @@ impl Gl {
     /// The camera's inside the ground: the sky's drawn as the ground, hatched.
     pub fn inside(&self, on: bool) {
         unsafe { self.gl.uniform_1_i32(Some(&self.u.inside), on as i32) }
-    }
-    /// Both sides of what's drawn (the ground seen from inside it), or only the front.
-    pub fn two_sided(&self, on: bool) {
-        unsafe {
-            if on {
-                self.gl.disable(glow::CULL_FACE)
-            } else {
-                self.gl.enable(glow::CULL_FACE)
-            }
-        }
     }
     /// The ground (onto the ramp) or everything else (its own colours).
     pub fn world(&self, on: bool) {

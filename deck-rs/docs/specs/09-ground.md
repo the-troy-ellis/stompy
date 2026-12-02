@@ -706,11 +706,12 @@ digger can't fight, so it never ends. The controls are in
     hatch (fading to solid at its edge; a cone 1.6 m round at the camera to
     3.2 m at the digger, stopping 3.5 m short of it), eased in and out over a
     few frames (`Gl::cut`, the scene's `cut_k`). With the camera inside the
-    ground, the ground is drawn from behind too, as the hatch in the place's
-    dark earth, and what's past everything (the sky) is the hatch on its
-    darkest tone, the fog the earth's: it reads as being in the ground, not
-    as tunnels floating in the air (the owner: "the ground beyond the walls
-    cant just look like open space").
+    ground, what's past everything (the sky) is the hatch on the earth's
+    darkest tone and the fog is the earth's: wherever it looks into solid
+    ground it sees the hatch, not open air (the owner: "the ground beyond the
+    walls cant just look like open space"); the tunnels it sees into from
+    there are drawn clean ("The tunnel shouldn't have the hatch just the
+    ground").
 - **The HUD:** its name, its speed, a depth gauge down the right (the
   surface to bedrock, a tick every 10 m) with its depth in metres, and,
   boring, its digging angle (a line the way it's going and LEVEL, UP 30,
