@@ -697,15 +697,20 @@ digger can't fight, so it never ends. The controls are in
     not. (It used to be pulled in short of the ground in the way, and got
     stuck inside the digger's body; the owner, 2026-12-02: "Its on if the
     camera goes through the walls of the tunnel, just have line of sight to
-    the digger dithered".) While ground blocks its line of sight to the
-    digger, the ground near that line is dithered away (most of it, fading
-    to solid at its edge; a cone 1.6 m round at the camera to 3.2 m at the
-    digger, stopping 3.5 m short of it), eased in and out over a few frames
-    (`Gl::cut`, the scene's `cut_k`). With the camera inside the ground, the
-    ground is drawn from behind too, as the place's dark earth dithered about
-    half there, and the sky and fog are the earth's darkest tones: it reads as
-    being in the ground, not as tunnels floating in the air (the owner: "the
-    ground beyond the walls cant just look like open space").
+    the digger dithered".) Looking through the ground has its own pattern,
+    a diagonal hatch (a line two dither cells thick every eighth, a quarter
+    there: a cut section's pattern on a drawing; the owner asked for "a
+    specific dithering pattern for underground material to indicate the
+    camera is looking through the ground"). While ground blocks the camera's
+    line of sight to the digger, the ground near that line is cut away to the
+    hatch (fading to solid at its edge; a cone 1.6 m round at the camera to
+    3.2 m at the digger, stopping 3.5 m short of it), eased in and out over a
+    few frames (`Gl::cut`, the scene's `cut_k`). With the camera inside the
+    ground, the ground is drawn from behind too, as the hatch in the place's
+    dark earth, and what's past everything (the sky) is the hatch on its
+    darkest tone, the fog the earth's: it reads as being in the ground, not
+    as tunnels floating in the air (the owner: "the ground beyond the walls
+    cant just look like open space").
 - **The HUD:** its name, its speed, a depth gauge down the right (the
   surface to bedrock, a tick every 10 m) with its depth in metres, and,
   boring, its digging angle (a line the way it's going and LEVEL, UP 30,

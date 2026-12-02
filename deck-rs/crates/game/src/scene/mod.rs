@@ -648,11 +648,13 @@ impl Scene {
         // In the ground (the digger's camera behind it, through a tunnel's wall): no sky, no air;
         // the earth all round, its darkest tones dithered, and the fog the earth's too, so the
         // tunnels don't look like pipes in the air (the owner, 2026-12-02).
-        let (zen, hor) = if g.ter.solid(eye) {
+        let inside = g.ter.solid(eye);
+        let (zen, hor) = if inside {
             (ramp[0], ramp[2])
         } else {
             (g.pal.zen, g.pal.hor)
         };
+        gl.inside(inside);
         gl.begin(w, h, hor);
         gl.camera(&vp, eye);
         gl.light(g.pal.light, g.pal.shade, hor, fog[0], fog[1]);

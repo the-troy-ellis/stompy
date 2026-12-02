@@ -40,6 +40,7 @@ struct Uniforms {
     tone: glow::UniformLocation,
     cut: glow::UniformLocation,
     cut_k: glow::UniformLocation,
+    inside: glow::UniformLocation,
 }
 pub struct Gl {
     pub gl: glow::Context,
@@ -74,8 +75,10 @@ void main() {
 const FS: &str = r#"#version 330 core
 in vec3 vCol; in float vDist; in float vDiff; in float vEm; in float vCov; in vec3 vWp; out vec4 o;
 // The line of sight cut: ground between the eye and uCut.xyz (within uCut.w of the line, a cone
-// narrower near the eye, stopping short of the end) is dithered away, as much as uCutK.
+// narrower near the eye, stopping short of the end) is cut away to the hatch, as much as uCutK.
 uniform vec3 uEye; uniform vec4 uCut; uniform float uCutK;
+// The camera's inside the ground: what's past everything (the sky) is the ground too, hatched.
+uniform int uInside;
 uniform vec3 uFog; uniform vec2 uFogRange; uniform int uMode; uniform float uDither; uniform vec3 uZen; uniform vec3 uHor;
 uniform vec3 uShade; uniform int uCell; uniform int uWorld; uniform vec3 uRamp[9]; uniform vec3 uTone;
 // The pattern (`dither.rs`): a square of uPatN by uPatN thresholds, a byte each, tiled over the
@@ -103,6 +106,9 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy) / max(uCell, 1);
   float th = bayer(p), th2 = bayer(p.yx + ivec2(2, 1));
   if (th >= min(uDither, vCov)) discard;
+  // Looking through the ground: a diagonal hatch, a line two cells thick every eighth (a cut
+  // section's own pattern on a drawing), not the dither the rest of the world is drawn with.
+  bool hatch = ((p.x + p.y) & 7) < 2;
   if (uWorld == 1 && uCutK > 0.0) {
     vec3 dl = uCut.xyz - uEye;
     float len2 = dot(dl, dl);
@@ -111,22 +117,24 @@ void main() {
     if (t > 0.0 && t < stop) {
       float r = uCut.w * mix(0.5, 1.0, t / stop);
       float dd = length(vWp - (uEye + dl * t));
-      float cut = (1.0 - smoothstep(r * 0.5, r, dd)) * 0.85 * uCutK;
-      if (th2 < cut) discard;
+      float cut = (1.0 - smoothstep(r * 0.5, r, dd)) * uCutK;
+      if (!hatch && th2 < cut) discard;
     }
   }
   if (uMode == 3) { o = vec4(vCol, 1.0); return; }
   if (uWorld == 1 && !gl_FrontFacing) {
-    // The ground seen from inside it (the camera in rock, both sides drawn): earth, dark and
-    // dithered, about half there, so what's beyond shows through and the tunnels don't float.
-    if (th2 >= 0.55) discard;
-    o = vec4(th < 0.5 ? uRamp[1] : uRamp[2], 1.0);
+    // The ground seen from inside it (the camera in rock, both sides drawn): the hatch, in its
+    // dark earth, so what's beyond shows between the lines and the tunnels don't float.
+    if (!hatch) discard;
+    o = vec4(uRamp[2], 1.0);
     return;
   }
   float f = clamp((vDist - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
   f = f * f * (3.0 - 2.0 * f);
   vec3 c;
-  if (uMode == 2) {
+  if (uMode == 2 && uInside == 1) {
+    c = hatch ? uRamp[2] : uRamp[0];
+  } else if (uMode == 2) {
     c = mix(uHor, uZen, smoothstep(-0.02, 0.35, vCol.y));
     if (uCell > 0) c = ramp(lum(c), th);
   } else if (uCell == 0) {
@@ -193,7 +201,9 @@ impl Gl {
                 tone: loc("uTone")?,
                 cut: loc("uCut")?,
                 cut_k: loc("uCutK")?,
+                inside: loc("uInside")?,
             };
+            gl.uniform_1_i32(Some(&u.inside), 0);
             gl.uniform_1_f32(Some(&u.cut_k), 0.);
             gl.enable(glow::DEPTH_TEST);
             gl.enable(glow::CULL_FACE);
@@ -294,6 +304,10 @@ impl Gl {
                 .uniform_4_f32(Some(&self.u.cut), at.x, at.y, at.z, r);
             self.gl.uniform_1_f32(Some(&self.u.cut_k), k);
         }
+    }
+    /// The camera's inside the ground: the sky's drawn as the ground, hatched.
+    pub fn inside(&self, on: bool) {
+        unsafe { self.gl.uniform_1_i32(Some(&self.u.inside), on as i32) }
     }
     /// Both sides of what's drawn (the ground seen from inside it), or only the front.
     pub fn two_sided(&self, on: bool) {
