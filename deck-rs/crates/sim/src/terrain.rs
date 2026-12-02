@@ -107,6 +107,61 @@ impl Terrain {
         .norm();
         Some((v3(0., h + r - p.y, 0.), n))
     }
+    /// The ground as one smooth field round `p`: how far from the surface (+ in the air) and its
+    /// normal (`Grid::field`; off the diggable ground, from the height map, measured straight
+    /// up and corrected by the slope).
+    pub fn field(&self, p: V3) -> (f32, V3) {
+        if let Some(g) = &self.grid {
+            return g.field(p);
+        }
+        let h = self.height(p.x, p.z);
+        let k = |x: f32, z: f32| self.height(x, z);
+        let n = v3(
+            k(p.x - 1., p.z) - k(p.x + 1., p.z),
+            2.,
+            k(p.x, p.z - 1.) - k(p.x, p.z + 1.),
+        )
+        .norm();
+        ((p.y - h) * n.y, n)
+    }
+    /// A ball of radius `r` at `c` and the ground nearest it (docs/specs/11-digger-engine.md): the
+    /// gap between them (metres, - into the ground) and the ground's normal there, if the ground
+    /// is within `reach` of the ball. The nearest point of the ball's surface is found coarsely
+    /// (26 ways round it), then followed to where the field's normal points straight back at the
+    /// middle: the closest point, its normal smooth however the ball moves over the ground.
+    pub fn nearest(&self, c: V3, r: f32, reach: f32) -> Option<(f32, V3)> {
+        // The way round the ball whose point is deepest in (or nearest) the ground.
+        let mut best: Option<(f32, V3)> = None;
+        for x in -1..=1 {
+            for y in -1..=1 {
+                for z in -1..=1 {
+                    if (x, y, z) == (0, 0, 0) {
+                        continue;
+                    }
+                    let u = v3(x as f32, y as f32, z as f32).norm();
+                    let d = self.field(c + u * r).0;
+                    if best.is_none_or(|b| d < b.0) {
+                        best = Some((d, u));
+                    }
+                }
+            }
+        }
+        let (d0, mut u) = best?;
+        if d0 > reach + 1. {
+            return None;
+        }
+        // Followed round to the closest point: where the normal points back at the middle.
+        let mut out = self.field(c + u * r);
+        for _ in 0..5 {
+            let next = out.1 * -1.;
+            if (next - u).len() < 1e-3 {
+                break;
+            }
+            u = (u + next).norm(); // half way each time: it settles rather than flips
+            out = self.field(c + u * r);
+        }
+        (out.0 < reach).then_some(out)
+    }
     /// Whether `p` is in solid ground.
     pub fn solid(&self, p: V3) -> bool {
         match &self.grid {

@@ -542,6 +542,29 @@ impl Grid {
     pub fn solid(&self, p: V3) -> bool {
         self.density(p) > 0.
     }
+    /// The ground as one smooth field round `p` (docs/specs/11-digger-engine.md): how far `p` is
+    /// from the surface (metres, + out in the air, - in the ground) and the surface's normal
+    /// (out of the ground). From the same density the drawn surface is made from: its slope over
+    /// half a cell is the normal, and the density over that slope the distance (the density is a
+    /// distance only roughly: the ground's undug top is measured straight up, a bite's from its
+    /// middle). Good near the surface (within a cell or so); further off it isn't a distance (in
+    /// the middle of a tunnel the grid can't tell how far the walls are), so a ball asks about
+    /// its own surface (`Terrain::nearest`), not its middle.
+    pub fn field(&self, p: V3) -> (f32, V3) {
+        let h = self.cell * 0.5;
+        let d = |q: V3| self.density(q) * self.cell / UNIT;
+        let grad = v3(
+            d(p + v3(h, 0., 0.)) - d(p - v3(h, 0., 0.)),
+            d(p + v3(0., h, 0.)) - d(p - v3(0., h, 0.)),
+            d(p + v3(0., 0., h)) - d(p - v3(0., 0., h)),
+        ) * (0.5 / h);
+        let g = grad.len();
+        if g < 1e-4 {
+            // Deep in the ground or far out in the air: no slope to go by.
+            return (-d(p), v3(0., 1., 0.));
+        }
+        (-d(p) / g, grad * (-1. / g))
+    }
     /// A ball of radius `r` at `p` against the ground, dug or not, from any side (the floor and
     /// walls of a tunnel as much as the surface): how far to push it out, and the ground's normal
     /// there; none if it's clear. It tests points round the ball for solid ground (what's solid

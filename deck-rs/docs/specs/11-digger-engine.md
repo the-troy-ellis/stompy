@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Proposed** (2026-12-02). The owner: "the diggers movement feels like a bunch of different pieces without a cohesive engine. Is the a more in depth design or rewrite that would get us on the right track?"; then, after the outline below, "Lets do it". Waiting on the owner's yes to this spec and the asks at the end; no code yet. |
+| Status | **Agreed, being built** (2026-12-02). The owner: "the diggers movement feels like a bunch of different pieces without a cohesive engine. Is the a more in depth design or rewrite that would get us on the right track?"; then, after the outline below, "Lets do it"; and on building it beside the old one: "no i agree with you it needs to be rebuilt, no need to do it side by side". |
 | Milestone | P2, part 4 (the digger, `09-ground.md`): a rewrite of how the curled digger moves |
 | Depends on | `09-ground.md` (the ground and its density; the digger as built), `01-thunk.md` (every feel row it fires), `../world.md` (the digger is all movement) |
 
@@ -195,31 +195,28 @@ Each of these is a test today or becomes one (intent, not exact numbers):
 
 ## How it's built
 
-Beside the old one, never in place of it until the owner says so:
+**In place of the old one** (the owner: "no need to do it side by side"):
 
 1. **The smooth ground**: the field's distance and normal, tested against
    the drawn mesh (how close) and for smoothness (rolled round a tube's ring
    and over a pit's lip, the normal never jumps).
-2. **The ball on open ground**: body, contact, friction, motor, steering.
-   Behind a DEVELOPER switch, **DIGGER ENGINE: OLD / NEW**, so both can be
-   played on the Deck back to back. The old engine untouched.
-3. **Grip**: climbing, walls, tunnels as half-pipes, the lip.
-4. **The gyro**: brace, dump, steadying, its grip.
-5. **The assists**: hop, kick, slam, flips and landings, mouths, forks,
-   soft cap.
-6. **The owner plays both** and the new one is tuned.
-7. **The switch**: the new engine the only one, the old deleted (about 1,000
-   lines and most of its constants), the tests that pin the old numbers
-   dropped, the ones that say what it should do kept.
+2. **The ball**: body, contact, friction, motor, steering, grip (climbing,
+   walls, tunnels as half-pipes, the lip), the gyro (brace, dump, steadying,
+   its grip), replacing the old curled movement.
+3. **The assists**: hop, kick, slam, flips and landings, mouths, forks, soft
+   cap.
+4. **The old curled movement deleted** with its constants; the tests that
+   pin its numbers dropped, the ones that say what it should do kept (and
+   passing on the new engine).
+5. **The owner plays it** on the Deck and it's tuned.
 
-Steps 1 to 3 are one PR (a ball that rolls, climbs and rides tunnels, to
-feel); 4 and 5 a second; 7 a third after the owner has played it.
+One PR, every step committed on the way.
 
 ## Risks
 
 - **Feel moves.** Physics brings its own feel; what's tuned now will feel
-  different and will need tuning again on the Deck. The toggle is there so
-  nothing is lost while it does.
+  different and will need tuning again on the Deck. The old engine stays in
+  git history if anything is wanted back.
 - **Some assists may stay.** A tunnel's mouth and a fork may still want
   help; they'll be few and named.
 - **Cost**: a rewrite of the curled digger's movement, several sessions.
@@ -230,8 +227,7 @@ feel); 4 and 5 a second; 7 a third after the owner has played it.
 
 ## Ask
 
-1. Is building it **beside the old one, behind DIGGER ENGINE: OLD / NEW**,
-   the way you want to judge it?
+1. *(Answered: rebuilt in place, not side by side.)*
 2. **What feels best now**, to keep as the target? (The tunnel surfing, the
    launch, the climb, the flips?)
 3. **Anything to drop** rather than carry over (the wipe, the slam, the
