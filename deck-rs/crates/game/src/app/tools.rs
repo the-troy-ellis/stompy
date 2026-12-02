@@ -348,7 +348,7 @@ fn climb_wall(g: &mut stompy_sim::Game) -> Option<Cam> {
     let d = g.digger.as_mut().unwrap();
     d.pos = p + v3(3., -6., 20.);
     (d.ball, d.heading, d.cam_yaw) = (true, PI / 2., PI / 2.);
-    (d.vel, d.roll_w) = (V3::ZERO, 0.);
+    (d.vel, d.w) = (V3::ZERO, V3::ZERO);
     Some(Cam {
         eye: p + v3(-14., 5., 6.),
         at: p + v3(6., -3., 20.),
@@ -377,7 +377,8 @@ fn surf_tube(g: &mut stompy_sim::Game) {
     g.tubes.list.push(path);
     let d = g.digger.as_mut().unwrap();
     d.pos = o + f * 2. - v3(0., 0.8, 0.);
-    (d.ball, d.vel, d.roll_w, d.cam_yaw) = (true, f * 26., 26., h);
+    (d.ball, d.vel, d.cam_yaw) = (true, f * 26., h);
+    d.spin_to(v3(0., 1., 0.), f, 26.);
 }
 
 /// The tools' `--crane-look`: the first city's crane with a boulder on its hook (the trolley run

@@ -317,9 +317,11 @@ fn back_through_a_winding_rising_and_falling_tunnel_it_never_catches() {
     // catches a bit in a way that ruins the momentum". A tunnel bored winding left and right and
     // down, up and level, then ridden back through. The old engine caught 4 times, losing
     // 9.5 m/s in all. Rolling, no frame now costs it more than 8% of its speed; flung off a wall
-    // and landing on the floor, it keeps nearly all of it; and every sudden drop on the way adds
-    // up to well under the old catches. (Measured, 2026-12-02: 4.0 m/s in all, 7.2 on the gyro,
-    // most of it at the one crease where the bore turned and rose at once, met at 27 m/s.)
+    // and landing on the floor, it keeps most of it (the worst, 2026-12-02, as a true ball: 84%,
+    // dropped off where the wall overhangs and across the tube onto the floor); and every sudden
+    // drop on the way adds up to less than the old catches. (Measured, 2026-12-02, as a true
+    // ball off the gyro: 9.0 m/s in all, nearly all of it landings after short flights round the
+    // creases; on the gyro, a wheel rolling the way it goes: 2.0.)
     for gyro in [false, true] {
         let mut g = tunnel_game(13);
         let dig = Input {
@@ -359,7 +361,7 @@ fn back_through_a_winding_rising_and_falling_tunnel_it_never_catches() {
             // gravity, about 0.3 m/s a frame)
             if d.roofed(&g) && flew {
                 assert!(
-                    v > prev * 0.88,
+                    v > prev * 0.82,
                     "landed hard at frame {f}: {prev} to {v} (gyro {gyro})"
                 );
             } else if d.roofed(&g) {
@@ -378,53 +380,68 @@ fn back_through_a_winding_rising_and_falling_tunnel_it_never_catches() {
             frames > 100 && top > 20.,
             "rode it: {frames} frames, {top} m/s"
         );
-        assert!(lost < 8., "sudden drops: {lost} m/s in all (gyro {gyro})");
+        assert!(lost < 9.5, "sudden drops: {lost} m/s in all (gyro {gyro})");
     }
 }
 
 #[test]
-fn without_the_gyro_it_tumbles_and_on_it_it_stays_upright_and_leans_into_curves() {
+fn without_the_gyro_it_rolls_like_a_ball_and_on_it_like_a_wheel() {
     // The owner, 2026-12-01: "the digger rolling and tumbling when the gyro isn't engaged and
-    // when it is it rolls upright or banks along curves"; 2026-12-02, a free ball more physical:
-    // "yes". Let go over a trench, it drops in: free, it bounces and turns right over; on the
-    // gyro it lands upright and stays there.
+    // when it is it rolls upright or banks along curves"; 2026-12-02, after playing it: "the
+    // ball should roll like a ball unless the gyro is engaged, you have it rolling like it has
+    // wheels".
+    let gyro_in = |gyro: bool| Input {
+        missile: gyro,
+        ..input()
+    };
+    // Rolling ahead and shoved sideways: a ball goes on sideways (nothing grips across it); a
+    // wheel on the gyro grips and holds its line.
+    let shove = |gyro: bool| {
+        let mut g = dig_game(7);
+        curled(&mut g);
+        let dd = g.digger.as_mut().unwrap();
+        let (f, side) = (dd.fwd(), v3(dd.fwd().z, 0., -dd.fwd().x));
+        dd.vel = f * 15.;
+        dd.spin_to(v3(0., 1., 0.), f, 15.);
+        dd.rev = if gyro { 1. } else { 0. };
+        steps(&mut g, &gyro_in(gyro), 5);
+        let o = dg(&g).pos;
+        g.digger.as_mut().unwrap().vel += side * 6.;
+        steps(&mut g, &gyro_in(gyro), 60);
+        (dg(&g).pos - o).dot(side)
+    };
+    let (ball, wheel) = (shove(false), shove(true));
+    assert!(ball > 2., "a ball goes on sideways: {ball} m");
+    assert!(
+        wheel < ball * 0.5,
+        "a wheel holds its line: {wheel} vs {ball} m"
+    );
+    // Let go over a trench, it drops in: a free ball bounces off the floor; on the gyro it
+    // lands and stays down.
     let hit = |gyro: bool| {
         let mut g = dig_game(7);
         trench(&mut g);
         curled(&mut g);
-        // Fast at the trench's far bank: a hard hit.
         let dd = g.digger.as_mut().unwrap();
-        dd.vel = dd.fwd() * 22.;
-        dd.roll_w = 22.;
+        let f = dd.fwd();
+        dd.vel = f * 22.;
+        dd.spin_to(v3(0., 1., 0.), f, 22.);
         dd.rev = if gyro { 1. } else { 0. };
-        let (mut most, mut bounce, mut low) = (0f32, 0f32, f32::MAX);
+        let (mut bounce, mut low) = (0f32, f32::MAX);
         let y0 = dg(&g).pos.y;
         for _ in 0..150 {
-            update(
-                &mut g,
-                &Input {
-                    missile: gyro,
-                    ..input()
-                },
-                DT,
-            );
+            update(&mut g, &gyro_in(gyro), DT);
             let d = dg(&g);
-            most = most.max(d.tumble[0].abs().max(d.tumble[1].abs()));
             low = low.min(d.pos.y);
             if low < y0 - 4. {
                 bounce = bounce.max(d.vel.y);
             }
         }
-        (most, bounce)
+        bounce
     };
-    let ((free, up), (held, held_up)) = (hit(false), hit(true));
-    assert!(free > 1.5, "a free ball turns right over: {free}");
-    assert!(up > 3., "and bounces: {up}");
-    assert!(held < 0.1, "the gyro holds it upright: {held}");
-    assert!(
-        held_up < up * 0.5,
-        "and it doesn't bounce: {held_up} vs {up}"
-    );
+    let (up, held_up) = (hit(false), hit(true));
+    assert!(up > 3., "a ball bounces: {up}");
+    assert!(held_up < 1., "on the gyro it doesn't: {held_up}");
     // Rolling fast round a curve on the gyro, it leans into it; without, it doesn't.
     let curve = |gyro: bool| {
         let mut g = dig_game(32);
