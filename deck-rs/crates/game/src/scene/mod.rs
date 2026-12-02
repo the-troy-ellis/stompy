@@ -18,9 +18,6 @@ mod digger;
 mod effects;
 mod mechs;
 
-/// The hatch fraying into a tunnel from inside the ground: how far in (m), and how much of the
-/// hatch is kept that far.
-const FRAY: [(f32, f32); 3] = [(0.35, 0.8), (0.9, 0.45), (1.8, 0.2)];
 /// How far round the line of sight to the digger the ground is dithered away, at the digger's
 /// end (half that at the camera's).
 const CUT_R: f32 = 3.2;
@@ -529,20 +526,6 @@ impl Scene {
             if hypot2(dx, dz) <= fog_far + 50. {
                 gl.draw_plain(m, &M4::ID); // chunks past the fog are skipped
             }
-        }
-        // In the ground: the hatch frays a little way into the tunnels it looks into, so they
-        // don't start at a hard line (the owner, 2026-12-02): every line of it up to 0.7 m in,
-        // fewer to 1.6, fewer again to 3.
-        if g.ter.solid(eye) {
-            for (d, keep) in FRAY {
-                gl.fray(d, keep);
-                if let Some(gfx) = &self.grid_gfx {
-                    for m in gfx.visible(eye, self.look, fog_far) {
-                        gl.draw_plain(m, &M4::ID);
-                    }
-                }
-            }
-            gl.fray(0., 0.);
         }
         let low = PALS[g.biome.i()].low;
         let burn = [low[0] * 0.45, low[1] * 0.42, low[2] * 0.4]; // the ground, darkened: a burn, not a hole

@@ -41,8 +41,6 @@ struct Uniforms {
     cut: glow::UniformLocation,
     cut_k: glow::UniformLocation,
     inside: glow::UniformLocation,
-    fray: glow::UniformLocation,
-    fray_k: glow::UniformLocation,
 }
 pub struct Gl {
     pub gl: glow::Context,
@@ -56,14 +54,10 @@ const VS: &str = r#"#version 330 core
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec3 aCol;
 layout(location=3) in vec4 m0; layout(location=4) in vec4 m1; layout(location=5) in vec4 m2; layout(location=6) in vec4 m3; layout(location=7) in vec4 aInst;
 uniform mat4 uVP; uniform vec3 uEye; uniform vec3 uLight; uniform vec3 uShade; uniform int uMode;
-// The hatch fraying into a tunnel (`Gl::fray`): the ground's far sides pushed this far on along
-// the line of sight.
-uniform float uFray;
 out vec3 vCol; out float vDist; out float vDiff; out float vEm; out float vCov; out vec3 vWp;
 void main() {
   mat4 M = mat4(m0, m1, m2, m3);
   vec4 wp = M * vec4(aPos, 1.0);
-  if (uFray > 0.0) wp.xyz += normalize(wp.xyz - uEye) * uFray;
   vWp = wp.xyz;
   vec3 n = normalize(mat3(M) * aNrm);
   vec3 col = aCol * aInst.rgb;
@@ -84,9 +78,8 @@ in vec3 vCol; in float vDist; in float vDiff; in float vEm; in float vCov; in ve
 // narrower near the eye, stopping short of the end) is cut away to the hatch, as much as uCutK.
 uniform vec3 uEye; uniform vec4 uCut; uniform float uCutK;
 // The camera's inside the ground: what's past everything (the sky) is the ground too, hatched.
-// (Only that: the tunnels it sees into from there are drawn clean, but for the hatch fraying a
-// little way into them from their edges: uFray, keeping uFrayK of the hatch's lines.)
-uniform int uInside; uniform float uFray; uniform float uFrayK;
+// (Only that: the tunnels it sees into from there are drawn clean.)
+uniform int uInside;
 uniform vec3 uFog; uniform vec2 uFogRange; uniform int uMode; uniform float uDither; uniform vec3 uZen; uniform vec3 uHor;
 uniform vec3 uShade; uniform int uCell; uniform int uWorld; uniform vec3 uRamp[9]; uniform vec3 uTone;
 // The pattern (`dither.rs`): a square of uPatN by uPatN thresholds, a byte each, tiled over the
@@ -128,11 +121,6 @@ void main() {
       float cut = (1.0 - smoothstep(r * 0.5, r, dd)) * uCutK;
       if (!hatch && th2 < cut) discard;
     }
-  }
-  if (uFray > 0.0) {
-    if (!hatch || th2 >= uFrayK) discard;
-    o = vec4(uRamp[2], 1.0);
-    return;
   }
   if (uMode == 3) { o = vec4(vCol, 1.0); return; }
   float f = clamp((vDist - uFogRange.x) / (uFogRange.y - uFogRange.x), 0.0, 1.0);
@@ -208,11 +196,8 @@ impl Gl {
                 cut: loc("uCut")?,
                 cut_k: loc("uCutK")?,
                 inside: loc("uInside")?,
-                fray: loc("uFray")?,
-                fray_k: loc("uFrayK")?,
             };
             gl.uniform_1_i32(Some(&u.inside), 0);
-            gl.uniform_1_f32(Some(&u.fray), 0.);
             gl.uniform_1_f32(Some(&u.cut_k), 0.);
             gl.enable(glow::DEPTH_TEST);
             gl.enable(glow::CULL_FACE);
@@ -312,26 +297,6 @@ impl Gl {
             self.gl
                 .uniform_4_f32(Some(&self.u.cut), at.x, at.y, at.z, r);
             self.gl.uniform_1_f32(Some(&self.u.cut_k), k);
-        }
-    }
-    /// The hatch fraying into a tunnel from its edges, seen from inside the ground: draws (what's
-    /// drawn next) the ground's far sides, pushed `d` m on along the line of sight, as the hatch
-    /// (`keep` of its lines), only where that's past what's already there: where the tunnel
-    /// it looks into is less than `d` across along that line, near its edges. `d` 0: off, back to
-    /// drawing as usual.
-    pub fn fray(&self, d: f32, keep: f32) {
-        unsafe {
-            self.gl.uniform_1_f32(Some(&self.u.fray), d);
-            self.gl.uniform_1_f32(Some(&self.u.fray_k), keep);
-            if d > 0. {
-                self.gl.cull_face(glow::FRONT);
-                self.gl.depth_func(glow::GREATER);
-                self.gl.depth_mask(false);
-            } else {
-                self.gl.cull_face(glow::BACK);
-                self.gl.depth_func(glow::LESS);
-                self.gl.depth_mask(true);
-            }
         }
     }
     /// The camera's inside the ground: the sky's drawn as the ground, hatched.
