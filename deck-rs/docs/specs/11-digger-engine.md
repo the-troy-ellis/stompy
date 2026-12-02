@@ -346,7 +346,10 @@ Three DEVELOPER switches, all off by default (`DigOpts`; `--tunnel`, `--gentle`,
   burst's chimney, the tiny robots' tunnel floors and the camera in a tunnel all follow it.
   Leaning in one, it rides 0.7, 1.9 and 2.9 m up the wall.
 - **GENTLE BORE**: at speed it turns no tighter than an 18 m radius (`BEND_R`) and pitches no
-  tighter than 24 m (`CREST_R`): at 12 m/s, 0.67 rad/s and 0.5 against 1.7 and 2.2.
+  tighter than 24 m (`CREST_R`): at 12 m/s, 0.67 rad/s and 0.5 against 1.7 and 2.2. (Made the
+  default, it gained a floor, 0.5 and 0.4 rad/s, so a slow bore through rock doesn't steer
+  sluggishly; there its curves are a little tighter. Boring, the arms show where it's being
+  steered, the stick's angle, ahead of the bore turning there.)
 - **TUNNEL PUSH** (`tube_push`): in a tunnel it's pushed along the tunnel's line, 8 m/s² up to
   28 m/s (`PUSH`, `PUSH_TOP`), the way it went in; rolled on (its spin with it), so none of the
   push goes into spinning it up. Only along: across it's free, so it's no track. Held back it
@@ -401,8 +404,8 @@ handled"; then, of the outline below, "Yes, build ride your line with 8m default
 
 Found on the way: in 8 m tunnels bored sharply (GENTLE BORE off), the ball has room to fly off
 the sharpest crests and land hard; on the winding test tunnel, once from 19 to 8 m/s. Bored
-gently it doesn't (the test now bores gently and says so). GENTLE BORE is still a switch;
-making it the default is the owner's call (Ask 6).
+gently it doesn't. The owner: "Gentle bore yes, tunnel push not yet": gentle boring is the
+default (DEVELOPER can still turn it off); the tunnel push stays a switch, off.
 
 ### What it measures
 
@@ -452,5 +455,4 @@ making it the default is the owner's call (Ask 6).
 5. **Tunnels in sand, snow and ash**: should a bored tunnel hold its shape
    there (as in the Forest), or fill in as loose ground does now, so they're
    rough to roll through?
-6. **Tunnels**: 8 m chosen. GENTLE BORE and TUNNEL PUSH: make either the
-   default? (Bored sharply, 8 m tunnels throw the ball off their crests.)
+6. *(Answered: 8 m tunnels, bored gently; the tunnel push not yet.)*

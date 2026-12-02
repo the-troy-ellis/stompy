@@ -54,7 +54,8 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
 - TUNNEL SIZE: the digger's tunnels 6 M, 8 M (the default, the owner's pick)
   or 10 M across, for the next match (`specs/11-digger-engine.md`).
 - GENTLE BORE: boring at speed, the digger turns and pitches no tighter than
-  a ball can ride, so its tunnels come out as gentle curves. Next match.
+  a ball can ride, so its tunnels come out as gentle curves. On by default
+  (the owner's pick); off to bore sharply. Next match.
 - TUNNEL PUSH: in its tunnels the curled digger is pushed on along the
   tunnel, the way it went in (held back, the push lets go). Next match.
 - GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,

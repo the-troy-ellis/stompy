@@ -139,8 +139,9 @@ fn the_right_stick_tilts_its_digging_and_centred_it_holds_its_depth() {
     steps(&mut g, &bore(-0.5), 90);
     let d1 = depth(&g);
     assert!(d1 > d0 + 3., "down: {d0} to {d1}");
-    // Centred, level: it holds its depth while it bores on.
-    steps(&mut g, &bore(0.), 30);
+    // Centred, level: it holds its depth while it bores on (once it's levelled out: it turns
+    // gently, about a second from that tilt).
+    steps(&mut g, &bore(0.), 90);
     let d2 = depth(&g);
     steps(&mut g, &bore(0.), 120);
     assert!(
@@ -149,9 +150,9 @@ fn the_right_stick_tilts_its_digging_and_centred_it_holds_its_depth() {
         depth(&g)
     );
     // Full down: as steep as it goes, and a little at a time the way the stick goes (finer
-    // than a layer a tap).
+    // than a layer a tap; bored gently, it takes about 3 s from level).
     let mut was = dg(&g).pitch;
-    for _ in 0..40 {
+    for _ in 0..200 {
         update(&mut g, &bore(-1.), DT);
         let p = dg(&g).pitch;
         assert!(p <= was && was - p < 0.06, "eases: {was} to {p}");
@@ -197,7 +198,7 @@ fn the_right_stick_tilts_its_digging_and_centred_it_holds_its_depth() {
     );
     assert!(sfx_count(&g, "pop") > 0 && sfx_count(&g, "bore") > 0);
     // (a free ball: it may roll back down its own shaft and bounce a while before it settles)
-    steps(&mut g, &input(), 120);
+    steps(&mut g, &input(), 300);
     assert_eq!(dg(&g).phase, Phase::Rolling);
 }
 

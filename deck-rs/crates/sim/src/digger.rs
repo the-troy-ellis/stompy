@@ -27,7 +27,8 @@ pub const R: f32 = 3.;
 /// 2026-12-02, of the tunnels feeling unsatisfying: "Lets try those options"): the tunnel's
 /// radius (4 m: "8m tunnels have a good balance feel"; it was `R`, 3 m, which left the 2.2 m
 /// ball only 0.8 m of room), whether the bore turns and pitches gently at speed (`BEND_R`,
-/// `CREST_R`), and the tunnel push (`tube_push`).
+/// `CREST_R`; on: "Gentle bore yes"), and the tunnel push (`tube_push`; off: "tunnel push not
+/// yet").
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DigOpts {
     pub tunnel_r: f32,
@@ -38,7 +39,7 @@ impl Default for DigOpts {
     fn default() -> Self {
         DigOpts {
             tunnel_r: TUNNEL_SIZES[1],
-            gentle: false,
+            gentle: true,
             push: false,
         }
     }
@@ -49,6 +50,10 @@ pub const TUNNEL_SIZES: [f32; 3] = [3., 4., 5.];
 /// rad/s of turn and 0.5 of pitch, against 1.7 and 2.2), so a ball can ride what it bores.
 const BEND_R: f32 = 18.;
 const CREST_R: f32 = 24.;
+/// (Never slower than this, rad/s, so steering a slow bore, through rock, isn't sluggish: there
+/// its curves are a little tighter.)
+const BEND_MIN: f32 = 0.5;
+const CREST_MIN: f32 = 0.4;
 /// How far its middle rides off the ground when rolling (its ride wheels' reach): well under a
 /// tunnel's radius, so it rolls along its tunnels clear of the roof and walls (a tunnel's walls on
 /// the 2 m grid come in a little from the 3 m it bores).
@@ -645,9 +650,10 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
         (d.wheel_v - 4. * dt).max(bore)
     };
     d.wheel += d.wheel_v * dt;
-    // The arms: down to dig down, up to dig up, a little up to ride.
+    // The arms: down to dig down, up to dig up, a little up to ride. Boring, they show where it's
+    // being steered (the stick's angle), ahead of the bore turning there (it turns gently).
     let lift = match d.phase {
-        Phase::Under => clamp(d.pitch / PITCH_MAX * 1.2, -1., 1.) - 0.15,
+        Phase::Under => clamp(want_pitch(&d, i) / PITCH_MAX * 1.2, -1., 1.) - 0.15,
         Phase::Air if d.popped => 1.,
         _ => 0.3 - d.swing * 1.3,
     };
@@ -2012,7 +2018,10 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
     // Gently (DEVELOPER's), no tighter than a ball can ride at the speed it's boring.
     let (turn_rate, pitch_rate) = if g.dig_opts.gentle {
         let sp = d.vel.len().max(1.);
-        ((sp / BEND_R).min(BORE_TURN), (sp / CREST_R).min(PITCH_RATE))
+        (
+            (sp / BEND_R).clamp(BEND_MIN, BORE_TURN),
+            (sp / CREST_R).clamp(CREST_MIN, PITCH_RATE),
+        )
     } else {
         (BORE_TURN, PITCH_RATE)
     };
