@@ -106,7 +106,7 @@ impl Default for Prefs {
             dev_old_ground: false,
             dev_fine_ground: true,
             dev_pattern: 0,
-            dev_tunnel: 0,
+            dev_tunnel: 1,
             dev_gentle: false,
             dev_push: false,
             dev_crane: 0,

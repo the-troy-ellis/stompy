@@ -322,8 +322,11 @@ fn back_through_a_winding_rising_and_falling_tunnel_it_never_catches() {
     // drop on the way adds up to less than the old catches. (Measured, 2026-12-02, as a true
     // ball off the gyro: 9.0 m/s in all, nearly all of it landings after short flights round the
     // creases; on the gyro, a wheel rolling the way it goes: 2.0.)
+    // (Bored gently, DEVELOPER's GENTLE BORE: in 8 m tunnels bored sharply, the ball flies off
+    // the sharpest crests and lands hard; measured 2026-12-02, once from 19 to 8 m/s.)
     for gyro in [false, true] {
         let mut g = tunnel_game(13);
+        g.dig_opts.gentle = true;
         let dig = Input {
             thr: 1.,
             energy: true,

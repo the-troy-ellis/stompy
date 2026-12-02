@@ -22,6 +22,7 @@
 //!                        --dig-surf puts it in a bending tube underground at speed;
 //!                        --dig-air throws it 25 m up;
 //!                        --dig-climb puts it at the foot of a trench's wall, climbing it;
+//!                        --dig-fork puts it in a tunnel that forks left, riding up its left wall;
 //!                        --tunnel R its tunnels R m in radius; --gentle bored gently; --push
 //!                        the tunnel push (DEVELOPER's TUNNEL SIZE, GENTLE BORE, TUNNEL PUSH);
 //!   --crowd-look A       a line-up of the tiny robots by a demigod's feet, looked at from A radians round;
@@ -107,6 +108,7 @@ fn main() {
         dig_air: false,
         dig_climb: false,
         tunnel_r: None,
+        dig_fork: false,
         gentle: false,
         push: false,
         crowd_look: None,
@@ -158,6 +160,7 @@ fn main() {
             "--dig-climb" => (a.digger, a.dig_climb) = (true, true),
             "--tunnel" => a.tunnel_r = it.next().and_then(|v| v.parse().ok()),
             "--gentle" => a.gentle = true,
+            "--dig-fork" => (a.digger, a.dig_fork) = (true, true),
             "--push" => a.push = true,
             "--crowd-look" => a.crowd_look = Some(num(it.next()) as f32),
             "--ore-look" => (a.digger, a.ore_look) = (true, true),

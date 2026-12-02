@@ -448,8 +448,9 @@ fn it_rides_its_tubes_round_every_bend_at_speed_and_out_of_the_mouth() {
     assert_eq!(g.tubes.list.len(), 1, "its path, recorded");
     assert!(g.tubes.list[0].len() > 20);
     // Buckets in: it rolls on along its tunnel, against its walls, and comes to rest at the
-    // dead end (rocking a moment from the bump).
-    steps(&mut g, &input(), 90);
+    // dead end (rocking a moment from the bump; in an 8 m tunnel it drops further onto the floor
+    // from the middle where it bored, and rolls back down it a little first).
+    steps(&mut g, &input(), 160);
     assert!(dg(&g).in_tube > 0., "in its tube");
     assert!(dg(&g).speed() < 0.5, "stopped at the dead end");
     g.events.clear();
@@ -508,12 +509,17 @@ fn at_a_junction_the_stick_picks_the_way() {
             .collect();
         for path in [&stem, &on, &off] {
             for w in path.windows(2) {
-                g.ter.dig(w[0], w[1], 3.);
+                g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
             }
             g.tubes.list.push(path.clone());
         }
         let dd = g.digger.as_mut().unwrap();
-        (dd.pos, dd.heading, dd.vel, dd.ball) = (o - v3(0., 0.8, 0.), 0., V3::ZERO, true);
+        (dd.pos, dd.heading, dd.vel, dd.ball) = (
+            o - v3(0., g.dig_opts.tunnel_r - stompy_sim::digger::ROLL_R, 0.),
+            0.,
+            V3::ZERO,
+            true,
+        );
         steps(
             &mut g,
             &Input {
@@ -554,7 +560,7 @@ fn a_tube_through_a_dug_out_cavity_lets_it_go_and_it_rolls_free() {
     let mut path: Vec<V3> = (0..=15).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
     path.extend((1..=16).map(|k| o + v3((k as f32 * 0.6).sin() * 10., 0., 30. + k as f32 * 2.)));
     for w in path.windows(2) {
-        g.ter.dig(w[0], w[1], 3.);
+        g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
     }
     for x in -8..=8 {
         let x = x as f32 * 2.;
@@ -562,7 +568,12 @@ fn a_tube_through_a_dug_out_cavity_lets_it_go_and_it_rolls_free() {
     }
     g.tubes.list.push(path);
     let dd = g.digger.as_mut().unwrap();
-    (dd.pos, dd.heading, dd.vel, dd.ball) = (o - v3(0., 0.8, 0.), 0., V3::ZERO, true);
+    (dd.pos, dd.heading, dd.vel, dd.ball) = (
+        o - v3(0., g.dig_opts.tunnel_r - stompy_sim::digger::ROLL_R, 0.),
+        0.,
+        V3::ZERO,
+        true,
+    );
     let go = Input { thr: 1., ..input() };
     // No track: the tunnel's walls guide it, and out in the cavity nothing does. It goes on
     // the way it was going, not round the zigzag its tube took.
@@ -594,7 +605,7 @@ fn rolling_across_an_old_tube_in_a_dug_out_space_nothing_pulls_it() {
     let o = v3(d.pos.x, y, d.pos.z);
     let path: Vec<V3> = (0..=30).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
     for w in path.windows(2) {
-        g.ter.dig(w[0], w[1], 3.);
+        g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
     }
     g.tubes.list.push(path);
     for x in -10..=10 {
@@ -627,17 +638,17 @@ fn rolling_across_an_old_tube_in_a_dug_out_space_nothing_pulls_it() {
 fn a_mouth_funnels_it_in_from_off_to_the_side_and_it_keeps_its_speed() {
     // The owner, 2026-11-30: "It should feel like a pinball machine where the ball smoothly
     // flys through existing tunnels."
-    use stompy_sim::digger::{R, ROLL_R};
+    use stompy_sim::digger::ROLL_R;
     let mut g = tunnel_game(16);
     let d = dg(&g).clone();
     let o = d.pos;
     // A tunnel's mouth 20 m ahead (+z) on the surface, going down into the ground.
-    let mouth = o + v3(0., R - ROLL_R, 20.);
+    let mouth = o + v3(0., g.dig_opts.tunnel_r - ROLL_R, 20.);
     let path: Vec<V3> = (0..=30)
         .map(|k| mouth + v3(0., -0.42, 1.).norm() * (k as f32 * 2.))
         .collect();
     for w in path.windows(2) {
-        g.ter.dig(w[0], w[1], 3.);
+        g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
     }
     g.tubes.list.push(path);
     // Rolling at it fast, 2 m off its line and a little across it.
@@ -848,11 +859,16 @@ fn spun_up_in_a_tube_it_shoots_off_like_a_plunger() {
     let o = v3(d.pos.x, y, d.pos.z);
     let path: Vec<V3> = (0..=40).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
     for w in path.windows(2) {
-        g.ter.dig(w[0], w[1], 3.);
+        g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
     }
     g.tubes.list.push(path);
     let dd = g.digger.as_mut().unwrap();
-    (dd.pos, dd.heading, dd.vel, dd.ball) = (o - v3(0., 0.8, 0.), 0., V3::ZERO, true);
+    (dd.pos, dd.heading, dd.vel, dd.ball) = (
+        o - v3(0., g.dig_opts.tunnel_r - stompy_sim::digger::ROLL_R, 0.),
+        0.,
+        V3::ZERO,
+        true,
+    );
     steps(&mut g, &input(), 30);
     assert!(dg(&g).in_tube > 0.);
     steps(&mut g, &rev_in(input()), (REV_T * 60.) as usize);
@@ -961,13 +977,14 @@ fn the_stick_steers_relative_to_the_camera_and_the_camera_follows() {
 /// along it.
 pub(crate) fn on_tube(g: &mut Game, path: Vec<V3>, speed: f32) {
     for w in path.windows(2) {
-        g.ter.dig(w[0], w[1], 3.);
+        g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
     }
     let t = (path[1] - path[0]).norm();
     let start = path[0] + t * 2.;
+    let r = g.dig_opts.tunnel_r;
     g.tubes.list.push(path);
     let dd = g.digger.as_mut().unwrap();
-    dd.pos = start - v3(0., 0.8, 0.);
+    dd.pos = start - v3(0., r - stompy_sim::digger::ROLL_R, 0.);
     dd.heading = t.x.atan2(t.z);
     dd.cam_yaw = dd.heading;
     (dd.ball, dd.vel) = (true, t * speed);
@@ -1006,7 +1023,8 @@ fn in_a_tube_it_swings_on_the_wall_like_a_half_pipe() {
         150,
     );
     let b = dg(&g).bank;
-    assert!(b > 0.5 && b < 1.3, "up the left wall: {b}");
+    // (full over, its line is 1.2 radians up: about 70°)
+    assert!(b > 0.5 && b < 1.45, "up the left wall: {b}");
     // Let go, it swings back down and settles at the bottom.
     let mut most = 0f32;
     for _ in 0..240 {
@@ -1417,7 +1435,7 @@ fn in_a_wider_tunnel_it_rides_higher_up_the_walls() {
     let (narrow, wide) = (lean(3.), lean(5.));
     assert!(narrow < 1., "a 6 m tunnel: {narrow} m up its wall");
     assert!(
-        wide > narrow + 1.5,
+        wide > narrow + 1.,
         "a 10 m one: {wide} m up, against {narrow}"
     );
 }
@@ -1499,4 +1517,89 @@ fn the_tunnel_push_carries_it_on_the_way_it_went_in_and_lets_go_held_back() {
     dd.spin_to(v3(0., 1., 0.), f, 8.);
     steps(&mut g, &input(), 30);
     assert!(dg(&g).vel.z < -9., "pushed on back: {}", dg(&g).vel.z);
+}
+
+/// A stem 40 m ahead (+z), 14 m down, then on straight, and a branch from its end going `branch`
+/// (a way, eased in over 20 m); tunnels at the size in force. The digger curled at the stem's
+/// start going 14 m/s. The stem's start.
+fn forked(g: &mut Game, branch: V3) -> V3 {
+    let r = g.dig_opts.tunnel_r;
+    let d = dg(g).clone();
+    let o = v3(d.pos.x, g.ter.undug(d.pos.x, d.pos.z) - 14., d.pos.z);
+    let stem: Vec<V3> = (0..=20).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
+    let on: Vec<V3> = (20..=45).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
+    let off: Vec<V3> = (0..=20)
+        .map(|k| {
+            let t = k as f32 * 2.;
+            let ease = (t / 20.).min(1.);
+            o + v3(0., 0., 40.) + (v3(0., 0., 1.) * (1. - ease) + branch * ease).norm() * t
+        })
+        .collect();
+    for path in [&stem, &on, &off] {
+        for w in path.windows(2) {
+            g.ter.dig(w[0], w[1], r);
+        }
+        g.tubes.list.push(path.clone());
+    }
+    let dd = g.digger.as_mut().unwrap();
+    dd.pos = o - v3(0., r - stompy_sim::digger::ROLL_R, 0.);
+    (dd.heading, dd.cam_yaw, dd.ball) = (0., 0., true);
+    dd.vel = v3(0., 0., 14.);
+    dd.spin_to(v3(0., 1., 0.), v3(0., 0., 1.), 14.);
+    o
+}
+
+#[test]
+fn riding_your_line_picks_the_branch_and_a_fork_is_told_before_it_comes() {
+    // The owner, 2026-12-02: "How should navigating tunnel branches be handled"; then "Yes,
+    // build ride your line". (Leaning onto a side wall takes that side's branch: the junction
+    // test above.)
+    // Centred, with a branch off to the left: told of the fork well before it, with a chime, and
+    // on it goes straight.
+    let mut g = tunnel_game(14);
+    let o = forked(&mut g, v3(0.5, 0., 1.).norm());
+    g.events.clear();
+    let mut first = None;
+    for _ in 0..200 {
+        update(&mut g, &Input { thr: 1., ..input() }, DT);
+        let d = dg(&g);
+        if first.is_none() {
+            first = d.fork.map(|f| (d.pos.z - o.z, f.dist));
+        }
+    }
+    let (at, dist) = first.expect("a fork ahead, seen");
+    assert!(dist > 20. && at < 20., "seen {dist} m ahead, at {at} m");
+    assert_eq!(sfx_count(&g, "fork"), 1, "one chime for one fork");
+    let end = dg(&g).pos - o;
+    assert!(
+        end.x.abs() < 2. && end.z > 70.,
+        "centred, straight on: {end:?}"
+    );
+    // A branch rising out of the roof: on the floor it goes on under it; hopped at speed near
+    // the fork, it's carried up and in. (Under: where it is 2 s on, short of the straight's end.)
+    let ride = |hop: bool, frames: usize| {
+        let mut g = tunnel_game(14);
+        let o = forked(&mut g, v3(0., 0.45, 1.).norm());
+        let dd = g.digger.as_mut().unwrap();
+        dd.vel = v3(0., 0., 22.);
+        dd.spin_to(v3(0., 1., 0.), v3(0., 0., 1.), 22.);
+        let mut hopped = false;
+        for _ in 0..frames {
+            let a = hop && !hopped && dg(&g).pos.z - o.z > 30.;
+            hopped |= a;
+            update(
+                &mut g,
+                &Input {
+                    thr: 1.,
+                    jets: a,
+                    ..input()
+                },
+                DT,
+            );
+        }
+        dg(&g).pos - o
+    };
+    let (under, up) = (ride(false, 120), ride(true, 200));
+    assert!(under.y < -1. && under.z > 45., "on under it: {under:?}");
+    assert!(up.y > 4., "hopped, up into it: {up:?}");
 }

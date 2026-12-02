@@ -50,7 +50,8 @@ a bend); a dump in the air uses boost, a knock that sets a free ball tumbling
 uses land, a ram uses punch (with its own boom, and the clang on the demigod
 it hits); its footfalls use step; and climbing a
 wall, climb (a bucket biting every 0.12 s: a small jolt and a tick in the
-hands, with a gritty scrape). The crane's
+hands, with a gritty scrape); and a fork in its tunnel coming into sight, fork
+(a firm tick in the hands with two rising notes, nothing in the view). The crane's
 (`10-city.md`): stepIn (into a demigod from the crane: a dip into the seat
 and a thump), grab (the hook taking a boulder's weight: a clank in the
 hands), drop (a boulder landing, by how hard and how big, less the further

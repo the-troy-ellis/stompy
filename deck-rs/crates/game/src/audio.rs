@@ -710,6 +710,11 @@ impl Audio {
                 os.push((Sine, 900., 1200., 0.07, 0.05, 0.09));
             }
             // Ore sensed near: a clear chime, higher and louder the nearer.
+            // A fork in the tunnel ahead: two bright notes, rising, like a station's chime.
+            Sfx::Fork => {
+                os.push((Sine, 660., 660., 0.12, 0.08, 0.));
+                os.push((Sine, 990., 990., 0.16, 0.07, 0.09));
+            }
             Sfx::Ping(k) => {
                 os.push((
                     Sine,

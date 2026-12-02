@@ -124,6 +124,8 @@ pub enum Sfx {
     Grow,
     /// The digger sensing ore near it, 0 far to 1 near.
     Ping(f32),
+    /// A fork in the digger's tunnel ahead.
+    Fork,
     /// Tiny robots cheering their demigod, 0 a few to 1 a crowd.
     Chirp(f32),
     /// Loose ground sliding into a hole.
@@ -176,6 +178,7 @@ impl Sfx {
             Sfx::Mined => "mined",
             Sfx::Grow => "grow",
             Sfx::Ping(_) => "ping",
+            Sfx::Fork => "fork",
             Sfx::Chirp(_) => "chirp",
             Sfx::Settle => "settle",
             Sfx::Collapse => "collapse",

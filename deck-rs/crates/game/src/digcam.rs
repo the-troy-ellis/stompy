@@ -55,7 +55,15 @@ impl DigCam {
                 }
                 eye = from + dir * (t - 0.4).max(0.);
             }
-            (eye, d.pos + d.fwd() * 4., 8.)
+            // A fork ahead: it looks a little toward the way on its line takes it, more the nearer.
+            let look = match d.fork {
+                Some(f) if f.dist < 24. => {
+                    let k = 0.4 * (1. - f.dist / 24.);
+                    (d.fwd() * (1. - k) + f.way * k).norm()
+                }
+                _ => d.fwd(),
+            };
+            (eye, d.pos + look * 4., 8.)
         } else {
             let want = d.pos - back * (BACK + SPEED_BACK * rush) + v3(0., UP - 1.5 * rush, 0.);
             let floor = g.ter.height(want.x, want.z) + 2.;

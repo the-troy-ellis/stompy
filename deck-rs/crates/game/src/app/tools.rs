@@ -59,6 +59,8 @@ pub struct Args {
     /// The digger's tunnels this wide (radius, m), bored gently, pushed along (tools; DEVELOPER's
     /// TUNNEL SIZE, GENTLE BORE, TUNNEL PUSH).
     pub tunnel_r: Option<f32>,
+    /// A tunnel that forks, a branch off to the left, ridden leaning left (tools).
+    pub dig_fork: bool,
     pub gentle: bool,
     pub push: bool,
     /// The tiny robots lined up by a demigod's feet, looked at from this many radians round (tools).
@@ -217,6 +219,11 @@ pub(super) fn apply(app: &mut App, a: Args) {
                 surf_tube(&mut app.g);
                 app.dig_walk = true;
             }
+            if a.dig_fork {
+                fork_tube(&mut app.g);
+                app.dig_walk = true;
+                app.dig_lean = 0.7; // riding up its left wall: the left branch
+            }
             if a.dig_climb {
                 app.crowd_cam = climb_wall(&mut app.g);
                 app.dig_walk = true;
@@ -310,7 +317,7 @@ pub(super) fn apply(app: &mut App, a: Args) {
             if app.demo {
                 demo_pilot(&mut app.g, &mut i);
             }
-            if a.dig_walk || a.dig_surf || a.dig_air || a.dig_climb {
+            if a.dig_walk || a.dig_surf || a.dig_air || a.dig_climb || a.dig_fork {
                 let straight = a.dig_surf || a.dig_air || a.dig_climb;
                 (i.thr, i.turn) = (1., if straight { 0. } else { 0.15 });
             }
@@ -390,6 +397,37 @@ fn surf_tube(g: &mut stompy_sim::Game) {
     d.pos = o + f * 2. - v3(0., r - stompy_sim::digger::ROLL_R, 0.);
     (d.ball, d.vel, d.cam_yaw) = (true, f * 26., h);
     d.spin_to(v3(0., 1., 0.), f, 26.);
+}
+
+/// The tools' `--dig-fork`: a tunnel 14 m down, 40 m straight ahead and then on straight, with a
+/// branch off to its left easing out over 20 m; the digger curled at its start at 16 m/s.
+fn fork_tube(g: &mut stompy_sim::Game) {
+    let Some(d) = g.digger.as_ref() else {
+        return;
+    };
+    let (h, p) = (d.heading, d.pos);
+    let (f, l) = (v3(h.sin(), 0., h.cos()), v3(h.cos(), 0., -h.sin()));
+    let o = v3(p.x, g.ter.undug(p.x, p.z) - 14., p.z);
+    let r = g.dig_opts.tunnel_r;
+    let on: Vec<V3> = (0..=45).map(|k| o + f * (k as f32 * 2.)).collect();
+    let branch = (f + l * 0.55).norm();
+    let off: Vec<V3> = (0..=20)
+        .map(|k| {
+            let t = k as f32 * 2.;
+            let e = (t / 20.).min(1.);
+            o + f * 40. + (f * (1. - e) + branch * e).norm() * t
+        })
+        .collect();
+    for path in [on, off] {
+        for w in path.windows(2) {
+            g.ter.dig(w[0], w[1], r);
+        }
+        g.tubes.list.push(path);
+    }
+    let d = g.digger.as_mut().unwrap();
+    d.pos = o + f * 2. - v3(0., r - stompy_sim::digger::ROLL_R, 0.);
+    (d.ball, d.vel, d.cam_yaw) = (true, f * 16., h);
+    d.spin_to(v3(0., 1., 0.), f, 16.);
 }
 
 /// The tools' `--crane-look`: the first city's crane with a boulder on its hook (the trolley run

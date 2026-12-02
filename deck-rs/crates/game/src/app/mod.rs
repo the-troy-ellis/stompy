@@ -102,6 +102,8 @@ pub struct App {
     /// `--dig-walk` and `--dig-rev`, held through it too.
     dig_hold: bool,
     dig_walk: bool,
+    /// The tools' lean while curled and driven ahead (`--dig-fork`: up its left wall).
+    pub(crate) dig_lean: f32,
     dig_rev: bool,
 }
 
@@ -437,6 +439,7 @@ impl App {
             no_hud: false,
             dig_hold: false,
             dig_walk: false,
+            dig_lean: 0.,
             dig_rev: false,
         };
         tools::apply(&mut app, a);
@@ -489,7 +492,7 @@ impl App {
                     (i.thr, i.turn) = (
                         1.,
                         if self.g.digger.as_ref().is_some_and(|d| d.ball) {
-                            0.
+                            self.dig_lean
                         } else {
                             0.15
                         },

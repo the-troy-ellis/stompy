@@ -368,6 +368,42 @@ decide on the Deck, then make the chosen ones the default. A 10 m tunnel moves 2
 ground of a 6 m one, caves in under demigods more readily, and needs to look right being dug
 by a 4.4 m ball (the buckets reaching out, say): open questions if it's chosen.
 
+### 8 m tunnels, and riding your line (2026-12-02)
+
+The owner: "8m tunnels have a good balance feel. How should navigating tunnel branches be
+handled"; then, of the outline below, "Yes, build ride your line with 8m default".
+
+- **8 m tunnels are the default** (`DigOpts::default`, and DEVELOPER's TUNNEL SIZE starts at
+  8 M). The ball has 1.8 m of room off the middle.
+- **The lean is the line it rides**: the stick sideways sets how far up that wall (full over,
+  1.2 radians, about 70°; `LEAN_LINE`), and it's steered there by its speed up the wall, its
+  weight held up, and rolled (its spin with it, so it doesn't carry on past). It gets there in
+  about 0.6 s and holds (0.91 radians for 0.84 asked). Let go, it swings back down, a
+  half-pipe. In a tunnel its heading follows the tunnel's recorded line, not its own way: riding
+  up a wall its own way points across the tunnel, and steering from that made it overshoot to
+  nearly vertical. (Only in a tunnel walled close on both sides: out in a dug-out hall, an old
+  tunnel's line pulls nothing.)
+- **The line picks the branch** (`ride_fork`, `pick`): up a side wall past 0.3 radians, that
+  side's branch; nearer the middle, the straightest; in the air going up, a branch rising out of
+  the roof. Physics does most of it; at the fork a gentle pull, 1.5 radians a second at most,
+  never a snap. The lean-only fork help is gone.
+- **Rising branches** open in the tunnel's roof (a branch's floor is inside the tunnel's own
+  space until it rises out of it, about 6 m up), so one's taken by hopping at speed: in the air,
+  rising, near it, its way is turned up toward it harder (3 radians a second, within 10 m). At
+  22 m/s a hop at the fork carries it in; on the floor it goes on under.
+- **Told before it comes** (`fork_ahead`): its tunnel's recorded line is followed ahead 1.6 s
+  (at least 12 m); a fork is where another tunnel leads somewhere else 20 m on (more than a
+  tunnel's radius from the rest), so a branch peeling away gently counts. A new fork: a chime
+  and a tick in the hands (`Sfx::Fork`, `Feel::Fork`); FORK and its distance on the HUD with an
+  arrow the way it would take; the camera in the tunnel looks a little that way, more the
+  nearer. The words are placeholders.
+- `--dig-fork` (tools): a tunnel forking left, ridden up its left wall.
+
+Found on the way: in 8 m tunnels bored sharply (GENTLE BORE off), the ball has room to fly off
+the sharpest crests and land hard; on the winding test tunnel, once from 19 to 8 m/s. Bored
+gently it doesn't (the test now bores gently and says so). GENTLE BORE is still a switch;
+making it the default is the owner's call (Ask 6).
+
 ### What it measures
 
 - **Never catches**: ridden back through a tunnel bored winding, rising and
@@ -416,5 +452,5 @@ by a 4.4 m ball (the buckets reaching out, say): open questions if it's chosen.
 5. **Tunnels in sand, snow and ash**: should a bored tunnel hold its shape
    there (as in the Forest), or fill in as loose ground does now, so they're
    rough to roll through?
-6. **Tunnels**: which of TUNNEL SIZE, GENTLE BORE and TUNNEL PUSH become how
-   it is (*Tunnels to try*)?
+6. **Tunnels**: 8 m chosen. GENTLE BORE and TUNNEL PUSH: make either the
+   default? (Bored sharply, 8 m tunnels throw the ball off their crests.)
