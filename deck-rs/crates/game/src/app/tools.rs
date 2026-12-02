@@ -52,7 +52,7 @@ pub struct Args {
     pub dig_rev: bool,
     /// A bending tube dug underground, and the digger in it at speed, pushing on (tools).
     pub dig_surf: bool,
-    /// Thrown 25 m up, curled, flipping forward (tools).
+    /// Thrown 25 m up, curled (tools).
     pub dig_air: bool,
     /// Curled at the foot of a trench's wall, climbing it, the stick held (tools).
     pub dig_climb: bool,

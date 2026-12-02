@@ -904,6 +904,12 @@ digger can't fight, so it never ends. The controls are in
   into speed, all on LT; "Give it a try. I also want it to feel more
   acrobatic. The way you can shoot out of a tunnel and get airborne on the
   surface has some fun potential").
+  - **The acrobatics are gone** (the owner, 2026-12-02, with the new engine:
+    "lets start fresh and work from there since we are completely changing
+    how the motion is modeled"): the air dash, the wall kick, the flips, the
+    clean landing and the wipe, the slam and its pits, and a mouth's kicker.
+    What's below about them is the record; `11-digger-engine.md` is what
+    there is now.
   - **The gyro (LT held).** It curls and spins up the bucket wheel in its
     middle, full in 0.8 s, with a rising grind and hum and a harder buzz in
     the hands; the wheel spins faster the more it's spun. From still (under
@@ -944,7 +950,8 @@ digger can't fight, so it never ends. The controls are in
   game seemed balanced: "I feel like the digger has movement and the
   fighting robots have all the different weapons plus jump jets"; of the
   ways I suggested to make its movement count, "1 and 2 feel like a natural
-  fit": momentum hits and slam pits). Still no guns.
+  fit": momentum hits and slam pits). Still no guns. (Slam pits went with
+  the acrobatics, 2026-12-02; ramming stays.)
   - **Ramming** (curled): rolling into a demigod faster than 10 m/s
     closing on it is a ram. An enemy is shoved (9 m/s at a knockdown's
     speed, less slower) and staggered; at 24 m/s (86 km/h: a launch, a
@@ -994,7 +1001,7 @@ digger can't fight, so it never ends. The controls are in
     bounce, and rolling round a curve it leans into it like a wheel, as
     much as the turn throws it out (at most 0.6 radians), the view leaning a
     little with it.
-- **For the tools:** `--dig-air` throws it 25 m up, flipping forward.
+- **For the tools:** `--dig-air` throws it 25 m up.
   `--dig-surf` puts it in a bending tube underground at
   speed, pushing on. `--dig-walk` walks it ahead and `--dig-rev` holds LT,
   through the `--skip` seconds and the shot. `--digger` plays free play as it; `--dig-dive` dives

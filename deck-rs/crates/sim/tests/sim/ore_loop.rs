@@ -385,7 +385,9 @@ fn back_through_a_winding_rising_and_falling_tunnel_it_never_catches() {
 #[test]
 fn without_the_gyro_it_tumbles_and_on_it_it_stays_upright_and_leans_into_curves() {
     // The owner, 2026-12-01: "the digger rolling and tumbling when the gyro isn't engaged and
-    // when it is it rolls upright or banks along curves".
+    // when it is it rolls upright or banks along curves"; 2026-12-02, a free ball more physical:
+    // "yes". Let go over a trench, it drops in: free, it bounces and turns right over; on the
+    // gyro it lands upright and stays there.
     let hit = |gyro: bool| {
         let mut g = dig_game(7);
         trench(&mut g);
@@ -395,7 +397,8 @@ fn without_the_gyro_it_tumbles_and_on_it_it_stays_upright_and_leans_into_curves(
         dd.vel = dd.fwd() * 22.;
         dd.roll_w = 22.;
         dd.rev = if gyro { 1. } else { 0. };
-        let mut most = 0f32;
+        let (mut most, mut bounce, mut low) = (0f32, 0f32, f32::MAX);
+        let y0 = dg(&g).pos.y;
         for _ in 0..150 {
             update(
                 &mut g,
@@ -405,16 +408,22 @@ fn without_the_gyro_it_tumbles_and_on_it_it_stays_upright_and_leans_into_curves(
                 },
                 DT,
             );
-            let w = dg(&g).wobble;
-            most = most.max(w[0].abs().max(w[1].abs()));
+            let d = dg(&g);
+            most = most.max(d.tumble[0].abs().max(d.tumble[1].abs()));
+            low = low.min(d.pos.y);
+            if low < y0 - 4. {
+                bounce = bounce.max(d.vel.y);
+            }
         }
-        most
+        (most, bounce)
     };
-    let (free, held) = (hit(false), hit(true));
-    assert!(free > 0.1, "a free ball is knocked wobbling: {free}");
+    let ((free, up), (held, held_up)) = (hit(false), hit(true));
+    assert!(free > 1.5, "a free ball turns right over: {free}");
+    assert!(up > 3., "and bounces: {up}");
+    assert!(held < 0.1, "the gyro holds it upright: {held}");
     assert!(
-        held < free * 0.3,
-        "the gyro holds it upright: {held} vs {free}"
+        held_up < up * 0.5,
+        "and it doesn't bounce: {held_up} vs {up}"
     );
     // Rolling fast round a curve on the gyro, it leans into it; without, it doesn't.
     let curve = |gyro: bool| {

@@ -830,21 +830,6 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
         let t = format!("ORE {}   ROBOTS {}", c.ore, here);
         h.text(16. * s, 54. * s, 2. * s, &t, GREEN);
     }
-    // A clean landing: its turns.
-    if d.trick_t > 0. {
-        let t = format!(
-            "{} X{}",
-            if d.trick == 1 { "TURN" } else { "TURNS" },
-            d.trick
-        );
-        h.text_c(
-            h.w / 2.,
-            h.h * 0.62,
-            (2.5 + d.trick.min(3) as f32 * 0.5) * s,
-            &t,
-            AMBER,
-        );
-    }
     if d.swing > 0. && d.chain > 1 {
         let c = format!("X{}", d.chain);
         h.text_c(
@@ -856,9 +841,9 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
         );
     }
     let keys = if o.pad {
-        "LEFT STICK MOVE OR FLIP   X CURL   LT GYRO   RT DIG   RIGHT STICK ANGLE   A HOP   B DIVE OR SLAM   R4 SCOOP"
+        "LEFT STICK MOVE   X CURL   LT GYRO   RT DIG   RIGHT STICK ANGLE   A HOP   B DIVE   R4 SCOOP"
     } else {
-        "WASD MOVE OR FLIP   R CURL   F GYRO   LEFT CLICK DIG   MOUSE ANGLE   SPACE HOP   C DIVE OR SLAM   E SCOOP"
+        "WASD MOVE   R CURL   F GYRO   LEFT CLICK DIG   MOUSE ANGLE   SPACE HOP   C DIVE   E SCOOP"
     };
     h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
     readout(h, g, o, s);

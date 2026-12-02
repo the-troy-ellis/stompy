@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Built, waiting for the owner to play it** (2026-12-02; see *As built*). The owner: "the diggers movement feels like a bunch of different pieces without a cohesive engine. Is the a more in depth design or rewrite that would get us on the right track?"; then, after the outline below, "Lets do it"; and on building it beside the old one: "no i agree with you it needs to be rebuilt, no need to do it side by side". |
+| Status | **Built, waiting for the owner to play it** (2026-12-02; see *As built* and *The owner's answers*). The owner: "the diggers movement feels like a bunch of different pieces without a cohesive engine. Is the a more in depth design or rewrite that would get us on the right track?"; then, after the outline below, "Lets do it"; and on building it beside the old one: "no i agree with you it needs to be rebuilt, no need to do it side by side". |
 | Milestone | P2, part 4 (the digger, `09-ground.md`): a rewrite of how the curled digger moves |
 | Depends on | `09-ground.md` (the ground and its density; the digger as built), `01-thunk.md` (every feel row it fires), `../world.md` (the digger is all movement) |
 
@@ -187,10 +187,10 @@ Each of these is a test today or becomes one (intent, not exact numbers):
 - On the gyro, fast, it rides along a wall and up it; A kicks it off.
 - A free ball hit hard tumbles and wobbles; on the gyro it stays upright and
   leans into curves.
-- Out of a tube's mouth going up it's flung into the air; flips and clean
-  landings pay; a wipe skids.
-- Rams knock demigods down; slams dig pits; it flattens tiny robots at speed
-  and nudges them slow.
+- *(Dropped, 2026-12-02: the mouth's fling, flips, clean landings, the wipe,
+  the slam and its pits. See* The owner's answers*.)*
+- Rams knock demigods down; it flattens tiny robots at speed and nudges them
+  slow.
 - Unchanged: walking (feet never slide), boring, scooping, sensing ore.
 
 ## How it's built
@@ -258,8 +258,35 @@ Where the build differs from the plan above, it says why.
   bend's wall gains a little.
 - **The funnel** at a mouth now steers it while it draws it in (the stick
   would otherwise steer it straight back out).
-- Steering, the hop, the wall kick, the slam, the flips and landings, the
-  kicker and the soft cap, as the plan said.
+- **The fork**: where its tunnel meets another (two tubes within 4 m, both
+  going on ahead), leaning turns it toward the branch on that side (3 a
+  second at full lean) and draws it onto that branch's line, as a mouth
+  does. The round tube alone didn't pick the branch.
+- Steering, the hop (now straight off whatever it's on: on a wall, away from
+  it) and the soft cap, as the plan said.
+
+### The owner's answers (2026-12-02)
+
+- **The target is tunnel surfing** "when it works well".
+- **The tricks start fresh** ("lets start fresh and work from there since we
+  are completely changing how the motion is modeled"; only the tricks, the
+  tunnel helps stay). Gone: the air flips, the clean landing's bonus and its
+  TURNS on the HUD, the wipe, the air dash, the slam and its pits, the wall
+  kick, the mouth's kicker; their sound (`trick`) and feel row with them. In
+  the air the stick does nothing now. B in the air does nothing. The gyro
+  dumped in the air is held till it lands, then it launches off as from the
+  ground (`DUMP` faster than it landed). Tricks come back only from play.
+- **A free ball is more physical** ("yes"). Without the gyro, a hard hit
+  (over 6 m/s into it) sets it tumbling, 0.8 rad/s for each m/s, and it turns
+  right over (it was held within 0.8 rad of upright before); in the air it
+  keeps turning, on the ground the ground slows it (2 a second) and, slow, it
+  rights itself. Let go (not driving: its buckets aren't biting), it bounces
+  back 0.4 of the hit (was 0.2) and a hit against the way it rolls takes 3%
+  of its wheel's spin for each m/s (at most 60%), so it skids till it grips
+  again. Driving, it doesn't bounce: the buckets hold it, so it still
+  climbs. Hard knocks while rolling now thump (the landing's feel and sound);
+  before, only landings did. On the gyro, none of this: it's held upright
+  and doesn't bounce.
 
 ### What it measures
 
@@ -268,11 +295,13 @@ Where the build differs from the plan above, it says why.
   the old engine lost 9.5 in four catches. Most of the gyro's is one crease
   where the bore turned and rose at once, met at 27 m/s: 4.6 m/s over 4
   frames. No frame costs more than 8% rolling; landing off a wall keeps 88%.
-- `digger.rs` is 1,846 lines (was 1,920) with 94 constants (was 103); about
-  twenty are the ball's own. Walking, boring, the camera, the gyro and the
-  tricks keep theirs. Smaller than before, not as much as hoped.
-- 112 sim tests pass, the old ones restated as what it should do rather than
-  the numbers it did it with.
+- `digger.rs` is 1,771 lines (was 1,920) with 91 constants (was 103); about
+  twenty are the ball's own. Walking, boring, the camera and the gyro keep
+  theirs. Smaller than before, not as much as hoped.
+- 109 sim tests pass, the old ones restated as what it should do rather than
+  the numbers it did it with (the tricks' three dropped with them). Through a
+  winding tunnel from a standstill it reaches 21.9 m/s; the old test's 22
+  had counted the kicker's fling at the mouth.
 
 ### Found on the way
 
@@ -301,12 +330,9 @@ Where the build differs from the plan above, it says why.
 ## Ask
 
 1. *(Answered: rebuilt in place, not side by side.)*
-2. **What feels best now**, to keep as the target? (The tunnel surfing, the
-   launch, the climb, the flips?)
-3. **Anything to drop** rather than carry over (the wipe, the slam, the
-   mouth's kicker)?
-4. **A free ball**: more physical than now (it tumbles, skids and bounces
-   more when knocked about), or about as tame as now?
+2. *(Answered: tunnel surfing, when it works well.)*
+3. *(Answered: the tricks start fresh.)*
+4. *(Answered: more physical.)*
 5. **Tunnels in sand, snow and ash**: should a bored tunnel hold its shape
    there (as in the Forest), or fill in as loose ground does now, so they're
    rough to roll through?

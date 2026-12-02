@@ -46,10 +46,9 @@ of digging in; quieter, a tube catching it), burst (up through the roof),
 curl (the shields closing into a ball, or opening as it stands), rev (spinning
 up: a rising grind and buzz, a grain every 0.09 s), boost (let go, launched),
 roll (the rush of speed: a buzz quicker and stronger the faster, more carving
-a bend), trick (landing clean after turns in the air: a thump and a rising
-chord, a note a turn); its slam lands with pop, its dash and a tunnel mouth's
-fling use boost, a wipe uses land, a ram uses punch (with its own boom, and
-the clang on the demigod it hits); its footfalls use step; and climbing a
+a bend); a dump in the air uses boost, a knock that sets a free ball tumbling
+uses land, a ram uses punch (with its own boom, and the clang on the demigod
+it hits); its footfalls use step; and climbing a
 wall, climb (a bucket biting every 0.12 s: a small jolt and a tick in the
 hands, with a gritty scrape). The crane's
 (`10-city.md`): stepIn (into a demigod from the crane: a dip into the seat

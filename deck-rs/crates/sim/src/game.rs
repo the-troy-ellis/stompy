@@ -107,7 +107,6 @@ pub enum Sfx {
         tube: bool,
     },
     /// The digger landing clean after this many whole turns in the air.
-    Trick(u32),
     /// The digger ramming a demigod, 0 to 1 of a knockdown's speed.
     Ram(f32),
     /// Tiny robots flattened under the digger (how many), a piece of ore mined, one more
@@ -167,7 +166,6 @@ impl Sfx {
             Sfx::Rev(_) => "rev",
             Sfx::Boost(_) => "boost",
             Sfx::Roll { .. } => "roll",
-            Sfx::Trick(_) => "trick",
             Sfx::Ram(_) => "ram",
             Sfx::Squish(_) => "squish",
             Sfx::Grab(_) => "grab",

@@ -20,7 +20,7 @@
 //!                        --dig-dive dives it in and bores ahead through the --skip seconds;
 //!                        --dig-walk walks it ahead; --dig-rev spins it up, holding LT;
 //!                        --dig-surf puts it in a bending tube underground at speed;
-//!                        --dig-air throws it 25 m up, flipping forward;
+//!                        --dig-air throws it 25 m up;
 //!                        --dig-climb puts it at the foot of a trench's wall, climbing it;
 //!   --crowd-look A       a line-up of the tiny robots by a demigod's feet, looked at from A radians round;
 //!   --ore-look           as the digger, an ore pit dug 20 m from its camp, the camp watched from above;

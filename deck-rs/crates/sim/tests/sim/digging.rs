@@ -196,6 +196,8 @@ fn the_right_stick_tilts_its_digging_and_centred_it_holds_its_depth() {
         "lands with the biggest thunk: {did:?}"
     );
     assert!(sfx_count(&g, "pop") > 0 && sfx_count(&g, "bore") > 0);
+    // (a free ball: it may roll back down its own shaft and bounce a while before it settles)
+    steps(&mut g, &input(), 120);
     assert_eq!(dg(&g).phase, Phase::Rolling);
 }
 
@@ -464,7 +466,9 @@ fn it_rides_its_tubes_round_every_bend_at_speed_and_out_of_the_mouth() {
     for f in 0..400 {
         update(&mut g, &go, DT);
         let d = dg(&g);
-        top = top.max(d.vel.len());
+        if d.roofed(&g) {
+            top = top.max(d.vel.len());
+        }
         if (60..150).contains(&f) {
             slow_after_1s = slow_after_1s.min(d.vel.len());
         }
@@ -473,7 +477,9 @@ fn it_rides_its_tubes_round_every_bend_at_speed_and_out_of_the_mouth() {
             break;
         }
     }
-    assert!(top > 22., "flat out through the bends: {top}");
+    // (in the tunnel, from a standstill, 70 m of bends: 21.9 m/s measured, 2026-12-02; the old
+    // 22 counted the kicker's fling at the mouth, gone with the tricks)
+    assert!(top > 20., "flat out through the bends: {top}");
     assert!(
         slow_after_1s > 12.,
         "never caught on a wall: {slow_after_1s}"
@@ -1111,87 +1117,35 @@ fn the_gyro_spins_up_on_the_move_steers_stiffer_and_dumps_into_speed() {
 }
 
 #[test]
-fn in_the_air_it_flips_and_a_clean_landing_gains_speed_a_wipe_loses_it() {
-    use std::f32::consts::TAU;
-    // Flipped forward one whole turn and let go in time: a clean landing, quicker.
-    let flip = |until: f32| {
-        let mut g = dig_game(26);
-        airborne(&mut g, 25., 14.);
-        let mut did = vec![];
-        let mut holding = true;
-        for _ in 0..240 {
-            if holding && dg(&g).tumble[0] >= until {
-                holding = false;
-            }
-            let i = Input {
-                thr: if holding { 1. } else { 0. },
-                ..input()
-            };
-            let v = dg(&g).speed();
-            update(&mut g, &i, DT);
-            let d = dg(&g);
-            if let Some(x) = d.last {
-                did.push((x, v, d.speed()));
-            }
-            if d.phase == Phase::Rolling && !did.is_empty() {
-                break;
-            }
-        }
-        did
-    };
-    let clean = flip(TAU - 0.75);
-    let (x, v, after) = clean[0];
-    assert_eq!(x, Did::Trick(1), "{clean:?}");
-    assert!(after > v + 3., "quicker: {v} to {after}");
-    // Let go half way round: it comes down wrong, and slower.
-    let wipe = flip(TAU * 0.5 - 0.75);
-    let (x, v, after) = wipe[0];
-    assert_eq!(x, Did::Wipe, "{wipe:?}");
-    assert!(after < v * 0.7, "slower: {v} to {after}");
-}
-
-#[test]
-fn in_the_air_the_gyro_dumps_into_one_dash_and_b_slams_it_down() {
+fn in_the_air_the_gyro_dumps_into_a_launch_on_landing_and_b_does_nothing() {
     use stompy_sim::digger::REV_T;
+    // The owner, 2026-12-02, of the tricks: "lets start fresh". Spun up in the air and let go:
+    // no dash; the spin is held in its wheel, and it launches off when it lands.
     let mut g = dig_game(27);
-    airborne(&mut g, 40., 8.);
-    // Spun up in the air, let go with the stick pointed left: a dash that way.
-    let c = dg(&g).cam_yaw;
-    let left = v3(c.cos(), 0., -c.sin());
-    steps(&mut g, &rev_in(input()), (REV_T * 60.) as usize);
-    let v0 = dg(&g).vel;
-    let did = tap(&mut g, |i| i.turn = 1., &input(), 0);
-    assert!(did.contains(&Did::Dash), "{did:?}");
-    assert!((dg(&g).vel - v0).dot(left) > 10., "dashed left");
-    // Only once a jump.
+    airborne(&mut g, 12., 8.);
     steps(&mut g, &rev_in(input()), (REV_T * 60.) as usize);
     let did = tap(&mut g, |_| {}, &input(), 0);
-    assert!(!did.contains(&Did::Dash));
-    // B: slammed down, landing with a thunk.
-    let did = tap(&mut g, b, &input(), 0);
-    assert!(did.is_empty() && dg(&g).vel.y < -25.);
-    let mut did = vec![];
+    assert!(did.contains(&Did::Boost), "{did:?}");
+    assert!(dg(&g).dumped > 10., "held: {}", dg(&g).dumped);
+    assert!(dg(&g).speed() < 9., "no dash: {}", dg(&g).speed());
+    // B in the air: nothing.
+    let vy = dg(&g).vel.y;
+    tap(&mut g, b, &input(), 0);
+    assert!(dg(&g).vel.y > vy - 1., "no slam");
+    let mut top = 0f32;
     for _ in 0..120 {
         update(&mut g, &input(), DT);
-        did.extend(dg(&g).last);
+        if dg(&g).phase == Phase::Rolling {
+            top = top.max(dg(&g).speed());
+        }
     }
-    assert!(did.contains(&Did::Slam), "{did:?}");
-    assert!(sfx_count(&g, "pop") > 0);
-    // With the buckets out, a slam digs it straight in.
-    let mut g = dig_game(27);
-    airborne(&mut g, 20., 6.);
-    let dig = Input {
-        energy: true,
-        ..input()
-    };
-    tap(&mut g, b, &dig, 120);
-    assert_eq!(dg(&g).phase, Phase::Under, "slammed in, digging");
+    assert!(top > 14., "off it goes on landing: {top}");
 }
 
 #[test]
-fn on_the_gyro_it_rides_a_wall_and_a_kicks_it_off() {
+fn on_the_gyro_it_rides_a_wall() {
     // A trench 8 m deep and 14 m wide running ahead (+z), with steep sides.
-    let ride = |gyro: bool, kick: bool| {
+    let ride = |gyro: bool| {
         let mut g = dig_game(28);
         let d = dg(&g).clone();
         let y = d.pos.y - stompy_sim::digger::ROLL_R;
@@ -1236,57 +1190,20 @@ fn on_the_gyro_it_rides_a_wall_and_a_kicks_it_off() {
             ..input()
         };
         let (mut high, mut on_wall) = (0f32, 0);
-        let mut kicked = None;
         for _ in 0..150 {
-            let v0 = dg(&g).vel;
-            let a = kick && on_wall == 6 && dg(&g).wall.is_some();
-            let n = dg(&g).wall;
-            update(&mut g, &Input { jets: a, ..i }, DT);
+            update(&mut g, &i, DT);
             high = high.max(dg(&g).pos.y - floor);
             on_wall += dg(&g).wall.is_some() as i32;
-            if a {
-                kicked = Some((dg(&g).last, (dg(&g).vel - v0).dot(n.unwrap()), dg(&g).phase));
-                break;
-            }
         }
-        (high, on_wall, kicked)
+        (high, on_wall)
     };
-    let (high_free, wall_free, _) = ride(false, false);
-    let (high, on_wall, _) = ride(true, false);
+    let (high_free, _) = ride(false);
+    let (high, on_wall) = ride(true);
     assert!(on_wall > 5, "rides the wall on the gyro: {on_wall} frames");
     assert!(
         high > high_free + 0.3,
         "higher up the wall: {high} vs {high_free}"
     );
-    // (Without it, held into the wall, it climbs it slowly instead: it doesn't ride it fast.)
-    let _ = wall_free;
-    // A kicks it off the wall.
-    let (_, _, kicked) = ride(true, true);
-    let (did, away, phase) = kicked.expect("on the wall");
-    assert_eq!(did, Some(Did::WallJump));
-    assert!(away > 6. && phase == Phase::Air, "off it: {away}");
-}
-
-#[test]
-fn a_tunnels_mouth_flings_it_into_the_air() {
-    // A tube coming up out of the ground at 30 degrees, the digger rolling up it fast.
-    let mut g = tunnel_game(29);
-    let d = dg(&g).clone();
-    let top = g.ter.undug(d.pos.x, d.pos.z + 40.);
-    let up = v3(0., 0.5, 0.866);
-    let end = v3(d.pos.x, top + 0.8, d.pos.z + 40.);
-    let path: Vec<V3> = (0..=20).rev().map(|k| end - up * (k as f32 * 2.)).collect();
-    on_tube(&mut g, path, 28.);
-    let mut did = vec![];
-    let mut most = 0f32;
-    for _ in 0..150 {
-        update(&mut g, &Input { thr: 1., ..input() }, DT);
-        let d = dg(&g);
-        did.extend(d.last);
-        most = most.max(d.pos.y - g.ter.height(d.pos.x, d.pos.z));
-    }
-    assert!(did.contains(&Did::Kick), "{did:?}");
-    assert!(most > 5., "airborne: {most} m up");
 }
 
 /// A demigod standing still `ahead` m in front of the digger, on `team` (1 the enemy's).
@@ -1365,50 +1282,6 @@ fn rammed_fast_a_demigod_goes_down_slower_it_is_shoved_and_the_digger_bounces_of
     assert!(!r.past, "it doesn't roll through it");
 }
 
-#[test]
-fn a_slam_beside_a_demigod_digs_a_pit_and_down_it_goes() {
-    let mut g = dig_game(31);
-    // (4.8 m off: beside it, just clear of it; landing on it is a ram)
-    let f = stood(&mut g, 4.8, 1);
-    // Up beside it, and slammed down.
-    let dd = g.digger.as_mut().unwrap();
-    dd.ball = true;
-    dd.pos.y += 25.;
-    dd.vel = V3::ZERO;
-    dd.phase = Phase::Air;
-    steps(&mut g, &input(), 10);
-    tap(&mut g, b, &input(), 0);
-    let (mut did, mut down) = (vec![], false);
-    for _ in 0..120 {
-        update(&mut g, &input(), DT);
-        did.extend(dg(&g).last);
-        down |= g.mechs[f].down.is_some();
-    }
-    assert!(did.contains(&Did::Slam), "{did:?}");
-    assert!(
-        !did.iter().any(|x| matches!(x, Did::Ram(_))),
-        "not a ram: the pit"
-    );
-    assert!(down, "the ground gave way under it");
-    // Slammed down right onto one: down it goes, from the blow.
-    let mut g = dig_game(31);
-    let f = stood(&mut g, 1., 1);
-    let dd = g.digger.as_mut().unwrap();
-    (dd.ball, dd.vel, dd.phase) = (true, V3::ZERO, Phase::Air);
-    dd.pos.y += 25.;
-    steps(&mut g, &input(), 10);
-    let mut did = tap(&mut g, b, &input(), 0);
-    let mut down = false;
-    for _ in 0..90 {
-        update(&mut g, &input(), DT);
-        did.extend(dg(&g).last);
-        down |= g.mechs[f].down.is_some();
-    }
-    assert!(did.contains(&Did::Ram(true)) && down, "{did:?}");
-}
-
-// --- the ore loop's first slice: tiny robots gather the ore the digger cuts (07-crowd.md) ---
-
 /// On the floor of a trench 8 m deep (running ahead, +z), curled and still, facing its right
 /// wall (+x) a few metres off: the floor's y and the top's.
 fn at_the_foot_of_a_wall(g: &mut Game) -> (f32, f32) {
@@ -1463,7 +1336,7 @@ fn let_go_on_a_wall_it_drops_off() {
     let mut on = 0;
     for _ in 0..60 * 4 {
         update(&mut g, &Input { thr: 1., ..input() }, DT);
-        if dg(&g).wall.is_some() && dg(&g).pos.y > floor + 2. {
+        if dg(&g).wall.is_some() && dg(&g).pos.y > floor + 3. {
             on += 1;
             if on > 10 {
                 break;
@@ -1471,9 +1344,9 @@ fn let_go_on_a_wall_it_drops_off() {
         }
     }
     assert!(on > 10, "up on the wall");
-    // ...the stick let go: it doesn't hang there.
+    // ...the stick let go: it doesn't hang there (it coasts on up a moment, then back down).
     let y = dg(&g).pos.y;
-    steps(&mut g, &input(), 90);
+    steps(&mut g, &input(), 150);
     let d = dg(&g);
     assert!(d.pos.y < y - 2., "it dropped: {} from {y}", d.pos.y);
     assert!(d.wall.is_none(), "off the wall");
