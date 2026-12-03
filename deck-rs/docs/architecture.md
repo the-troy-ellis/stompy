@@ -25,7 +25,7 @@ deck-rs/
   tools/shot.sh         a screenshot under a virtual screen, for boxes with no display
   tools/build-release.sh  the release build and its package (CI runs it in the Steam Runtime)
   tools/stompy-launch.sh  the Deck's launcher: updates from the deck-rs-latest release, then runs the game
-  tools/windows/        the sheet packed with the Windows build for testers (docs/testers.md)
+  tools/windows/        the Windows build's launcher (it updates itself each start) and sheet (docs/testers.md)
   docs/                 this plan
 ```
 

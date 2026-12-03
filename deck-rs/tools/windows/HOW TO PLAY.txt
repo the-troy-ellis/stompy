@@ -9,11 +9,16 @@ STARTING IT
 -----------
 
 1. Unzip the whole folder somewhere, like your Desktop.
-   Keep stompy.exe and SDL2.dll together.
-2. Double-click stompy.exe.
+   Keep everything in it together.
+2. Double-click "Play Stompy".
 3. Windows may say "Windows protected your PC".
    The game is not signed, so it says that.
    Click "More info", then "Run anyway".
+
+Always start it with "Play Stompy". It gets the newest build
+first, so you always play the latest. A small black window
+says what it is doing, then the game starts.
+No internet? It plays the build you have.
 
 It starts fullscreen. To play in a window, go to SETTINGS,
 turn FULLSCREEN off, and start it again.

@@ -87,17 +87,61 @@ jobs:
         run: |
           $env:STOMPY_BUILD = (git rev-parse --short HEAD)
           cargo build --release --locked -p stompy
+      # The folder the tester keeps: Play Stompy.bat (the launcher, which updates the game each
+      # start), HOW TO PLAY.txt, game\ and launcher\. Next to the zip, Stompy-windows.txt names
+      # its build and checksum, which is what the launcher checks against (docs/testers.md).
       - name: Package
         run: |
-          New-Item -ItemType Directory -Force dist/Stompy | Out-Null
-          Copy-Item target/release/stompy.exe, "$env:SDL2_LIB/SDL2.dll" dist/Stompy/
-          Copy-Item "$env:RUNNER_TEMP/SDL2-$env:SDL2_VERSION/LICENSE.txt" dist/Stompy/SDL2-LICENSE.txt
-          Copy-Item "tools/windows/HOW TO PLAY.txt" dist/Stompy/
+          $build = "$env:GITHUB_RUN_NUMBER-$(git rev-parse --short HEAD)"
+          New-Item -ItemType Directory -Force dist/Stompy/game, dist/Stompy/launcher | Out-Null
+          Copy-Item target/release/stompy.exe, "$env:SDL2_LIB/SDL2.dll" dist/Stompy/game/
+          Copy-Item "$env:RUNNER_TEMP/SDL2-$env:SDL2_VERSION/LICENSE.txt" dist/Stompy/game/SDL2-LICENSE.txt
+          [IO.File]::WriteAllText("$PWD/dist/Stompy/game/VERSION", "$build`n")
+          Copy-Item tools/windows/stompy-launch.ps1 dist/Stompy/launcher/
+          Copy-Item "tools/windows/Play Stompy.bat", "tools/windows/HOW TO PLAY.txt" dist/Stompy/
           Compress-Archive -Path dist/Stompy -DestinationPath dist/Stompy-windows.zip
+          $sum = (Get-FileHash dist/Stompy-windows.zip -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::WriteAllText("$PWD/dist/Stompy-windows.txt", "build $build`nsha256 $sum`n")
+          "STOMPY_WIN_BUILD=$build" >> $env:GITHUB_ENV
+      # The launcher, in the Windows PowerShell a tester has (5.1), against a copy of the release
+      # served here: it updates an old build, then finds it up to date, keeps what it has offline,
+      # and refuses a download whose checksum is wrong.
+      - name: Test the launcher
+        run: |
+          $srv = Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', 'dist' -PassThru -WindowStyle Hidden
+          Start-Sleep 3
+          New-Item -ItemType Directory -Force dist/bad | Out-Null
+          Copy-Item dist/Stompy-windows.zip dist/bad/
+          [IO.File]::WriteAllText("$PWD/dist/bad/Stompy-windows.txt", "build 999-bad`nsha256 $('0' * 64)`n")
+          $t = "$env:RUNNER_TEMP/tester"
+          Copy-Item dist/Stompy $t -Recurse
+          $env:STOMPY_NO_START = '1'
+          function Launch($url) {
+            $env:STOMPY_UPDATE_URL = $url
+            $out = powershell -NoProfile -ExecutionPolicy Bypass -File "$t/launcher/stompy-launch.ps1" 2>&1 | Out-String
+            Write-Host $out
+            if ($LASTEXITCODE -ne 0) { throw "the launcher failed ($LASTEXITCODE)" }
+            return $out
+          }
+          function Have { (Get-Content "$t/game/VERSION" -Raw).Trim() }
+          function Check($what, $ok) { if (-not $ok) { throw "launcher: $what" } else { Write-Host "ok: $what" } }
+          [IO.File]::WriteAllText("$t/game/VERSION", "0-old`n")
+          $o = Launch 'http://127.0.0.1:8765'
+          Check 'an old build is updated' ((Have) -eq $env:STOMPY_WIN_BUILD -and (Test-Path "$t/game/stompy.exe"))
+          Check 'and tidied up after' (-not (Test-Path "$t/game.old") -and -not (Test-Path "$t/update.tmp"))
+          $o = Launch 'http://127.0.0.1:8765'
+          Check 'then it is up to date' ($o -match 'Up to date')
+          $o = Launch 'http://127.0.0.1:1'
+          Check 'offline it keeps what it has' ($o -match 'No update check' -and (Test-Path "$t/game/stompy.exe"))
+          $o = Launch 'http://127.0.0.1:8765/bad'
+          Check 'a wrong checksum is refused' ((Have) -eq $env:STOMPY_WIN_BUILD -and $o -match 'checksum')
+          Stop-Process $srv
       - uses: actions/upload-artifact@v4
         with:
           name: Stompy-windows
-          path: deck-rs/dist/Stompy-windows.zip
+          path: |
+            deck-rs/dist/Stompy-windows.zip
+            deck-rs/dist/Stompy-windows.txt
 
   release-windows:
     needs: [build-and-test, windows]
@@ -115,6 +159,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete windows-latest --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
-          gh release create windows-latest Stompy-windows.zip --repo "$GITHUB_REPOSITORY" \
+          gh release create windows-latest Stompy-windows.zip Stompy-windows.txt --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --prerelease --title "Stompy for Windows (latest build)" \
-            --notes "Built from ${GITHUB_SHA::7}. Unzip it, run stompy.exe, and read HOW TO PLAY.txt."
+            --notes "Built from ${GITHUB_SHA::7}. Unzip it, double-click Play Stompy, and read HOW TO PLAY.txt. Play Stompy fetches each new build by itself."
