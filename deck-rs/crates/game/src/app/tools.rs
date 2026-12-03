@@ -69,6 +69,8 @@ pub struct Args {
     pub build: Option<stompy_sim::print::Build>,
     /// Your sticks drive your demigod this way (tools; DEVELOPER's MECH STICKS).
     pub sticks: Option<stompy_sim::sticks::Sticks>,
+    /// The left stick held this way, left and ahead, through the skip and after (tools).
+    pub hold: Option<(f32, f32)>,
     /// The tiny robots lined up by a demigod's feet, looked at from this many radians round (tools).
     pub crowd_look: Option<f32>,
     /// As the digger: an ore pit 20 m from its camp, the camp watched from above (tools).
@@ -183,6 +185,7 @@ pub(super) fn apply(app: &mut App, a: Args) {
     if let Some(s) = a.sticks {
         app.g.sticks = s;
     }
+    app.hold = a.hold;
     if a.free || a.battle.is_some() {
         app.prefs.mission = None;
         app.g.grid_ground = !a.old_ground;
@@ -325,6 +328,9 @@ pub(super) fn apply(app: &mut App, a: Args) {
             if a.dig_walk || a.dig_surf || a.dig_air || a.dig_climb || a.dig_fork {
                 let straight = a.dig_surf || a.dig_air || a.dig_climb;
                 (i.thr, i.turn) = (1., if straight { 0. } else { 0.15 });
+            }
+            if let Some((x, y)) = a.hold {
+                (i.turn, i.thr) = (x, y);
             }
             i.missile |= a.dig_rev;
             if a.dig_dive {

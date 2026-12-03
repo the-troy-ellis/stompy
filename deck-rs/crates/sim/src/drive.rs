@@ -100,10 +100,11 @@ pub fn speed(m: &mut Mech, target: f32, dt: f32) {
         // The old ease: the last bit of a gap, or no foot to push with.
         m.speed += clamp(gap - left, -OLD_DOWN * dt, OLD_UP * dt);
     }
-    // The hull leans into the ask: forward to speed up, back to slow down.
+    // The hull leans into the ask: forward to speed up, back to slow down (as much as it walks
+    // ahead: backpedalling, the other way; strafing, not at all).
     let want = if can_step(m) && m.max_speed > 0. {
         let k = clamp((target - m.speed) / m.max_speed, -1., 1.);
-        k * lerp(DRIVE_LEAN[0], DRIVE_LEAN[1], heft(m))
+        k * lerp(DRIVE_LEAN[0], DRIVE_LEAN[1], heft(m)) * m.walk.cos()
     } else {
         0.
     };

@@ -12,9 +12,10 @@ fn vy_of(t: &JetsDef, c: f32) -> f32 {
     t.vy[0] + (t.vy[1] - t.vy[0]) * (c.max(t.tap) - t.tap) / (1. - t.tap)
 }
 fn walk_vel(m: &Mech) -> [f32; 2] {
+    let w = m.yaw + m.walk;
     [
-        m.yaw.sin() * m.speed + m.push[0] * 0.4,
-        m.yaw.cos() * m.speed + m.push[1] * 0.4,
+        w.sin() * m.speed + m.push[0] * 0.4,
+        w.cos() * m.speed + m.push[1] * 0.4,
     ]
 }
 fn ground_vel(m: &Mech) -> [f32; 2] {
@@ -367,11 +368,15 @@ pub fn jet_lock(g: &mut Game, id: MechId) {
         g.target = lock;
     }
     let m = &g.mechs[id];
-    let (vy, w, back) = (vy_of(t, m.jet.charge), walk_vel(m), m.throttle < 0.);
+    let back = m.throttle < 0. || m.walk.cos() < 0.;
+    let (vy, w) = (vy_of(t, m.jet.charge), walk_vel(m));
     let along = t.fwd * m.jet.charge.max(t.tap) * m.throttle;
     let fly = match (lock, back) {
         (Some(l), false) => aim_blast(m, &g.mechs[l], vy, t),
-        _ => [m.yaw.sin() * along, m.yaw.cos() * along],
+        _ => {
+            let h = m.yaw + m.walk; // the way it was walking: a strafe jumps sideways
+            [h.sin() * along, h.cos() * along]
+        }
     };
     let land = flight(g, id, m.x, m.y + 0.5, m.z, w[0] + fly[0], vy, w[1] + fly[1]);
     let m = &mut g.mechs[id];

@@ -3,19 +3,23 @@
 //! restricted, we should probably move to a traditional fps control scheme where the left stick
 //! is walking direction, right sick is turning and aiming".
 //!
-//! `Sticks::Tank`, the old way: the left stick turns the legs and is the throttle, the right
-//! stick twists the torso over them. `Sticks::Aim`: the right stick turns where you aim, as far
-//! round as you like; the left stick is where to walk, as the view faces (up ahead, sideways a
-//! strafe, back a backpedal). The legs do the rest: they turn to walk the way the stick points,
-//! the torso twisting over them to hold the aim, and walk backward rather than turn their back
-//! on it. Standing, they shuffle round under the aim once it's far enough off.
+//! Then, of #461's first try (the legs turning to walk the way the stick points, a heavy one
+//! slowly): "I think titanfall is the feel im aiming for", and "Same aim speed for all, start
+//! step 1".
 //!
-//! A demigod still only ever walks the way its legs face (`mech::step_mech`), at its own turn
-//! rate, so its feet never slide and a heavy one still swings round heavily. The torso turns
-//! faster than the legs, up to its twist: past that, the aim is held there until the legs catch
-//! up.
+//! `Sticks::Tank`, the old way: the left stick turns the legs and is the throttle, the right
+//! stick twists the torso over them. `Sticks::Aim`: the right stick turns the whole demigod, as
+//! fast for every one of them, as far round as you like; the left stick is where to walk, as the
+//! view faces. It keeps facing the aim and steps that way: ahead, sideways (a strafe), back (a
+//! backpedal), or between (`Mech::walk`), a little slower off ahead.
+//!
+//! The weight is in the steps (spec 12 pushes it at each footfall), the camera, the sound and the
+//! rumble, not in slow turning: heavy, not slow. Its feet never slide: turning, they're planted
+//! where they were and the legs step round to catch up; walking any way, they're put down along
+//! it (`gait::rest_foot`).
 use crate::game::*;
 use crate::math::*;
+use std::f32::consts::FRAC_PI_2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Sticks {
@@ -28,71 +32,74 @@ pub enum Sticks {
     Aim,
 }
 
-/// How far the torso twists either way over its legs (rad, about 109°).
+/// How fast the right stick turns a demigod at full tilt, every one of them (rad/s; the old
+/// torso twist's 1.6, the legs' 0.6 to 1.9).
+pub const AIM_RATE: f32 = 3.;
+/// How far the old sticks' torso twists either way over its legs (rad, about 109°).
 pub const TWIST_MAX: f32 = 1.9;
-/// How fast the right stick turns the aim at full tilt (rad/s; the old torso twist's 1.6).
-pub const AIM_RATE: f32 = 2.4;
-/// The stick pointed further back than this off the aim (rad, about 100°), the legs face the
-/// aim and walk backward (slowly, `update::REVERSE`) rather than turn their back on it.
-pub const BACK_FROM: f32 = 1.75;
-/// Standing, the legs shuffle round under the aim once it's this far off them (rad, about 20°),
-/// and stop when they're under it.
-pub const SETTLE: f32 = 0.35;
-const SETTLED: f32 = 0.02;
+/// Off ahead, it walks a little slower: this share of its top speed sideways, and this
+/// backward.
+pub const STRAFE: f32 = 0.85;
+pub const BACK: f32 = 0.7;
+/// Changing the way it walks while it's moving, the way swings round this fast (rad/s), and it
+/// walks less until it's round; asked to go more than 90° from the way it's going, it stops
+/// first. Slower than this (m/s), it just goes the new way.
+pub const WALK_TURN: f32 = 5.;
+const WALK_SNAP: f32 = 1.;
 /// Less than this on the left stick is standing.
 const STILL: f32 = 0.12;
 
-/// The player's demigod `m` on aim and walk: the aim turned, the legs turned and the throttle
-/// set. `leg_rate` is how far the legs may turn this frame. Returns the stick as the legs face
-/// it (along, across), for steering a jump.
-pub fn aim_walk(m: &mut Mech, i: &Input, guiding: bool, leg_rate: f32, dt: f32) -> (f32, f32) {
-    let mut aim = m.yaw + m.twist;
+/// Sideways, its steps are short (`gait::side_cap`, so its feet never cross); it steps at most
+/// this many times as quickly as walking ahead, which is what sets how fast it strafes.
+pub const SIDE_CADENCE: f32 = 2.;
+
+/// The share of its top speed demigod `m` walks at the way it's walking (`Mech::walk`): a little
+/// slower off ahead, and sideways no faster than its short side-steps carry it.
+pub fn walk_share(m: &Mech) -> f32 {
+    use crate::gait::{side_cap, stride_of, swing_now};
+    let full = stride_of(m, 1., swing_now(m, 1.));
+    walk_speed(m.walk).min(side_cap(m) / full * SIDE_CADENCE)
+}
+/// The share of its top speed a demigod walks at, `walk` off ahead, before its stance.
+pub fn walk_speed(walk: f32) -> f32 {
+    let a = wrap(walk).abs() / FRAC_PI_2;
+    if a <= 1. {
+        lerp(1., STRAFE, a)
+    } else {
+        lerp(STRAFE, BACK, a - 1.)
+    }
+}
+
+/// The player's demigod `m` on aim and walk: turned with the right stick (`slow`, a share, when
+/// it's lame, punching or staggered), the way it walks and the throttle set from the left. Returns
+/// the stick as it faces (along, across), for steering a jump.
+pub fn aim_walk(m: &mut Mech, i: &Input, guiding: bool, slow: f32, dt: f32) -> (f32, f32) {
+    // The old sticks' twist, if any, is folded in: it faces where it aims.
+    m.yaw = wrap(m.yaw + m.twist);
+    m.twist = 0.;
+    m.centring = false;
     if !guiding {
-        aim += i.twist * AIM_RATE * dt + i.twist_by;
+        m.yaw = wrap(m.yaw + (i.twist * AIM_RATE * dt + i.twist_by) * slow);
         m.pitch = clamp(m.pitch + i.pitch * 0.9 * dt + i.pitch_by, -0.4, 0.45);
     }
     let (across, along) = (clamp(i.turn, -1., 1.), clamp(i.thr, -1., 1.));
     let push = hypot2(across, along).min(1.);
-    // Which way the legs should face, and whether that's walking forward or back.
-    let (want, back) = if push < STILL {
-        if wrap(aim - m.yaw).abs() > SETTLE || i.centre {
-            m.centring = true;
-        }
-        (aim, false)
-    } else {
-        m.centring = false;
-        let th = across.atan2(along); // off the aim, left positive
-        if th.abs() <= BACK_FROM {
-            (aim + th, false)
-        } else {
-            (aim + th - PI * sign(th), true)
-        }
-    };
-    let walking = push >= STILL;
-    if walking || m.centring {
-        let err = wrap(want - m.yaw);
-        m.yaw = wrap(m.yaw + clamp(err, -leg_rate, leg_rate));
-        if !walking && wrap(want - m.yaw).abs() < SETTLED {
-            m.centring = false;
-        }
+    if push < STILL || i.stop {
+        m.throttle = 0.;
+        return (0., 0.);
     }
-    // Walk as hard as the stick asks once the legs face the way; turning, less.
-    let err = wrap(want - m.yaw);
-    let go = push * err.cos().max(0.);
-    m.throttle = if i.stop || !walking {
-        0.
-    } else if back {
-        -go * crate::update::REVERSE
+    let want = across.atan2(along); // off the aim, left positive
+    let d = wrap(want - m.walk);
+    if m.speed.abs() < WALK_SNAP {
+        m.walk = want;
+    } else if d.abs() > FRAC_PI_2 {
+        // Asked to go back the way it came: it stops first (braking stamps), then goes.
+        m.throttle = 0.;
+        return (along, across);
     } else {
-        go
-    };
-    // The torso holds the aim, as far as it twists.
-    m.twist = clamp(wrap(aim - m.yaw), -TWIST_MAX, TWIST_MAX);
-    // The stick as the legs face it, for steering a jump.
-    let rel = wrap(aim + across.atan2(along) - m.yaw);
-    if walking {
-        (push * rel.cos(), push * rel.sin())
-    } else {
-        (0., 0.)
+        m.walk = wrap(m.walk + clamp(d, -WALK_TURN * dt, WALK_TURN * dt));
     }
+    let round = wrap(want - m.walk).cos().max(0.);
+    m.throttle = push * walk_share(m) * round;
+    (along, across)
 }

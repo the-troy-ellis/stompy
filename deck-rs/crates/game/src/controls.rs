@@ -4,10 +4,11 @@
 //! Steam Deck layout (docs/controls.md):
 //!   Left stick    where to walk, as the view faces (MECH STICKS OLD: the legs, sideways turns,
 //!                 up and down is the throttle, zero when let go)
-//!   Right stick   turn and aim (OLD: the torso's twist and pitch); steers a guided volley
+//!   Right stick   turn the whole demigod and aim (OLD: the torso's twist and pitch); steers a
+//!                 guided volley
 //!   Gyro          fine aim, while a finger rests on the right trackpad
 //!   RT energy, RB ballistic, LT missiles (tap fires, hold flies them), LB the OOPS BUTTON
-//!   A jump (hold to charge, let go to blast off), B centre the torso, X next target, Y zoom
+//!   A jump (hold to charge, let go to blast off), B (OLD) centre the torso, X next target, Y zoom
 //!   R4 and L4 punch, R5 centre the torso, L5 full stop; the right stick's click punches too
 //!   D-pad down full stop, Start or View pause
 use stompy_sim::math::*;

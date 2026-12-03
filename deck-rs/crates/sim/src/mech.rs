@@ -125,16 +125,9 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
     };
     let x0 = m.x;
     let z0 = m.z;
-    m.x = clamp(
-        m.x + (m.yaw.sin() * m.speed + m.push[0] + fly[0]) * dt,
-        -bx,
-        bx,
-    );
-    m.z = clamp(
-        m.z + (m.yaw.cos() * m.speed + m.push[1] + fly[1]) * dt,
-        -bz,
-        bz,
-    );
+    let w = m.yaw + m.walk; // the way it walks: ahead, or a strafe or a backpedal
+    m.x = clamp(m.x + (w.sin() * m.speed + m.push[0] + fly[0]) * dt, -bx, bx);
+    m.z = clamp(m.z + (w.cos() * m.speed + m.push[1] + fly[1]) * dt, -bz, bz);
     m.slide = if dt > 0. {
         sign(m.speed) * hypot2(m.x - x0, m.z - z0) / dt
     } else {
