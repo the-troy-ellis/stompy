@@ -12,6 +12,7 @@ use stompy_sim::spring::Spring;
 
 mod cities;
 mod digging;
+mod driving;
 mod dug_ground;
 mod fighting;
 mod knockdown;

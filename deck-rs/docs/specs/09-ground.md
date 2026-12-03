@@ -693,8 +693,29 @@ digger can't fight, so it never ends. The controls are in
   - **Buried** (loose ground slid in all round it), it's pushed up and out
     rather than through the ground.
   - Underground the camera sits straight behind it (back up the tunnel's
-    slope where it dug up or down), pulled in short of any ground in the
-    way.
+    slope where it dug up or down), its full 10 m back through ground or
+    not. (It used to be pulled in short of the ground in the way, and got
+    stuck inside the digger's body; the owner, 2026-12-02: "Its on if the
+    camera goes through the walls of the tunnel, just have line of sight to
+    the digger dithered".) Looking through the ground has its own pattern,
+    a diagonal hatch (a line two dither cells thick every eighth, a quarter
+    there: a cut section's pattern on a drawing; the owner asked for "a
+    specific dithering pattern for underground material to indicate the
+    camera is looking through the ground"). While ground blocks the camera's
+    line of sight to the digger, the ground near that line is cut away to the
+    hatch (fading to solid at its edge; a cone 1.6 m round at the camera to
+    3.2 m at the digger, stopping 3.5 m short of it), eased in and out over a
+    few frames (`Gl::cut`, the scene's `cut_k`). With the camera inside the
+    ground, what's past everything (the sky) is the hatch on the earth's
+    darkest tone and the fog is the earth's: wherever it looks into solid
+    ground it sees the hatch, not open air (the owner: "the ground beyond the
+    walls cant just look like open space"); the tunnels it sees into from
+    there are drawn clean ("The tunnel shouldn't have the hatch just the
+    ground"), with a crisp edge. (A fray of the hatch a little way into the
+    tunnels was tried: drawn surface by surface it can't tell a tunnel's
+    outline from a wall seen at a slant, and spread over those too. The owner
+    chose no fray for now; doing it properly means drawing the frame
+    offscreen and fraying along the outline in one more pass.)
 - **The HUD:** its name, its speed, a depth gauge down the right (the
   surface to bedrock, a tick every 10 m) with its depth in metres, and,
   boring, its digging angle (a line the way it's going and LEVEL, UP 30,

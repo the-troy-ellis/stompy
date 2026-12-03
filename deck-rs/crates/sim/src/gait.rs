@@ -2,8 +2,10 @@
 //! landed while the body moves over it; once the hip has passed it by half a
 //! stride it lifts, arcs, and lands half a stride ahead of where the body will
 //! be at touchdown. Feet never slide, and faster walking just means quicker
-//! steps: the gait clock is distance travelled, not time.
+//! steps: the gait clock is distance travelled, not time (and, with the new drive, the speed
+//! asked: a step starts as soon as the stick asks for one, docs/specs/12-mech-drive.md).
 use crate::data::*;
+use crate::drive::{Drive, DIG_IN, START_CAD};
 use crate::effects::{dust_col, particle};
 use crate::feel::feel;
 use crate::game::*;
@@ -223,7 +225,7 @@ fn pendulum_body(m: &mut Mech, pace: f32, v: f32, dt: f32, lame: f32) {
 }
 
 /// One mech's legs, one frame. Returns the feet that came down (index, pace) for `foot_down`.
-fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32) -> Vec<(usize, f32)> {
+fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32, drive: Drive) -> Vec<(usize, f32)> {
     let mut down = vec![];
     let v = if m.walled() { m.slide } else { m.speed };
     let (gp, g, s) = (gait_of(m), m.geo, m.ch.scale);
@@ -288,17 +290,42 @@ fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32) -> Vec<(usize, f32
         }
     };
     let any_swing = (0..g.n_legs).any(|i| swing_of(m.cyc, i).is_some());
+    // The new drive (docs/specs/12-mech-drive.md): with a gap to the asked speed, the legs step
+    // for it, not only for the distance gone.
+    let asked = drive == Drive::New && crate::drive::asking(m);
+    if asked && !any_swing && v.abs() <= 0.3 {
+        // From standing, the next leg lifts at once.
+        let ahead = |i: usize| (g.legs()[i].ph - m.cyc).rem_euclid(1.);
+        if let Some(i) = (0..g.n_legs)
+            .filter(|&i| leg_ok(m, i))
+            .min_by(|&a, &b| ahead(a).total_cmp(&ahead(b)))
+        {
+            m.cyc = (g.legs()[i].ph + 1e-4) % 1.;
+        }
+    }
     let moving = v.abs() > 0.3 || dyaw > 1e-4;
     // Stopped mid-stride: finish the step on the clock rather than freeze with a foot up.
-    let adv = if moving {
+    let mut adv = if moving {
         (v.abs() * dt + dyaw * 2.5 * s) / d
     } else if any_swing {
         dt / 0.6
     } else {
         0.
     };
+    if asked {
+        // At least the cadence of the pace asked (or the pace it's at, if more).
+        let k = (m.ask.abs().max(v.abs()) / m.max_speed).min(1.);
+        let cad = k * m.max_speed / stride_of(m, k, swing_now(m, k));
+        adv = adv.max(START_CAD * cad * dt);
+    }
     m.cyc = (m.cyc + adv.min(0.2)) % 1.;
-    let dir = if v.abs() > 0.3 { sign(v) } else { 0. };
+    let dir = if v.abs() > 0.3 {
+        sign(v)
+    } else if asked {
+        sign(m.ask)
+    } else {
+        0.
+    };
     // The hull: sunk by the crouch, dipped by the last footfall; the body lurches ahead after one.
     let since = time - m.step_at;
     let tau = 0.1;
@@ -392,14 +419,21 @@ impl Mech {
     }
 }
 pub fn gait(g: &mut Game, id: MechId, dt: f32) {
-    let time = g.time;
-    let down = step_legs(&g.ter, &mut g.mechs[id], dt, time);
+    let (time, drive) = (g.time, g.drive);
+    let down = step_legs(&g.ter, &mut g.mechs[id], dt, time, drive);
     for (i, pace) in down {
-        foot_down(g, id, i, pace);
+        // The new drive: the footfall pushes, and a push thumps harder.
+        let push = if drive == Drive::New {
+            crate::drive::footfall(&mut g.mechs[id])
+        } else {
+            0.
+        };
+        foot_down(g, id, i, pace, 1. + DIG_IN * push);
     }
 }
-/// Touchdown: the sound, the cockpit jolt, a puff of dust; a heavy's steps felt nearby.
-fn foot_down(g: &mut Game, id: MechId, i: usize, pace: f32) {
+/// Touchdown: the sound, the cockpit jolt, a puff of dust; a heavy's steps felt nearby. `dig`
+/// is how much harder it thumps for the push it gives (1 for none; the new drive's `DIG_IN`).
+fn foot_down(g: &mut Game, id: MechId, i: usize, pace: f32, dig: f32) {
     let (pos, scale) = (g.mechs[id].feet[i].pos, g.mechs[id].ch.scale);
     let (px, pz) = (g.p().x, g.p().z);
     let d = if id == g.player {
@@ -412,7 +446,7 @@ fn foot_down(g: &mut Game, id: MechId, i: usize, pace: f32) {
         g,
         Feel::Step,
         Some(id),
-        (0.35 + 0.65 * pace) * scale * scale,
+        (0.35 + 0.65 * pace) * scale * scale * dig,
         0.,
         None,
         at,
@@ -420,7 +454,7 @@ fn foot_down(g: &mut Game, id: MechId, i: usize, pace: f32) {
     if id == g.player {
         g.sfx(
             Sfx::Step {
-                vol: 0.4 + 0.55 * pace,
+                vol: ((0.4 + 0.55 * pace) * (1. + 0.6 * (dig - 1.))).min(1.),
                 scale,
             },
             None,
@@ -428,7 +462,7 @@ fn foot_down(g: &mut Game, id: MechId, i: usize, pace: f32) {
     } else if d < 350. {
         g.sfx(
             Sfx::Step {
-                vol: 0.3 + 0.45 * pace,
+                vol: ((0.3 + 0.45 * pace) * (1. + 0.6 * (dig - 1.))).min(1.),
                 scale,
             },
             Some(pos),

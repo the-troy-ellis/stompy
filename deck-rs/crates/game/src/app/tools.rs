@@ -63,6 +63,8 @@ pub struct Args {
     pub dig_fork: bool,
     pub gentle: bool,
     pub push: bool,
+    /// The demigods walk with this drive (tools; DEVELOPER's MECH DRIVE).
+    pub drive: Option<stompy_sim::drive::Drive>,
     /// The tiny robots lined up by a demigod's feet, looked at from this many radians round (tools).
     pub crowd_look: Option<f32>,
     /// As the digger: an ore pit 20 m from its camp, the camp watched from above (tools).
@@ -171,6 +173,9 @@ pub(super) fn apply(app: &mut App, a: Args) {
     }
     if let Some(k) = a.place {
         app.prefs.biome = Biome::ALL[k % Biome::N];
+    }
+    if let Some(d) = a.drive {
+        app.g.drive = d;
     }
     if a.free || a.battle.is_some() {
         app.prefs.mission = None;

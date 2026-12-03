@@ -47,7 +47,13 @@ impl Scene {
             * M4::ry(m.twist + walk.yaw)
             * M4::t(0., 0., lunge + walk.peck)
             * M4::rx(walk.nod)
-            * M4::rx(m.wob_p.x - lean + m.torso_nod + m.run_lean + dp.map_or(0., |d| d.lean))
+            * M4::rx(
+                m.wob_p.x - lean
+                    + m.torso_nod
+                    + m.run_lean
+                    + m.drive_lean.x
+                    + dp.map_or(0., |d| d.lean),
+            )
             * M4::rz(m.wob_r.x);
         // The drawn-only motion: springs moved on, then read below.
         let prof = if self.detail > 0 && m.dying.is_none() && m.down.is_none() && !far {

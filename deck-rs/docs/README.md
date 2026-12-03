@@ -1,6 +1,8 @@
 # Stompy for the Steam Deck: the plan of record
 
-This folder is the plan for Stompy, a mech base builder for the Steam Deck.
+This folder is the plan for Stompy, a base builder in a world of robots,
+for the Steam Deck: cities of tiny robots worship the demigods that guard
+them, and you are the god in those machines.
 It exists so that the owner, or any agent, can pick up a piece of work cold,
 build it the way the project wants, and hand it off without a conversation.
 The game is in `deck-rs/crates`. The browser version around it is
@@ -11,8 +13,8 @@ Read in this order the first time:
 
 | Doc | What it answers |
 |---|---|
-| [world.md](world.md) | The world, being worked out: robots and no humans, demigods and tiny robots, temples that summon. Draft. |
-| [vision.md](vision.md) | What this rebuild is, what it is not, and the pillars that settle arguments. The brief, kept. |
+| [vision.md](vision.md) | What Stompy is: the cities' moods, the god in the machine, the furnace, flames and embers, the rule that settles arguments, what it is not, and what's open. Rewritten with the owner on 2026-12-03. |
+| [world.md](world.md) | The world in detail, being worked out: what's decided (with the owner's words), what's proposed, what's open. |
 | [architecture.md](architecture.md) | The code as it is: the sim, the platform, the renderer, how they talk, the invariants. |
 | [controls.md](controls.md) | The Deck layout, the gyro, the paddles, and the keyboard and mouse second. |
 | [deck-setup.md](deck-setup.md) | Building it, putting it on the Deck, the Steam Input layout, playtesting. |
@@ -27,27 +29,26 @@ If you read one spec before any other, read [specs/01-thunk.md](specs/01-thunk.m
 it is what the game is supposed to feel like, and it is the pillar that wins
 every argument.
 
-## Where this stands (M0, built, not yet played)
+## Where this stands (2026-12-03)
 
-The core slice from the brief is built and runs: one mech walks on planted
-feet, turns its legs and torso apart, fires all three weapon groups and the
-OOPS BUTTON, overheats and shuts down at 100 and restarts at 45, loses limbs
-one at a time, punches, stomps, blasts off on its jets and lands hard, with
-every one of those felt through the camera, the body springs, the sub-bass
-and the pad's rumble. Six chassis, eleven weapons, three difficulties, the AI
-profiles, Free Play on four places at four times of day, and Act I's two
-ELIMINATE missions (LIL SNOOZERS, FOUR LEGS BAD) are in. Every number is the
-reference's.
+Built and on the owner's Deck: the fighting demigods (walking on planted
+feet with the new drive, heat, sections, the weapon groups, PURPLE
+PUNCHER's wrecking balls, jets, knockdowns, the AI, big battles), the
+diggable ground, BIG SCOOPER rolling and boring its tunnels, the first
+slice of the crowd carrying ore home, and a first pass of a city and its
+crane. Next, once the owner has played what's there: the loop, closed (the
+furnace and the surgeon; M2 in [roadmap.md](roadmap.md)).
 
-**Nothing ships past this until the owner has played it on the Deck.** The
-brief's own rule. The next milestone (M1) is that playtest and the tuning it
-asks for. See [roadmap.md](roadmap.md).
+**No new system ships before the owner has played the last one.** The
+brief's own rule. See [roadmap.md](roadmap.md) and [parity.md](parity.md).
 
 ## Decisions already made
 
 These came from the owner's brief and are not up for re-litigation in a PR.
 
-- **Thunk above all.** When two good ideas conflict, the thunkier one wins.
+- **Thunk above all: heavy, not slow.** Everything is felt and the
+  controls answer at once; the world answers back. Then flow, unless it
+  conflicts with thunk. When two good ideas conflict, the thunkier one wins.
   A feature that makes the game lighter, twitchier or more polite is wrong.
 - **Steam Deck first.** 1280 by 800, a 7 inch screen, two hands on the pad.
   The Deck's whole layout is used. A locked 60. Mouse and keyboard on a Linux
@@ -74,8 +75,11 @@ These came from the owner's brief and are not up for re-litigation in a PR.
   justification (what it does, why writing it here is worse, its licence,
   its size), and wait for the answer. Single-file, permissively licensed
   libraries are the easiest yes.
-- **Stompy is a base builder** (the owner, 2026-11-28): dig, build, make
-  mechs, hold the base against raids, with many mechs on the map (eight is
-  not enough), any of them flown from the cockpit. The bucket must visibly
+- **Stompy is a base builder** (the owner, 2026-11-28; the vision
+  walk-through, 2026-12-03): cities whose cultists feel devotion, fear or
+  apathy about their demigod; you, the god in the machine, hopping between
+  them; a furnace at each city's heart; a map won by lighting your flame in
+  every furnace. Many demigods on the map (eight is not enough). No
+  mechlab, no campaign, no ammo. The bucket must visibly
   bite and drag the dirt continuously (the owner's note on the browser
   version's digging).

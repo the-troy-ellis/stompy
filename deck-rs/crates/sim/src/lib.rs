@@ -22,6 +22,7 @@ pub mod crowd;
 pub mod dig;
 pub mod digger;
 pub mod down;
+pub mod drive;
 pub mod effects;
 pub mod feel;
 pub mod fusion;

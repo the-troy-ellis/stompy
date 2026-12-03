@@ -31,7 +31,8 @@ One row per event; columns, each multiplied by the event's intensity `k`:
 | haptic | the pad's rumble, in milliseconds |
 | push | a horizontal impulse on the mech (recoil, knockback), decaying over about a second |
 
-Rows: step (k = 0.35 + 0.65 × pace, × scale²), nearStep (a heavy's footfall
+Rows: step (k = 0.35 + 0.65 × pace, × scale², × 1 + 1.5 × the push it gives with the new
+drive, `12-mech-drive.md`), nearStep (a heavy's footfall
 felt through the ground within 40 m), blastoff, land (k = the landing force),
 fireAc, fireGauss, fireMg, fireBolt, bolt, fireLrm, hit (k = damage / 10 by
 section: legs 1.2, torso 1, arms 0.7), shutdown (the sag), restart (the
@@ -70,7 +71,10 @@ columns to 30%; the mech still wobbles.
 ## The pass, action by action (as built)
 
 - **Footfalls.** The bob and the bass, scaled by scale²; dust at the foot in
-  the ground's colour; a heavy's steps felt within 40 m (`nearStep`).
+  the ground's colour; a heavy's steps felt within 40 m (`nearStep`). With
+  the new drive (`12-mech-drive.md`) each footfall pushes the speed, and a
+  step that pushes thumps harder, louder and in the hands, by the size of
+  its push: the first step from standing and a braking stamp most.
 - **Landing.** Squash and a ring of dust; the landing digs the feet in (the
   speed drops, the legs hold for a beat).
 - **Recoil.** BIG BOOMER and BIG BONKER rock the torso back and nudge the

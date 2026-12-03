@@ -5,39 +5,50 @@ building more, and no new system ships before the owner has played the last
 one. So each milestone ends on the Deck in the owner's hands, and the next
 one starts from what they said.
 
-**The order changed on 2026-11-27:** the gameplay core and the engine come
-first, the campaign later. [parity.md](parity.md) has the phases now. M1 is
-its P1, M3 (mechlab) is in its P3, and M2, M4's ambience and voice, and M5
-are the campaign, which waits. The table below keeps what each milestone
-contains.
+**Rewritten on 2026-12-03**, after the vision walk-through
+([vision.md](vision.md)). The old campaign milestones (the rest of Act I,
+the mechlab, Acts II and III) are gone: the campaign is retired and the
+mechlab dropped. The milestones now follow the base builder's loop. The
+detailed order and status of every piece are in [parity.md](parity.md); a
+milestone here is a point where the owner plays and decides.
 
 | Milestone | What it is | Done when |
 |---|---|---|
-| **M0** The core, built | Everything in [specs/00-core.md](specs/00-core.md): one mech that walks, shoots, overheats, punches, jumps and falls apart, felt. Six chassis, eleven weapons, the AI, Free Play, two Act I missions. | **Now.** Built and tested headless; installed on the owner's Deck on 2026-11-27, with updates on every merge to `main`. |
-| **M1** Played, then tuned | The owner plays it on the Deck. The first Deck playtest decides: stick feel and dead zones, gyro on or off and how strong, the throttle (hold or direct), rumble strength per event, the cockpit arms, the HUD's size, the FOV. Then the tuning pass on feel: footfalls, landings, hits, punches (the FEEL rows, live-tunable). | Three words from the owner that include heavy, chunky, thunky or satisfying. Issues filed for what was wrong. |
-| **M2** The campaign's rest of Act I | Structures and vehicles (towers to topple, trucks to escort), waves, the DESTROY, ESCORT, SURVIVE and EXTRACT objectives, the debrief verdicts for them, mission 1's silent tutorial prompts. TOWER TOPPLER and HELPLESS LIL BUDDIES playable. | Act I winnable on NORMAL in a stock BARRY. |
-| **M3** Mechlab-lite | The FIT screen: hardpoints by category, systems (sinks, armour, jets, KNUCKLES), the tonnage bar, saved per chassis. Enemies stay stock. | A JACKAL with two BLINKYs and sinks sustains fire longer than stock (test). |
-| **M4** Atmosphere | Weather particles (rain, snow, dust, fog), night with headlights, the dusk-to-night ramp drawn, the ambience beds per biome, the few CC0 samples under the synthesis, a recorded cockpit voice (the owner's, or a flat TTS render they pick). | A night mission is playable and the voice says the lines. |
-| **M5** Acts II and III | The glacier and the volcanic plain, the forest, LONG LARRY's and BIG TROUBLE's and PURPLE PUNCHER's entrances, contracts after twelve. | All twelve missions winnable headlessly by the perfect-player harness and by the owner. |
-| **Later** | Superseded on 2026-11-28: Stompy is a base builder, and the construction arm (BIG SCOOPER, the hauler, BIG STACKER, raids) is the heart of it, not an extra. The order is in [parity.md](parity.md). A Steam release, which must not steer anything. | |
+| **M0** The core, built | One demigod that walks, shoots, overheats, punches, jumps and falls apart, felt (specs/00-core.md). Six fighting demigods, eleven weapons, the AI, Free Play. | Done: on the owner's Deck since 2026-11-27, with updates on every merge to `main`. |
+| **M1** Played, then tuned (ongoing) | The owner plays on the Deck and the feel is tuned from their notes. Waiting now: the demigods' new drive (specs/12-mech-drive.md), BIG SCOOPER's engine and tunnels (specs/11-digger-engine.md), its camera underground (specs/09-ground.md). | Three words from the owner that include heavy, chunky, thunky or satisfying. |
+| **M2** The loop, closed | The furnace and the 3D-printing surgeon replace the crane. Cultists throw ore, rubble, parts and the flattened into the furnace; molten metal runs in tubes to the factories; you place a home or the temple and it prints itself; homes make cultists, the temple makes the city's demigods. | In Free Play, ore BIG SCOOPER turns up ends as a new demigod walking out of the temple, and the owner has played it. |
+| **M3** The moods | Devotion, fear and apathy per city, moved by the demigod you're in, shown in the crowd, setting how the city works. A save, so a league survives the Deck being put down. | The owner can tell a city's mood from its crowd without a meter, and has chosen fear for output at least once. |
+| **M4** The league | Flames and embers: carry an ember to a cold furnace, put out a rival's flame and light yours; devotion as defence. Rival leagues racing for the map's furnaces; raids; salvage; standing orders; the demigods near you following you into battle. A map won when every furnace is yours. | A map played from one furnace to all of them. |
+| **M5** The world | The four places with their own ore and hazards; the dead cities with their cold furnaces; night and weather; statues, shrines and murals; the ambience and the voice. | |
 
-## What M1 is waiting on (the first Deck playtest)
+Alongside, whenever the owner wants them: the weapons without ammo
+(cooldowns and heat instead: a balance spec), the bugs they pick
+([bugs.md](bugs.md)), and a thunkier way to build than place-and-print
+(ideas in [vision.md](vision.md)).
 
-Questions only the owner's hands can answer. Each is a knob already in the
-game or a one-line change:
+## Waiting on the owner
 
-1. Does the throttle want to hold (now) or follow the stick (DIRECT)?
-2. Is the gyro on the right pad's touch right, or always on, or off? How
+From the Deck (M1):
+
+1. Does the new drive feel responsive and heavy? (DEVELOPER's MECH DRIVE
+   compares it with the old.)
+2. Do BIG SCOOPER's tunnels feel good at 8 m, riding your line at the forks?
+3. Is the gyro on the right pad's touch right, or always on, or off? How
    strong (GYRO SENS)?
-3. Are the paddles right: R4 and L4 punch, R5 centre, L5 stop?
-4. Does rumble on every footfall please or tire? (`FEEL[FE_STEP].haptic`,
-   10 ms now.)
-5. Are the cockpit arms in the way, or do they sell the cockpit?
-6. Is the HUD readable at arm's length (HUD SCALE)? Is the ring in the right
-   corner?
-7. Which of the three words.
+4. Are the paddles right: R4 and L4 punch, R5 centre, L5 stop?
+5. Does rumble on every footfall please or tire? Now that pushing steps
+   thump harder, is it too much?
+6. Are the cockpit arms in the way, or do they sell the cockpit?
+7. Is the HUD readable at arm's length (HUD SCALE)?
+8. Which of the three words.
+
+Answered: the throttle is the stick (2026-11-28).
+
+Open in the vision ([vision.md](vision.md), *Open*): how a map ends past the
+win, a thunkier way to build, how long a session is, the cultists' manner,
+where a demigod can be mended.
 
 ## Not planned
 
-Multiplayer, touch, phones, a browser build, a market. The reference has the
-first three; this rebuild has the Deck.
+Multiplayer, touch, phones, a browser build, a market, a mechlab, the old
+mission campaign, ammo.

@@ -1,9 +1,11 @@
 # The plan: the order of work, and what comes across
 
-Stompy is a base builder in a world of robots (`world.md`): demigods (the
-mechs) fight demigods, cities of tiny robots gather ore and get stomped,
-temples are the factories that make demigods. This is the order it gets
-built in.
+Stompy is a base builder in a world of robots (`vision.md`, `world.md`):
+cities of tiny robots worship the demigods that guard them, and feel
+devotion, fear or apathy about them; you are the god in those machines.
+Everything a city gets goes into its furnace, and molten metal feeds its
+factories. A city is whoever's flame burns in its furnace. This is the order
+it gets built in.
 
 The browser version (the rest of this repository) is **deprecated**
 (2026-11-28) and kept as a reference: about 20,000 lines, 40 specs and a lot
@@ -48,23 +50,27 @@ better on the way, not the same code.
 | BARRY remodelled and animated (layer 1, toes, pods); All six remodelled and animated (BARRY, SKEDADDLE, PURPLE PUNCHER, SLOWPOKE, LONG LARRY, BIG TROUBLE) | (new) | **built** (specs/02-look.md, 03-anim.md) | P3 (trim colours) |
 | Big battles: batches, distance detail, readout, WATCH | spec 34 | **built**, the number to measure on the Deck (specs/04-big-battles.md) | P2 |
 | Debug page, test range, cheats, live tuning | spec 19 | a readout (View + Y) | P1 |
-| The crowd: tiny robots by the thousand, honoured underfoot | (new) | **proposed** (specs/07-crowd.md), waiting on the owner's answers | P2 |
+| The crowd: tiny robots by the thousand, honoured underfoot | (new) | **first slice built** (specs/07-crowd.md): camps, gathering through the digger's tunnels, carrying ore home, cheering, squished underfoot | P2 |
 | Voxel ground: canyons, caves, craters (big weapons and diggers only), falling ground; the cities' streets (the owner, 2026-11-29: streets are part of the ground and digging work) | specs 18, 27, 29 | **parts 1 to 4 built** (specs/09-ground.md): the game plays on the diggable ground, big weapons dig craters, cut-free ground falls; each place has its own layers, ore glints, sand slumps, each bite feels like what it bit; the digger, a placeholder, rolls, dives, holds a layer, bursts out, bores and scoops, and its pits knock demigods down; tubes and streets to come | P2 |
 | Bigger maps | spec 35 | not yet | P2 |
 | Buildings at two scales: the tiny robots' (stompable) and the demigods' (temples, dead towers) | specs 36, 38 | **proposed** (specs/08-buildings.md: the cultists' homes, proportional to their count, and the temple factory), waiting on the owner's answers | P2 |
 | Cockpits: each demigod's head, from inside, in 3D | spec 17 (portrait, parked) | **all six built** (specs/05-cockpit.md) | P3 (refine after the Deck; prop sounds) |
-| Digging: BIG SCOOPER, hold to dig, dig up, dig feel | specs 20, 25, 28, 30 | not yet | P4 |
+| Digging: BIG SCOOPER | specs 20, 25, 28, 30 | **built** (specs/09-ground.md part 4, 11-digger-engine.md): one rolling ball, boring, riding its 8 m tunnels, riding your line at forks | P1 (tune) |
+| The demigods' drive: the steps push it | (new) | **built** (specs/12-mech-drive.md), NEW by default, OLD in DEVELOPER | P1 (tune) |
 | Tiny robots gathering ore and carrying it home | (the hauler, spec 20) | **first slice built** (specs/07-crowd.md): faces the digger cuts and boulders the crane sets down | P4 |
-| The builder demigod and its buildings, which make tiny robots | specs 23, 31, 36 | not yet | P4 |
-| The temple: a factory making demigods from ore and salvage | specs 20, 33 | not yet | P4 |
+| The furnace and the 3D-printing surgeon: cultists throw everything in, tubes of molten metal feed the factories; you place a building and it prints; homes make cultists, the temple makes demigods (replaces the builder demigod and the temple's hoppers) | specs 20, 23, 31, 33, 36 | not yet | **P4, next** |
+| The cities' moods: devotion, fear and apathy, moved by the god in the machine; shown in the crowd; setting how the city works | (new) | not yet | P4 |
+| A save: a league put down and picked up | (new) | not yet | P4 |
 | Descending into any of your demigods (was SWAP) | spec 20 | **first pass built** (specs/10-city.md): a jump to its view, only within a crane's range; up to the nearest crane | P4 |
-| The god above: command view, orders | specs 22, 32 | **first pass built** (specs/10-city.md): a crane planted in each city, its trolley, hook and boulders; mending near home; no orders yet | P5 |
-| Rival cities running the same loop; raids on temples; salvage | specs 20, 32, 33 | not yet | P5 |
+| The god above, at the surgeon: standing orders; leading from inside (the demigods near you follow you) | specs 22, 32 | **crane first pass built** (specs/10-city.md): a crane planted in each city, its trolley, hook and boulders; mending near home; no orders yet. To become the surgeon. | P4 to P5 |
+| Flames and embers: a city is whoever's flame burns in its furnace; carry an ember to light a cold furnace or one you've put out; devotion is defence | (new) | not yet | P5 |
+| Rival leagues running the same loop, racing for the map's furnaces; raids; salvage; a map won when every furnace is yours | specs 20, 32, 33 | not yet | P5 |
 | Tunnelling, territory, stealing | specs 33, 37 | not yet | P5 |
+| Weapons: no ammo, cooldowns and heat instead (the owner, 2026-12-03) | spec 06 | not yet: ammo still in | a balance spec, when the owner wants it |
 | The places: desert, glacier, volcanic plain, forest; the dead cities, relics | specs 07, 38, 39 | palettes only | P6 |
 | Night, headlights, weather (sprites considered), props | spec 07 | weather keys, no drawing | P6 |
-| Mechlab-lite (FIT) | spec 02 | not yet | owner decides (P4 or later) |
-| Campaign: missions, objectives, tutorial, acts | specs 03, 04, 11 | Act I missions 1 and 4 (old) | later, rethought for this world |
+| Mechlab-lite (FIT) | spec 02 | not built | **dropped** (2026-12-03): variety is which cities you hold |
+| Campaign: missions, objectives, tutorial, acts | specs 03, 04, 11 | Act I missions 1 and 4 (old) | **retired** (2026-12-03); missions, if they return, are situations in this world |
 | Ambience, CC0 samples, the voice (deadpan, and the rite) | spec 07 | synthesis only | later |
 | Mission editor | spec 15 | not yet | **owner decides** |
 | LAN arena, co-op, internet play | specs 08, 09, 10 | not yet | **owner decides** |
@@ -103,25 +109,32 @@ Deck; no new system before the last one has been played.
   (BARRY first, from the mockups' window shapes); animation layers 2 and 3
   on BARRY (states, then personality); then the other five remodelled and
   animated; their trim colours.
-- **P4: The loop, by hand** (in Free Play, a city to grow). BIG SCOOPER
-  digs and reveals ore; tiny robots gather it and carry it home; the
-  builder demigod raises buildings; buildings make tiny robots; the temple
-  turns ore and salvage into demigods on a line you can watch; you descend
-  into any of your demigods. Honour costs: every squished gatherer is ore
-  you won't get.
-- **P5: The god above.** The command view (your city from above, orders to
-  demigods, where the builder builds), rival cities running the same loop,
-  raids on temples, salvage hauled from battlefields; then tunnelling and
-  territory.
+- **P4: The loop, closed** (in Free Play, a sandbox, a city to grow; the
+  vision walk-through, 2026-12-03). In order, each played before the next:
+  1. **The furnace and the surgeon** (replacing the crane): the cultists
+     throw ore, rubble, parts and the flattened into the furnace; molten
+     metal runs in tubes to the factories; you place a home or the temple
+     and it prints itself; homes make cultists, the temple makes the city's
+     demigods.
+  2. **The moods**: devotion, fear and apathy, per city, moved by the
+     demigod you're in (its presence, its deeds, its stomps), shown in the
+     crowd, setting how fast and how steadily the city works.
+  3. **A save**, so a league survives the Deck being put down.
+- **P5: The league and its rivals.** Flames and embers (lighting cold
+  furnaces, putting out theirs, carrying the ember), rival leagues running
+  the same loop and racing for the map's furnaces, raids, salvage, standing
+  orders at the surgeon, the demigods near you following you into battle,
+  and a map won when every furnace is yours; then tunnelling and territory.
 - **P6: The world.** The four places with their own ore and hazards; the
   dead cities (demigod-scale ruins: salvage, cover, relics that teach the
   temple new demigods); night and weather; statues, shrines and murals.
-- **Later: the campaign**, rethought for this world, with the ambience and
-  the voice (deadpan, and the rite: "Ore to ore." "Smelt me into thy
-  image.").
+- **Later:** the ambience and the voice (deadpan, and the rite: "Ore to
+  ore." "Smelt me into thy image."). The old campaign is retired and the
+  mechlab dropped (2026-12-03); missions, if they return, are situations in
+  this world.
 
-The editor, multiplayer and mechlab slot in wherever the owner wants them,
-or nowhere.
+The editor and multiplayer slot in wherever the owner wants them, or
+nowhere.
 
 ## Decision log
 
@@ -144,4 +157,7 @@ port spec's "Changed" list is approved.
 | 2026-11-28 | Throttle and twist | the throttle is a setting the stick nudges; the torso stays twisted | the stick is the throttle (back to zero when let go); walking forward, a torso left alone swings back over the legs (docs/controls.md) | the owner |
 | 2026-11-28 | Punching | everyone shoves, PURPLE PUNCHER punches | only PURPLE PUNCHER punches; everyone stomps (specs/00-core.md) | the owner: punching is a mechanic unique to PURPLE PUNCHER |
 | 2026-11-28 | PURPLE PUNCHER's punch | a fist at 18 m, instant | a wrecking ball on a chain to 44 m, a flight you can dodge; a hit staggers, and is the hardest feel there is (specs/00-core.md, 01-thunk.md) | the owner: wrecking balls launched on chains; a debilitating hit from inside the cockpit |
+| 2026-12-02 | The demigods' drive | speed eased at 7 m/s² up, 11 down, whatever the weight | each footfall pushes; a step starts when the stick asks; NEW by default, OLD in DEVELOPER (specs/12-mech-drive.md) | the owner: the throttle "doesn't feel responsive in a way that's satisfying" |
+| 2026-12-03 | The vision | a mech base builder; thunk as "mechs speed up slowly, turn slowly" | the cities' moods (devotion, fear, apathy) as the heart; you are the god in the machine; thunk is "heavy, not slow", then flow; the furnace, its tubes and the 3D-printing surgeon; flames and embers; a map won by holding every furnace (vision.md, world.md) | the owner's vision walk-through |
+| 2026-12-03 | Mechlab, campaign, ammo | mechlab-lite, a mission campaign, ammo for shells and missiles | no mechlab, the campaign retired, no ammo (cooldowns and heat instead; a balance spec to come) | the owner: "Keep the fighting, drop the mechlab, retire the campaign. No more ammo, we will use cooldown instead to limit firing" |
 | 2026-11-27 | Rust version | (n/a) | pinned in `rust-toolchain.toml` | fmt and clippy don't drift between builds |

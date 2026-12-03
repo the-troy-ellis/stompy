@@ -58,6 +58,9 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
   (the owner's pick); off to bore sharply. Next match.
 - TUNNEL PUSH: in its tunnels the curled digger is pushed on along the
   tunnel, the way it went in (held back, the push lets go). Next match.
+- MECH DRIVE: NEW (THE STEPS PUSH, the default, the owner's pick) or OLD
+  (SMOOTH), how every demigod answers the left stick, yours and the AI's
+  (`specs/12-mech-drive.md`). Right away.
 - GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,
   part 1); the lines show on the screen while it's picked and are saved as
   `~/.config/stompy-rs/ground-test.txt`. It takes a few seconds.

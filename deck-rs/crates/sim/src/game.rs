@@ -396,6 +396,12 @@ pub struct Mech {
     pub pitch: f32,
     pub speed: f32,
     pub throttle: f32,
+    /// The drive (`drive.rs`): the speed the stick asks for this frame, the footfall's push in
+    /// progress, how long a gap has been open with no footfall, and the hull's lean into the ask.
+    pub ask: f32,
+    pub drv: crate::drive::Push,
+    pub drv_wait: f32,
+    pub drive_lean: Spring,
     pub heat: f32,
     pub fuel: f32,
     pub jetting: bool,
@@ -709,6 +715,9 @@ pub struct Game {
     pub grid_fine: bool,
     /// How the digger's tunnels are bored and ridden (DEVELOPER's). Kept the same way.
     pub dig_opts: crate::digger::DigOpts,
+    /// How the demigods' legs drive them (docs/specs/12-mech-drive.md; DEVELOPER's MECH DRIVE).
+    /// Kept the same way.
+    pub drive: crate::drive::Drive,
     /// What you're controlling (`Seat`): the controls, the camera and the HUD follow it.
     pub seat: Seat,
     /// The digger (docs/specs/09-ground.md, part 4), if there is one in the world; you drive it

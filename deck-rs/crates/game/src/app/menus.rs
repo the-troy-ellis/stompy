@@ -396,6 +396,15 @@ impl App {
                     ),
                     ("TUNNEL PUSH", if p.dev_push { "ON" } else { "OFF" }.into()),
                     (
+                        "MECH DRIVE",
+                        if p.dev_old_drive {
+                            "OLD (SMOOTH)"
+                        } else {
+                            "NEW (THE STEPS PUSH)"
+                        }
+                        .into(),
+                    ),
+                    (
                         "GROUND TEST",
                         if self.ground_wait > 0 {
                             "RUNNING".into()
@@ -473,6 +482,7 @@ impl App {
                         }
                         13 => p.dev_gentle = !p.dev_gentle,
                         14 => p.dev_push = !p.dev_push,
+                        15 => p.dev_old_drive = !p.dev_old_drive,
                         _ => {}
                     }
                     self.apply_dev();
