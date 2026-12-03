@@ -1116,6 +1116,16 @@ digger can't fight, so it never ends. The controls are in
   - the rest of tubes (part 5): linings, lamps, their own whoosh, and
     the cultists in them. Recording the paths and riding them came early
     (below).
+- **Bugs 10 and 11** (2026-12-03, `docs/bugs.md`): in a tunnel the camera
+  sits behind only when it steers along its tunnel or its bore; steered as
+  the camera faces (spinning the gyro up, standing, at a mouth), it follows
+  as on the surface, so it can't chase its own heading round. Braked to a
+  stop with the stick held back, it stays facing on; a fresh pull back
+  turns it round. The drawn view eases between its tunnel and surface
+  places, and along its trail, instead of switching. Boring, slow, it turns
+  quicker (`SPOT_V`, up to `BORE_TURN` from a stop) and the stick's side
+  creeps it on as it turns (`SIDE_PUSH`): stopped in its tunnel and pushed
+  toward a branch, it faces it in about a second and a half and bores off.
 
 ## Parts
 

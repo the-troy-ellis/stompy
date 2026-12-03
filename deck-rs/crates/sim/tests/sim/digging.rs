@@ -1610,3 +1610,98 @@ fn riding_your_line_picks_the_branch_and_a_fork_is_told_before_it_comes() {
     assert!(under.y < -1. && under.z > 45., "on under it: {under:?}");
     assert!(up.y > 4., "hopped, up into it: {up:?}");
 }
+
+/// Bored a straight tunnel, buckets in, rolled along it and let go: stopped on its floor.
+fn rolled_to_a_stop_in_its_tunnel() -> Game {
+    let mut g = tunnel_game(10);
+    let dig = Input {
+        thr: 1.,
+        energy: true,
+        ..input()
+    };
+    tap(&mut g, b, &dig, 30);
+    steps(&mut g, &bore(-0.3), 30);
+    steps(&mut g, &dig, 120);
+    steps(&mut g, &input(), 400);
+    assert!(dg(&g).roofed(&g) && dg(&g).speed() < 1., "stopped in it");
+    g
+}
+
+#[test]
+fn stopped_in_its_tunnel_it_turns_toward_a_branch_and_bores_off() {
+    // Bug 11, the owner, 2026-12-03: "the digger gets stuck trying to dig in an existing
+    // tunnel"; "It was when i was stopped and tried to branch out. It wasn't completely stuck but
+    // it would dig very slowly". (The stick's side only turned it, as slowly as at speed, and
+    // only its ahead pushed: sideways it sat and turned, 30° a second.)
+    let mut g = rolled_to_a_stop_in_its_tunnel();
+    let (p0, h0) = (dg(&g).pos, dg(&g).heading);
+    let ax = v3(h0.sin(), 0., h0.cos());
+    let off = |g: &Game| {
+        let o = dg(g).pos - p0;
+        (o - ax * o.dot(ax)).len()
+    };
+    // RT and the stick toward the branch: it comes round, creeping on as it turns.
+    let side = Input {
+        turn: 1.,
+        energy: true,
+        ..input()
+    };
+    steps(&mut g, &side, 90);
+    let d = dg(&g);
+    assert_eq!(d.phase, Phase::Under);
+    let turned = wrap(d.heading - h0).abs();
+    assert!(turned > 1.3, "faced the branch in 1.5 s: {turned}");
+    assert!(d.vel.len() > 2., "creeping on: {}", d.vel.len());
+    // Then ahead: off at its full boring speed.
+    steps(&mut g, &bore(0.), 90);
+    assert!(dg(&g).vel.len() > 9., "{}", dg(&g).vel.len());
+    assert!(off(&g) > 10., "off the old tunnel: {}", off(&g));
+    // Bored at speed, it still turns no tighter than a ball can ride
+    // (`bored_gently_it_turns_and_pitches_no_tighter_than_a_ball_can_ride`).
+}
+
+#[test]
+fn in_its_tunnel_the_camera_only_swings_round_when_it_turns_round() {
+    // Bug 10, the owner, 2026-12-03: "The camera frequently swings around".
+    let mut g = rolled_to_a_stop_in_its_tunnel();
+    let back = Input {
+        thr: -1.,
+        ..input()
+    };
+    // Stopped at its tunnel's end, pulled back: it turns round, and the camera comes round
+    // behind it.
+    let (h0, c0) = (dg(&g).heading, dg(&g).cam_yaw);
+    steps(&mut g, &back, 60);
+    assert!(wrap(dg(&g).heading - h0).abs() > 3., "turned round");
+    assert!(wrap(dg(&g).cam_yaw - c0).abs() > 2.5, "the camera after it");
+    // Back along it, then braked to a stop with the stick held back: it stays facing on, and so
+    // does the camera (it used to turn round the moment it stopped, and the camera with it).
+    steps(&mut g, &Input { thr: 1., ..input() }, 50);
+    assert!(dg(&g).speed() > 4., "rolling: {}", dg(&g).speed());
+    assert!(dg(&g).roofed(&g), "still under its roof");
+    let (h0, c0) = (dg(&g).heading, dg(&g).cam_yaw);
+    steps(&mut g, &back, 50);
+    assert!(dg(&g).speed() < 1., "braked to a stop");
+    steps(&mut g, &back, 60); // (and held there, on its tunnel's slope)
+    assert!(wrap(dg(&g).heading - h0).abs() < 0.3, "still facing on");
+    assert!(wrap(dg(&g).cam_yaw - c0).abs() < 0.3, "the camera stayed");
+    // Let go and pulled back again: now it turns round.
+    steps(&mut g, &input(), 10);
+    steps(&mut g, &back, 30);
+    assert!(wrap(dg(&g).heading - h0).abs() > 3., "turned round");
+    let mut g = rolled_to_a_stop_in_its_tunnel();
+    // Stopped, spinning the gyro up (LT) with the stick to a side: it turns on the spot as the
+    // stick points from the camera, and the camera doesn't chase it round and round.
+    let c0 = dg(&g).cam_yaw;
+    let spin = Input {
+        missile: true,
+        turn: 1.,
+        ..input()
+    };
+    let mut most = 0f32;
+    for _ in 0..120 {
+        update(&mut g, &spin, DT);
+        most = most.max(wrap(dg(&g).cam_yaw - c0).abs());
+    }
+    assert!(most < 0.3, "the camera swung {most}");
+}

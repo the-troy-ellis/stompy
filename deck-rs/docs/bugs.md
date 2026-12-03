@@ -13,8 +13,6 @@ under the entry, marked as a note, but changes no code for it.
 | # | What happened | Where | Found |
 |---|---|---|---|
 | 9 | The cockpit's aperture blink stopped working, and the heat and jump jet animations too. | In a demigod's cockpit, on the Deck (what's on `main`: aim and walk, #462) | 2026-12-03 |
-| 10 | The digger ball's camera frequently swings around in the tunnels. | The digger, curled up, in its tunnels | 2026-12-03 |
-| 11 | The digger gets stuck trying to dig in an existing tunnel. The owner: "It was when i was stopped and tried to branch out. It wasn't completely stuck but it would dig very slowly". | The digger, stopped in its own tunnel, boring off it | 2026-12-03 |
 
 Note on 9 (an agent's look, no code changed): the blink, the heat coils and the jets' glow all
 stop together in one case: DEVELOPER's COCKPIT FACE set to anything but AS IT IS. A forced face
@@ -25,34 +23,12 @@ prefs. Run here (free play, the city's free play, the cockpit 3 s in), the blink
 nothing in the cockpit, its readings or how the face is picked changed in #459 to #462. Not yet
 checked on the Deck.
 
-Note on 10 (an agent's look, no code changed): in a tunnel the camera has none of the open
-ground's guards. It chases the ball's heading at 8/s (`digger.rs`, `camera`), and three things
-throw it. Holding the stick back when stopped turns it round, a half turn at once,
-so the view swings right round. Off the floor (a bump, a bounce, up a wall), the tunnel's
-steering stops and the open ground's takes over, which turns it toward the stick as the camera
-faces, so the camera chases its own push. And at a mouth or a crossing the camera goes back and
-forth between the tunnel's way and the open ground's as "roofed" comes and goes. The drawn view
-(`digcam.rs`) has a hard switch too: it sits back along the ball's trail, or straight behind it
-when the trail bends more than 60°. Headless, riding a winding tunnel without touching the right
-stick, it never swung more than 1.2 rad in half a second; the swings need a stop, a bounce or a
-mouth.
-
-Note on 11 (an agent's look, no code changed): seen headless, stopped in a straight tunnel,
-RT pressed and the stick held toward a branch. RT digs it in facing along the old tunnel.
-Underground the left stick isn't as the camera faces: its side turns it and only its ahead pushes
-it. Turning is held to what a ball can ride at the speed it's boring (DEVELOPER's gentle bore, on
-by default), and from a stop that's the slowest turn there is, 0.5 rad a second: 3 s to face
-sideways. So the stick full sideways turns it on the spot and doesn't move it at all; at 45° it
-bores at 7.6 m/s but takes 3 s to swing 60° and is 11 m off the old line by then; mostly sideways,
-4.3 m/s and 7.5 m off in 3 s. With the gentle bore off it turns three times as fast, but the
-stick's side still pushes nothing. Fixes to weigh: a quick turn from a stop (a ball can turn on
-the spot; the gentle cap is for turning at speed), and the stick's whole push driving it, not only
-its ahead.
-
 ## Fixed
 
 | # | What happened | Fixed in |
 |---|---|---|
+| 11 | The digger gets stuck trying to dig in an existing tunnel; "It was when i was stopped and tried to branch out. It wasn't completely stuck but it would dig very slowly". Boring, the stick's side only turned it, as slowly from a stop as at speed (30° a second), and only its ahead pushed, so pushed toward a branch it sat and turned. Now, slow, a bore turns quicker, up to its full turn from a stop, and the stick's side creeps it on as it turns: from a stop it faces a branch in about a second and a half and bores off; at speed it still turns no tighter than a ball can ride. A test bores a tunnel, stops in it and branches off. | 2026-12-03, on `claude/adoring-babbage-2p3dxn` |
+| 10 | The digger ball's camera frequently swings around in the tunnels. In a tunnel the camera chased the ball's heading with none of the open ground's guards, and three things threw the heading: braked to a stop with the stick held back, it turned round at once; spinning the gyro up or standing, it steered as the camera faces, so the camera chased a heading that chased the camera (round and round: 3.1 rad in 2 s, stick sideways); and near a mouth, under a thin roof, the same. Now the camera sits behind it only when it steers along its tunnel or its bore, and otherwise follows as on the surface; braked to a stop it stays facing on, and a fresh pull back turns it round. The drawn view (`digcam.rs`) now eases between its tunnel and surface places and along its trail instead of switching. A test checks each. | 2026-12-03, on `claude/adoring-babbage-2p3dxn` |
 | 8 | SLOWPOKE's legs stretch longer than they are when it walks backward. Measured again as drawn (from each leg's hip where the body is drawn, its lean, sway and lurch and its walk included, to the ankle), it doesn't: walking backward or stopping and reversing straight after walking, on either drive, its legs reach no further than walking ahead: backward 0.92 (new drive) and 0.99 (old) of their length; stopping and reversing 1.05 and 1.03, the same as walking ahead. The 1.25 and 1.42 found before came from a measurement that wasn't kept; it can't have put each leg's hip where it's drawn. No code changed in the gait; a test now checks every demigod walking backward and reversing, both drives, as drawn (`legs_reach_no_further_walking_backward_than_ahead`: never past the leg, or 2% past walking ahead; PURPLE PUNCHER on the old drive is the nearest, 1.02 against 1.01). | 2026-12-03, on `claude/adoring-babbage-2p3dxn` |
 | 7 | Some mechs' teal pupils are too big when far away. Far off, a pupil is drawn as a still dot, widened if it would be under a pixel or two; how much was worked out from its width one way and applied both ways, so a pupil long one way and narrow the other (SLOWPOKE's, along its visor) had its long side blown up many times. Now each way grows on its own, only as far as that way needs (`scene::mechs::dot_grow`); a test checks every demigod's pupils at 100, 300 and 800 m (and fails on the old way). | 2026-12-03, on `claude/adoring-babbage-2p3dxn` |
 | 6 | Some triangles not connected to the mesh and see-through, especially in the tunnels. A crack between two drawn chunks of the ground: a chunk's drawing reads one corner before it and two past it, but a dig marked for redrawing only the chunks it changed and their neighbours below, so a bite at a chunk's edge or corner could leave a neighbour (the next one on, or a diagonal one) showing the ground from before. A dig now marks every chunk that reads a corner it changed (`Grid::mark_box`); a test digs small bites on chunk edges and corners, redraws only what was marked, and checks it matches drawing everything. | 2026-11-30, on `claude/adoring-babbage-2p3dxn` (PR #447) |

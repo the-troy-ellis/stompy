@@ -54,6 +54,11 @@ const CREST_R: f32 = 24.;
 /// its curves are a little tighter.)
 const BEND_MIN: f32 = 0.5;
 const CREST_MIN: f32 = 0.4;
+/// Slower than this (m/s) a bore turns quicker, up to its full `BORE_TURN` from a stop: a ball
+/// can turn on the spot, and stopped in a tunnel it can face a branch and bore off (bug 11).
+const SPOT_V: f32 = 8.;
+/// Boring with the stick pushed sideways, it creeps on at this share of its speed as it turns.
+const SIDE_PUSH: f32 = 0.25;
 /// How far its middle rides off the ground when rolling (its ride wheels' reach): well under a
 /// tunnel's radius, so it rolls along its tunnels clear of the roof and walls (a tunnel's walls on
 /// the 2 m grid come in a little from the 3 m it bores).
@@ -350,8 +355,13 @@ pub struct Digger {
     pub carve: f32,
     /// A moment after coming out of the ground before it digs in again.
     pub dig_cool: f32,
-    /// Turned round in a tube by holding back, until the stick goes forward again.
+    /// Turned round in a tube by holding back, until the stick goes forward again. (Braked to a
+    /// stop with it held back counts too: it turns round only on a fresh pull back.)
     pub turned: bool,
+    /// Steered last frame the way the stick points as the camera faces (a free ball, the gyro's
+    /// wheel, walking), not along its tunnel or its bore: then the camera mustn't chase its
+    /// heading, which chases the camera (bug 10).
+    pub cam_steer: bool,
     /// What it did this frame, for the tests and the HUD: dived in, burst out, came out the top.
     pub last: Option<Did>,
 }
@@ -448,6 +458,7 @@ impl Digger {
             carve: 0.,
             dig_cool: 0.,
             turned: false,
+            cam_steer: false,
             last: None,
         }
     }
@@ -695,6 +706,7 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     let gyro = d.rev > 0.2;
     let (mut thr, mut shove) = (0., 0.);
     let mut aim = None;
+    d.cam_steer = false;
     // In its tunnels (an assist: the half-pipe, the owner, 2026-12-01): it faces the way it's
     // going, the stick up drives it on, sideways pushes it up that side of the wall (a steady
     // push: full lean holds it about 35° up), held back brakes it and then turns it round.
@@ -720,6 +732,7 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
         }
         if f < -0.3 && along > 1. {
             thr = f; // braking
+            d.turned = true; // and stopped, it stays facing on (bug 10): pull back again to turn
         } else if f < -0.3 {
             if !d.turned {
                 d.heading = wrap(d.heading + PI); // stopped: turned round
@@ -733,12 +746,14 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     } else if let (Some((want, m)), true) = (stick(d, i), d.ball && !gyro && !braced && grounded) {
         // A free ball: pushed the way the stick points. Its heading (where it digs, where the
         // camera looks) is the way it goes; slow, the way it's pushed.
+        d.cam_steer = true;
         aim = Some(v3(want.sin(), 0., want.cos()));
         thr = m;
         let h = v3(d.vel.x, 0., d.vel.z);
         let face = if h.len() > 2. { h.x.atan2(h.z) } else { want };
         d.heading += wrap(face - d.heading) * (6. * dt).min(1.);
     } else if let Some((want, m)) = stick(d, i) {
+        d.cam_steer = true;
         let off = wrap(want - d.heading);
         // The gyro spun up at speed steers stiffer: it resists being turned.
         let stiff = 1. - GYRO_STIFF * d.rev * clamp(along / 15., 0., 1.);
@@ -1637,14 +1652,16 @@ fn camera(g: &Game, d: &mut Digger, i: &Input, dt: f32) {
     }
     let tunnel = d.phase == Phase::Under || d.in_tube > 0. || d.roofed(g);
     let sp = d.speed();
-    // Out in the open and nearly still, it stays put (so turning round to go back toward it
-    // doesn't swing it away).
-    if !tunnel && sp < 2. {
+    if tunnel && (d.phase == Phase::Under || !d.cam_steer) {
+        // In a tunnel, close behind it: it faces along its tunnel or its bore, whatever the
+        // camera does.
+        d.cam_yaw = wrap(d.cam_yaw + wrap(d.heading - d.cam_yaw) * (8. * dt).min(1.));
         return;
     }
-    if tunnel {
-        // In a tunnel, close behind it.
-        d.cam_yaw = wrap(d.cam_yaw + wrap(d.heading - d.cam_yaw) * (8. * dt).min(1.));
+    // Out in the open, or steered as the camera faces (bug 10: in a tunnel too, else the
+    // camera chases a heading that chases the camera, round and round), nearly still it stays
+    // put (so turning round to go back toward it doesn't swing it away).
+    if sp < 2. {
         return;
     }
     // Out in the open it comes round after the way it's going when that's off to a side or
@@ -2016,10 +2033,12 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
         0.
     };
     // Gently (DEVELOPER's), no tighter than a ball can ride at the speed it's boring.
+    // Slow, it turns quicker, on the spot from a stop (bug 11).
     let (turn_rate, pitch_rate) = if g.dig_opts.gentle {
         let sp = d.vel.len().max(1.);
+        let spot = BORE_TURN * clamp(1. - sp / SPOT_V, 0., 1.);
         (
-            (sp / BEND_R).clamp(BEND_MIN, BORE_TURN),
+            (sp / BEND_R).clamp(BEND_MIN, BORE_TURN).max(spot),
             (sp / CREST_R).clamp(CREST_MIN, PITCH_RATE),
         )
     } else {
@@ -2046,7 +2065,15 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
     if ahead != Mat::Air {
         d.mat = ahead;
     }
-    let thr = clamp(i.thr, -1., 1.);
+    // Its side turns it and its ahead drives it on; pushed sideways it creeps on as it turns,
+    // slow enough to turn quickly: pushed toward a branch from a stop, it comes round and bores
+    // off (bug 11). Held back, it backs.
+    let (f, l) = (clamp(i.thr, -1., 1.), clamp(i.turn, -1., 1.));
+    let thr = if f < 0. && -f >= l.abs() {
+        f
+    } else {
+        (f.max(0.) + l.abs() * SIDE_PUSH).min(1.)
+    };
     let top = BORE_MAX * bore_speed(ahead);
     let want = if d.diving > 0. {
         DIVE_SPEED

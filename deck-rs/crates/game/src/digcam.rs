@@ -28,6 +28,9 @@ pub struct DigCam {
     pub at: V3,
     fov: f32,
     roll: f32,
+    /// How far into its tunnel placement it is, 0 (out in the open) to 1: it eases between the
+    /// two, so a mouth or a thin roof that comes and goes doesn't jump it (bug 10).
+    under: f32,
     ready: bool,
 }
 impl DigCam {
@@ -37,36 +40,47 @@ impl DigCam {
         // How fast, as a share of its top speed where it is.
         let rush = clamp(d.vel.len() / if d.in_tube > 0. { 42. } else { 32. }, 0., 1.);
         let back = v3(yaw.sin(), 0., yaw.cos());
-        let (eye, at, k) = if d.phase == Phase::Under || d.roofed(g) {
-            // Underground (boring, or rolling along a tunnel): straight behind, its full
-            // distance, through ground if the tunnel bends (the ground in the way is dithered).
-            let from = d.pos + v3(0., g.dig_opts.tunnel_r * 0.3, 0.);
-            // Back the way the tunnel came (it slopes where it dug up or down), if the trail
-            // behind is that way; else level.
-            let trail = d.trail.iter().rev().find(|p| (**p - d.pos).len() > 6.);
-            let dir = match trail {
-                Some(p) if (*p - d.pos).norm().dot(back * -1.) > 0.5 => (*p - d.pos).norm(),
-                _ => back * -1.,
-            };
-            let eye = from + dir * TUNNEL_BACK;
-            // A fork ahead: it looks a little toward the way on its line takes it, more the nearer.
-            let look = match d.fork {
-                Some(f) if f.dist < 24. => {
-                    let k = 0.4 * (1. - f.dist / 24.);
-                    (d.fwd() * (1. - k) + f.way * k).norm()
-                }
-                _ => d.fwd(),
-            };
-            (eye, d.pos + look * 4., 8.)
-        } else {
-            let want = d.pos - back * (BACK + SPEED_BACK * rush) + v3(0., UP - 1.5 * rush, 0.);
-            let floor = g.ter.height(want.x, want.z) + 2.;
-            (
-                v3(want.x, want.y.max(floor), want.z),
-                d.pos + v3(0., 1.5, 0.),
-                5.,
-            )
+        // Underground (boring, or rolling along a tunnel): the sim's camera says the same.
+        let tunnel = d.phase == Phase::Under || d.in_tube > 0. || d.roofed(g);
+        // Underground: straight behind, its full distance, through ground if the tunnel bends
+        // (the ground in the way is dithered).
+        let from = d.pos + v3(0., g.dig_opts.tunnel_r * 0.3, 0.);
+        // Back the way the tunnel came (it slopes where it dug up or down), the more the more
+        // the trail behind is that way; else level (eased between, not switched: bug 10).
+        let dir = match d.trail.iter().rev().find(|p| (**p - d.pos).len() > 6.) {
+            Some(p) => {
+                let t = (*p - d.pos).norm();
+                let w = clamp((t.dot(back * -1.) - 0.3) / 0.4, 0., 1.);
+                (back * -(1. - w) + t * w).norm()
+            }
+            None => back * -1.,
         };
+        let deep_eye = from + dir * TUNNEL_BACK;
+        // A fork ahead: it looks a little toward the way on its line takes it, more the nearer.
+        let look = match d.fork {
+            Some(f) if f.dist < 24. => {
+                let k = 0.4 * (1. - f.dist / 24.);
+                (d.fwd() * (1. - k) + f.way * k).norm()
+            }
+            _ => d.fwd(),
+        };
+        let deep_at = d.pos + look * 4.;
+        // Out in the open: behind and above.
+        let want = d.pos - back * (BACK + SPEED_BACK * rush) + v3(0., UP - 1.5 * rush, 0.);
+        let floor = g.ter.height(want.x, want.z) + 2.;
+        let open_eye = v3(want.x, want.y.max(floor), want.z);
+        let open_at = d.pos + v3(0., 1.5, 0.);
+        let to = if tunnel { 1. } else { 0. };
+        if !self.ready {
+            self.under = to;
+        }
+        self.under += clamp(to - self.under, -4. * dt, 4. * dt);
+        let u = self.under;
+        let (eye, at, k) = (
+            open_eye + (deep_eye - open_eye) * u,
+            open_at + (deep_at - open_at) * u,
+            5. + 3. * u,
+        );
         let fov = 1.15 + SPEED_FOV * rush * rush;
         let roll = if d.in_tube > 0. {
             // Up its left wall, its "up" leans right, toward the tube's middle: so does the view.
