@@ -737,6 +737,9 @@ pub struct Game {
     /// How the cities' buildings come (docs/specs/13-furnace-and-surgeon.md; DEVELOPER's
     /// BUILDING): by themselves, or placed by you. Kept the same way.
     pub build: crate::print::Build,
+    /// How your sticks drive your demigod (docs/specs/14-aim-and-walk.md; DEVELOPER's MECH
+    /// STICKS). Kept the same way.
+    pub sticks: crate::sticks::Sticks,
     /// What you're controlling (`Seat`): the controls, the camera and the HUD follow it.
     pub seat: Seat,
     /// The digger (docs/specs/09-ground.md, part 4), if there is one in the world; you drive it

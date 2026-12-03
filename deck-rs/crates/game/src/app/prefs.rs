@@ -68,6 +68,9 @@ pub struct Prefs {
     /// The cities' buildings placed by you in BUILD, instead of the city building what it needs
     /// (`stompy_sim::print::Build`; docs/specs/13-furnace-and-surgeon.md).
     pub dev_place: bool,
+    /// The old sticks, the legs and the torso apart, instead of aim and walk
+    /// (`stompy_sim::sticks::Sticks`; docs/specs/14-aim-and-walk.md).
+    pub dev_old_sticks: bool,
     /// The dither's pattern (`dither.rs`): 0 is the look, the rest are to compare against it.
     pub dev_pattern: usize,
 }
@@ -114,6 +117,7 @@ impl Default for Prefs {
             dev_gentle: true,
             dev_old_drive: false,
             dev_place: false,
+            dev_old_sticks: false,
             dev_push: false,
         }
     }
@@ -239,6 +243,7 @@ impl Prefs {
                 "devPush" => p.dev_push = v != 0.,
                 "devOldDrive" => p.dev_old_drive = v != 0.,
                 "devPlace" => p.dev_place = v != 0.,
+                "devOldSticks" => p.dev_old_sticks = v != 0.,
                 "devPattern" => {
                     p.dev_pattern = clamp(v, 0., (crate::dither::N - 1) as f32) as usize
                 }
@@ -274,6 +279,7 @@ impl Prefs {
             + &format!("devPush={}\n", b(self.dev_push))
             + &format!("devOldDrive={}\n", b(self.dev_old_drive))
             + &format!("devPlace={}\n", b(self.dev_place))
+            + &format!("devOldSticks={}\n", b(self.dev_old_sticks))
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
             b(self.dev),

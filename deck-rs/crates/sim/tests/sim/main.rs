@@ -19,5 +19,6 @@ mod furnace;
 mod knockdown;
 mod ore_loop;
 mod printing;
+mod sticks;
 use digging::*;
 use dug_ground::*;

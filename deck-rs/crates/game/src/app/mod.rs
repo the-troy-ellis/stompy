@@ -231,6 +231,7 @@ impl App {
         let (p, on) = (&self.prefs, self.prefs.dev);
         self.g.drive = drive_of(p);
         self.g.build = build_of(p);
+        self.g.sticks = sticks_of(p);
         self.debug = on && p.dev_readout;
         self.demo = on && p.dev_demo;
         self.watch = if on {
@@ -251,6 +252,8 @@ impl App {
         self.g.drive = drive_of(&self.prefs);
         // The cities build themselves, unless developer mode asks for placing.
         self.g.build = build_of(&self.prefs);
+        // Aim and walk, unless developer mode asks for the old sticks (or flies it itself).
+        self.g.sticks = sticks_of(&self.prefs);
         // The digger's tunnels as they are, unless developer mode asks to try others.
         let p = &self.prefs;
         self.g.dig_opts = if p.dev {
@@ -696,6 +699,17 @@ fn drive_of(p: &Prefs) -> stompy_sim::drive::Drive {
         stompy_sim::drive::Drive::Old
     } else {
         stompy_sim::drive::Drive::New
+    }
+}
+
+/// How your sticks drive your demigod (docs/specs/14-aim-and-walk.md): aim and walk, unless
+/// developer mode asks for the old way (DEVELOPER's MECH STICKS), or AUTOPILOT flies it (the demo
+/// pilot drives the old way).
+fn sticks_of(p: &Prefs) -> stompy_sim::sticks::Sticks {
+    if p.dev && (p.dev_old_sticks || p.dev_demo) {
+        stompy_sim::sticks::Sticks::Tank
+    } else {
+        stompy_sim::sticks::Sticks::Aim
     }
 }
 

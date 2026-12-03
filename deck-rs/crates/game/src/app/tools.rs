@@ -67,6 +67,8 @@ pub struct Args {
     pub drive: Option<stompy_sim::drive::Drive>,
     /// The cities' buildings come this way (tools; DEVELOPER's BUILDING).
     pub build: Option<stompy_sim::print::Build>,
+    /// Your sticks drive your demigod this way (tools; DEVELOPER's MECH STICKS).
+    pub sticks: Option<stompy_sim::sticks::Sticks>,
     /// The tiny robots lined up by a demigod's feet, looked at from this many radians round (tools).
     pub crowd_look: Option<f32>,
     /// As the digger: an ore pit 20 m from its camp, the camp watched from above (tools).
@@ -177,6 +179,9 @@ pub(super) fn apply(app: &mut App, a: Args) {
     }
     if let Some(b) = a.build {
         app.g.build = b;
+    }
+    if let Some(s) = a.sticks {
+        app.g.sticks = s;
     }
     if a.free || a.battle.is_some() {
         app.prefs.mission = None;
