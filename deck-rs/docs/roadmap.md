@@ -44,7 +44,9 @@ From the Deck (M1):
 
 From the Deck (M2, specs/13-furnace-and-surgeon.md, Free Play's CITY):
 
-9. Is placing quick and clear: Y, the plan snapping, A?
+9. AUTO or PLACE (DEVELOPER's BUILDING): is placing worth it, or should
+   the city build itself, with a lean to choose? If placing, is it quick
+   and clear: Y, the plan snapping, A?
 10. Is printing worth watching: the arms sweeping, the layers rising
     molten, the settle?
 11. Does the city read as one machine from above and from the cockpit: the

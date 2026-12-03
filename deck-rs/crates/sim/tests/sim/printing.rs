@@ -3,7 +3,14 @@
 use super::*;
 use crate::cities::{city_game, press, surgeon};
 use stompy_sim::factory::{self, DEMIGODS};
-use stompy_sim::print::{self, Kind, Plan, MOST, STOREY_METAL, STOREY_T};
+use stompy_sim::print::{self, Build, Kind, Plan, MOST, STOREY_METAL, STOREY_T};
+
+/// A city game with BUILDING PLACE: nothing is built unless you place it.
+fn place_game(seed: u32) -> Game {
+    let mut g = city_game(seed);
+    g.build = Build::Place;
+    g
+}
 
 /// City `c`'s temple at its cap, so it draws no metal (its demigods far off, standing).
 fn cap_temple(g: &mut Game, c: usize) {
@@ -28,7 +35,7 @@ fn place_at(g: &mut Game, at: V3) {
 
 #[test]
 fn placing_snaps_to_the_nearest_free_plot_or_a_storey_on_a_home() {
-    let mut g = city_game(41);
+    let mut g = place_game(41);
     let n = g.cities[0].buildings.len();
     let want = print::plot_pos(&g, 0, 1, 5);
     place_at(&mut g, want + v3(2., 0., -1.5));
@@ -68,14 +75,14 @@ fn placing_snaps_to_the_nearest_free_plot_or_a_storey_on_a_home() {
 
 #[test]
 fn the_temple_is_offered_only_where_there_is_none() {
-    let g = city_game(43);
+    let g = place_game(43);
     assert_eq!(print::offered(&g, 0), vec![Kind::Home]);
     assert!(print::plan(&g, 0, Kind::Temple, g.cities[0].pos).is_none());
 }
 
 #[test]
 fn printing_takes_its_time_and_its_metal_and_waits_for_metal() {
-    let mut g = city_game(45);
+    let mut g = place_game(45);
     cap_temple(&mut g, 0);
     g.cities[0].furnace.metal = 100.;
     let people = factory::people(&g, 0);
@@ -116,7 +123,7 @@ fn printing_takes_its_time_and_its_metal_and_waits_for_metal() {
 
 #[test]
 fn a_home_makes_robots_only_with_room_and_metal() {
-    let mut g = city_game(47);
+    let mut g = place_game(47);
     cap_temple(&mut g, 0);
     g.cities[0].furnace.metal = 0.;
     let at = print::plot_pos(&g, 0, 1, 1);
@@ -153,7 +160,7 @@ fn a_home_makes_robots_only_with_room_and_metal() {
 
 #[test]
 fn the_temple_makes_its_citys_kind_of_demigod_on_your_side_up_to_the_cap() {
-    let mut g = city_game(49);
+    let mut g = place_game(49);
     let kind = g.cities[0].kind;
     let team = g.cities[0].team;
     let (cost, time) = factory::demigod_cost(kind);
@@ -187,20 +194,85 @@ fn the_temple_makes_its_citys_kind_of_demigod_on_your_side_up_to_the_cap() {
     assert_eq!(g.cities[0].furnace.metal, 1000.);
 }
 
-#[test]
-fn the_whole_loop_ore_to_a_demigod() {
-    // Ore cut by the digger (here, a face of it by the yard) ends as a demigod walking out of the
-    // temple, with nothing but the robots and the furnace between.
-    let mut g = city_game(51);
+/// Ore by the yard of city 0 and no metal; run until its temple makes a demigod. How long it took.
+fn whole_loop(g: &mut Game) -> f32 {
     g.cities[0].furnace.metal = 0.;
-    crate::furnace::ore_by_yard(&mut g, 0, 400);
+    crate::furnace::ore_by_yard(g, 0, 400);
     let mut t = 0.;
     while g.cities[0].made.is_empty() && t < 900. {
-        update(&mut g, &input(), DT);
+        update(g, &input(), DT);
         t += DT;
     }
     assert!(!g.cities[0].made.is_empty(), "no demigod after {t} s");
     let m = &g.mechs[g.cities[0].made[0]];
     assert_eq!((m.key(), m.team), (g.cities[0].kind, g.cities[0].team));
-    eprintln!("ore to a demigod: {t:.0} s");
+    t
+}
+
+#[test]
+fn the_whole_loop_ore_to_a_demigod() {
+    // Ore cut by the digger (here, a face of it by the yard) ends as a demigod walking out of the
+    // temple, with nothing but the robots and the furnace between.
+    let t = whole_loop(&mut place_game(51));
+    eprintln!("ore to a demigod, nothing placed: {t:.0} s");
+    let mut g = city_game(51);
+    assert_eq!(g.build, Build::Auto, "AUTO is the default");
+    let t = whole_loop(&mut g);
+    let room = factory::room(&g, 0);
+    eprintln!("ore to a demigod, building itself: {t:.0} s, room {room}");
+    assert!(room > 16, "the city grew as it went");
+}
+
+#[test]
+fn on_auto_the_city_builds_what_it_needs_one_job_at_a_time() {
+    let mut g = city_game(53);
+    cap_temple(&mut g, 0);
+    g.cities[0].furnace.metal = 1000.;
+    let start = factory::room(&g, 0);
+    let mut most = 0;
+    for _ in 0..60 * 90 {
+        update(&mut g, &input(), DT);
+        let waiting = g.cities[0].buildings.iter().filter(|b| b.waiting()).count();
+        most = most.max(waiting);
+    }
+    assert_eq!(most, 1, "one job at a time");
+    let (room, people) = (factory::room(&g, 0), factory::people(&g, 0));
+    assert!(room >= start + 3 * factory::PER_STOREY, "{start} to {room}");
+    assert!(
+        people + factory::PER_STOREY > room,
+        "it builds only for the robots: {people} of {room}"
+    );
+    assert!(sfx_count(&g, "place") > 0);
+}
+
+#[test]
+fn on_auto_a_city_with_no_temple_prints_one_first_and_build_is_off() {
+    let mut g = city_game(55);
+    let t = print::temple(&g, 0).unwrap();
+    g.cities[0].buildings.remove(t);
+    g.cities[0].furnace.metal = 0.;
+    update(&mut g, &input(), DT);
+    let t = print::temple(&g, 0).expect("the temple queued");
+    assert!(g.cities[0].buildings[t].waiting());
+    // Y does nothing: no BUILD, nothing placed.
+    let n = g.cities[0].buildings.len();
+    update(&mut g, &press(|i| i.build = true), DT);
+    update(&mut g, &press(|i| i.place = true), DT);
+    assert!(!surgeon(&g).build);
+    assert_eq!(g.cities[0].buildings.len(), n);
+}
+
+#[test]
+fn on_auto_the_rivals_build_too() {
+    let mut g = city_game(57);
+    let rival = (0..g.cities.len())
+        .find(|&c| g.cities[c].team != g.p().team)
+        .unwrap();
+    cap_temple(&mut g, rival);
+    g.cities[rival].furnace.metal = 200.;
+    let before = factory::room(&g, rival);
+    for _ in 0..60 * 30 {
+        update(&mut g, &input(), DT);
+    }
+    assert!(factory::room(&g, rival) > before);
 }

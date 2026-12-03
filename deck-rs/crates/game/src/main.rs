@@ -31,7 +31,8 @@
 //!   --city               free play's CITY: your cities, their furnaces and surgeons, you up at
 //!                        the first; --city-look with homes placed and printing, in BUILD;
 //!                        --city-in stepped into the demigod nearest the gaze;
-//!                        --surgeon-close a close look at the furnace and the surgeon from the side
+//!                        --surgeon-close a close look at the furnace and the surgeon from the side;
+//!                        --build auto|place how the cities' buildings come (DEVELOPER's BUILDING)
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
 //!   --punch-look         you as BARRY, a PURPLE PUNCHER coming for you, watched from the side;
@@ -111,6 +112,7 @@ fn main() {
         gentle: false,
         push: false,
         drive: None,
+        build: None,
         crowd_look: None,
         ore_look: false,
         dig_view: None,
@@ -166,6 +168,13 @@ fn main() {
                 a.drive = match it.next().map(|s| s.as_str()) {
                     Some("old") => Some(Drive::Old),
                     _ => Some(Drive::New),
+                }
+            }
+            "--build" => {
+                use stompy_sim::print::Build;
+                a.build = match it.next().map(|s| s.as_str()) {
+                    Some("place") => Some(Build::Place),
+                    _ => Some(Build::Auto),
                 }
             }
             "--drive-measure" => {

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Parts 1 to 3 built** (2026-12-03; the owner: "Write the furnace and surgeon spec", then answered the Ask: see *Answered*). The loop is closed in Free Play's CITY (developer mode): ore in, a demigod out. Part 4 (everything else into the furnace) waits for the owner to play these. Not yet played on the Deck. |
+| Status | **Parts 1 to 3 built** (2026-12-03; the owner: "Write the furnace and surgeon spec", then answered the Ask: see *Answered*). The loop is closed in Free Play's CITY (developer mode): ore in, a demigod out. Part 4 (everything else into the furnace) waits for the owner to play these. Then the owner asked whether placing is gameplay at all: the city now builds itself by default, placing kept behind DEVELOPER's BUILDING to compare (*BUILDING: AUTO*). Not yet played on the Deck. |
 | Milestone | M2, the loop, closed; P4 step 1 (`../parity.md`, `../roadmap.md`) |
 | Replaces | The crane (`10-city.md`), the camp's "every five ore grows one" (`07-crowd.md`), the pop-up by count and the temple's hoppers and smelter (`08-buildings.md`) |
 | Depends on | `../vision.md` and `../world.md` (decided 2026-12-03), `10-city.md` (stepping in, going up, mending), `07-crowd.md` (the cultists), `08-buildings.md` (the buildings' look), `01-thunk.md` |
@@ -414,14 +414,43 @@ four one-storey homes (room for the 16 robots), and 20 metal.
 - **Tools**: `--city-look` (BUILD on, homes placed and printing),
   `--surgeon-close` (the furnace and surgeon from the side).
 
+### BUILDING: AUTO (2026-12-03)
+
+The owner, after the above: "Im wondering if there is even a solid gameplay
+element with the building or if it should just be rts style management with
+auto printing instead of manually building". Placing as built decides what
+and when, but hardly where: the plan snaps, and nothing depends on where a
+building stands. So, to compare, "Add the auto switch".
+
+- **DEVELOPER's BUILDING**: AUTO (IT BUILDS ITSELF), the default, or PLACE
+  (YOU PICK), as built above. Pref `devPlace`; tools `--build auto|place`
+  (`--city-look` places, so it's on PLACE). Applies at once.
+- **On AUTO** (`print::auto`), every city, yours and the rivals': with
+  nothing printing, it queues its temple if it has none; otherwise a storey
+  whenever its robots are within a storey of filling their room, nearest the
+  furnace first (a storey on a home with room, else a new home). One job at
+  a time. The room it adds, its homes fill, which needs more room: the city
+  grows as fast as its metal lets it, and no faster than its robots. A soft
+  place sound where the job goes in; no rumble (it isn't yours).
+- **No BUILD on AUTO**: Y does nothing, and the keys line doesn't offer it.
+  The gaze, stepping in, the next city: as before.
+- **Not built**: the lean (more robots, more demigods, or balanced) that
+  would be AUTO's one choice, and reach upgrades. They wait for the owner's
+  call on AUTO.
+- **Measured** (headless, the same face of ore): ore to a demigod takes
+  about 450 s on AUTO (380 placing nothing), the city one storey bigger by
+  then. In the first seconds of a city game the temple drinks the 20 starting
+  metal while the arm swings out to its first storey, which then waits
+  (NO METAL): the competition above, plainer on AUTO.
+
 ### Not built yet
 
 - **Part 4**: the flattened, rubble from stomped homes, demigods' parts and
   wrecks into the furnace. A foot on a home doesn't flatten it yet.
 - **The making seen through the temple's door**, bay by bay (only heard, and
   shown as MAKING n%).
-- **Rival cities** place nothing, but their robots mine and their temples
-  make their demigods like yours.
+- **Rival cities** place nothing on PLACE, but their robots mine and their
+  temples make their demigods like yours. On AUTO they build like yours.
 
 ### Found on the way
 
@@ -437,11 +466,13 @@ four one-storey homes (room for the 16 robots), and 20 metal.
 surgeon with its buildings and room; the gaze glides and stays in reach; a
 demigod is pushed out of the furnace; stepping in, going up, mending and
 losing your demigod as before), `furnace.rs` (ore goes up the ramp and in;
-the robots walk round the furnace), `printing.rs` (placing snaps, a storey on
+the robots walk round the furnace), `printing.rs` (on PLACE: placing snaps, a storey on
 a home, a full home sends it elsewhere, B leaves BUILD; the temple offered
 only where there's none; printing takes its time and metal and waits for
 metal; a home makes robots only with room and metal; the temple makes its
-city's kind on your side up to three; the whole loop, ore to a demigod).
+city's kind on your side up to three; the whole loop, ore to a demigod, on
+both; on AUTO: the default, one job at a time and only for the robots, the
+temple first where there's none and BUILD off, the rivals build too).
 `citygfx.rs`: the furnace and surgeon, the temple and a home in their
 budgets; an arm reaches every plot with its elbow bending up.
 

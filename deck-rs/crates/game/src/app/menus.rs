@@ -401,6 +401,15 @@ impl App {
                         .into(),
                     ),
                     (
+                        "BUILDING",
+                        if p.dev_place {
+                            "PLACE (YOU PICK)"
+                        } else {
+                            "AUTO (IT BUILDS ITSELF)"
+                        }
+                        .into(),
+                    ),
+                    (
                         "GROUND TEST",
                         if self.ground_wait > 0 {
                             "RUNNING".into()
@@ -478,6 +487,7 @@ impl App {
                         12 => p.dev_gentle = !p.dev_gentle,
                         13 => p.dev_push = !p.dev_push,
                         14 => p.dev_old_drive = !p.dev_old_drive,
+                        15 => p.dev_place = !p.dev_place,
                         _ => {}
                     }
                     self.apply_dev();

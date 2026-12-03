@@ -65,6 +65,9 @@ pub struct Prefs {
     /// The demigods' old drive, the smooth ramp, instead of the steps pushing
     /// (`stompy_sim::drive::Drive`; docs/specs/12-mech-drive.md).
     pub dev_old_drive: bool,
+    /// The cities' buildings placed by you in BUILD, instead of the city building what it needs
+    /// (`stompy_sim::print::Build`; docs/specs/13-furnace-and-surgeon.md).
+    pub dev_place: bool,
     /// The dither's pattern (`dither.rs`): 0 is the look, the rest are to compare against it.
     pub dev_pattern: usize,
 }
@@ -110,6 +113,7 @@ impl Default for Prefs {
             dev_tunnel: 1,
             dev_gentle: true,
             dev_old_drive: false,
+            dev_place: false,
             dev_push: false,
         }
     }
@@ -234,6 +238,7 @@ impl Prefs {
                 "devGentle" => p.dev_gentle = v != 0.,
                 "devPush" => p.dev_push = v != 0.,
                 "devOldDrive" => p.dev_old_drive = v != 0.,
+                "devPlace" => p.dev_place = v != 0.,
                 "devPattern" => {
                     p.dev_pattern = clamp(v, 0., (crate::dither::N - 1) as f32) as usize
                 }
@@ -268,6 +273,7 @@ impl Prefs {
             + &format!("devGentle={}\n", b(self.dev_gentle))
             + &format!("devPush={}\n", b(self.dev_push))
             + &format!("devOldDrive={}\n", b(self.dev_old_drive))
+            + &format!("devPlace={}\n", b(self.dev_place))
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
             b(self.dev),
