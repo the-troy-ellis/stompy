@@ -66,10 +66,14 @@ pub fn step_particles(g: &mut Game, dt: f32) {
             }
             PKind::Spark | PKind::Debris => {
                 p.v.y -= p.grav * dt;
-                let gy = ter.height(p.p.x, p.p.z);
-                if p.p.y < gy + 0.2 && p.v.y < 0. {
-                    p.p.y = gy + 0.2;
+                // Down onto whatever ground is under it: the surface, or a tunnel's floor (not
+                // the surface over the tunnel: what the digger throws back lands in its tunnel).
+                if p.v.y < 0. && ter.solid(p.p + v3(0., p.v.y * dt - 0.2, 0.)) {
                     p.v = v3(p.v.x * 0.4, -p.v.y * 0.3, p.v.z * 0.4);
+                }
+                // And off a wall (a tunnel's side), back the way it came, slower.
+                if ter.solid(p.p + v3(p.v.x, 0., p.v.z) * dt) {
+                    p.v = v3(-p.v.x * 0.3, p.v.y, -p.v.z * 0.3);
                 }
             }
             PKind::Shock => {}

@@ -49,7 +49,7 @@ fn bitten(g: &Game, at: V3, r: f32) -> Option<(Mat, bool)> {
     (n > 0).then_some((best, ore))
 }
 /// A material's clods: its colour lit by the time of day, how many a metre of bite, how big.
-fn clod(g: &Game, m: Mat) -> ([f32; 3], f32, [f32; 2]) {
+pub(crate) fn clod(g: &Game, m: Mat) -> ([f32; 3], f32, [f32; 2]) {
     let p = &PALS[g.biome.i()];
     let c = crate::ground::tint(m, p.mid, p.rock, p.mid, 0);
     let col = [0, 1, 2].map(|k| c[k] * 0.85 * g.pal.shade[k]);

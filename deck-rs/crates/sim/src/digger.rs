@@ -2190,6 +2190,13 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
     let (n, _) = g.ter.dig(from, d.pos, tr);
     if n > 0 {
         replant(g, d.pos, tr + 3., true);
+        // Each bucket that comes round to the face bites (eight a turn of the wheel): what it
+        // cut thrown back over the ball.
+        let step = TAU / 8.;
+        let bites = (((d.wheel + d.wheel_v * dt) / step).floor() - (d.wheel / step).floor()) as i32;
+        for _ in 0..bites.clamp(0, 3) {
+            spoil(g, d, dir);
+        }
     }
     // Grains of boring: the sound and rumble of what it's going through, faster the faster.
     d.grain -= dt * (sp.abs() / 8.).max(0.25);
@@ -2225,6 +2232,68 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
         d.phase = Phase::Air;
         d.dig_cool = 0.3;
     }
+}
+
+/// A bucket's bite at the face, boring along `dir` (the owner, 2026-12-03: "the digging looks
+/// like its just pushing the walls out of the way instead of carving into the soil"): clods of
+/// what it cut flung up off the face and back over the ball, faster than it goes, to fall on the
+/// tunnel's floor behind it (a spray of loose ground, clods of earth, a chip of rock); off rock,
+/// sparks from the teeth; dust streaming back past its sides; the ball shudders, harder the
+/// harder the ground.
+fn spoil(g: &mut Game, d: &mut Digger, dir: V3) {
+    let mat = d.mat;
+    let bite = mat.bite();
+    let (col, _, size) = crate::dig::clod(g, mat);
+    let side = {
+        let s = v3(0., 1., 0.).cross(dir);
+        if s.len() > 1e-3 {
+            s.norm()
+        } else {
+            v3(1., 0., 0.)
+        }
+    };
+    let up = dir.cross(side).norm() * -1.;
+    let up = if up.y < 0. { up * -1. } else { up };
+    let (n, hard) = match bite {
+        Bite::Loose => (3, 0.3),
+        Bite::Earth => (2, 0.55),
+        Bite::Scrap => (2, 0.7),
+        Bite::Rock | Bite::Ore | Bite::Bedrock => (1, 0.9),
+    };
+    let r = ROLL_R;
+    for _ in 0..n {
+        let rr = &mut g.rng;
+        // Off the top of the face, where the buckets lift out of it.
+        let a = rr.range(-1.3, 1.3);
+        let at = d.pos + dir * (r * 0.9) + side * (a.sin() * r * 0.85) + up * (a.cos() * r * 0.6);
+        let v = d.vel - dir * rr.range(13., 19.)
+            + up * rr.range(2., 5.)
+            + side * (a.sin() * rr.range(1., 3.));
+        let (life, s) = (rr.range(0.8, 1.4), rr.range(size[0], size[1]) * 0.45);
+        particle(g, at, v, life, s, col, PKind::Debris, 22.);
+    }
+    if matches!(bite, Bite::Rock | Bite::Ore | Bite::Bedrock) {
+        for _ in 0..2 {
+            let rr = &mut g.rng;
+            let a = rr.range(0., TAU);
+            let rim = side * a.cos() + up * a.sin();
+            let at = d.pos + dir * (r * 0.95) + rim * (r * 0.9);
+            let v = d.vel - dir * rr.range(4., 9.) + rim * rr.range(3., 7.);
+            let life = rr.range(0.2, 0.45);
+            particle(g, at, v, life, 0.18, [1., 0.82, 0.45], PKind::Spark, 10.);
+        }
+    }
+    // The dust of the cut, small puffs streaming back past its flanks where the rim meets the
+    // walls (big ones read as slabs beside it).
+    let dust = crate::effects::dust_col(g, 0.75);
+    for flank in [1., -1.] {
+        let rr = &mut g.rng;
+        let at = d.pos + dir * (r * 0.5) + side * (flank * r * 0.95) + up * rr.range(-0.6, 0.9);
+        let v = d.vel - dir * rr.range(7., 11.) + side * (flank * 0.8);
+        let (life, s) = (rr.range(0.3, 0.5), rr.range(0.3, 0.5));
+        particle(g, at, v, life, s, dust, PKind::Dust, -0.2);
+    }
+    d.squash.kick(hard);
 }
 
 /// A scoop with its shields: a bite ahead and down (or straight down, standing still), bigger

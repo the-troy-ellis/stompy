@@ -1152,6 +1152,20 @@ digger can't fight, so it never ends. The controls are in
   braces to spin up) nor when RT does. `Did::Leap`. Test:
   `curling_up_from_standing_it_leaps_and_lands_rolling`. Ask after play:
   further, higher, or only with the stick pushed?
+- **Carving, not pushing** (2026-12-03; the owner: "the digging looks like
+  its just pushing the walls out of the way instead of carving into the
+  soil"). Boring, each bucket that passes the face (eight a turn of the
+  wheel) takes a bite: clods of what it cut fly up off the face and back
+  over the ball, faster than it goes, and land on the tunnel's floor behind
+  it (a spray of loose ground, clods of earth, a chip of rock; half the size
+  of a crater's). Off rock, a pair of small sparks at the rim. Small puffs of
+  dust stream back past its flanks where the rim meets the walls. Each bite
+  squashes it, harder in harder ground. Clods and sparks now land on
+  whatever ground is under them, a tunnel's floor included, and bounce
+  back off its walls (they used to
+  jump up onto the surface over the tunnel). The bore's sound and rumble are
+  as before. Test: `boring_its_buckets_throw_what_they_cut_back_into_its_tunnel`.
+  Ask after play: more clods, a heavier shudder per bite, a sound per bite?
 
 ## Parts
 

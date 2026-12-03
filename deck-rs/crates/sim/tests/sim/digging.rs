@@ -1834,3 +1834,42 @@ fn curling_up_from_standing_it_leaps_and_lands_rolling() {
     let did = tap(&mut g, x, &input(), 0);
     assert!(did.contains(&Did::Uncurl) && !did.contains(&Did::Leap));
 }
+
+#[test]
+fn boring_its_buckets_throw_what_they_cut_back_into_its_tunnel() {
+    // The owner, 2026-12-03: "the digging looks like its just pushing the walls out of the way
+    // instead of carving into the soil".
+    let mut g = tunnel_game(10);
+    let dig = Input {
+        thr: 1.,
+        energy: true,
+        ..input()
+    };
+    tap(&mut g, b, &dig, 30);
+    steps(&mut g, &bore(-0.3), 40);
+    steps(&mut g, &dig, 60);
+    assert_eq!(dg(&g).phase, Phase::Under);
+    let (pos, fwd) = (dg(&g).pos, dg(&g).fwd());
+    let clods: Vec<_> = g
+        .parts
+        .iter()
+        .filter(|p| p.kind == PKind::Debris)
+        .map(|p| p.p)
+        .collect();
+    assert!(clods.len() > 10, "clods: {}", clods.len());
+    let behind = clods.iter().filter(|p| (**p - pos).dot(fwd) < -2.).count();
+    assert!(
+        behind * 2 > clods.len(),
+        "thrown back past it: {behind} of {}",
+        clods.len()
+    );
+    // Down in what it cut, not up on the ground over it, and not inside the walls.
+    for p in &clods {
+        assert!(
+            p.y < g.ter.undug(p.x, p.z) - 3.,
+            "up on the ground at {p:?}"
+        );
+        assert!(!g.ter.solid(*p), "in the ground at {p:?}");
+    }
+    assert!(g.parts.iter().any(|p| p.kind == PKind::Dust), "and dust");
+}
