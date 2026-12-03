@@ -10,7 +10,19 @@ under the entry, marked as a note, but changes no code for it.
 
 ## Open
 
-None.
+| # | What happened | Where | Found |
+|---|---|---|---|
+| 12 | The dust when the ball is rolling on the surface follows the ball and stutters its animation. | The digger, curled, rolling on the surface | 2026-12-03 |
+
+Note on 12 (an agent's look, no code changed): seen here, rolling ahead. Two things. A puff of
+dust is thrown up behind the ball every 0.06 to 0.16 s (`digger.rs`, `rush`), 1.4 to 2.4 m
+across and growing, drifting back at under a sixth of the ball's speed; the camera rides just
+behind the ball, so there is always a fresh one between it and the ball, filling the lower half of
+the view and moving along with them. And every puff and clod is drawn turned by its place in the
+list of particles (`scene/effects.rs`, `draw_particles`: `i`), not by anything of its own, so each
+time one ahead of it in the list goes, every one after it jumps to a new turn: they flicker
+shape from frame to frame. That second one touches every puff, spark and chip in the game, but
+shows most here, close up and big.
 
 ## Fixed
 
