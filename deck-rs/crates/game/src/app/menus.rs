@@ -401,6 +401,15 @@ impl App {
                         .into(),
                     ),
                     (
+                        "MECH STICKS",
+                        if p.dev_old_sticks {
+                            "OLD (LEGS AND TORSO)"
+                        } else {
+                            "NEW (AIM AND WALK)"
+                        }
+                        .into(),
+                    ),
+                    (
                         "BUILDING",
                         if p.dev_place {
                             "PLACE (YOU PICK)"
@@ -487,7 +496,8 @@ impl App {
                         12 => p.dev_gentle = !p.dev_gentle,
                         13 => p.dev_push = !p.dev_push,
                         14 => p.dev_old_drive = !p.dev_old_drive,
-                        15 => p.dev_place = !p.dev_place,
+                        15 => p.dev_old_sticks = !p.dev_old_sticks,
+                        16 => p.dev_place = !p.dev_place,
                         _ => {}
                     }
                     self.apply_dev();

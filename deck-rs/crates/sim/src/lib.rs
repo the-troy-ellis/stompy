@@ -37,6 +37,7 @@ pub mod melee;
 pub mod missiles;
 pub mod print;
 pub mod state;
+pub mod sticks;
 pub mod terrain;
 pub mod tube;
 pub mod update;

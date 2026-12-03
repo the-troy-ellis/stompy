@@ -73,7 +73,7 @@ pub const RECENTRE_AFTER: f32 = 0.6;
 pub const RECENTRE_RATE: f32 = 1.8;
 /// The player's controls into the mech.
 fn drive(g: &mut Game, i: &Input, dt: f32) {
-    let guiding = g.guide.is_some();
+    let (guiding, sticks) = (g.guide.is_some(), g.sticks);
     let p = g.pm();
     if !p.alive || p.shutdown {
         p.jetting = false;
@@ -85,13 +85,6 @@ fn drive(g: &mut Game, i: &Input, dt: f32) {
         crate::down::mash_input(g, i.jets);
         return;
     }
-    // The stick is the throttle: let go and it drops to zero (the owner, 2026-11-28); the legs'
-    // own inertia still eases the speed in and out.
-    let thr = clamp(i.thr, -1., 1.);
-    p.throttle = if thr >= 0. { thr } else { thr * REVERSE };
-    if i.stop {
-        p.throttle = 0.;
-    }
     // Half the turn rate on one leg, and mid-swing.
     let both = p.hp[Sec::LL.i()] > 0. && p.hp[Sec::RL.i()] > 0.;
     let leg_rate = p.ch.turn
@@ -99,13 +92,36 @@ fn drive(g: &mut Game, i: &Input, dt: f32) {
         * if both { 1. } else { 0.5 }
         * if p.melee.is_some() { 0.5 } else { 1. }
         * if p.stagger > 0. { STAGGER_TURN } else { 1. };
+    if sticks == crate::sticks::Sticks::Aim {
+        // Aim and walk (docs/specs/14-aim-and-walk.md): the right stick aims, the left walks.
+        let (along, across) = crate::sticks::aim_walk(p, i, guiding, leg_rate, dt);
+        if guiding {
+            let gd = g.guide.as_mut().unwrap();
+            gd.yaw += i.twist * 1.4 * dt + i.twist_by;
+            gd.pitch = clamp(gd.pitch + i.pitch * dt + i.pitch_by, -1.3, 1.3);
+        }
+        let p = g.pm();
+        p.jetting = i.jets;
+        if p.air && p.jet.blasted {
+            air_steer(g, g.player, along, across, dt);
+        }
+        return;
+    }
+    // The stick is the throttle: let go and it drops to zero (the owner, 2026-11-28); the legs'
+    // own inertia still eases the speed in and out.
+    let thr = clamp(i.thr, -1., 1.);
+    p.throttle = if thr >= 0. { thr } else { thr * REVERSE };
+    if i.stop {
+        p.throttle = 0.;
+    }
     p.yaw += clamp(i.turn, -1., 1.) * leg_rate;
     if guiding {
         let gd = g.guide.as_mut().unwrap();
         gd.yaw += i.twist * 1.4 * dt + i.twist_by;
         gd.pitch = clamp(gd.pitch + i.pitch * dt + i.pitch_by, -1.3, 1.3);
     } else {
-        p.twist = clamp(p.twist + i.twist * 1.6 * dt + i.twist_by, -1.9, 1.9);
+        let max = crate::sticks::TWIST_MAX;
+        p.twist = clamp(p.twist + i.twist * 1.6 * dt + i.twist_by, -max, max);
         p.pitch = clamp(p.pitch + i.pitch * 0.9 * dt + i.pitch_by, -0.4, 0.45);
     }
     let p = g.pm();

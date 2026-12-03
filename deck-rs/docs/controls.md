@@ -8,20 +8,19 @@ here is in `crates/game/src/controls.rs` (pure, with unit tests) and
 
 | Control | Does |
 |---|---|
-| Left stick, sideways | Turns the legs, at the chassis's turn rate. |
-| Left stick, up and down | The throttle: as far as the stick is pushed, and back to zero when you let go (back is a slow reverse). Walking forward with the torso left alone for a moment, it swings back over the legs. |
-| Right stick | Twists and pitches the torso. Fine control near the centre, speed at the edge. Steers a guided volley. |
-| Gyro | Fine aim, added to the torso, while a finger rests on the **right trackpad** (GYRO: RIGHT PAD, the default). GYRO: ALWAYS and OFF are in SETTINGS. |
+| Left stick | Where to walk, as the view faces: up ahead, sideways a strafe, back a slow backpedal, and between. The legs turn to walk that way, the torso holding the aim (`specs/14-aim-and-walk.md`). |
+| Right stick | Turns where you aim, as far round as you like, and pitches it. Fine control near the centre, speed at the edge. The legs follow (a heavy demigod's slowly). Steers a guided volley. |
+| Gyro | Fine aim, added to the aim, while a finger rests on the **right trackpad** (GYRO: RIGHT PAD, the default). GYRO: ALWAYS and OFF are in SETTINGS. |
 | RT | Energy weapons, held (beams stay on; bolts refire). |
 | RB | Ballistic weapons, held. |
 | LT | Missiles. Tap to fire a volley; hold to fly it from the nose camera; let go to detonate. |
 | LB | OOPS BUTTON (the fusion cannon): hold the scan on one mech for three seconds. |
 | A | Jump jets: hold to charge, let go to blast off. Steer the flight with the left stick. Knocked down: mash A to get up. |
-| B | Centre the torso over the legs. |
+| B | The legs round under the aim. |
 | X | Next target (nearest first). |
 | Y | Zoom (toggle). |
 | Right stick click, R4, L4 | Punch (PURPLE PUNCHER only: punching is its own). |
-| R5 | Centre the torso (so the right thumb never leaves the stick). |
+| R5 | The legs under the aim (so the right thumb never leaves the stick). |
 | L5, D-pad down | Full stop. |
 | Start, View | Pause. |
 | View held + Y, or F3 | The debug readout: fps, draws, particles, shots; then mechs alive, the sim's and the 3D drawing's ms a frame, and triangles (for measuring battles). |
@@ -59,6 +58,11 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
 - MECH DRIVE: NEW (THE STEPS PUSH, the default, the owner's pick) or OLD
   (SMOOTH), how every demigod answers the left stick, yours and the AI's
   (`specs/12-mech-drive.md`). Right away.
+- MECH STICKS: NEW (AIM AND WALK, the default) or OLD (LEGS AND TORSO):
+  the old sticks, the left stick turning the legs and the throttle (back to
+  zero when let go; walking forward, a torso left alone swings back over the
+  legs), the right stick twisting the torso over them, B centring it
+  (`specs/14-aim-and-walk.md`). Right away. AUTOPILOT drives the old way.
 - BUILDING: AUTO (IT BUILDS ITSELF, the default) or PLACE (YOU PICK), how
   the cities' buildings come (`specs/13-furnace-and-surgeon.md`). On AUTO
   every city queues what it needs and there is no BUILD; on PLACE you place
@@ -139,6 +143,15 @@ surgeon. (The crane and its hook are gone: the owner, 2026-12-03.)
 In a demigod's cockpit, **D-pad up** (Q) goes back up to the nearest of your
 surgeons.
 
+### Aim and walk
+
+The owner (2026-12-03): "The range of motion is too restricted, we should
+probably move to a traditional fps control scheme where the left stick is
+walking direction, right sick is turning and aiming". So the right stick
+aims and the left walks, and the legs and the throttle are the sim's to work
+out (`specs/14-aim-and-walk.md`). The two below are how the old sticks
+(MECH STICKS OLD) behave.
+
 ### The throttle is the stick
 
 The owner (2026-11-28): the throttle drops back to zero when the stick isn't
@@ -157,7 +170,7 @@ a second, softer than B's snap). Standing still, it stays where you put it.
 ### The gyro
 
 SDL reads the Deck's gyro directly (rad/s on three axes). Held flat, the
-vertical axis turns the torso and the sideways axis pitches it. It is on only
+vertical axis turns the aim (OLD: the torso) and the sideways axis pitches it. It is on only
 while a finger rests on the right trackpad, which SDL also reports, so the
 Deck can be set down or shifted in the hands without the aim wandering. If
 Steam Input is set to turn the gyro into mouse motion instead (see
@@ -167,11 +180,10 @@ Steam Input is set to turn the gyro into mouse motion instead (see
 
 | Key | Does |
 |---|---|
-| A, D | Turn the legs. |
-| W, S | Throttle up and down. |
-| Mouse | Torso twist and pitch (relative mouse, captured while playing). |
+| W, A, S, D | Walk ahead, strafe left, backpedal, strafe right, as the view faces (MECH STICKS OLD: A and D turn the legs, W and S the throttle). |
+| Mouse | Turn and aim, and pitch (relative mouse, captured while playing; OLD: the torso's twist and pitch). |
 | Left button | Energy. Right button: ballistic. Middle button or F: missiles. G: OOPS BUTTON. |
 | Space | Jump jets (hold, let go). Knocked down: mash Space to get up. |
 | E, mouse button 4 | Punch (PURPLE PUNCHER only). |
-| C | Centre torso. R: next target. Z: zoom. X: full stop. |
+| C | The legs under the aim (OLD: centre the torso). R: next target. Z: zoom. X: full stop. |
 | Escape | Pause; back in menus. Enter: pick. |

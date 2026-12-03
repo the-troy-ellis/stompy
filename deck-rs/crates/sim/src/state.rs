@@ -50,6 +50,7 @@ impl Game {
             dig_opts: Default::default(),
             drive: Default::default(),
             build: Default::default(),
+            sticks: Default::default(),
             seat: Seat::Mech,
             digger: None,
             tubes: Default::default(),
@@ -304,9 +305,9 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
 
 fn reset(g: &mut Game, seed: u32, biome: Biome, time: TimeOfDay, weather: Weather, flat: bool) {
     let (reduced, diff, grid, fine) = (g.reduced_motion, g.diff, g.grid_ground, g.grid_fine);
-    let (dig_opts, drive, build) = (g.dig_opts, g.drive, g.build);
+    let (dig_opts, drive, build, sticks) = (g.dig_opts, g.drive, g.build, g.sticks);
     *g = Game::new(seed);
-    (g.dig_opts, g.drive, g.build) = (dig_opts, drive, build);
+    (g.dig_opts, g.drive, g.build, g.sticks) = (dig_opts, drive, build, sticks);
     g.reduced_motion = reduced;
     g.diff = diff;
     g.grid_ground = grid;

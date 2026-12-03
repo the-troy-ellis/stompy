@@ -14,6 +14,8 @@
 //!   --record N K dir     save frames N to N+K-1 as dir/0000.ppm and on, then exit (clips)
 //!   --old-ground         play on the old height map, not the diggable ground; --ground-4m at 4 m;
 //!                        --craters N blasts N craters ahead of you during the first seconds
+//!   --sticks aim|old     your demigod on aim and walk, or the old sticks (DEVELOPER's MECH STICKS;
+//!                        a tools run is on the old ones unless asked)
 //!   --place N            free play in place N (0 the desert, 1 the glacier, 2 volcanic, 3 forest);
 //!                        --pit-cam watches the first of the --craters from above it
 //!   --digger             free play as the digger (part 4 of docs/specs/09-ground.md);
@@ -113,6 +115,7 @@ fn main() {
         push: false,
         drive: None,
         build: None,
+        sticks: None,
         crowd_look: None,
         ore_look: false,
         dig_view: None,
@@ -168,6 +171,13 @@ fn main() {
                 a.drive = match it.next().map(|s| s.as_str()) {
                     Some("old") => Some(Drive::Old),
                     _ => Some(Drive::New),
+                }
+            }
+            "--sticks" => {
+                use stompy_sim::sticks::Sticks;
+                a.sticks = match it.next().map(|s| s.as_str()) {
+                    Some("old") => Some(Sticks::Tank),
+                    _ => Some(Sticks::Aim),
                 }
             }
             "--build" => {
