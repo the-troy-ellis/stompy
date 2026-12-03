@@ -572,6 +572,10 @@ pub struct Particle {
     pub grav: f32,
     pub col: [f32; 3],
     pub kind: PKind,
+    /// Its own turn (radians, 0 to TAU), set when it's made and kept: what it's drawn turned by
+    /// (bug 12: drawn by its place in the list, every one after a particle that went jumped to a
+    /// new turn, and they flickered).
+    pub turn: f32,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {

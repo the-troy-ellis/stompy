@@ -27,6 +27,12 @@ pub fn particle(
     kind: PKind,
     grav: f32,
 ) {
+    // A turn of its own from where and how it starts (no draw on the game's dice: the same
+    // game plays the same with or without it).
+    let h =
+        (p.x * 12.9898 + p.y * 78.233 + p.z * 37.719 + v.x * 4.1 + v.y * 7.3 + v.z * 2.9 + life)
+            .sin()
+            * 43758.547;
     let np = Particle {
         p,
         v,
@@ -36,6 +42,7 @@ pub fn particle(
         grav,
         col,
         kind,
+        turn: (h - h.floor()) * TAU,
     };
     if g.parts.len() < MAX_PARTS {
         g.parts.push(np);

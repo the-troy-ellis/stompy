@@ -12,22 +12,12 @@ under the entry, marked as a note, but changes no code for it.
 
 | # | What happened | Where | Found |
 |---|---|---|---|
-| 12 | The dust when the ball is rolling on the surface follows the ball and stutters its animation. | The digger, curled, rolling on the surface | 2026-12-03 |
-
-Note on 12 (an agent's look, no code changed): seen here, rolling ahead. Two things. A puff of
-dust is thrown up behind the ball every 0.06 to 0.16 s (`digger.rs`, `rush`), 1.4 to 2.4 m
-across and growing, drifting back at under a sixth of the ball's speed; the camera rides just
-behind the ball, so there is always a fresh one between it and the ball, filling the lower half of
-the view and moving along with them. And every puff and clod is drawn turned by its place in the
-list of particles (`scene/effects.rs`, `draw_particles`: `i`), not by anything of its own, so each
-time one ahead of it in the list goes, every one after it jumps to a new turn: they flicker
-shape from frame to frame. That second one touches every puff, spark and chip in the game, but
-shows most here, close up and big.
 
 ## Fixed
 
 | # | What happened | Fixed in |
 |---|---|---|
+| 12 | The dust when the ball is rolling on the surface follows the ball and stutters its animation. Two causes. Rolling, a big puff (1.4 to 2.4 m and growing) was thrown up straight behind the ball every 0.06 to 0.16 s; the camera rides just behind it, so there was always a fresh one between them, moving along with them. Now a smaller puff kicks out to one side then the other where it touches the ground and stays there as it rolls on: a V of dust either side, the lane behind it clear. And every puff, spark and chip was drawn turned by its place in the list of particles, so when one before it went, all after it jumped to a new turn and flickered; now each has its own turn, set when it is made (`Particle::turn`). Tests: `rolling_its_dust_kicks_out_to_its_sides_and_stays_behind`, `a_particle_keeps_its_own_turn_whatever_goes_before_it`. | 2026-12-03, on `claude/adoring-babbage-2p3dxn` |
 | 9 | The cockpit's aperture blink stopped working, and the heat and jump jet animations too. Not a fault in the game: DEVELOPER's COCKPIT FACE had been set to a forced face (the D-pad's sides change the picked DEVELOPER row, and it's kept in the prefs), which freezes the face, its readings and the blink. The owner set it back to AS IT IS on the Deck and it all works again. No code changed. | 2026-12-03, on the Deck (a setting) |
 | 11 | The digger gets stuck trying to dig in an existing tunnel; "It was when i was stopped and tried to branch out. It wasn't completely stuck but it would dig very slowly". Boring, the stick's side only turned it, as slowly from a stop as at speed (30° a second), and only its ahead pushed, so pushed toward a branch it sat and turned. Now, slow, a bore turns quicker, up to its full turn from a stop, and the stick's side creeps it on as it turns: from a stop it faces a branch in about a second and a half and bores off; at speed it still turns no tighter than a ball can ride. A test bores a tunnel, stops in it and branches off. | 2026-12-03, on `claude/adoring-babbage-2p3dxn` |
 | 10 | The digger ball's camera frequently swings around in the tunnels. In a tunnel the camera chased the ball's heading with none of the open ground's guards, and three things threw the heading: braked to a stop with the stick held back, it turned round at once; spinning the gyro up or standing, it steered as the camera faces, so the camera chased a heading that chased the camera (round and round: 3.1 rad in 2 s, stick sideways); and near a mouth, under a thin roof, the same. Now the camera sits behind it only when it steers along its tunnel or its bore, and otherwise follows as on the surface; braked to a stop it stays facing on, and a fresh pull back turns it round. The drawn view (`digcam.rs`) now eases between its tunnel and surface places and along its trail instead of switching. A test checks each. | 2026-12-03, on `claude/adoring-babbage-2p3dxn` |

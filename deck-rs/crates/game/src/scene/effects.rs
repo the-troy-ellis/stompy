@@ -13,7 +13,7 @@ impl Scene {
         };
         for f in [Fx::Puff, Fx::Shard, Fx::Spark, Fx::Rock, Fx::DustPuff] {
             self.inst.clear();
-            for (i, p) in g.parts.iter().enumerate() {
+            for p in &g.parts {
                 if shape(p.kind) != f || p.kind == PKind::Shock {
                     continue;
                 }
@@ -26,7 +26,7 @@ impl Scene {
                         let size = p.size * (0.7 + 0.6 * age);
                         let solid = 1. - smooth((age - 0.55) / 0.45);
                         (
-                            inst_mat(p.p, age * 1.5 + i as f32, age * 0.8 + i as f32 * 0.9, size),
+                            inst_mat(p.p, age * 1.5 + p.turn, age * 0.8 + p.turn * 1.7, size),
                             [
                                 lerp(p.col[0], fog[0], t),
                                 lerp(p.col[1], fog[1], t),
@@ -36,9 +36,9 @@ impl Scene {
                         )
                     }
                     PKind::Fire | PKind::Flame => {
-                        let fl = 0.7 + 0.3 * (g.time * 40. + i as f32).sin();
+                        let fl = 0.7 + 0.3 * (g.time * 40. + p.turn * 7.).sin();
                         (
-                            inst_mat(p.p, i as f32 * 0.7, age * 3., p.size * (1. - age * 0.8)),
+                            inst_mat(p.p, p.turn, age * 3., p.size * (1. - age * 0.8)),
                             [p.col[0], p.col[1] * fl, p.col[2]],
                             1.,
                         )
@@ -47,7 +47,7 @@ impl Scene {
                     _ => (
                         inst_mat(
                             p.p,
-                            age * 6. + i as f32,
+                            age * 6. + p.turn,
                             age * 9.,
                             p.size * if age > 0.9 { (1. - age) * 10. } else { 1. },
                         ),

@@ -348,6 +348,8 @@ pub struct Digger {
     /// The time to the next grain of boring sound and rumble, and of the rush of speed.
     pub grain: f32,
     pub rush: f32,
+    /// Which side its rolling dust kicks out to next (1 or -1; it takes turns).
+    pub rush_side: f32,
     /// What it is boring through.
     pub mat: Mat,
     /// Where it has been lately, oldest first, a point every 1.5 m (the camera follows it).
@@ -467,6 +469,7 @@ impl Digger {
             swing: 0.,
             grain: 0.,
             rush: 0.,
+            rush_side: 1.,
             mat: Mat::Air,
             trail: vec![pos],
             popped: false,
@@ -1837,10 +1840,19 @@ fn rush(g: &mut Game, d: &mut Digger, dt: f32) {
     d.rush = lerp(0.16, 0.06, k);
     me(g, Feel::Roll, k * (0.6 + 0.6 * d.carve));
     if !tube && k > 0.35 {
+        // Kicked out to one side or the other where it touches the ground, and left there as it
+        // rolls on (bug 12: one big puff thrown up straight behind it each time, between it and
+        // the camera, went along with them and filled the view).
         let col = crate::effects::dust_col(g, 0.8);
-        let at = d.pos - d.vel.norm() * ROLL_R - v3(0., ROLL_R * 0.8, 0.);
-        let v = d.vel * -0.15 + v3(0., 2. + 3. * k, 0.);
-        particle(g, at, v, 0.9, 1.4 + k, col, PKind::Dust, -0.2);
+        let ahead = v3(d.vel.x, 0., d.vel.z).norm();
+        let side = v3(ahead.z, 0., -ahead.x);
+        d.rush_side = -d.rush_side;
+        let flank = d.rush_side;
+        let r = &mut g.rng;
+        let at = d.pos - v3(0., ROLL_R * 0.9, 0.) + side * (flank * ROLL_R * 0.6);
+        let v = side * (flank * r.range(2., 3.5) * (0.6 + k)) + v3(0., r.range(0.8, 1.6), 0.);
+        let (life, s) = (r.range(0.5, 0.8), r.range(0.5, 0.8) + 0.3 * k);
+        particle(g, at, v, life, s, col, PKind::Dust, -0.2);
     }
 }
 /// Curling up into a ball: a clunk as the shields close.

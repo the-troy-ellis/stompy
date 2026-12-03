@@ -1873,3 +1873,72 @@ fn boring_its_buckets_throw_what_they_cut_back_into_its_tunnel() {
     }
     assert!(g.parts.iter().any(|p| p.kind == PKind::Dust), "and dust");
 }
+
+#[test]
+fn rolling_its_dust_kicks_out_to_its_sides_and_stays_behind() {
+    // Bug 12 (the owner, 2026-12-03): "There is a visual bug with the dust when the ball is
+    // rolling on the surface where the dust follows the ball and stutters its animation".
+    let mut g = dig_game(20);
+    curled(&mut g);
+    let go = Input { thr: 1., ..input() };
+    steps(&mut g, &go, 180);
+    g.parts.clear();
+    steps(&mut g, &go, 40);
+    let d = dg(&g);
+    assert!(d.speed() > 10., "rolling at speed: {}", d.speed());
+    let ahead = v3(d.vel.x, 0., d.vel.z).norm();
+    let side = v3(ahead.z, 0., -ahead.x);
+    let dust: Vec<_> = g.parts.iter().filter(|p| p.kind == PKind::Dust).collect();
+    assert!(dust.len() >= 4, "dust: {}", dust.len());
+    let (mut left, mut right) = (0, 0);
+    for p in &dust {
+        let off = p.p - d.pos;
+        // Out to its sides, never in the lane behind it where the camera looks along.
+        let lat = off.dot(side);
+        assert!(lat.abs() > 1.2, "in its wake, {lat} m off its line");
+        if lat > 0. {
+            left += 1;
+        } else {
+            right += 1;
+        }
+        // Left where it was kicked up: it doesn't go along with the ball.
+        assert!(p.v.dot(ahead) < d.speed() * 0.2, "keeping up with it");
+        assert!(p.size < 1.4, "a small puff, not a cloud: {}", p.size);
+    }
+    assert!(left > 0 && right > 0, "both sides: {left} and {right}");
+}
+
+#[test]
+fn a_particle_keeps_its_own_turn_whatever_goes_before_it() {
+    // Bug 12: puffs were drawn turned by their place in the list, so each time one before them
+    // went they all jumped to a new turn.
+    let mut g = dig_game(21);
+    g.parts.clear();
+    for k in 0..6 {
+        let life = if k % 2 == 0 { 0.05 } else { 2. };
+        let p = v3(k as f32, 5., 0.);
+        stompy_sim::effects::particle(
+            &mut g,
+            p,
+            v3(0., 1., 0.),
+            life,
+            1.,
+            [0.5; 3],
+            PKind::Dust,
+            0.,
+        );
+    }
+    let before: Vec<f32> = g
+        .parts
+        .iter()
+        .filter(|p| p.life > 1.)
+        .map(|p| p.turn)
+        .collect();
+    assert!(
+        before.windows(2).all(|w| (w[0] - w[1]).abs() > 1e-3),
+        "each its own"
+    );
+    stompy_sim::effects::step_particles(&mut g, 0.1);
+    let after: Vec<f32> = g.parts.iter().map(|p| p.turn).collect();
+    assert_eq!(after, before);
+}
