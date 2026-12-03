@@ -17,9 +17,20 @@ pub fn chassis_name(c: Ch) -> &'static str {
 }
 /// The digger (docs/specs/09-ground.md, part 4): a placeholder until the owner names it.
 pub const DIGGER_NAME: &str = "DIGGER";
-/// The crane in the sky over every city (docs/specs/10-city.md), and a city: placeholders until
-/// the owner names them.
-pub const CRANE_NAME: &str = "CRANE";
+/// A city's surgeon, its furnace and the metal it makes (docs/specs/13-furnace-and-surgeon.md),
+/// BUILD, a storey, and a city: placeholders until the owner names them.
+pub const SURGEON_NAME: &str = "SURGEON";
+pub const FURNACE_NAME: &str = "FURNACE";
+pub const METAL_NAME: &str = "METAL";
+pub const BUILD_NAME: &str = "BUILD";
+pub const STOREY_NAME: &str = "STOREY";
+/// The buildings (placeholders).
+pub fn building_name(k: crate::print::Kind) -> &'static str {
+    match k {
+        crate::print::Kind::Home => "HOME",
+        crate::print::Kind::Temple => "TEMPLE",
+    }
+}
 pub fn city_name(kind: Ch) -> String {
     format!("{} TOWN", chassis_name(kind))
 }

@@ -41,6 +41,7 @@ struct Uniforms {
     cut: glow::UniformLocation,
     cut_k: glow::UniformLocation,
     inside: glow::UniformLocation,
+    top: glow::UniformLocation,
 }
 pub struct Gl {
     pub gl: glow::Context,
@@ -80,6 +81,9 @@ uniform vec3 uEye; uniform vec4 uCut; uniform float uCutK;
 // The camera's inside the ground: what's past everything (the sky) is the ground too, hatched.
 // (Only that: the tunnels it sees into from there are drawn clean.)
 uniform int uInside;
+// Printing (docs/specs/13-furnace-and-surgeon.md): above uTop.x nothing yet; the uTop.y just
+// under it is molten, cooling to its paint through the dither. Off when uTop.z is 0.
+uniform vec3 uTop;
 uniform vec3 uFog; uniform vec2 uFogRange; uniform int uMode; uniform float uDither; uniform vec3 uZen; uniform vec3 uHor;
 uniform vec3 uShade; uniform int uCell; uniform int uWorld; uniform vec3 uRamp[9]; uniform vec3 uTone;
 // The pattern (`dither.rs`): a square of uPatN by uPatN thresholds, a byte each, tiled over the
@@ -107,6 +111,7 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy) / max(uCell, 1);
   float th = bayer(p), th2 = bayer(p.yx + ivec2(2, 1));
   if (th >= min(uDither, vCov)) discard;
+  if (uTop.z > 0.5 && vWp.y > uTop.x) discard;
   // Looking through the ground: a diagonal hatch, a line two cells thick every eighth (a cut
   // section's own pattern on a drawing), not the dither the rest of the world is drawn with.
   bool hatch = ((p.x + p.y) & 7) < 2;
@@ -141,6 +146,11 @@ void main() {
     float d = vEm < 1.0 ? max(floor(vDiff * 5.0 + th) / 5.0, 0.2) : vDiff;
     c = mix(vCol * d * uShade, vCol, vEm);
     if (th2 < f) c = ramp(lum(uFog), th);
+  }
+  if (uTop.z > 0.5) {
+    float k = (uTop.x - vWp.y) / max(uTop.y, 1e-3);
+    if (k < th2 * 0.5) c = vec3(1.0, 0.86, 0.42);
+    else if (k < th2) c = vec3(1.0, 0.42, 0.08);
   }
   o = vec4(c, 1.0);
 }"#;
@@ -196,9 +206,11 @@ impl Gl {
                 cut: loc("uCut")?,
                 cut_k: loc("uCutK")?,
                 inside: loc("uInside")?,
+                top: loc("uTop")?,
             };
             gl.uniform_1_i32(Some(&u.inside), 0);
             gl.uniform_1_f32(Some(&u.cut_k), 0.);
+            gl.uniform_3_f32(Some(&u.top), 0., 0., 0.);
             gl.enable(glow::DEPTH_TEST);
             gl.enable(glow::CULL_FACE);
             gl.cull_face(glow::BACK);
@@ -288,6 +300,12 @@ impl Gl {
                 self.gl.uniform_4_u32_slice(Some(&self.u.pat), w);
             }
         }
+    }
+    /// Printing: what's drawn next stops at height `y`, the `band` m under it molten (`None`:
+    /// whole again).
+    pub fn print_top(&self, top: Option<(f32, f32)>) {
+        let (y, band, on) = top.map_or((0., 0., 0.), |(y, b)| (y, b, 1.));
+        unsafe { self.gl.uniform_3_f32(Some(&self.u.top), y, band, on) }
     }
     /// The line of sight to `at` through the ground: ground near the line from the eye to it,
     /// within `r` m (narrower near the eye), dithered away, as much as `k` (0 none, 1 most of

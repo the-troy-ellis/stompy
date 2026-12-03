@@ -174,8 +174,8 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
         g.mechs[s].kill_t = g.time; // its eyes look pleased a beat after
     }
     if id == g.player && g.city_game() {
-        // The cities' free play: your demigod down, you go back up to a crane after a moment.
-        if g.crane().is_none() {
+        // The cities' free play: your demigod down, you go back up to the surgeon after a moment.
+        if g.surgeon().is_none() {
             g.up_in = Some(crate::city::UP_AFTER);
             msg(g, "DEMIGOD DESTROYED", true);
         }

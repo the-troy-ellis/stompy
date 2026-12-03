@@ -41,8 +41,14 @@ pub struct Input {
     /// D-pad up, a press: from inside a demigod, up to the nearest crane; up at a crane, into the
     /// demigod picked (`city.rs`).
     pub up: bool,
-    /// Up at a crane, a press: over to your next city's crane.
+    /// Up at a surgeon, a press: over to your next city's surgeon (in BUILD: out of BUILD).
     pub next_city: bool,
+    /// Up at a surgeon, presses: BUILD on and off (Y); what to place, back and on (the D-pad's
+    /// sides); place it (A).
+    pub build: bool,
+    pub prev: bool,
+    pub next: bool,
+    pub place: bool,
 }
 
 /// A sound the sim asks for.
@@ -106,10 +112,16 @@ pub enum Sfx {
     /// Tiny robots flattened under the digger (how many), a piece of ore mined, one more
     /// joining a camp.
     Squish(u8),
-    /// The crane: the hook closing on a boulder (or on nothing); a boulder landing, k by how hard
-    /// and how big; stepping into a demigod; going back up to a crane.
-    Grab(bool),
-    Drop(f32),
+    /// A city (docs/specs/13-furnace-and-surgeon.md): something tipped into a furnace, k by how
+    /// big; a building placed (or nowhere to place it); a layer printed; a storey or the temple
+    /// printed (or a bay's part on a demigod being made), k by how big; a demigod walking out of
+    /// its temple; a pick in BUILD. Stepping into a demigod; going back up to a surgeon.
+    Smelt(f32),
+    Place(bool),
+    Print,
+    Raise(f32),
+    Birth,
+    Pick,
     /// The digger climbing a wall: a bucket biting, k by how fast it climbs.
     Climb(f32),
     StepIn,
@@ -163,8 +175,12 @@ impl Sfx {
             Sfx::Boost(_) => "boost",
             Sfx::Ram(_) => "ram",
             Sfx::Squish(_) => "squish",
-            Sfx::Grab(_) => "grab",
-            Sfx::Drop(_) => "drop",
+            Sfx::Smelt(_) => "smelt",
+            Sfx::Place(_) => "place",
+            Sfx::Print => "print",
+            Sfx::Raise(_) => "raise",
+            Sfx::Birth => "birth",
+            Sfx::Pick => "pick",
             Sfx::Climb(_) => "climb",
             Sfx::StepIn => "stepin",
             Sfx::StepOut => "stepout",
@@ -664,7 +680,7 @@ pub enum Seat {
     Digger,
     /// Up at a city's crane (which city); your demigod (the one you were last in) thinks for
     /// itself.
-    Crane(usize),
+    Surgeon(usize),
     /// Watching a battle with the free camera; your demigod is parked off the field, and the
     /// match ends when either side is gone.
     Watch,
@@ -730,6 +746,8 @@ pub struct Game {
     /// The cities, each with its crane, and the ore boulders the cranes carry (`city.rs`).
     pub cities: Vec<crate::city::City>,
     pub boulders: Vec<crate::city::Boulder>,
+    /// Places in the cities' print queues, counted (`print.rs`).
+    pub print_seq: u32,
     /// Your demigod destroyed: seconds until you're back up at a crane.
     pub up_in: Option<f32>,
     pub guide: Option<Guide>,
@@ -823,9 +841,9 @@ impl Game {
         self.seat == Seat::Digger
     }
     /// The city whose crane you're up at, if you are (`city.rs`).
-    pub fn crane(&self) -> Option<usize> {
+    pub fn surgeon(&self) -> Option<usize> {
         match self.seat {
-            Seat::Crane(c) => Some(c),
+            Seat::Surgeon(c) => Some(c),
             _ => None,
         }
     }

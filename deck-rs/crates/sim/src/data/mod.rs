@@ -1075,7 +1075,7 @@ keyed!(/// Every event that is felt.
     Feel { Step, NearStep, Blastoff, Land, FireAc, FireGauss, FireMg, FireBolt, Bolt, FireLrm, Hit, Shutdown, Restart,
         SectionLost, Death, Explosion, Punch, Punched, Stomp, Whiff, Blast, FusionFire, Wrecked,
         Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteOre, BiteBedrock, BiteScrap, Collapse,
-        Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Grab, Drop, Climb, Fork });
+        Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Smelt, Place, Raise, Birth, Climb, Fork });
 /// One row: each column multiplied by the event's intensity.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeelRow {
@@ -1218,11 +1218,17 @@ pub static FEEL: [FeelRow; Feel::N] = [
     // The crane (docs/specs/10-city.md). stepIn: into a demigod from the crane, its view yours: a
     // firm settle into the seat, the body dipping, a thump.
     fr(0.6, 0., 0.2, 0., 0., 0.3, 0.3, 0.8, 0.3, 0., 70., 0.),
-    // grab: the hook closing on a boulder and taking its weight: a clank in the hands.
-    fr(0.1, 0., 0.15, 0., 0., 0., 0., 0.3, 0., 0., 35., 0.),
-    // drop: a boulder landing, k = how hard and how big, less the further from the hook (or
-    // you): the view shaken, the deepest thump the crane makes, dust.
-    fr(0.5, 0., 0.8, 0., 0., 0., 0., 1.2, 0.3, 4., 120., 0.),
+    // The cities (docs/specs/13-furnace-and-surgeon.md). smelt: something big tipped into a
+    // furnace (a part, rubble), k by how big, less the further away: a deep glug in the hands.
+    fr(0., 0., 0.1, 0., 0., 0., 0., 0.35, 0., 0., 25., 0.),
+    // place: a building placed up at a surgeon: a tick of the view, a short tap.
+    fr(0.05, 0., 0., 0., 0., 0., 0., 0.15, 0., 0., 18., 0.),
+    // raise: a storey or the temple printed and settling, k by how big, less the further away:
+    // a nudge close by, a soft thump, a puff of dust.
+    fr(0.1, 0., 0.15, 0., 0., 0., 0., 0.4, 0., 1., 30., 0.),
+    // birth: a demigod walking out of its temple, less the further away: the ground shaken, a
+    // long low pulse.
+    fr(0.15, 0., 0.3, 0., 0., 0., 0., 0.8, 0.2, 2., 90., 0.),
     // climb: the digger climbing a wall, a bucket biting every 0.12 s, k = how fast it climbs (at
     // least 0.3): a small jolt, a tick in the hands.
     fr(0.08, 0., 0.06, 0., 0., 0., 0.05, 0.15, 0., 0., 16., 0.),

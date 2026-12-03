@@ -87,7 +87,7 @@ pub struct App {
     pit_cam: Option<V3>,
     /// The digger's camera.
     dig_cam: crate::digcam::DigCam,
-    /// The view from a crane, while you're up at one.
+    /// The view from a surgeon, while you're up at one.
     god_cam: crate::godcam::GodCam,
     /// The camera for what you're controlling (`Seat`) and the way it faces, for the sound; none
     /// in your demigod (the cockpit). `follow_seat` moves it every frame of play.
@@ -219,7 +219,7 @@ impl App {
     fn digging(&self) -> bool {
         self.prefs.dev && self.prefs.digger && !self.prefs.watch
     }
-    /// Free Play's CITY, developer mode's too: your cities and their cranes.
+    /// Free Play's CITY, developer mode's too: your cities and their surgeons.
     fn city_on(&self) -> bool {
         self.prefs.dev && self.prefs.city && !self.prefs.watch && !self.digging()
     }
@@ -240,7 +240,6 @@ impl App {
         self.scene.detail = if on { p.dev_detail } else { 2 };
         self.scene.cockpit_pose = if on { p.dev_pose } else { None };
         self.scene.pattern = if on { p.dev_pattern } else { 0 };
-        self.scene.crane_shape = if on { p.dev_crane } else { 0 };
     }
     fn start(&mut self) {
         // The diggable ground, unless developer mode asks for the old one.
@@ -347,7 +346,7 @@ impl App {
         if !self.g.digging() {
             self.dig_cam = Default::default();
         }
-        if self.g.crane().is_none() {
+        if self.g.surgeon().is_none() {
             self.god_cam.reset();
         }
         self.view = match self.g.seat {
@@ -377,7 +376,7 @@ impl App {
                 }
                 (None, _) => None,
             },
-            Seat::Crane(c) => Some((self.god_cam.update(&self.g, c, dt), self.god_cam.yaw())),
+            Seat::Surgeon(c) => Some((self.god_cam.update(&self.g, c, dt), self.god_cam.yaw())),
             Seat::Mech => None,
         };
     }
@@ -502,7 +501,7 @@ impl App {
                     );
                 }
                 i.missile |= self.dig_rev;
-                if zoom_pressed(&self.raw) {
+                if zoom_pressed(&self.raw) && self.g.surgeon().is_none() {
                     self.g.zoom = !self.g.zoom;
                 }
                 let now_t = self.g.time;

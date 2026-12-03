@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Answered, building** (2026-12-03; the owner: "Write the furnace and surgeon spec", then answered the Ask: see *Answered*). The hook goes; the reach grows later, as an upgrade to the furnace. |
+| Status | **Parts 1 to 3 built** (2026-12-03; the owner: "Write the furnace and surgeon spec", then answered the Ask: see *Answered*). The loop is closed in Free Play's CITY (developer mode): ore in, a demigod out. Part 4 (everything else into the furnace) waits for the owner to play these. Not yet played on the Deck. |
 | Milestone | M2, the loop, closed; P4 step 1 (`../parity.md`, `../roadmap.md`) |
 | Replaces | The crane (`10-city.md`), the camp's "every five ore grows one" (`07-crowd.md`), the pop-up by count and the temple's hoppers and smelter (`08-buildings.md`) |
 | Depends on | `../vision.md` and `../world.md` (decided 2026-12-03), `10-city.md` (stepping in, going up, mending), `07-crowd.md` (the cultists), `08-buildings.md` (the buildings' look), `01-thunk.md` |
@@ -356,6 +356,94 @@ holds 60 on the Deck's settings (`perf`).
 9. **Printing's look**, molten layers cooling to paint: "yes".
 10. **Spec 08's open questions** (the style, the word "cultists"): "to be
     determined".
+
+## As built (parts 1 to 3, 2026-12-03)
+
+In Free Play's CITY (DEVELOPER), as the crane was. Your first city, a second
+of yours and a rival's each start with the furnace, the surgeon, the temple,
+four one-storey homes (room for the 16 robots), and 20 metal.
+
+- **The furnace** (`city.rs`, `citygfx.rs`): the drum, its paint bands and
+  rivets, the ramp round half of it from the yard's side, the mouth's pool
+  brighter the more metal is in it and flaring when something goes in, and
+  five tongues of flame in the city's colour. Solid: a demigod is pushed out
+  of it (`city::solid`).
+- **The robots** (`crowd.rs`): the yard (their camp) is 19 m from the
+  furnace. Home with ore, they climb the ramp (`Job::Tip`), tip it in (a glug
+  and sparks, `smelt`) and walk back down. Over the ground they walk round
+  the furnace, not through it. A camp with no furnace (DIGGER mode) still
+  grows by five ore.
+- **The surgeon**: the column, the NECK head turning to look at the gaze,
+  and three ARM arms with a print nozzle each, bent by two-bone IK to the
+  tips the sim moves (`print::Arm`, a critically damped spring). All three
+  print; idle, they fold in under their shoulders. The gaze glides with the
+  trolley's numbers and stops at the reach.
+- **Placing** (`print.rs`): Y (E) for BUILD, the D-pad's sides (Z, C) for
+  what, A (Space) to place, B (Tab) or Y to leave. The plan is a see-through
+  ghost of what would print, the free plots dim rings. HOME snaps to the
+  nearest free plot or the nearest home with room for a storey; TEMPLE is
+  offered only to a city without one.
+- **Printing**: an arm takes the oldest job no other arm has, swings out,
+  and prints when its nozzle is over the plot, sweeping back and forth a
+  layer above what's printed. A storey is 8 metal over 6 s, the temple 60 over
+  15 s, drawn a frame at a time; with too little, the arm waits over it and
+  the HUD says NO METAL. The building is drawn cut at the print's height
+  (`Gl::print_top`, a `discard` in the shader), the band under the cut molten
+  through the dither. A tick and a hiss each eighth of a storey; done, `raise`
+  (the building squashes and wobbles, its window lights) and the idle robots
+  near turn and cheer.
+- **The tubes**: along each spoke with a building on it, from the furnace to
+  the last one, a branch to each, glowing more the fuller the furnace, with a
+  bright pulse running out to any building drawing metal.
+- **The factories** (`factory.rs`): each home with a printed storey makes a
+  robot every 8 s for 5 metal while the city has room (four a printed
+  storey, the city's homes all told), so a new storey's room fills four at
+  once. The new one comes out of its door and walks to the yard. The temple
+  draws its demigod's metal (tons times 1.6) over its time (30 s times tons
+  over 50) whenever the city has fewer than three of its own standing, a
+  `raise` clank at each bay's part; done, the demigod walks out of the door
+  on its city's side (`birth`, the robots cheer) and thinks for itself.
+  Arms take their metal before the factories each frame.
+- **The HUD**: SURGEON and the city; METAL and ROBOTS n OF room; PRINTING n;
+  NO METAL; MAKING BARRY n%; in BUILD, what A would place and its metal.
+- **Measured** (headless, `the_whole_loop_ore_to_a_demigod`): with no metal
+  and the 16 robots mining a face 17 m from the yard, BARRY (45 t, 72 metal)
+  walks out after about 380 s.
+- **Gone**: the crane, its hook, boulder carrying, and DEVELOPER's CRANE
+  SHAPE. The boulders lie past the city's edge (66 to 90 m), ore to mine.
+- **Tools**: `--city-look` (BUILD on, homes placed and printing),
+  `--surgeon-close` (the furnace and surgeon from the side).
+
+### Not built yet
+
+- **Part 4**: the flattened, rubble from stomped homes, demigods' parts and
+  wrecks into the furnace. A foot on a home doesn't flatten it yet.
+- **The making seen through the temple's door**, bay by bay (only heard, and
+  shown as MAKING n%).
+- **Rival cities** place nothing, but their robots mine and their temples
+  make their demigods like yours.
+
+### Found on the way
+
+- The temple starts making a demigod with a city's first metal, so early on
+  it competes with printing (the arms draw first). A balance question for
+  play.
+- Every city's yard faces the same way (world -z), so the temple, opposite
+  it, does too.
+
+### Tests
+
+`crates/sim/tests/sim/cities.rs` (the city game starts at your first
+surgeon with its buildings and room; the gaze glides and stays in reach; a
+demigod is pushed out of the furnace; stepping in, going up, mending and
+losing your demigod as before), `furnace.rs` (ore goes up the ramp and in;
+the robots walk round the furnace), `printing.rs` (placing snaps, a storey on
+a home, a full home sends it elsewhere, B leaves BUILD; the temple offered
+only where there's none; printing takes its time and metal and waits for
+metal; a home makes robots only with room and metal; the temple makes its
+city's kind on your side up to three; the whole loop, ore to a demigod).
+`citygfx.rs`: the furnace and surgeon, the temple and a home in their
+budgets; an arm reaches every plot with its elbow bending up.
 
 ## Names (the owner's)
 

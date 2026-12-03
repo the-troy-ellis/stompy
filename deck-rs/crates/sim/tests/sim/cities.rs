@@ -1,7 +1,8 @@
-//! Cities and their cranes (10-city.md).
+//! Cities and their surgeons: stepping in, going up, mending, the gaze (13-furnace-and-surgeon.md,
+//! and 10-city.md before it).
 use super::*;
 
-// --- Cities and their cranes (docs/specs/10-city.md) -------------------------------------------
+// --- Cities and their surgeons (docs/specs/13-furnace-and-surgeon.md) --------------------------
 use stompy_sim::city::{self, REACH};
 
 pub(crate) fn city_game(seed: u32) -> Game {
@@ -17,37 +18,14 @@ pub(crate) fn press(f: impl Fn(&mut Input)) -> Input {
     i
 }
 
-pub(crate) fn crane(g: &Game) -> &city::Crane {
-    &g.cities[g.crane().unwrap()].crane
-}
-
-/// The hook brought down onto boulder `b` and A pressed.
-pub(crate) fn hook_onto(g: &mut Game, b: usize) {
-    let at = g.boulders[b].pos;
-    let r = g.boulders[b].r(city::ore_in(g, b));
-    let c = g.crane().unwrap();
-    let cr = &mut g.cities[c].crane;
-    cr.trolley = v3(at.x, cr.top().y, at.z);
-    cr.hook = at + v3(0., r + 0.5, 0.);
-    (cr.cable, cr.tv, cr.hv) = (cr.trolley.y - cr.hook.y, V3::ZERO, V3::ZERO);
-    update(g, &press(|i| i.jets = true), DT);
-    update(g, &input(), DT);
-}
-
-pub(crate) fn reachable_boulder(g: &Game) -> usize {
-    let base = crane(g).base;
-    (0..g.boulders.len())
-        .find(|&b| {
-            let d = hypot2(g.boulders[b].pos.x - base.x, g.boulders[b].pos.z - base.z);
-            d < REACH - 2. && d > city::NEAR + 2.
-        })
-        .expect("a boulder under the jib")
+pub(crate) fn surgeon(g: &Game) -> &city::Surgeon {
+    &g.cities[g.surgeon().unwrap()].surgeon
 }
 
 #[test]
-fn a_city_game_starts_up_at_your_first_crane() {
+fn a_city_game_starts_up_at_your_first_surgeon() {
     let g = city_game(3);
-    assert_eq!(g.seat, Seat::Crane(0));
+    assert_eq!(g.seat, Seat::Surgeon(0));
     assert_eq!(g.cities.len(), 3);
     let mine = g.cities.iter().filter(|c| c.team == g.p().team).count();
     assert_eq!(mine, 2, "two of yours and a rival");
@@ -57,129 +35,57 @@ fn a_city_game_starts_up_at_your_first_crane() {
         "your first city makes what you picked"
     );
     assert!(g.crowd.camps.len() == 3 && !g.boulders.is_empty());
-}
-
-#[test]
-fn the_trolley_runs_with_momentum_and_stays_under_the_jib() {
-    let mut g = city_game(5);
-    let top = crane(&g).top();
-    // Full stick for long enough to hit the end stop.
-    for _ in 0..600 {
-        update(&mut g, &press(|i| i.thr = 1.), DT);
-        let t = crane(&g).trolley;
-        let d = hypot2(t.x - top.x, t.z - top.z);
-        assert!((city::NEAR - 1e-3..=REACH + 1e-3).contains(&d), "{d}");
+    // Each with its temple and first homes standing, and room for its robots.
+    for c in 0..3 {
+        assert!(stompy_sim::print::temple(&g, c).is_some());
+        assert!(g.cities[c].buildings.iter().all(|b| !b.waiting()));
+        assert_eq!(
+            stompy_sim::factory::room(&g, c),
+            stompy_sim::factory::people(&g, c)
+        );
     }
-    // Back the other way, then let go: it coasts on, then stops.
-    steps(&mut g, &press(|i| i.thr = -1.), 90);
-    let (at, v) = (crane(&g).trolley, crane(&g).tv.len());
-    assert!(v > 10., "up to speed: {v}");
-    steps(&mut g, &input(), 20);
-    assert!((crane(&g).trolley - at).len() > 2., "it coasts");
-    steps(&mut g, &input(), 120);
-    assert!(crane(&g).tv.len() < 1e-3, "and stops");
 }
 
 #[test]
-fn the_hook_swings_past_the_trolley_when_it_stops() {
+fn the_gaze_glides_with_momentum_and_stays_within_the_reach() {
     let mut g = city_game(5);
-    steps(&mut g, &input(), 120); // hanging still
-    steps(&mut g, &press(|i| i.thr = -1.), 80);
-    steps(&mut g, &input(), 60);
-    let mut most: f32 = 0.;
-    for _ in 0..180 {
-        update(&mut g, &input(), DT);
-        let (t, h) = (crane(&g).trolley, crane(&g).hook);
-        most = most.max(hypot2(h.x - t.x, h.z - t.z));
-    }
-    assert!(
-        most > 1.5,
-        "it swings on after the trolley stops: {most} m out"
-    );
-    let cr = crane(&g);
-    assert!(
-        (cr.hook - cr.trolley).len() <= cr.cable + 1e-3,
-        "never past the cable"
-    );
-}
-
-#[test]
-fn the_crane_lifts_a_boulder_and_drops_it_with_a_thunk() {
-    let mut g = city_game(7);
-    let b = reachable_boulder(&g);
-    let (spot, ore) = (g.boulders[b].spot, city::ore_in(&g, b));
-    hook_onto(&mut g, b);
-    assert_eq!(crane(&g).load, Some(b));
-    assert_eq!(
-        g.crowd.spots[spot].left, 0,
-        "off the ground its ore goes with it"
-    );
-    assert_eq!(city::ore_in(&g, b), ore);
-    // Up, along, and let go from high.
-    steps(&mut g, &press(|i| i.missile = true), 150);
-    let lifted = g.boulders[b].pos;
-    steps(&mut g, &press(|i| i.thr = 1.), 40);
-    steps(&mut g, &input(), 30);
-    assert!(g.boulders[b].pos.y > lifted.y - 1. && (g.boulders[b].pos - lifted).len() > 3.);
-    g.events.clear();
-    update(&mut g, &press(|i| i.jets = true), DT);
-    assert_eq!(crane(&g).load, None);
-    steps(&mut g, &input(), 240);
-    assert!(g.boulders[b].resting, "down");
-    assert_eq!(sfx_count(&g, "drop"), 1, "with a thunk");
-    assert!(thumps(&g).0 > 0, "felt");
-    let s = &g.crowd.spots[spot];
-    assert_eq!(s.left, ore, "its ore is a face again where it lies");
-    assert!(hypot2(s.pos.x - g.boulders[b].pos.x, s.pos.z - g.boulders[b].pos.z) < 0.1);
-}
-
-#[test]
-fn a_boulder_dropped_on_tiny_robots_flattens_them() {
-    let mut g = city_game(9);
-    let b = reachable_boulder(&g);
-    hook_onto(&mut g, b);
-    steps(&mut g, &press(|i| i.missile = true), 150);
-    let at = g.boulders[b].pos;
-    let ground = g.ter.height(at.x, at.z);
-    let bt = &mut g.crowd.bots[0];
-    bt.pos = v3(at.x, ground, at.z);
-    bt.job = crowd::Job::Mining;
-    bt.t = 100.;
-    let honoured = g.crowd.honoured;
-    update(&mut g, &press(|i| i.jets = true), DT);
-    steps(&mut g, &input(), 240);
-    assert_eq!(g.crowd.bots[0].job, crowd::Job::Flat);
-    assert!(g.crowd.honoured > honoured, "yours: an honour");
-}
-
-#[test]
-fn the_robots_mine_a_boulder_set_down_by_the_camp() {
-    let mut g = city_game(11);
-    let b = reachable_boulder(&g);
-    let spot = g.boulders[b].spot;
-    let camp = g.cities[0].pos;
-    // Carried in right beside the camp, set down gently.
-    hook_onto(&mut g, b);
-    let c = g.crane().unwrap();
-    let cr = &mut g.cities[c].crane;
-    let near = camp + v3(5., 0., -5.);
-    cr.trolley = v3(near.x, cr.top().y, near.z);
-    cr.hook = v3(near.x, g.ter.height(near.x, near.z) + 4., near.z);
-    cr.hv = V3::ZERO;
+    let base = g.cities[0].pos;
+    // Pushed, it speeds up over a moment, not at once.
+    update(&mut g, &press(|i| i.thr = 1.), DT);
+    let v1 = surgeon(&g).gv.len();
+    steps(&mut g, &press(|i| i.thr = 1.), 30);
+    assert!(surgeon(&g).gv.len() > v1 * 5., "it builds up speed");
+    // Let go, it coasts to a stop rather than stopping dead.
+    let at = surgeon(&g).gaze;
     steps(&mut g, &input(), 10);
-    update(&mut g, &press(|i| i.jets = true), DT);
-    steps(&mut g, &input(), 60);
-    let full = g.crowd.spots[spot].left;
-    assert!(full > 0);
-    steps(&mut g, &input(), 60 * 30);
-    assert!(g.crowd.spots[spot].left < full, "they're mining it");
-    assert!(g.crowd.camps[0].ore > 0, "and bringing it home");
+    assert!((surgeon(&g).gaze - at).len() > 0.5, "it coasts");
+    steps(&mut g, &input(), 120);
+    assert!(surgeon(&g).gv.len() < 1e-3, "and stops");
+    // Held out, it stops at the edge of the reach, on the ground.
+    steps(&mut g, &press(|i| i.thr = 1.), 60 * 12);
+    let s = surgeon(&g);
+    let d = hypot2(s.gaze.x - base.x, s.gaze.z - base.z);
+    assert!(d <= REACH + 0.01 && d > REACH - 1., "{d}");
+    assert!((s.gaze.y - g.ter.height(s.gaze.x, s.gaze.z)).abs() < 0.01);
+}
+
+#[test]
+fn a_demigod_walks_round_the_furnace_not_through_it() {
+    let mut g = city_game(7);
+    let o = g.cities[0].pos;
+    let id = g.player;
+    let m = &mut g.mechs[id];
+    (m.x, m.z) = (o.x + 1., o.z + 1.);
+    city::solid(&mut g);
+    let m = &g.mechs[id];
+    let d = hypot2(m.x - o.x, m.z - o.z);
+    assert!(d >= city::FURNACE_R + m.radius() - 0.01, "{d}");
 }
 
 #[test]
 fn you_step_into_a_demigod_only_within_range() {
     let mut g = city_game(13);
-    let base = crane(&g).base;
+    let base = g.cities[0].pos;
     let team = g.p().team;
     let near = new_mech(&mut g, Ch::Jackal, team, base.x + 40., base.z, 0.).unwrap();
     let far = new_mech(
@@ -205,34 +111,34 @@ fn you_step_into_a_demigod_only_within_range() {
 }
 
 #[test]
-fn going_up_takes_you_to_the_nearest_crane() {
+fn going_up_takes_you_to_the_nearest_surgeon() {
     let mut g = city_game(15);
     // Into the demigod by your second city.
-    let second = g.cities[1].crane.base;
-    g.seat = Seat::Crane(1);
+    let second = g.cities[1].pos;
+    g.seat = Seat::Surgeon(1);
     let by = city::in_range(&g)[0];
     assert!(hypot2(g.mechs[by].x - second.x, g.mechs[by].z - second.z) < city::RANGE);
     assert!(city::step_in(&mut g, by));
     update(&mut g, &press(|i| i.up = true), DT);
-    assert_eq!(g.seat, Seat::Crane(1), "the nearest, not the first");
+    assert_eq!(g.seat, Seat::Surgeon(1), "the nearest, not the first");
     assert_eq!(sfx_count(&g, "stepout"), 1);
     // And B hops over to the other one.
     update(&mut g, &press(|i| i.next_city = true), DT);
-    assert_eq!(g.seat, Seat::Crane(0));
+    assert_eq!(g.seat, Seat::Surgeon(0));
 }
 
 #[test]
 fn the_demigod_you_left_thinks_for_itself() {
     let mut g = city_game(17);
     let first = g.player;
-    // Holding it still (its AI's choice), your stick moves the trolley, not it.
+    // Holding it still (its AI's choice), your stick moves the gaze, not it.
     g.mechs[first].ai.still = true;
-    let t0 = crane(&g).trolley;
+    let t0 = surgeon(&g).gaze;
     steps(&mut g, &press(|i| i.thr = 1.), 60);
-    assert!((crane(&g).trolley - t0).len() > 1.);
+    assert!((surgeon(&g).gaze - t0).len() > 1.);
     assert_eq!(g.mechs[first].throttle, 0., "the stick isn't its");
     // Stepped back in, the stick is its again.
-    g.seat = Seat::Crane(0);
+    g.seat = Seat::Surgeon(0);
     assert!(city::step_in(&mut g, first));
     steps(&mut g, &press(|i| i.thr = 1.), 60);
     assert!(g.mechs[first].throttle > 0.5);
@@ -266,5 +172,5 @@ fn losing_your_demigod_takes_you_back_up_not_out() {
     stompy_sim::combat::destroy(&mut g, id, None);
     assert_eq!(g.state, State::Play, "a city game doesn't end");
     steps(&mut g, &input(), (city::UP_AFTER * 60.) as usize + 5);
-    assert!(g.crane().is_some(), "back up at a crane");
+    assert!(g.surgeon().is_some(), "back up at a surgeon");
 }

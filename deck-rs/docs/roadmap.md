@@ -42,6 +42,16 @@ From the Deck (M1):
 7. Is the HUD readable at arm's length (HUD SCALE)?
 8. Which of the three words.
 
+From the Deck (M2, specs/13-furnace-and-surgeon.md, Free Play's CITY):
+
+9. Is placing quick and clear: Y, the plan snapping, A?
+10. Is printing worth watching: the arms sweeping, the layers rising
+    molten, the settle?
+11. Does the city read as one machine from above and from the cockpit: the
+    ramp, the mouth, the tubes' pulses?
+12. How long should ore to a demigod take (now about six minutes from
+    nothing with 16 robots)?
+
 Answered: the throttle is the stick (2026-11-28).
 
 Open in the vision ([vision.md](vision.md), *Open*): how a map ends past the

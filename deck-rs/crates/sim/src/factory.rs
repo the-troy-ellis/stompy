@@ -1,0 +1,155 @@
+//! Every building is a factory (docs/specs/13-furnace-and-surgeon.md; the owner, 2026-12-03:
+//! "the buildings that arent temples are factories that produce the population of cultists for
+//! the city"). A home makes cultists while the city has room for them (four a storey) and the
+//! furnace has the metal; the temple makes the city's kind of demigod, bay by bay (legs, body,
+//! core, arms), drawing its metal as it goes, up to `DEMIGODS` a city. A new one walks out of
+//! the door on its city's side and thinks for itself.
+use crate::data::*;
+use crate::feel::feel;
+use crate::game::*;
+use crate::math::*;
+use crate::print::{Kind, TEMPLE_R};
+
+/// A storey houses this many (`docs/specs/08-buildings.md`).
+pub const PER_STOREY: usize = 4;
+/// A cultist: what it costs and how long a home takes to make one. Balance-relevant: placeholders
+/// (the crowd's old "every five ore grows one").
+pub const CULTIST_METAL: f32 = 5.;
+pub const CULTIST_T: f32 = 8.;
+/// A demigod: metal for each of its tons (BARRY at 50 t: 80, the browser's 50 ore and 30
+/// salvage), seconds for every 50 t (the browser's `mechTime`), and the most a city keeps.
+/// Balance-relevant: placeholders (the owner: "this is a balancing decision that will need
+/// gameplay time to determine").
+pub const DEMIGOD_METAL_T: f32 = 1.6;
+pub const DEMIGOD_T: f32 = 30.;
+pub const DEMIGODS: usize = 3;
+/// The bays it's made in, in order: legs, body, core, arms.
+pub const BAYS: usize = 4;
+
+/// What a demigod of kind `ch` costs and takes.
+pub fn demigod_cost(ch: Ch) -> (f32, f32) {
+    let t = chassis(ch).tons;
+    (t * DEMIGOD_METAL_T, DEMIGOD_T * t / 50.)
+}
+/// The room city `c` has: four a printed storey of its homes.
+pub fn room(g: &Game, c: usize) -> usize {
+    g.cities[c]
+        .buildings
+        .iter()
+        .filter(|b| b.kind == Kind::Home)
+        .map(|b| b.printed.floor() as usize * PER_STOREY)
+        .sum()
+}
+/// City `c`'s robots, standing.
+pub fn people(g: &Game, c: usize) -> usize {
+    let camp = g.cities[c].camp;
+    g.crowd
+        .bots
+        .iter()
+        .filter(|b| b.camp == camp && b.job != crate::crowd::Job::Flat)
+        .count()
+}
+/// City `c`'s demigods made in its temple and still standing.
+pub fn standing(g: &Game, c: usize) -> usize {
+    g.cities[c]
+        .made
+        .iter()
+        .filter(|&&id| g.mechs[id].alive)
+        .count()
+}
+/// Where the temple's door is, and which way it faces.
+pub fn door(g: &Game, c: usize, b: usize) -> (V3, f32) {
+    let bd = &g.cities[c].buildings[b];
+    let f = v3(bd.yaw.sin(), 0., bd.yaw.cos());
+    (bd.pos + f * TEMPLE_R, bd.yaw)
+}
+
+pub fn step(g: &mut Game, dt: f32) {
+    for c in 0..g.cities.len() {
+        homes(g, c, dt);
+        temple(g, c, dt);
+    }
+}
+
+/// Each home with a printed storey works on its next cultist while the city has room; done, if
+/// the furnace has the metal, one comes out of its door and walks to the yard.
+fn homes(g: &mut Game, c: usize, dt: f32) {
+    let mut room = room(g, c).saturating_sub(people(g, c));
+    for b in 0..g.cities[c].buildings.len() {
+        let bd = &mut g.cities[c].buildings[b];
+        if bd.kind != Kind::Home {
+            continue;
+        }
+        if bd.printed < 1. || room == 0 {
+            bd.making = 0.;
+            continue;
+        }
+        bd.making = (bd.making + dt).min(CULTIST_T);
+        if bd.making < CULTIST_T || g.cities[c].furnace.metal < CULTIST_METAL {
+            continue;
+        }
+        g.cities[c].furnace.metal -= CULTIST_METAL;
+        let bd = &mut g.cities[c].buildings[b];
+        bd.making = 0.;
+        let f = v3(bd.yaw.sin(), 0., bd.yaw.cos());
+        let at = bd.pos - f * (crate::print::HOME_W * 0.6);
+        let camp = g.cities[c].camp;
+        crate::crowd::born(g, camp, at);
+        room -= 1;
+    }
+}
+
+/// The temple makes the city's kind of demigod while it has fewer than `DEMIGODS` standing,
+/// drawing the metal as it goes; done, it walks out of the door.
+fn temple(g: &mut Game, c: usize, dt: f32) {
+    let Some(b) = crate::print::temple(g, c) else {
+        return;
+    };
+    if g.cities[c].buildings[b].waiting() || standing(g, c) >= DEMIGODS {
+        g.cities[c].buildings[b].making = 0.;
+        return;
+    }
+    let kind = g.cities[c].kind;
+    let (cost, time) = demigod_cost(kind);
+    let need = cost * dt / time;
+    if g.cities[c].furnace.metal < need {
+        return; // it waits for metal, half made
+    }
+    g.cities[c].furnace.metal -= need;
+    let bd = &mut g.cities[c].buildings[b];
+    let was = bd.making;
+    bd.making += dt;
+    // A thunk as each bay's part goes on.
+    let bay = |t: f32| (t / time * BAYS as f32).floor() as usize;
+    let (now, pos) = (bd.making, bd.pos);
+    if bay(now) > bay(was) && bay(now) < BAYS {
+        g.sfx(Sfx::Raise(0.7), Some(pos));
+    }
+    if now < time {
+        return;
+    }
+    g.cities[c].buildings[b].making = 0.;
+    let (at, yaw) = door(g, c, b);
+    let team = g.cities[c].team;
+    let Some(id) = crate::state::new_mech(g, kind, team, at.x, at.z, yaw) else {
+        return;
+    };
+    let r = g.mechs[id].radius();
+    let out = v3(yaw.sin(), 0., yaw.cos()) * (r + 1.);
+    let m = &mut g.mechs[id];
+    (m.x, m.z) = (m.x + out.x, m.z + out.z);
+    m.y = g.ter.height(m.x, m.z);
+    crate::gait::init_feet(&g.ter, &mut g.mechs[id]);
+    g.cities[c].made.push(id);
+    g.sfx(Sfx::Birth, Some(at));
+    let near = 1. - ((at - g.eye).len() / 120.).min(1.);
+    feel(g, Feel::Birth, None, near, 0., None, None);
+    let camp = g.cities[c].camp;
+    for bt in g.crowd.bots.iter_mut() {
+        let to = at - bt.pos;
+        if bt.camp == camp && bt.job == crate::crowd::Job::Idle && hypot2(to.x, to.z) < 60. {
+            bt.heading = to.x.atan2(to.z);
+            bt.cheer = 3.;
+        }
+    }
+}

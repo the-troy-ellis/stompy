@@ -47,8 +47,6 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
   digs), for the next match.
 - GROUND DETAIL: 2 M (the default) or 4 M, the diggable ground's cells,
   for the next match.
-- CRANE SHAPE: the cities' cranes, ARM or NECK (`specs/10-city.md`), to
-  compare. Right away.
 - DITHER PATTERN: the dither's pattern, BAYER 4X4 (the look) or one of six
   others to compare it against (`specs/02-look.md`). Right away.
 - TUNNEL SIZE: the digger's tunnels 6 M, 8 M (the default, the owner's pick)
@@ -118,22 +116,24 @@ up into a ball to roll, dig and ride its tunnels.
 
 A pit or a caved-in tunnel under a demigod knocks it down.
 
-### Up at a city's crane (Free Play, CITY: ON)
+### Up at a city's surgeon (Free Play, CITY: ON)
 
-`specs/10-city.md`. You start up at your first city's crane.
+`specs/13-furnace-and-surgeon.md`. You start up at your first city's
+surgeon. (The crane and its hook are gone: the owner, 2026-12-03.)
 
 | Pad | Keys | Does |
 |---|---|---|
-| Left stick | WASD | The trolley, as the view faces: it glides with momentum and coasts to a stop. |
-| Right stick | Arrows | Turn the view round the hook; zoom in and out. |
-| RT / LT | Left click / F | Lower / raise the hook. |
-| A | Space | Grab the boulder by the hook, or let go of the one on it. |
-| X | R | Pick the next of your demigods in range (nearest the hook first). |
-| D-pad up | Q | Step into the picked one, or the nearest the hook. |
-| B | Tab | Over to your next city's crane. |
+| Left stick | WASD | The surgeon's gaze, a ring on the ground, as the view faces: it glides with momentum, coasts to a stop, and stays within the city's reach. In BUILD, the plan goes with it. |
+| Right stick | Arrows | Turn the view round the gaze; zoom in and out. |
+| Y | E | BUILD on or off. |
+| D-pad left / right | Z / C | In BUILD, what to place: HOME, or TEMPLE if the city has none. |
+| A | Space | In BUILD, place it: on the nearest free plot, or a storey on the nearest home with room. |
+| X | R | Pick the next of your demigods in range (nearest the gaze first). |
+| D-pad up | Q | Step into the picked one, or the nearest the gaze. |
+| B | Tab | Over to your next city's surgeon. In BUILD, out of BUILD. |
 
 In a demigod's cockpit, **D-pad up** (Q) goes back up to the nearest of your
-cranes.
+surgeons.
 
 ### The throttle is the stick
 

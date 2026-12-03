@@ -54,11 +54,16 @@ uses land, a ram uses punch (with its own boom, and the clang on the demigod
 it hits); its footfalls use step; and climbing a
 wall, climb (a bucket biting every 0.12 s: a small jolt and a tick in the
 hands, with a gritty scrape); and a fork in its tunnel coming into sight, fork
-(a firm tick in the hands with two rising notes, nothing in the view). The crane's
-(`10-city.md`): stepIn (into a demigod from the crane: a dip into the seat
-and a thump), grab (the hook taking a boulder's weight: a clank in the
-hands), drop (a boulder landing, by how hard and how big, less the further
-from the hook: the deepest thump the crane makes, the view shaken, dust).
+(a firm tick in the hands with two rising notes, nothing in the view). The cities'
+(`13-furnace-and-surgeon.md`): stepIn (into a demigod from the surgeon: a dip
+into the seat and a thump), smelt (something big tipped into a furnace, by how
+big, less the further away: a deep glug in the hands; a piece of ore is only
+heard), place (a building placed: a tick of the view, a short tap), raise (a
+storey or the temple printed and settling, by how big, less the further away:
+a nudge, a soft thump, a puff of dust; the building squashes and wobbles as it
+settles), birth (a demigod walking out of its temple, less the further away:
+the ground shaken, a long low pulse). The crane's grab and drop went with the
+hook.
 
 ## The rumble
 

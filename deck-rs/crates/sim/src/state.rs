@@ -55,6 +55,7 @@ impl Game {
             crowd: Default::default(),
             cities: vec![],
             boulders: vec![],
+            print_seq: 0,
             up_in: None,
             guide: None,
             m_down: false,
@@ -498,10 +499,11 @@ pub fn dig_mode(g: &mut Game) {
     (p.x, p.y, p.z) = (px, py, pz);
     gait::init_feet(&g.ter, &mut g.mechs[g.player]);
 }
-/// Free Play's CITY (docs/specs/10-city.md, the first pass): your city where you stand, with its
-/// crane, and you up at it; a second city of yours 320 m to one side; a rival city 650 m ahead;
-/// ore boulders round each; two more of your demigods by your first city and one by the second.
-/// The free play's foes come as they always do. A sandbox: it never ends.
+/// Free Play's CITY (docs/specs/13-furnace-and-surgeon.md): your city where you stand, its
+/// furnace, surgeon, temple and first homes, and you up at its surgeon; a second city of yours
+/// 320 m to one side; a rival city 650 m ahead; ore boulders round each for the robots to mine;
+/// two more of your demigods by your first city and one by the second. The free play's foes come
+/// as they always do. A sandbox: it never ends.
 pub fn city_mode(g: &mut Game) {
     use crate::city::{boulder, found, BOULDER_ORE};
     let p = g.p();
@@ -527,13 +529,13 @@ pub fn city_mode(g: &mut Game) {
     for (at, t, k) in cities {
         found(g, at, t, k);
     }
-    // Boulders: some under the jib's reach, some past it (worth carrying in).
+    // Boulders: ore lying about past the city's edge, for the robots to mine.
     for c in 0..g.cities.len() {
         let at = g.cities[c].pos;
         let n = if c == 0 { 7 } else { 3 };
         for k in 0..n {
             let a = k as f32 * 2.4 + c as f32;
-            let d = 24. + (k % 3) as f32 * 16.;
+            let d = 66. + (k % 3) as f32 * 12.;
             boulder(g, at + v3(a.cos() * d, 0., a.sin() * d), BOULDER_ORE);
         }
     }
@@ -545,7 +547,7 @@ pub fn city_mode(g: &mut Game) {
     ] {
         new_mech(g, ch, team, at.x, at.z, yaw);
     }
-    g.seat = Seat::Crane(0);
+    g.seat = Seat::Surgeon(0);
 }
 pub fn spectate(g: &mut Game) {
     g.seat = Seat::Watch;

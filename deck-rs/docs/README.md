@@ -35,9 +35,11 @@ Built and on the owner's Deck: the fighting demigods (walking on planted
 feet with the new drive, heat, sections, the weapon groups, PURPLE
 PUNCHER's wrecking balls, jets, knockdowns, the AI, big battles), the
 diggable ground, BIG SCOOPER rolling and boring its tunnels, the first
-slice of the crowd carrying ore home, and a first pass of a city and its
-crane. Next, once the owner has played what's there: the loop, closed (the
-furnace and the surgeon; M2 in [roadmap.md](roadmap.md)).
+slice of the crowd carrying ore home, and a city's furnace and surgeon: the
+robots tip ore into the furnace, you place homes and the surgeon prints them,
+homes make robots and the temple makes demigods (the loop, closed: M2 in
+[roadmap.md](roadmap.md), its first three parts). Next, once the owner has
+played it.
 
 **No new system ships before the owner has played the last one.** The
 brief's own rule. See [roadmap.md](roadmap.md) and [parity.md](parity.md).
