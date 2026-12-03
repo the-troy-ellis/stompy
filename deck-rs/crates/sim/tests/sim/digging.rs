@@ -1906,6 +1906,30 @@ fn rolling_its_dust_kicks_out_to_its_sides_and_stays_behind() {
         assert!(p.size < 1.4, "a small puff, not a cloud: {}", p.size);
     }
     assert!(left > 0 && right > 0, "both sides: {left} and {right}");
+    // A stream, not puffs (the owner, 2026-12-03: "More dust when its rolling so its a stream of
+    // dust instead of puffs"): along each side, behind it, no gap wider than a puff.
+    assert!(
+        dust.len() >= 40,
+        "dust: {} at {} m/s",
+        dust.len(),
+        d.speed()
+    );
+    for flank in [1., -1.] {
+        let mut along: Vec<f32> = dust
+            .iter()
+            .map(|p| p.p - d.pos)
+            .filter(|o| o.dot(side) * flank > 0.)
+            .map(|o| -o.dot(ahead))
+            .filter(|a| *a > 0. && *a < 10.)
+            .collect();
+        along.sort_by(f32::total_cmp);
+        let gap = along.windows(2).map(|w| w[1] - w[0]).fold(0., f32::max);
+        assert!(
+            along.len() > 10 && gap < 1.2,
+            "side {flank}: {} puffs, gap {gap} m",
+            along.len()
+        );
+    }
 }
 
 #[test]

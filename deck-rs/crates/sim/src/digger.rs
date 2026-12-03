@@ -66,6 +66,8 @@ const SIDE_PUSH: f32 = 0.25;
 /// tunnel's radius, so it rolls along its tunnels clear of the roof and walls (a tunnel's walls on
 /// the 2 m grid come in a little from the 3 m it bores).
 pub const ROLL_R: f32 = 2.2;
+/// Rolling on the ground, a puff of dust off each side every this many metres.
+pub const DUST_EVERY: f32 = 0.45;
 /// How fast the buckets go out and in (a share a second).
 const BUCKETS: f32 = 6.;
 /// Its digging angle (the owner, 2026-11-30: "the digging depth should be controlled by the
@@ -348,8 +350,8 @@ pub struct Digger {
     /// The time to the next grain of boring sound and rumble, and of the rush of speed.
     pub grain: f32,
     pub rush: f32,
-    /// Which side its rolling dust kicks out to next (1 or -1; it takes turns).
-    pub rush_side: f32,
+    /// How far on to its next puffs of rolling dust (one each side at 1).
+    pub dust: f32,
     /// What it is boring through.
     pub mat: Mat,
     /// Where it has been lately, oldest first, a point every 1.5 m (the camera follows it).
@@ -469,7 +471,7 @@ impl Digger {
             swing: 0.,
             grain: 0.,
             rush: 0.,
-            rush_side: 1.,
+            dust: 0.,
             mat: Mat::Air,
             trail: vec![pos],
             popped: false,
@@ -1832,6 +1834,9 @@ fn rush(g: &mut Game, d: &mut Digger, dt: f32) {
     if k < 0.15 || (d.phase == Phase::Air && !tube) {
         return;
     }
+    if !tube && k > 0.35 {
+        dust_stream(g, d, k, dt);
+    }
     d.rush -= dt;
     if d.rush > 0. {
         return;
@@ -1839,20 +1844,31 @@ fn rush(g: &mut Game, d: &mut Digger, dt: f32) {
     // (felt in the hands; heard as one smooth rumble, `roll_sound`, not a tick a grain)
     d.rush = lerp(0.16, 0.06, k);
     me(g, Feel::Roll, k * (0.6 + 0.6 * d.carve));
-    if !tube && k > 0.35 {
-        // Kicked out to one side or the other where it touches the ground, and left there as it
-        // rolls on (bug 12: one big puff thrown up straight behind it each time, between it and
-        // the camera, went along with them and filled the view).
-        let col = crate::effects::dust_col(g, 0.8);
-        let ahead = v3(d.vel.x, 0., d.vel.z).norm();
-        let side = v3(ahead.z, 0., -ahead.x);
-        d.rush_side = -d.rush_side;
-        let flank = d.rush_side;
-        let r = &mut g.rng;
-        let at = d.pos - v3(0., ROLL_R * 0.9, 0.) + side * (flank * ROLL_R * 0.6);
-        let v = side * (flank * r.range(2., 3.5) * (0.6 + k)) + v3(0., r.range(0.8, 1.6), 0.);
-        let (life, s) = (r.range(0.5, 0.8), r.range(0.5, 0.8) + 0.3 * k);
-        particle(g, at, v, life, s, col, PKind::Dust, -0.2);
+}
+/// Rolling on the ground, a stream of dust off either side where it touches (the owner,
+/// 2026-12-03: "More dust when its rolling so its a stream of dust instead of puffs"): small
+/// puffs, one each side every `DUST_EVERY` metres it rolls, spread along the way it went so they
+/// overlap at any speed, each kicked out a little and left where it was kicked up
+/// (bug 12: one big puff thrown up straight behind it, between it and the camera, went along
+/// with them and filled the view).
+fn dust_stream(g: &mut Game, d: &mut Digger, k: f32, dt: f32) {
+    let col = crate::effects::dust_col(g, 0.8);
+    let ahead = v3(d.vel.x, 0., d.vel.z).norm();
+    let side = v3(ahead.z, 0., -ahead.x);
+    d.dust += d.speed() * dt / DUST_EVERY;
+    while d.dust >= 1. {
+        d.dust -= 1.;
+        for flank in [1., -1.] {
+            let r = &mut g.rng;
+            // Somewhere along this frame's way, so a fast ball leaves no gaps.
+            let at = d.pos - d.vel * (dt * r.range(0., 1.)) - v3(0., ROLL_R * 0.9, 0.)
+                + side * (flank * ROLL_R * r.range(0.55, 0.7));
+            let v = side * (flank * r.range(1., 2.5) * (0.6 + k))
+                + ahead * (d.speed() * r.range(0., 0.1))
+                + v3(0., r.range(0.5, 1.3), 0.);
+            let (life, s) = (r.range(0.45, 0.8), r.range(0.35, 0.6) + 0.2 * k);
+            particle(g, at, v, life, s, col, PKind::Dust, -0.2);
+        }
     }
 }
 /// Curling up into a ball: a clunk as the shields close.

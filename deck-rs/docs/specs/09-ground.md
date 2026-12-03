@@ -1165,6 +1165,14 @@ digger can't fight, so it never ends. The controls are in
   back off its walls (they used to jump up onto the surface over the
   tunnel). The bore's sound and rumble are as before. Test: `boring_its_buckets_throw_what_they_cut_back_into_its_tunnel`.
   Ask after play: more clods, a heavier shudder per bite, a sound per bite?
+- **A stream of dust** (2026-12-03; the owner, after bug 12: "More dust when
+  its rolling so its a stream of dust instead of puffs"). Rolling on the
+  ground, a small puff off each side every 0.45 m it rolls (`DUST_EVERY`),
+  spread along its way so they overlap at any speed: two trails of dust
+  behind it, the lane between them clear for the camera. Each is kicked out
+  a little and left where it was kicked up. Test:
+  `rolling_its_dust_kicks_out_to_its_sides_and_stays_behind`. Ask after
+  play: thicker, taller, or longer lasting?
 
 ## Parts
 
