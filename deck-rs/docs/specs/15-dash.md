@@ -90,7 +90,8 @@ A new row in `FEEL`, **dash**, and the landing's existing row:
 - **The sound**: the blastoff's thruster, shorter and brighter (a cough,
   not a roar), a rattle of the hull, and on landing a scrape and a thud.
   Each demigod's own pitch: heavier is lower.
-- **The jets' flame** (the jump's polygons) from the hips, for the push.
+- **The jets' puff**: the blastoff's smoke and dust, from the hips, thrown
+  back from the way it goes.
 - **A charge coming back**: a soft click and a light tick in the hands.
 - **Nothing left**: the flat tick, nothing in the view.
 
@@ -121,7 +122,7 @@ stick sideways goes sideways off the legs.
 - `jets.rs`: its flight and landing are the jump's, with the dash's lift,
   ceiling and drag; the landing passes on the speed along the stick.
 - `update::drive`: the press, and nothing else steers in a dash.
-- `Event::Dash` for the feel row, sound, rumble and flame; `Event::DashBack`
+- `Event::Dash` for the feel row, sound, rumble and puff; `Event::DashBack`
   for the click.
 - Game: `controls.rs` (Ls, L4, Shift, X2), `prefs.rs`, `menus.rs`,
   `hud.rs` (the pips), `tools.rs`, `main.rs`.
