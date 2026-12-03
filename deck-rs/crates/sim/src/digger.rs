@@ -34,6 +34,8 @@ pub struct DigOpts {
     pub tunnel_r: f32,
     pub gentle: bool,
     pub push: bool,
+    /// The free ball on the surface, agile (`AGILE_POWER`, `STEER_ACC`): or as it was.
+    pub agile: bool,
 }
 impl Default for DigOpts {
     fn default() -> Self {
@@ -41,6 +43,7 @@ impl Default for DigOpts {
             tunnel_r: TUNNEL_SIZES[1],
             gentle: true,
             push: false,
+            agile: true,
         }
     }
 }
@@ -107,6 +110,16 @@ const GRIP_MU: f32 = 1.2;
 const MOTOR_ACC: f32 = 50.;
 const MOTOR_POWER: f32 = 260.;
 const GYRO_POWER: f32 = 0.8;
+/// Agile (the owner, 2026-12-03: "Can we make the ball feel more agile? Rolling on the surface
+/// feels tedious"; DEVELOPER's BALL): out in the open its motor has this much power, and a free
+/// ball pushed off the way it's rolling carves round toward it, its speed and spin with it (the
+/// buckets bite and turn it, rather than it grinding round on the ground's grip alone), up to
+/// `STEER_TURN` radians a second, and no harder than `STEER_LAT` m/s² across its way; pushed
+/// back against the way it's going (past `STEER_BACK` radians off), it brakes instead.
+const AGILE_POWER: f32 = 420.;
+const STEER_TURN: f32 = 3.;
+const STEER_LAT: f32 = 40.;
+const STEER_BACK: f32 = 2.;
 /// In its own tunnels its motor has this many times the power (they're the quick way about). The
 /// stick sideways is the line it rides (riding your line, the owner, 2026-12-02): full over, up
 /// that side of the wall to `LEAN_LINE` radians from the bottom; between, that share of the way.
@@ -860,6 +873,40 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     }
 }
 
+/// How much ground with normal `n` is gentle ground, 0 (a steep bank, a wall) to 1: where a
+/// wheel's tread holds (`TREAD_LO` to `TREAD_HI`).
+fn tread(n: V3) -> f32 {
+    clamp((n.y - TREAD_LO) / (TREAD_HI - TREAD_LO), 0., 1.)
+}
+
+/// Agile (`STEER_TURN`): a free ball pushed off the way it's rolling over ground with normal `n`
+/// turns toward `md`, its speed over the ground and its rolling spin turned with it, for `h` s,
+/// as hard as the stick's push `m`, on gentle ground. Pushed back against its way, nothing: it
+/// brakes.
+fn carve_round(d: &mut Digger, md: V3, n: V3, m: f32, h: f32) {
+    let vt = d.vel - n * d.vel.dot(n);
+    let sp = vt.len();
+    if sp < 1. {
+        return;
+    }
+    let way = vt * (1. / sp);
+    let off = way.cross(md).dot(n).atan2(way.dot(md));
+    if off.abs() > STEER_BACK {
+        return;
+    }
+    // (on gentle ground only, as the gyro's tread: up a bank or a wall it rolls as it rolls)
+    let rate = STEER_TURN.min(STEER_LAT / sp) * m * tread(n);
+    let a = clamp(off, -rate * h, rate * h);
+    let (c, s) = (a.cos(), a.sin());
+    // Turned about `n`: v cos a + (n × v) sin a, for the part along the ground.
+    let turn = |v: V3| {
+        let flat = v - n * v.dot(n);
+        n * v.dot(n) + flat * c + n.cross(flat) * s
+    };
+    d.vel = turn(d.vel);
+    d.w = turn(d.w);
+}
+
 /// Whether it's within half a metre of the ground.
 fn near_ground(g: &Game, d: &Digger) -> bool {
     g.ter.nearest(d.pos, ROLL_R, 0.5).is_some()
@@ -924,6 +971,7 @@ fn roll(
     } else {
         GRIP * driving as u8 as f32 + GYRO_GRIP * d.rev
     };
+    let agile = g.dig_opts.agile && !tunnel;
     let power = MOTOR_POWER * (1. + GYRO_POWER * d.rev) * if tunnel { TUNNEL_POWER } else { 1. };
     let target = if thr >= 0. {
         thr * push
@@ -957,9 +1005,19 @@ fn roll(
             let md = drive_dir(aim, n);
             let u = d.rim(md, n);
             if driving && (target - u) * thr > 0. {
+                // (agile, more on gentle ground: it still climbs at a climb's pace)
+                let power = if agile {
+                    power * (1. + (AGILE_POWER / MOTOR_POWER - 1.) * tread(n))
+                } else {
+                    power
+                };
                 let a = MOTOR_ACC.min(power / u.abs().max(1.));
                 let du = clamp(target - u, -a * h, a * h);
                 d.w += n.cross(md).norm() * (du / ROLL_R);
+            }
+            // Agile, a free ball steered: it carves round toward where it's pushed.
+            if agile && driving && !gyro {
+                carve_round(d, md, n, thr.abs(), h);
             }
             // Leaning in a tunnel: up that side of the wall to its line, and held there.
             if shove != 0. {

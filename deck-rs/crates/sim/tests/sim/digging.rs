@@ -1379,18 +1379,18 @@ fn curled_it_climbs_a_wall_held_into_it() {
 fn let_go_on_a_wall_it_drops_off() {
     let mut g = dig_game(7);
     let (floor, _) = at_the_foot_of_a_wall(&mut g);
-    // Up the wall a way...
+    // Up the wall a way (well short of its top: let go near it, it coasts up over the lip)...
     let mut on = 0;
     for _ in 0..60 * 4 {
         update(&mut g, &Input { thr: 1., ..input() }, DT);
         if dg(&g).wall.is_some() && dg(&g).pos.y > floor + 3. {
             on += 1;
-            if on > 10 {
+            if on > 4 {
                 break;
             }
         }
     }
-    assert!(on > 10, "up on the wall");
+    assert!(on > 4, "up on the wall");
     // ...the stick let go: it doesn't hang there (it coasts on up a moment, then back down).
     let y = dg(&g).pos.y;
     steps(&mut g, &input(), 150);
@@ -1704,4 +1704,72 @@ fn in_its_tunnel_the_camera_only_swings_round_when_it_turns_round() {
         most = most.max(wrap(dg(&g).cam_yaw - c0).abs());
     }
     assert!(most < 0.3, "the camera swung {most}");
+}
+
+#[test]
+fn agile_the_ball_gets_going_quicker_and_carves_round_keeping_its_speed() {
+    // The owner, 2026-12-03: "Can we make the ball feel more agile? Rolling on the surface feels
+    // tedious". (As it was: 18 m/s never reached in 5 s; held sideways at speed, 2 s to come
+    // round 90°; a slalom of half seconds swung it 2 m.)
+    let run = |agile: bool| {
+        let mut g = dig_game(20);
+        g.dig_opts.agile = agile;
+        curled(&mut g);
+        let go = Input { thr: 1., ..input() };
+        let mut to18 = None;
+        for f in 0..300 {
+            update(&mut g, &go, DT);
+            if dg(&g).speed() > 18. && to18.is_none() {
+                to18 = Some(f);
+            }
+        }
+        // Held sideways at speed: how long it takes to come round 90°, and what it keeps.
+        let (v0, sp0) = (dg(&g).vel, dg(&g).speed());
+        let a0 = v0.x.atan2(v0.z);
+        let side = Input {
+            turn: 1.,
+            ..input()
+        };
+        let mut round = None;
+        for f in 0..300 {
+            update(&mut g, &side, DT);
+            let v = dg(&g).vel;
+            if wrap(v.x.atan2(v.z) - a0).abs() > PI / 2. && round.is_none() {
+                round = Some((f, dg(&g).speed() / sp0));
+            }
+        }
+        // Pulled back at speed: still a brake, then round.
+        let mut g = dig_game(20);
+        g.dig_opts.agile = agile;
+        curled(&mut g);
+        steps(&mut g, &go, 300);
+        let mut stopped = None;
+        for f in 0..120 {
+            update(
+                &mut g,
+                &Input {
+                    thr: -1.,
+                    ..input()
+                },
+                DT,
+            );
+            if dg(&g).speed() < 1. && stopped.is_none() {
+                stopped = Some(f);
+            }
+        }
+        (to18, round.unwrap(), stopped.unwrap())
+    };
+    let (was18, (was_round, _), was_stop) = run(false);
+    let (to18, (round, kept), stop) = run(true);
+    assert!(was18.is_none(), "as it was, slow to get going: {was18:?}");
+    assert!(to18.unwrap() < 150, "18 m/s in {to18:?} frames");
+    assert!(
+        round < 50 && round * 3 < was_round,
+        "round in {round}, was {was_round}"
+    );
+    assert!(kept > 0.85, "kept {kept} of its speed");
+    assert!(
+        stop <= was_stop + 6,
+        "brakes as it did: {stop} against {was_stop}"
+    );
 }

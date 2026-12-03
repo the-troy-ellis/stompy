@@ -73,6 +73,8 @@ pub struct Prefs {
     pub dev_old_sticks: bool,
     /// No dashing (`stompy_sim::Game::no_dash`; docs/specs/15-dash.md).
     pub dev_no_dash: bool,
+    /// The digger's ball as it was before it was made agile (`DigOpts::agile`).
+    pub dev_old_ball: bool,
     /// The dither's pattern (`dither.rs`): 0 is the look, the rest are to compare against it.
     pub dev_pattern: usize,
 }
@@ -121,6 +123,7 @@ impl Default for Prefs {
             dev_place: false,
             dev_old_sticks: false,
             dev_no_dash: false,
+            dev_old_ball: false,
             dev_push: false,
         }
     }
@@ -248,6 +251,7 @@ impl Prefs {
                 "devPlace" => p.dev_place = v != 0.,
                 "devOldSticks" => p.dev_old_sticks = v != 0.,
                 "devNoDash" => p.dev_no_dash = v != 0.,
+                "devOldBall" => p.dev_old_ball = v != 0.,
                 "devPattern" => {
                     p.dev_pattern = clamp(v, 0., (crate::dither::N - 1) as f32) as usize
                 }
@@ -285,6 +289,7 @@ impl Prefs {
             + &format!("devPlace={}\n", b(self.dev_place))
             + &format!("devOldSticks={}\n", b(self.dev_old_sticks))
             + &format!("devNoDash={}\n", b(self.dev_no_dash))
+            + &format!("devOldBall={}\n", b(self.dev_old_ball))
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
             b(self.dev),

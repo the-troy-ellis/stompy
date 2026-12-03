@@ -420,6 +420,10 @@ impl App {
                     ),
                     ("DASH", if p.dev_no_dash { "OFF" } else { "ON" }.into()),
                     (
+                        "BALL",
+                        if p.dev_old_ball { "AS IT WAS" } else { "AGILE" }.into(),
+                    ),
+                    (
                         "GROUND TEST",
                         if self.ground_wait > 0 {
                             "RUNNING".into()
@@ -500,6 +504,7 @@ impl App {
                         15 => p.dev_old_sticks = !p.dev_old_sticks,
                         16 => p.dev_place = !p.dev_place,
                         17 => p.dev_no_dash = !p.dev_no_dash,
+                        18 => p.dev_old_ball = !p.dev_old_ball,
                         _ => {}
                     }
                     self.apply_dev();

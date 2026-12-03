@@ -71,6 +71,9 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
   them with Y, the D-pad and A. Right away.
 - DASH: ON (the default) or OFF, the dash on the left stick's click
   (`specs/15-dash.md`). Right away.
+- BALL: AGILE (the default) or AS IT WAS, the curled digger on the surface
+  (`specs/11-digger-engine.md`). Agile, it gets going quicker and carves
+  round toward where it's pushed, keeping its speed. Right away.
 - GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,
   part 1); the lines show on the screen while it's picked and are saved as
   `~/.config/stompy-rs/ground-test.txt`. It takes a few seconds.
