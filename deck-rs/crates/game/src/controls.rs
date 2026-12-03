@@ -7,8 +7,8 @@
 //!   Right stick   turn and aim (OLD: the torso's twist and pitch); steers a guided volley
 //!   Gyro          fine aim, while a finger rests on the right trackpad
 //!   RT energy, RB ballistic, LT missiles (tap fires, hold flies them), LB the OOPS BUTTON
-//!   A jump (hold to charge, let go to blast off), B centre the torso, X next target, Y zoom
-//!   R4 and L4 punch, R5 centre the torso, L5 full stop; the right stick's click punches too
+//!   A jump (hold to charge, let go to blast off), B the legs under the aim (OLD: centre the torso), X next target, Y zoom
+//!   R4 and L4 punch, R5 as B, L5 full stop; the right stick's click punches too
 //!   D-pad down full stop, Start or View pause
 use stompy_sim::math::*;
 use stompy_sim::Input;

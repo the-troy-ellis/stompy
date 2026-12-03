@@ -102,6 +102,8 @@ pub struct App {
     /// `--dig-walk` and `--dig-rev`, held through it too.
     dig_hold: bool,
     dig_walk: bool,
+    /// The left stick held this way, sideways and ahead (tools' `--hold`).
+    pub(super) hold: Option<(f32, f32)>,
     /// The tools' lean while curled and driven ahead (`--dig-fork`: up its left wall).
     pub(crate) dig_lean: f32,
     dig_rev: bool,
@@ -447,6 +449,7 @@ impl App {
             no_hud: false,
             dig_hold: false,
             dig_walk: false,
+            hold: None,
             dig_lean: 0.,
             dig_rev: false,
         };
@@ -505,6 +508,9 @@ impl App {
                             0.15
                         },
                     );
+                }
+                if let Some((x, y)) = self.hold {
+                    (i.turn, i.thr) = (x, y);
                 }
                 i.missile |= self.dig_rev;
                 if zoom_pressed(&self.raw) && self.g.surgeon().is_none() {

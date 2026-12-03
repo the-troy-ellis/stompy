@@ -15,7 +15,8 @@
 //!   --old-ground         play on the old height map, not the diggable ground; --ground-4m at 4 m;
 //!                        --craters N blasts N craters ahead of you during the first seconds
 //!   --sticks aim|old     your demigod on aim and walk, or the old sticks (DEVELOPER's MECH STICKS;
-//!                        a tools run is on the old ones unless asked)
+//!                        a tools run is on the old ones unless asked); --hold X Y the left
+//!                        stick held X left and Y ahead (-1 to 1) throughout
 //!   --place N            free play in place N (0 the desert, 1 the glacier, 2 volcanic, 3 forest);
 //!                        --pit-cam watches the first of the --craters from above it
 //!   --digger             free play as the digger (part 4 of docs/specs/09-ground.md);
@@ -116,6 +117,7 @@ fn main() {
         drive: None,
         build: None,
         sticks: None,
+        hold: None,
         crowd_look: None,
         ore_look: false,
         dig_view: None,
@@ -180,6 +182,7 @@ fn main() {
                     _ => Some(Sticks::Aim),
                 }
             }
+            "--hold" => a.hold = Some((num(it.next()) as f32, num(it.next()) as f32)),
             "--build" => {
                 use stompy_sim::print::Build;
                 a.build = match it.next().map(|s| s.as_str()) {

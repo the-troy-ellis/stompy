@@ -250,6 +250,7 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
         hip_yaw: 0.,
         surge: 0.,
         last_yaw: yaw,
+        walk: 0.,
         run_k: 0.,
         run_lean: 0.,
         step_at: -9.,

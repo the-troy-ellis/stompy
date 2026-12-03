@@ -13,16 +13,44 @@ use crate::math::*;
 use crate::spring::Spring;
 use crate::terrain::Terrain;
 
+/// Walking sideways (`Mech::walk`, docs/specs/14-aim-and-walk.md), a stride goes no further across
+/// than this many times the gap between the feet, so they never cross: short, quick side-steps.
+pub const SIDE_GAP: f32 = 1.7;
+pub const SIDE_SHORT: f32 = 0.2;
+/// Walking backward the way it faces (`Mech::walk` round to pi, aim and walk's backpedal), the
+/// stride is this much shorter. (The old sticks' reverse, a negative speed, is as it was.)
+pub const BACK_SHORT: f32 = 0.15;
+/// The longest stride a mech takes walking the way it's walking (`Mech::walk`): no limit ahead or
+/// back; sideways, short enough that its feet never cross.
+pub fn side_cap(m: &Mech) -> f32 {
+    let across = m.walk.sin().abs();
+    if across < 1e-3 {
+        return f32::INFINITY;
+    }
+    let s = m.ch.scale;
+    let gap = m
+        .geo
+        .legs()
+        .iter()
+        .map(|l| 2. * l.fx.abs() * s)
+        .fold(f32::INFINITY, f32::min);
+    SIDE_GAP * gap / across
+}
 pub fn gait_of(m: &Mech) -> &'static Gait {
     &GAIT[m.ch.legs.i()]
 }
-/// Where foot i would stand, `ahead` metres along the heading.
+/// Where foot i would stand, `ahead` metres along the way it walks (`Mech::walk`: the heading,
+/// or off it for a strafe or a backpedal).
 pub fn rest_foot(ter: &Terrain, m: &Mech, i: usize, ahead: f32) -> V3 {
     let s = m.ch.scale;
     let l = &m.geo.legs()[i];
     let (c, sn) = (m.yaw.cos(), m.yaw.sin());
-    let (lx, lz) = (l.fx * s, l.fz * s + ahead);
-    let (x, z) = (m.x + c * lx + sn * lz, m.z - sn * lx + c * lz);
+    let (lx, lz) = (l.fx * s, l.fz * s);
+    let w = m.yaw + m.walk;
+    let (x, z) = (
+        m.x + c * lx + sn * lz + w.sin() * ahead,
+        m.z - sn * lx + c * lz + w.cos() * ahead,
+    );
     v3(x, ter.height(x, z), z)
 }
 /// A point in the cycle where no leg is mid-swing: 0.45 for the stock plans.
@@ -280,7 +308,12 @@ fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32, drive: Drive) -> V
         }
     }
     let sw = swing_now(m, pace);
-    let d = stride_of(m, pace, sw);
+    // Off ahead: the legs reach less far from their hips, and sideways the steps are short enough
+    // that the feet never cross.
+    // Backward (a backpedal on aim and walk), they reach less far behind than ahead, too.
+    let (across, back) = (m.walk.sin(), (-m.walk.cos()).max(0.));
+    let short = 1. - SIDE_SHORT * across * across - BACK_SHORT * back;
+    let d = (stride_of(m, pace, sw) * short).min(side_cap(m));
     let swing_of = |cyc: f32, i: usize| {
         let u = (cyc - g.legs()[i].ph).rem_euclid(1.) / sw;
         if u < 1. {
@@ -340,7 +373,9 @@ fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32, drive: Drive) -> V
     } else {
         0.
     };
-    m.surge = lurch * gp.surge * pace * dir;
+    // (the lurch and the run's lean are drawn along the heading: none walking sideways)
+    let fwd = m.walk.cos();
+    m.surge = lurch * gp.surge * pace * dir * fwd;
     let back = lerp(gp.plant_back[0], gp.plant_back[1], run_of(m, pace)) * ((1. - sw) / 2.) * d;
     let (mut sway, mut turn, mut lame) = (0., 0., f32::INFINITY);
     for i in 0..g.n_legs {
@@ -395,7 +430,12 @@ fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32, drive: Drive) -> V
         m.step_at = time;
     }
     pendulum_body(m, pace, v, dt, lame);
-    m.run_k += ((if dir > 0. { run_of(m, pace) } else { 0. }) - m.run_k) * (dt * 4.).min(1.);
+    let run = if dir > 0. && fwd > 0. {
+        run_of(m, pace) * fwd
+    } else {
+        0.
+    };
+    m.run_k += (run - m.run_k) * (dt * 4.).min(1.);
     m.run_lean = gp.run_lean * m.run_k;
     m.bob -= gp.run_drop * s * m.run_k;
     m.sway = sway;

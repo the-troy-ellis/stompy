@@ -443,6 +443,10 @@ pub struct Mech {
     pub hip_yaw: f32,
     pub surge: f32,
     pub last_yaw: f32,
+    /// Which way it walks, off the way it faces (rad, left positive): 0 ahead, the way every
+    /// demigod walked before aim and walk (docs/specs/14-aim-and-walk.md). Sideways is a strafe,
+    /// pi a backpedal; the feet step that way (`gait::rest_foot`).
+    pub walk: f32,
     pub run_k: f32,
     pub run_lean: f32,
     pub step_at: f32,

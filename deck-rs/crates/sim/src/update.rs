@@ -93,8 +93,10 @@ fn drive(g: &mut Game, i: &Input, dt: f32) {
         * if p.melee.is_some() { 0.5 } else { 1. }
         * if p.stagger > 0. { STAGGER_TURN } else { 1. };
     if sticks == crate::sticks::Sticks::Aim {
-        // Aim and walk (docs/specs/14-aim-and-walk.md): the right stick aims, the left walks.
-        let (along, across) = crate::sticks::aim_walk(p, i, guiding, leg_rate, dt);
+        // Aim and walk (docs/specs/14-aim-and-walk.md): the right stick turns it, as fast for
+        // every demigod; the left walks it any way, as the view faces.
+        let slow = leg_rate / (p.ch.turn * dt);
+        let (along, across) = crate::sticks::aim_walk(p, i, guiding, slow, dt);
         if guiding {
             let gd = g.guide.as_mut().unwrap();
             gd.yaw += i.twist * 1.4 * dt + i.twist_by;
@@ -175,6 +177,20 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
                 crate::city::go_up(g);
             }
             drive(g, i, dt);
+        }
+    }
+    // Only the demigod you drive on aim and walk walks off its heading; every other one (the AI,
+    // the old sticks, the one you just left) swings back to walking ahead.
+    let aiming =
+        (g.sticks == crate::sticks::Sticks::Aim && g.seat == Seat::Mech).then_some(g.player);
+    for (id, m) in g.mechs.iter_mut().enumerate() {
+        if Some(id) != aiming && m.walk != 0. {
+            let k = crate::sticks::WALK_TURN * dt;
+            m.walk = if m.speed.abs() < 1. {
+                0.
+            } else {
+                m.walk - clamp(m.walk, -k, k)
+            };
         }
     }
     if g.city_game() {
