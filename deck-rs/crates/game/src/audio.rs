@@ -477,6 +477,16 @@ impl Audio {
                 os.push((Sine, 70., 20., 0.8, 0.4 * (0.5 + c), 0.));
                 ns.push((0.7, 0.25 + 0.2 * c, 1400., 200., Low, 0.));
             }
+            // A dash: a short low cough of the jets, brighter than the blastoff's roar, and a
+            // rattle of the hull; or nothing to dash with: a flat tick.
+            Sfx::Dash(true) => {
+                os.push((Sine, 85., 32., 0.28, 0.32, 0.));
+                os.push((Square, 150., 110., 0.06, 0.05, 0.02));
+                ns.push((0.3, 0.3, 2600., 300., Low, 0.));
+            }
+            Sfx::Dash(false) => os.push((Square, 210., 200., 0.04, 0.04, 0.)),
+            // Fuel enough to dash again: a soft click.
+            Sfx::DashBack => os.push((Sine, 1500., 1400., 0.03, 0.035, 0.)),
             Sfx::Punch { hit: true } => {
                 os.push((Sine, 90., 30., 0.3, 0.3, 0.));
                 ns.push((0.2, 0.3, 600., 100., Low, 0.));

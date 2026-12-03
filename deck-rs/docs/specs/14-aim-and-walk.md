@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Step 1 built and played** (2026-12-03): "This feels much better". The dash, step 2, is specced in `15-dash.md`. The owner: "The range of motion is too restricted, we should probably move to a traditional fps control scheme where the left stick is walking direction, right sick is turning and aiming". A first try (#461: the legs turning to walk the way the stick points, at the chassis's turn rate, holding the aim back) merged. Then "I think titanfall is the feel im aiming for", "Same aim speed for all, start step 1"; built as side-steps, then, of those: "wouldn't mechs that were able to, twist their legs instead of side stepping?", "Build it, same leg speed for all". NEW (aim and walk) is the game's default; the old sticks are in DEVELOPER's MECH STICKS to compare. |
+| Status | **Step 1 built and played** (2026-12-03): "This feels much better". The dash, step 2, is built (`15-dash.md`). The owner: "The range of motion is too restricted, we should probably move to a traditional fps control scheme where the left stick is walking direction, right sick is turning and aiming". A first try (#461: the legs turning to walk the way the stick points, at the chassis's turn rate, holding the aim back) merged. Then "I think titanfall is the feel im aiming for", "Same aim speed for all, start step 1"; built as side-steps, then, of those: "wouldn't mechs that were able to, twist their legs instead of side stepping?", "Build it, same leg speed for all". NEW (aim and walk) is the game's default; the old sticks are in DEVELOPER's MECH STICKS to compare. |
 | Milestone | M1 (played, then tuned): how your demigod answers the sticks |
 | Depends on | `12-mech-drive.md` (the steps push it: unchanged under this), `00-core.md` (the gait; feet never slide), `05-cockpit.md` (the view) |
 
@@ -122,8 +122,8 @@ walks off its legs; the old sticks unchanged; a jump steers the stick's way.
 ## Not yet
 
 - **Step 2, the dash**: a quick burst sideways or back with a couple of
-  charges (Titanfall's titans). Specced in `15-dash.md`, waiting on its
-  Ask.
+  charges (Titanfall's titans). Built (`15-dash.md`), waiting for the
+  owner to play it.
 - A camera roll leaning into a strafe.
 
 ## Ask (after play)

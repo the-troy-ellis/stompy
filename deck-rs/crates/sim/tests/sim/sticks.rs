@@ -5,27 +5,27 @@ use super::*;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 use stompy_sim::sticks::{walk_speed, Sticks, AIM_RATE, BACK, LEG_RATE, STRAFE, TWIST_MAX};
 
-fn aim_game(ch: Ch) -> Game {
+pub(crate) fn aim_game(ch: Ch) -> Game {
     let mut g = flat_game(ch, 3);
     g.sticks = Sticks::Aim;
     steps(&mut g, &input(), 30);
     g
 }
 
-fn aim(g: &Game) -> f32 {
+pub(crate) fn aim(g: &Game) -> f32 {
     g.p().view_yaw()
 }
-fn at(g: &Game) -> (f32, f32) {
+pub(crate) fn at(g: &Game) -> (f32, f32) {
     (g.p().x, g.p().z)
 }
 /// Off the aim `a`, which way the player went from `from` (left positive).
-fn went(g: &Game, from: (f32, f32), a: f32) -> f32 {
+pub(crate) fn went(g: &Game, from: (f32, f32), a: f32) -> f32 {
     let (dx, dz) = (g.p().x - from.0, g.p().z - from.1);
     wrap(dx.atan2(dz) - a)
 }
 /// Planted feet that slid, and legs stretched past their length (worst of each), over `frames`
 /// frames of input `f(frame)`.
-fn feet(g: &mut Game, frames: usize, f: impl Fn(usize) -> Input) -> (f32, f32) {
+pub(crate) fn feet(g: &mut Game, frames: usize, f: impl Fn(usize) -> Input) -> (f32, f32) {
     let n = g.p().geo.n_legs;
     let mut was: Vec<(V3, bool)> = (0..n)
         .map(|k| (g.p().feet[k].pos, g.p().feet[k].lifted))

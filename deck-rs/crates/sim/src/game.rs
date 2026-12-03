@@ -49,6 +49,8 @@ pub struct Input {
     pub prev: bool,
     pub next: bool,
     pub place: bool,
+    /// A press: a dash the way the left stick points (docs/specs/15-dash.md).
+    pub dash: bool,
 }
 
 /// A sound the sim asks for.
@@ -74,6 +76,10 @@ pub enum Sfx {
     },
     Land(f32),
     Blastoff(f32),
+    /// A dash (true): a short cough of the jets; or none to dash with (false): a flat tick.
+    Dash(bool),
+    /// Fuel enough for a dash again: a soft click.
+    DashBack,
     Punch {
         hit: bool,
     },
@@ -154,6 +160,8 @@ impl Sfx {
             Sfx::Step { .. } => "step",
             Sfx::Land(_) => "land",
             Sfx::Blastoff(_) => "blastoff",
+            Sfx::Dash(_) => "dash",
+            Sfx::DashBack => "dashback",
             Sfx::Punch { .. } => "punch",
             Sfx::Chain { .. } => "chain",
             Sfx::Wreck => "wreck",
@@ -447,6 +455,8 @@ pub struct Mech {
     /// demigod walked before aim and walk (docs/specs/14-aim-and-walk.md). Sideways is a strafe,
     /// pi a backpedal; the feet step that way (`gait::rest_foot`).
     pub walk: f32,
+    /// A dash under way, or landing from one (`dash.rs`, docs/specs/15-dash.md).
+    pub dash: Option<crate::dash::Dash>,
     pub run_k: f32,
     pub run_lean: f32,
     pub step_at: f32,
@@ -744,6 +754,8 @@ pub struct Game {
     /// How your sticks drive your demigod (docs/specs/14-aim-and-walk.md; DEVELOPER's MECH
     /// STICKS). Kept the same way.
     pub sticks: crate::sticks::Sticks,
+    /// No dashing (docs/specs/15-dash.md; DEVELOPER's DASH OFF). Kept the same way.
+    pub no_dash: bool,
     /// What you're controlling (`Seat`): the controls, the camera and the HUD follow it.
     pub seat: Seat,
     /// The digger (docs/specs/09-ground.md, part 4), if there is one in the world; you drive it

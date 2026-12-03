@@ -51,6 +51,7 @@ impl Game {
             drive: Default::default(),
             build: Default::default(),
             sticks: Default::default(),
+            no_dash: false,
             seat: Seat::Mech,
             digger: None,
             tubes: Default::default(),
@@ -251,6 +252,7 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
         surge: 0.,
         last_yaw: yaw,
         walk: 0.,
+        dash: None,
         run_k: 0.,
         run_lean: 0.,
         step_at: -9.,
@@ -307,8 +309,10 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
 fn reset(g: &mut Game, seed: u32, biome: Biome, time: TimeOfDay, weather: Weather, flat: bool) {
     let (reduced, diff, grid, fine) = (g.reduced_motion, g.diff, g.grid_ground, g.grid_fine);
     let (dig_opts, drive, build, sticks) = (g.dig_opts, g.drive, g.build, g.sticks);
+    let no_dash = g.no_dash;
     *g = Game::new(seed);
     (g.dig_opts, g.drive, g.build, g.sticks) = (dig_opts, drive, build, sticks);
+    g.no_dash = no_dash;
     g.reduced_motion = reduced;
     g.diff = diff;
     g.grid_ground = grid;

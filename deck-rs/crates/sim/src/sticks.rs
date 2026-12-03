@@ -52,7 +52,7 @@ pub const BACK: f32 = 0.7;
 pub const WALK_TURN: f32 = 5.;
 const WALK_SNAP: f32 = 1.;
 /// Less than this on the left stick is standing.
-const STILL: f32 = 0.12;
+pub const STILL: f32 = 0.12;
 
 /// How fast the legs swing round to face the way it walks, or under the aim, every demigod
 /// (rad/s; the owner: "same leg speed for all").
@@ -100,24 +100,40 @@ fn toward(from: f32, to: f32, by: f32) -> f32 {
     wrap(from + clamp(wrap(to - from), -by, by))
 }
 
-/// The player's demigod `m` on aim and walk: the aim turned with the right stick (`slow`, a share,
-/// when it's lame, punching or staggered), the legs, the way it walks and the throttle set from
-/// the left. Returns the stick as its legs face (along, across), for steering a jump.
-pub fn aim_walk(m: &mut Mech, i: &Input, guiding: bool, slow: f32, dt: f32) -> (f32, f32) {
+/// The aim turned with the right stick (and pitched), and the legs dragged round past the
+/// twist. Returns the aim.
+fn turn_aim(m: &mut Mech, i: &Input, guiding: bool, slow: f32, dt: f32) -> f32 {
     let mut aim = m.yaw + m.twist;
     if !guiding {
         aim += (i.twist * AIM_RATE * dt + i.twist_by) * slow;
         m.pitch = clamp(m.pitch + i.pitch * 0.9 * dt + i.pitch_by, -0.4, 0.45);
     }
     let aim = wrap(aim);
-    let twists = twists(m);
     // The aim is never held back: past the twist, it drags the legs round (the feet stay put and
     // step to catch up). One that doesn't twist faces the aim, legs and all.
-    let max = if twists { TWIST_MAX } else { 0. };
+    let max = if twists(m) { TWIST_MAX } else { 0. };
     let tw = wrap(aim - m.yaw);
     if tw.abs() > max {
         m.yaw = wrap(aim - max * sign(tw));
     }
+    m.twist = wrap(aim - m.yaw);
+    aim
+}
+/// Mid-dash (docs/specs/15-dash.md): the aim still turns, but the legs don't swing and the
+/// stick doesn't walk it.
+pub fn aim_only(m: &mut Mech, i: &Input, guiding: bool, slow: f32, dt: f32) {
+    turn_aim(m, i, guiding, slow, dt);
+    m.throttle = 0.;
+    m.centring = false;
+}
+
+/// The player's demigod `m` on aim and walk: the aim turned with the right stick (`slow`, a share,
+/// when it's lame, punching or staggered), the legs, the way it walks and the throttle set from
+/// the left. Returns the stick as its legs face (along, across), for steering a jump.
+pub fn aim_walk(m: &mut Mech, i: &Input, guiding: bool, slow: f32, dt: f32) -> (f32, f32) {
+    let aim = turn_aim(m, i, guiding, slow, dt);
+    let twists = twists(m);
+    let max = if twists { TWIST_MAX } else { 0. };
     let legs = LEG_RATE * slow * dt;
     let (across, along) = (clamp(i.turn, -1., 1.), clamp(i.thr, -1., 1.));
     let push = hypot2(across, along).min(1.);

@@ -1075,7 +1075,7 @@ keyed!(/// Every event that is felt.
     Feel { Step, NearStep, Blastoff, Land, FireAc, FireGauss, FireMg, FireBolt, Bolt, FireLrm, Hit, Shutdown, Restart,
         SectionLost, Death, Explosion, Punch, Punched, Stomp, Whiff, Blast, FusionFire, Wrecked,
         Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteOre, BiteBedrock, BiteScrap, Collapse,
-        Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Smelt, Place, Raise, Birth, Climb, Fork });
+        Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Smelt, Place, Raise, Birth, Climb, Fork, Dash, DashBack });
 /// One row: each column multiplied by the event's intensity.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeelRow {
@@ -1235,6 +1235,12 @@ pub static FEEL: [FeelRow; Feel::N] = [
     // fork: a fork in the digger's tunnel ahead, seen as it comes into sight: a firm tick in the
     // hands, nothing in the view.
     fr(0., 0., 0., 0., 0., 0., 0., 0.06, 0., 0., 14., 0.),
+    // dash (docs/specs/15-dash.md): off on the jets, a hop the way the stick points. A small
+    // drop of the eye, a sharp shake, the body crouching and springing, the torso rolling away
+    // from the way it goes, a short low cough, a puff of dust, a strong buzz in the hands.
+    fr(0.5, 0., 0.5, 0., 0., 0.3, 0.7, 0.8, 0.2, 2., 90., 0.),
+    // dashBack: fuel enough for a dash again: a light tick in the hands, nothing in the view.
+    fr(0., 0., 0., 0., 0., 0., 0., 0.04, 0., 0., 10., 0.),
 ];
 pub fn feel_row(e: Feel) -> &'static FeelRow {
     &FEEL[e.i()]

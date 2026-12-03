@@ -195,7 +195,8 @@ fn ring(h: &mut Hud, g: &Game, cx: f32, cy: f32, r: f32, s: f32) {
         t * 2.2,
         hc,
     );
-    if p.jets > 0 {
+    // (A demigod without jump jets shows its dashing tank there: docs/specs/15-dash.md.)
+    if p.jets > 0 || !g.no_dash {
         h.arc(
             cx,
             cy,
@@ -218,9 +219,13 @@ fn ring(h: &mut Hud, g: &Game, cx: f32, cy: f32, r: f32, s: f32) {
         }
     }
     // Speed: reverse to full from left to right along the bottom, a tick at zero, the throttle's notch outside.
+    // (Mid-dash its legs carry nothing: the speed it's going over the ground.)
+    let speed = p
+        .dash
+        .map_or(p.speed, |d| (d.v[0] * d.v[0] + d.v[1] * d.v[1]).sqrt());
     let spa = |u: f32| 1.3 * PI - 0.6 * PI * u;
     let (sp, zero) = (
-        (clamp(p.speed / p.max_speed, -0.35, 1.) + 0.35) / 1.35,
+        (clamp(speed / p.max_speed, -0.35, 1.) + 0.35) / 1.35,
         0.35 / 1.35,
     );
     if sp > zero {
@@ -239,6 +244,19 @@ fn ring(h: &mut Hud, g: &Game, cx: f32, cy: f32, r: f32, s: f32) {
         )
     };
     tick(h, spa(zero), r - 7. * s, r + 7. * s, t, GREEN);
+    // The dash's notch, half way up the jets: lit when there's fuel for one.
+    if !g.no_dash {
+        let ready = p.fuel >= stompy_sim::dash::DASH_FUEL;
+        let a = 0.75 * PI - 0.5 * PI * stompy_sim::dash::DASH_FUEL;
+        tick(
+            h,
+            a,
+            r - 7. * s,
+            r + 7. * s,
+            t,
+            if ready { GREEN } else { DIM },
+        );
+    }
     tick(
         h,
         spa((clamp(p.throttle, -0.35, 1.) + 0.35) / 1.35),
@@ -251,7 +269,7 @@ fn ring(h: &mut Hud, g: &Game, cx: f32, cy: f32, r: f32, s: f32) {
         cx,
         cy + r + 16. * s,
         2. * s,
-        &format!("{} KPH", (p.speed.abs() * 3.6) as i32),
+        &format!("{} KPH", (speed.abs() * 3.6) as i32),
         GREEN,
     );
     // The damage diagram: torso, arms, legs, each by its armour.

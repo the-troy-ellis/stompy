@@ -85,6 +85,18 @@ fn drive(g: &mut Game, i: &Input, dt: f32) {
         crate::down::mash_input(g, i.jets);
         return;
     }
+    // A dash (docs/specs/15-dash.md): the way the left stick points, as the view faces (on the
+    // old sticks, as the legs face); let go, straight back.
+    if i.dash {
+        let face = if sticks == crate::sticks::Sticks::Aim {
+            p.yaw + p.twist
+        } else {
+            p.yaw
+        };
+        let way = crate::dash::way_of(face, clamp(i.turn, -1., 1.), clamp(i.thr, -1., 1.));
+        crate::dash::dash(g, g.player, way);
+    }
+    let p = g.pm();
     // Half the turn rate on one leg, and mid-swing.
     let both = p.hp[Sec::LL.i()] > 0. && p.hp[Sec::RL.i()] > 0.;
     let leg_rate = p.ch.turn
@@ -96,7 +108,12 @@ fn drive(g: &mut Game, i: &Input, dt: f32) {
         // Aim and walk (docs/specs/14-aim-and-walk.md): the right stick turns it, as fast for
         // every demigod; the left walks it any way, as the view faces.
         let slow = leg_rate / (p.ch.turn * dt);
-        let (along, across) = crate::sticks::aim_walk(p, i, guiding, slow, dt);
+        let (along, across) = if p.dash.is_some() {
+            crate::sticks::aim_only(p, i, guiding, slow, dt);
+            (0., 0.)
+        } else {
+            crate::sticks::aim_walk(p, i, guiding, slow, dt)
+        };
         if guiding {
             let gd = g.guide.as_mut().unwrap();
             gd.yaw += i.twist * 1.4 * dt + i.twist_by;
@@ -184,7 +201,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     let aiming =
         (g.sticks == crate::sticks::Sticks::Aim && g.seat == Seat::Mech).then_some(g.player);
     for (id, m) in g.mechs.iter_mut().enumerate() {
-        if Some(id) != aiming && m.walk != 0. {
+        if Some(id) != aiming && m.walk != 0. && m.dash.is_none() {
             let k = crate::sticks::WALK_TURN * dt;
             m.walk = if m.speed.abs() < 1. {
                 0.

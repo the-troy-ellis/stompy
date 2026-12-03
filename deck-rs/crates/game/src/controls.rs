@@ -8,7 +8,8 @@
 //!   Gyro          fine aim, while a finger rests on the right trackpad
 //!   RT energy, RB ballistic, LT missiles (tap fires, hold flies them), LB the OOPS BUTTON
 //!   A jump (hold to charge, let go to blast off), B the legs under the aim (OLD: centre the torso), X next target, Y zoom
-//!   R4 and L4 punch, R5 as B, L5 full stop; the right stick's click punches too
+//!   Left stick click or L4 dash (docs/specs/15-dash.md); R4 punches, and the right stick's
+//!   click; R5 as B, L5 full stop
 //!   D-pad down full stop, Start or View pause
 use stompy_sim::math::*;
 use stompy_sim::Input;
@@ -60,9 +61,10 @@ pub enum Key {
     Right,
     Tab,
     F3,
+    Shift,
 }
-pub const KEY_N: usize = 21;
-/// Mouse buttons, in `Raw::mb`'s order (X2 is read but not yet bound).
+pub const KEY_N: usize = 22;
+/// Mouse buttons, in `Raw::mb`'s order.
 #[allow(dead_code)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mb {
@@ -172,11 +174,7 @@ pub fn to_input(r: &Raw, p: &ControlPrefs, dt: f32) -> Input {
         centre: r.h(Pb::B) || r.h(Pb::P3) || r.k(Key::C),
         target: r.p(Pb::X) || r.kp(Key::R),
         stop: r.p(Pb::Down) || r.p(Pb::P4) || r.kp(Key::X),
-        punch: r.p(Pb::Rs)
-            || r.p(Pb::P1)
-            || r.p(Pb::P2)
-            || r.kp(Key::E)
-            || r.mb_press[Mb::X1 as usize],
+        punch: r.p(Pb::Rs) || r.p(Pb::P1) || r.kp(Key::E) || r.mb_press[Mb::X1 as usize],
         missile_tap: false,
         up: r.p(Pb::Up) || r.kp(Key::Q),
         next_city: r.p(Pb::B) || r.kp(Key::Tab),
@@ -184,6 +182,7 @@ pub fn to_input(r: &Raw, p: &ControlPrefs, dt: f32) -> Input {
         prev: r.p(Pb::Left) || r.kp(Key::Z),
         next: r.p(Pb::Right) || r.kp(Key::C),
         place: r.p(Pb::A) || r.kp(Key::Space),
+        dash: r.p(Pb::Ls) || r.p(Pb::P2) || r.kp(Key::Shift) || r.mb_press[Mb::X2 as usize],
     };
     // The gyro: rad/s about the pad's axes. Held flat, the vertical axis (y) turns, the sideways one (x) pitches.
     if let Some(gy) = r.gyro {

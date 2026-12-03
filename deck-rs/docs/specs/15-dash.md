@@ -1,173 +1,147 @@
-# The dash: a burst on the jets
+# The dash: a hop on the jets
 
 | | |
 |---|---|
-| Status | **Proposed** (2026-12-03), waiting on the Ask below; no code yet. The owner: "I think titanfall is the feel im aiming for"; step 1 (`14-aim-and-walk.md`) played: "This feels much better"; then "Do the dash spec". |
+| Status | **Built, waiting for the owner to play it** (2026-12-03). The owner: "I think titanfall is the feel im aiming for"; step 1 (`14-aim-and-walk.md`) played: "This feels much better"; "Do the dash spec"; then, of its Ask: "1 hop 2 sure 3 it should spend jump jet fuel 4 move its punch to r4 5 shove since we already have that mechanic with the digger 6 no heat cost 7 do recommended 8 no dash". |
 | Milestone | M1 (played, then tuned): step 2 of the Titanfall feel |
-| Depends on | `14-aim-and-walk.md` (the way it walks, as the view faces), `jets.rs` (the jump's flight and landing), `12-mech-drive.md` (it walks on at the speed it lands with), `01-thunk.md` (a new row) |
+| Depends on | `14-aim-and-walk.md` (the way it walks, as the view faces), `jets.rs` (the fuel, the landing), `12-mech-drive.md` (it walks on at the speed it lands with), `01-thunk.md` (two new rows) |
 
 ## Summary
 
 A quick burst on the jets, the way the left stick points. It is how a big
-machine gets out of the way: heavy, not slow. A press, and it lurches off
-low and flat, lands, digs its feet in and walks on. It has two dashes;
-each comes back on its own.
+machine gets out of the way: heavy, not slow. A press, and it hops off low
+and fast, lands, digs its feet in and walks on.
 
-- **Click the left stick** (or L4, Shift, the mouse's side button: see the
-  Ask) and it dashes **the way the left stick points, as the view faces**:
-  sideways, back, ahead, or between. With the stick let go, it dashes
-  back, away from what it's looking at.
-- **About 12 m in about a third of a second**, every demigod the same
-  (as the aim and the legs are), then it lands and walks on.
-- **Two dashes.** Each comes back in about 4 s, one at a time.
-  Separate from the jets' fuel, so a dash never spoils a jump.
+- **Click the left stick** (or L4, Shift, the mouse's side button) and it
+  dashes **the way the left stick points, as the view faces**: sideways,
+  back, ahead, or between. With the stick let go, it dashes back, away from
+  what it's looking at.
+- **About 11 m in 0.3 s**, every demigod the same (as the aim and the legs
+  are), whatever it weighs.
+- **It spends half the jets' fuel**: two dashes from full, or a dash and
+  then no jump until the jets are full again (3 s from empty). No heat.
+  LONG LARRY and PURPLE PUNCHER, with no jump jets, have a tank for dashing
+  alone that fills as fast.
 - **The aim stays yours**: the right stick and the gyro keep turning it,
   and every gun keeps firing. A dash is a dodge, not a pause.
 - **The feet never slide.** It hops a hand's breadth off the ground on its
-  jets, so its feet are up the whole way (as in a jump), and put down when
-  it lands (Ask 1 has the other way).
+  jets; the feet tuck up off the ground and come down under it as it lands.
 - **It walks on** at the speed it lands with, if the stick still points
-  that way (no faster than its top speed). Let go, the braking stamps stop
-  it (spec 12).
+  that way (no faster than its top speed, and the landing digs in a
+  little). Let go, the braking stamps stop it (spec 12).
+- **Into an enemy**, it shoves and staggers it, as the digger's ram does
+  (by weight, as a punch's knock); **into a friend**, it just stops. Either
+  way it stops against it and comes down.
 
-Not while knocked down, shut down, staggered, mid-punch, without legs, in
-the air or charging a jump. A press then does nothing and a flat tick says
-so.
+Not in the air, knocked down, shut down, staggered, mid-punch, without
+legs, charging a jump, or without the fuel. A press then does nothing and a
+flat tick says so.
 
 ## Controls
 
 | Pad | Keys and mouse | Does |
 |---|---|---|
-| Left stick click | Shift, the mouse's side button (X2) | Dash the way the left stick points, as the view faces; let go, back |
-| L4 (not on PURPLE PUNCHER, which punches with it) | | The same (Ask 4) |
+| Left stick click, L4 | Shift, the mouse's side button (5) | Dash the way the left stick (W A S D) points, as the view faces; let go, back |
+| R4, right stick click | E, the mouse's button 4 | Punch (PURPLE PUNCHER). L4 punched too; it dashes now (the owner: "move its punch to r4") |
 
-The left stick click is free (nothing reads `Pb::Ls` on foot) and it's where
-the thumb already is when it picks a way. Shift is new to the keys
-(`Key::Shift`); X2 is read but bound to nothing now. The digger and the
-surgeon don't dash: a click there does nothing.
+The digger still scoops with L4 (and Shift). The surgeon doesn't dash.
+On the old sticks (DEVELOPER's MECH STICKS OLD) it dashes as the legs face.
 
 ## How it moves
 
-1. **The press.** Where the stick points, as the view faces, is the dash's
-   way (`want` in `sticks::aim_walk`); let go, it's straight back from the
-   aim. A charge is spent.
-2. **Off.** The jets fire sideways from the hips: it's lifted 0.4 m and
-   thrown along at 40 m/s, the speed it had added in, then held low by the
-   jets (the jump's flight, `jets.rs`, with gravity and a low ceiling). Its
-   speed bleeds off quickly; after about 0.3 s, around 12 m on, it's down.
-3. **The legs** tuck up and lean away from the way it goes, the torso
-   holding the aim. A biped doesn't swing its legs round mid-dash; it
-   lands with them as they were.
-4. **Down.** The jump's landing (feet put down where they'll be, the dig-in
-   cut, `DIG_CUT`), light. Whatever speed it lands with along the stick's
-   way it keeps as walking speed (no more than its top speed), so dash,
-   then run on, flows.
-5. **Into something.** A building or a demigod stops it as a jump does, with
-   a thump (Ask 5: whether a demigod gets shoved).
-
-Every demigod alike: the dash's push is scaled to its mass, so it goes as
-far. SLOWPOKE too.
+1. **The press.** The way: where the stick points off the aim; let go,
+   straight back. Half the fuel is spent.
+2. **Off.** Up 0.2 m and up at 2.7 m/s, thrown along at 54 m/s plus what it
+   was walking that way, its legs carrying nothing. Its speed bleeds off to
+   22 m/s over 0.3 s; then it's down (it only comes down when the time's
+   up, or later off a drop).
+3. **The legs** tuck up off the ground and come down under it as it lands;
+   the torso holds the aim. A biped's legs don't swing round mid-dash.
+4. **Down.** The jump's landing, light (`Land` at 0.25: the dig-in cuts
+   15% for a moment). What it carries along the dash's way, up to its top
+   speed, it walks on with.
+5. **Into a demigod**: within its reach, closing on it: an enemy is shoved
+   (10 m/s at full speed, by weight) and staggered (up to 0.5 s); a friend
+   isn't. It stops against it, the punch's thunk, the ram's boom and the
+   clang.
 
 ## Feel
 
-A new row in `FEEL`, **dash**, and the landing's existing row:
-
-| | dash | its landing |
-|---|---|---|
-| kick | small, the eye drops at once | **land** at k = 0.4 |
-| shake | short and sharp | (land's) |
-| squash | the body crouches then springs | (land's) |
-| wobble | the torso rolls away from the dash, the hull's weight left behind, then catches up | |
-| bass | a short low cough of the jets | a thud |
-| dust | a puff from both feet, thrown away from the way it goes | a smaller ring |
-| haptic | about 90 ms, strong | about 50 ms |
-| push | none: the dash is its own move | |
-
-- **The view** lags a hair behind the hull and catches up (the eye on a
-  spring), and rolls a few degrees into the dash. That's the first of the
-  camera roll spec 14 left for later. It never pitches: the aim stays where
-  it was.
-- **The sound**: the blastoff's thruster, shorter and brighter (a cough,
-  not a roar), a rattle of the hull, and on landing a scrape and a thud.
-  Each demigod's own pitch: heavier is lower.
-- **The jets' puff**: the blastoff's smoke and dust, from the hips, thrown
-  back from the way it goes.
-- **A charge coming back**: a soft click and a light tick in the hands.
-- **Nothing left**: the flat tick, nothing in the view.
+- **dash** (a new row): the eye drops a little (0.5), a sharp shake (0.5),
+  the body squashes and springs (0.3), the torso rolls away from the way it
+  goes (0.7), a short low cough (0.8), a puff (2), 90 ms strong in the hands.
+- **land** at 0.25 coming down, and **punch** into a demigod.
+- **dashBack** (a new row): fuel enough to dash again, half full or full: a
+  light tick in the hands (10 ms) and a soft click.
+- **The sound**: a short low cough of the jets, brighter than the
+  blastoff's roar, and a rattle; nothing to dash with, a flat tick.
+- **The puff**: the jets' smoke from the hips and dust off the ground,
+  thrown back from the way it goes, a lick of flame, and a trail of smoke
+  while it's up.
 
 ## The HUD
 
-Two pips by the jets' bar, DASH beside them (a placeholder). Each fills as
-its charge comes back.
-
-## The AI
-
-Doesn't dash at first. Once the owner has played it: a demigod with a
-missile volley coming at it, or a fusion scan on it, may dash out sideways.
+The jets' arc on the ring, with a notch half way up, lit when there's fuel
+for a dash. A demigod without jump jets shows its dashing tank there. The
+speed reads what it's going mid-dash (about 180 KPH off).
 
 ## DEVELOPER: DASH
 
-ON (the default) or OFF, right away, to compare with walking alone. Pref
-`devNoDash`; tools `--dash` (one at the start, with `--hold` for the way)
-for screenshots. On the old sticks (MECH STICKS OLD) it dashes as the
-legs face: the left stick's sideways is turning there, so a dash with the
-stick sideways goes sideways off the legs.
+ON (the default) or OFF, right away. Pref `devNoDash`. Tools: `--dash S`
+presses it S seconds into the `--skip` (with `--hold` for the way, and
+`--watch-from` to see it from outside).
 
-## How it'd be built
+## As built (2026-12-03)
 
-- `crates/sim/src/dash.rs` (new): `DASH` (the numbers, in `data`),
-  `dash(g, m, way)`, its flight while it lasts, the charges coming back.
-  `Input::dash` (a press). `Mech::dash` (the charges, 0 to 2) and
-  `Mech::dash_t` (time left in it).
-- `jets.rs`: its flight and landing are the jump's, with the dash's lift,
-  ceiling and drag; the landing passes on the speed along the stick.
-- `update::drive`: the press, and nothing else steers in a dash.
-- `Event::Dash` for the feel row, sound, rumble and puff; `Event::DashBack`
-  for the click.
-- Game: `controls.rs` (Ls, L4, Shift, X2), `prefs.rs`, `menus.rs`,
-  `hud.rs` (the pips), `tools.rs`, `main.rs`.
+- `crates/sim/src/dash.rs`: `Dash` (time left, its velocity, the way),
+  `can_dash`, `way_of`, `dash`, `step` (the speed bleeding off, the way it
+  walks held to the dash, the smoke, `ram`), `land` (the hand-over),
+  `refuel` (the dashing tank), `back_in` (the click). `Mech::dash`,
+  `Input::dash`, `Game::no_dash` (kept through a reset).
+- `update::drive`: the press, both sticks; mid-dash on aim and walk
+  `sticks::aim_only` turns the aim and nothing else.
+- `mech.rs`: mid-dash the legs carry nothing and the dash's velocity moves
+  it; it comes down only when its time's up; the landing hands over.
+- `gait.rs`: mid-dash the feet tuck up and come down under it, lifted.
+- Game: `controls.rs` (the left stick's click, L4, Shift, mouse 5; punch
+  off L4), `platform.rs` (left Shift), `audio.rs`, `hud.rs`, the
+  DEVELOPER row, `--dash`.
+
+Measured (headless, from standing, a strafe):
+
+| | The dash | Lands at | Top |
+|---|---|---|---|
+| BARRY | 11.1 m in 0.30 s | 12.8 m/s | 15 m/s |
+| SKEDADDLE | 11.1 m in 0.30 s | 16.1 m/s | 19 m/s |
+| SLOWPOKE | 11.1 m in 0.30 s | 6.8 m/s | 8 m/s |
+| BIG TROUBLE | 11.1 m in 0.30 s | 18.7 m/s | 22 m/s |
+| LONG LARRY | 11.1 m in 0.30 s | 11.1 m/s | 13 m/s |
+| PURPLE PUNCHER | 11.1 m in 0.30 s | 7.7 m/s | 9 m/s |
 
 ### Tests (`crates/sim/tests/sim/dash.rs`)
 
-- every demigod goes 10 to 14 m, the way the stick points, as the view
-  faces: ahead, either side, back, a diagonal, and back with the stick let
-  go;
-- it's down within half a second, and walks on at the speed it landed with
-  while the stick holds that way, stops when let go;
-- feet never slide on any demigod through a dash and its landing (the
-  existing check, through every way);
-- two dashes, then none; one back after about 4 s, both after about 8;
-  the jets' fuel untouched;
-- the aim turns and the guns fire through a dash;
-- no dash while knocked down, shut down, staggered, mid-punch, legless, in
-  the air or charging a jump;
-- into a wall or a demigod, it stops;
-- the AI never dashes; with DASH OFF a press does nothing.
+Every demigod dashes 10 to 14 m the way the stick points (ahead, either
+side, back, a diagonal, and back with it let go) and is down within half a
+second; it walks on with what it lands with and stops when let go; feet
+never slide through a dash and its landing, from standing and from walking,
+any way; a dash spends half the fuel and no heat, two then none, one back in
+half the recharge and both in all of it; the aim turns and the guns fire
+through it; no dash knocked down, shut down, staggered, in the air, charging
+a jump or without the fuel (a flat tick), nor with DASH OFF (kept through a
+reset); an enemy dashed into is shoved, a friend isn't, and it never goes
+through either; the AI never dashes.
 
-## Ask
+## Not yet
 
-1. **Up on its jets, or skidding on its feet?** Recommended: a hop a hand's
-   breadth up on the jets, so the feet are off the ground and nothing
-   slides. The other way is Titanfall's look: it stays on its feet and
-   skids, sparks off its soles, which would be a second exception to
-   *feet never slide* (the first is the wrecking ball's throw, yours,
-   2026-11-28).
-2. **How far and how fast**: about 12 m in a third of a second, the same
-   for every demigod (as the aim and legs are), or shorter for the heavy
-   ones (PURPLE PUNCHER, SLOWPOKE)?
-3. **How many and how quickly**: two, each back in 4 s; separate from the
-   jets' fuel, or spending it?
-4. **The button**: the left stick click, Shift and the mouse's side button.
-   Also L4 on every demigod but PURPLE PUNCHER (which punches with it)? Or
-   move PURPLE PUNCHER's punch to R4 and the right stick click alone, so
-   L4 dashes on everyone?
-5. **Dashing into a demigod**: just stop, or shove it and stagger it a
-   little (a shoulder charge)? Recommended: just stop for now.
-6. **Heat**: none (recommended; the two charges are the limit), or a
-   little, as a jump costs?
-7. **With the stick let go**: back (recommended, away from what you're
-   looking at), or ahead?
-8. **In the air**: no dash (recommended for now), or one sideways jink
-   mid-jump?
+- The AI dashing (out of a missile volley or a fusion scan).
+- The view lagging a hair and rolling into a dash (spec 14's camera roll).
+
+## Ask (after play)
+
+1. **Distance and speed**: 11 m in 0.3 s; longer, shorter, quicker?
+2. **The fuel**: half a tank a dash, so a dash costs the next jump 1.5 s.
+3. **The shove**: enough, or should a dash knock a light one over, as the
+   digger's ram does at speed?
+4. **L4 and the left stick's click** both dash: keep both?
 
 Deck check: open.
