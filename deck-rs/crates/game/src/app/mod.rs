@@ -230,6 +230,7 @@ impl App {
         }
         let (p, on) = (&self.prefs, self.prefs.dev);
         self.g.drive = drive_of(p);
+        self.g.build = build_of(p);
         self.debug = on && p.dev_readout;
         self.demo = on && p.dev_demo;
         self.watch = if on {
@@ -248,6 +249,8 @@ impl App {
         self.g.grid_fine = !self.prefs.dev || self.prefs.dev_fine_ground;
         // The demigods' drive: the new one, unless developer mode asks for the old.
         self.g.drive = drive_of(&self.prefs);
+        // The cities build themselves, unless developer mode asks for placing.
+        self.g.build = build_of(&self.prefs);
         // The digger's tunnels as they are, unless developer mode asks to try others.
         let p = &self.prefs;
         self.g.dig_opts = if p.dev {
@@ -693,6 +696,16 @@ fn drive_of(p: &Prefs) -> stompy_sim::drive::Drive {
         stompy_sim::drive::Drive::Old
     } else {
         stompy_sim::drive::Drive::New
+    }
+}
+
+/// How the cities' buildings come (docs/specs/13-furnace-and-surgeon.md): by themselves, unless
+/// developer mode asks for placing (DEVELOPER's BUILDING).
+fn build_of(p: &Prefs) -> stompy_sim::print::Build {
+    if p.dev && p.dev_place {
+        stompy_sim::print::Build::Place
+    } else {
+        stompy_sim::print::Build::Auto
     }
 }
 

@@ -59,6 +59,10 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
 - MECH DRIVE: NEW (THE STEPS PUSH, the default, the owner's pick) or OLD
   (SMOOTH), how every demigod answers the left stick, yours and the AI's
   (`specs/12-mech-drive.md`). Right away.
+- BUILDING: AUTO (IT BUILDS ITSELF, the default) or PLACE (YOU PICK), how
+  the cities' buildings come (`specs/13-furnace-and-surgeon.md`). On AUTO
+  every city queues what it needs and there is no BUILD; on PLACE you place
+  them with Y, the D-pad and A. Right away.
 - GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,
   part 1); the lines show on the screen while it's picked and are saved as
   `~/.config/stompy-rs/ground-test.txt`. It takes a few seconds.
@@ -125,7 +129,7 @@ surgeon. (The crane and its hook are gone: the owner, 2026-12-03.)
 |---|---|---|
 | Left stick | WASD | The surgeon's gaze, a ring on the ground, as the view faces: it glides with momentum, coasts to a stop, and stays within the city's reach. In BUILD, the plan goes with it. |
 | Right stick | Arrows | Turn the view round the gaze; zoom in and out. |
-| Y | E | BUILD on or off. |
+| Y | E | BUILD on or off (DEVELOPER's BUILDING on PLACE; on AUTO, the default, the city builds itself and Y does nothing). |
 | D-pad left / right | Z / C | In BUILD, what to place: HOME, or TEMPLE if the city has none. |
 | A | Space | In BUILD, place it: on the nearest free plot, or a storey on the nearest home with room. |
 | X | R | Pick the next of your demigods in range (nearest the gaze first). |

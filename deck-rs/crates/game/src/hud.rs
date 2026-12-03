@@ -910,10 +910,13 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
     } else {
         h.text_c(h.w / 2., 64. * s, 2. * s, "NO DEMIGOD IN RANGE", AMBER);
     }
-    let keys = if o.pad {
-        "LEFT STICK MOVE   Y BUILD   RIGHT STICK LOOK   X PICK   B NEXT CITY"
-    } else {
-        "WASD MOVE   E BUILD   ARROWS LOOK   R PICK   TAB NEXT CITY"
+    // On AUTO the city builds itself: no BUILD to offer.
+    let place = g.build == print::Build::Place;
+    let keys = match (o.pad, place) {
+        (true, true) => "LEFT STICK MOVE   Y BUILD   RIGHT STICK LOOK   X PICK   B NEXT CITY",
+        (true, false) => "LEFT STICK MOVE   RIGHT STICK LOOK   X PICK   B NEXT CITY",
+        (false, true) => "WASD MOVE   E BUILD   ARROWS LOOK   R PICK   TAB NEXT CITY",
+        (false, false) => "WASD MOVE   ARROWS LOOK   R PICK   TAB NEXT CITY",
     };
     h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
     readout(h, g, o, s);

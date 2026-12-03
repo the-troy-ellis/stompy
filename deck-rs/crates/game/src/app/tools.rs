@@ -65,6 +65,8 @@ pub struct Args {
     pub push: bool,
     /// The demigods walk with this drive (tools; DEVELOPER's MECH DRIVE).
     pub drive: Option<stompy_sim::drive::Drive>,
+    /// The cities' buildings come this way (tools; DEVELOPER's BUILDING).
+    pub build: Option<stompy_sim::print::Build>,
     /// The tiny robots lined up by a demigod's feet, looked at from this many radians round (tools).
     pub crowd_look: Option<f32>,
     /// As the digger: an ore pit 20 m from its camp, the camp watched from above (tools).
@@ -172,6 +174,9 @@ pub(super) fn apply(app: &mut App, a: Args) {
     }
     if let Some(d) = a.drive {
         app.g.drive = d;
+    }
+    if let Some(b) = a.build {
+        app.g.build = b;
     }
     if a.free || a.battle.is_some() {
         app.prefs.mission = None;
@@ -417,7 +422,8 @@ fn fork_tube(g: &mut stompy_sim::Game) {
 /// The tools' `--city-look`: in the first city, BUILD on, and homes placed (a storey on one of
 /// the first, new ones on the second ring), the furnace topped up so the arms print them.
 fn city_look(g: &mut stompy_sim::Game) {
-    use stompy_sim::print::{self, Kind, Plan};
+    use stompy_sim::print::{self, Build, Kind, Plan};
+    g.build = Build::Place;
     g.cities[0].furnace.metal += 60.;
     let o = g.cities[0].pos;
     for (ring, gap) in [(1, 0), (1, 7), (1, 2)] {

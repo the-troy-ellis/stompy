@@ -13,6 +13,11 @@
 //! in the queue. The surgeon's arms take the jobs in turn, swing out over the plot and print it
 //! layer by layer, drawing the furnace's metal as they go; with none, they wait over it. Done, the
 //! building settles with a little thunk, and the robots near cheer.
+//!
+//! Or the city builds itself (`Build::Auto`; the owner, 2026-12-03: "Im wondering if there is even
+//! a solid gameplay element with the building or if it should just be rts style management with
+//! auto printing instead of manually building", then "Add the auto switch"): no BUILD, and each
+//! city queues what it needs, one job at a time (`auto`).
 use crate::city::{self, ARMS, MAST_H};
 use crate::data::*;
 use crate::feel::feel;
@@ -45,6 +50,15 @@ const ARM_W: f32 = 2.6;
 const ARM_NEAR: f32 = 3.;
 /// The arms' shoulders on the column, below its top.
 pub const SHOULDER_DOWN: f32 = 9.;
+
+/// How a city's buildings come (DEVELOPER's BUILDING, to compare): it prints what it needs by
+/// itself, or you place them in BUILD.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Build {
+    #[default]
+    Auto,
+    Place,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Kind {
@@ -302,6 +316,9 @@ pub fn first(g: &mut Game, c: usize) {
 /// BUILD's presses, up at city `c`'s surgeon: Y on and off; in BUILD, the D-pad's sides pick what,
 /// A places, B leaves. Returns whether it took the press (so B doesn't also go to the next city).
 pub fn control(g: &mut Game, c: usize, i: &Input) -> bool {
+    if g.build == Build::Auto {
+        return false; // the city builds itself: no BUILD
+    }
     if i.build {
         let on = !g.cities[c].surgeon.build;
         g.cities[c].surgeon.build = on;
@@ -359,11 +376,38 @@ pub fn step(g: &mut Game, dt: f32) {
         for b in g.cities[c].buildings.iter_mut() {
             b.done_t += dt;
         }
+        if g.build == Build::Auto {
+            g.cities[c].surgeon.build = false;
+            auto(g, c);
+        }
         for k in 0..ARMS {
             arm(g, c, k, dt);
         }
     }
     crate::factory::step(g, dt);
+}
+/// The city builds itself (`Build::Auto`): with nothing printing, the temple if it has none, else
+/// a storey (on a home with room, or a new home) when its robots are within a storey of filling
+/// their room. Nearest the furnace first, so the city grows out from its middle. The room it adds
+/// is filled by its homes, which needs more room: the city grows as fast as its metal lets it.
+pub fn auto(g: &mut Game, c: usize) {
+    use crate::factory::{people, room, PER_STOREY};
+    if g.cities[c].buildings.iter().any(|b| b.waiting()) {
+        return;
+    }
+    let o = g.cities[c].pos;
+    let p = if temple(g, c).is_none() {
+        plan(g, c, Kind::Temple, o)
+    } else if room(g, c) < people(g, c) + PER_STOREY {
+        plan(g, c, Kind::Home, o)
+    } else {
+        None
+    };
+    if let Some(p) = p {
+        place(g, c, p);
+        let at = plan_pos(g, c, p);
+        g.sfx(Sfx::Place(true), Some(at));
+    }
 }
 fn arm(g: &mut Game, c: usize, k: usize, dt: f32) {
     let city = &g.cities[c];
