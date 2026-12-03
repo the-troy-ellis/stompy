@@ -14,7 +14,7 @@ under the entry, marked as a note, but changes no code for it.
 |---|---|---|---|
 | 9 | The cockpit's aperture blink stopped working, and the heat and jump jet animations too. | In a demigod's cockpit, on the Deck (what's on `main`: aim and walk, #462) | 2026-12-03 |
 | 10 | The digger ball's camera frequently swings around in the tunnels. | The digger, curled up, in its tunnels | 2026-12-03 |
-| 11 | The digger gets stuck trying to dig in an existing tunnel. | The digger, in its own tunnels | 2026-12-03 |
+| 11 | The digger gets stuck trying to dig in an existing tunnel. The owner: "It was when i was stopped and tried to branch out. It wasn't completely stuck but it would dig very slowly". | The digger, stopped in its own tunnel, boring off it | 2026-12-03 |
 
 Note on 9 (an agent's look, no code changed): the blink, the heat coils and the jets' glow all
 stop together in one case: DEVELOPER's COCKPIT FACE set to anything but AS IT IS. A forced face
@@ -37,13 +37,17 @@ when the trail bends more than 60°. Headless, riding a winding tunnel without t
 stick, it never swung more than 1.2 rad in half a second; the swings need a stop, a bounce or a
 mouth.
 
-Note on 11 (an agent's look, no code changed): not seen headless. Riding a winding tunnel, stick
-ahead or leaning, buckets in or out, it never went under 1 m/s for more than 3 frames. What RT
-does in an old tunnel may be it: a fresh press of RT anywhere under a roof digs it in on the
-spot, and it bores on its own line (about 11 m/s) instead of riding the tunnel, so at a bend it
-bores into the wall. With RT held, pushing ahead into a bend or a dip reads as a wall in front
-(`surface`'s wall check, a metre ahead of the ball or a little below) and digs it in too. A
-question for the owner: was RT held when it stuck, and was it on a bend, a slope or a crossing?
+Note on 11 (an agent's look, no code changed): seen headless, stopped in a straight tunnel,
+RT pressed and the stick held toward a branch. RT digs it in facing along the old tunnel.
+Underground the left stick isn't as the camera faces: its side turns it and only its ahead pushes
+it. Turning is held to what a ball can ride at the speed it's boring (DEVELOPER's gentle bore, on
+by default), and from a stop that's the slowest turn there is, 0.5 rad a second: 3 s to face
+sideways. So the stick full sideways turns it on the spot and doesn't move it at all; at 45° it
+bores at 7.6 m/s but takes 3 s to swing 60° and is 11 m off the old line by then; mostly sideways,
+4.3 m/s and 7.5 m off in 3 s. With the gentle bore off it turns three times as fast, but the
+stick's side still pushes nothing. Fixes to weigh: a quick turn from a stop (a ball can turn on
+the spot; the gentle cap is for turning at speed), and the stick's whole push driving it, not only
+its ahead.
 
 ## Fixed
 
