@@ -58,7 +58,7 @@ better on the way, not the same code.
 | Digging: BIG SCOOPER | specs 20, 25, 28, 30 | **built** (specs/09-ground.md part 4, 11-digger-engine.md): one rolling ball, boring, riding its 8 m tunnels, riding your line at forks | P1 (tune) |
 | The demigods' drive: the steps push it | (new) | **built** (specs/12-mech-drive.md), NEW by default, OLD in DEVELOPER | P1 (tune) |
 | Tiny robots gathering ore and carrying it home | (the hauler, spec 20) | **first slice built** (specs/07-crowd.md): faces the digger cuts and boulders the crane sets down | P4 |
-| The furnace and the 3D-printing surgeon: cultists throw everything in, tubes of molten metal feed the factories; you place a building and it prints; homes make cultists, the temple makes demigods (replaces the builder demigod and the temple's hoppers) | specs 20, 23, 31, 33, 36 | **spec proposed** (specs/13-furnace-and-surgeon.md), waiting on its Ask | **P4, next** |
+| The furnace and the 3D-printing surgeon: cultists throw everything in, tubes of molten metal feed the factories; you place a building and it prints; homes make cultists, the temple makes demigods (replaces the builder demigod and the temple's hoppers) | specs 20, 23, 31, 33, 36 | **spec answered, building** (specs/13-furnace-and-surgeon.md) | **P4, next** |
 | The cities' moods: devotion, fear and apathy, moved by the god in the machine; shown in the crowd; setting how the city works | (new) | not yet | P4 |
 | A save: a league put down and picked up | (new) | not yet | P4 |
 | Descending into any of your demigods (was SWAP) | spec 20 | **first pass built** (specs/10-city.md): a jump to its view, only within a crane's range; up to the nearest crane | P4 |

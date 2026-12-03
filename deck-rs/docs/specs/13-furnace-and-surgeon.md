@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Proposed** (2026-12-03; the owner: "Write the furnace and surgeon spec"). No code until the owner answers the Ask. |
+| Status | **Answered, building** (2026-12-03; the owner: "Write the furnace and surgeon spec", then answered the Ask: see *Answered*). The hook goes; the reach grows later, as an upgrade to the furnace. |
 | Milestone | M2, the loop, closed; P4 step 1 (`../parity.md`, `../roadmap.md`) |
 | Replaces | The crane (`10-city.md`), the camp's "every five ore grows one" (`07-crowd.md`), the pop-up by count and the temple's hoppers and smelter (`08-buildings.md`) |
 | Depends on | `../vision.md` and `../world.md` (decided 2026-12-03), `10-city.md` (stepping in, going up, mending), `07-crowd.md` (the cultists), `08-buildings.md` (the buildings' look), `01-thunk.md` |
@@ -57,11 +57,15 @@ Ore BIG SCOOPER turns up ends as a new demigod walking out of the temple
 
 - **The furnace stands at the city's middle**, where the camp is now. The
   city fans out round it like Black Rock City: **8 spokes** from the furnace,
-  and **rings** of plots across them at 28, 40, 52, 64 and 76 m.
+  and **rings** of plots across them at 28, 40 and 52 m, as far as the
+  surgeon reaches (60 m).
 - **A plot** is where a ring crosses the gap between two spokes: 8 a ring,
-  40 in all, as far as the surgeon reaches (80 m). The inner two rings take
-  homes up to 3 storeys, the next two up to 2, the outer one 1 (the mound of
-  `08-buildings.md`).
+  24 in all. The inner two rings take homes up to 3 storeys, the third up
+  to 2 (the mound of `08-buildings.md`).
+- **The reach grows later, as an upgrade to the furnace** (the owner: "the
+  reach should grow as an upgrade down the road, the furnace can be
+  upgraded"): each upgrade adds a ring (at 64 m, then 76 m, and on), the
+  outer rings one storey. Not in this pass.
 - **The temple** takes a double plot on the first ring, its door facing out
   down a spoke, so a new demigod walks straight out of the city.
 - **The spokes are its streets**: the cultists walk out and home along them,
@@ -87,7 +91,6 @@ Ore BIG SCOOPER turns up ends as a new demigod walking out of the temple
   | Rubble, a piece of a flattened home | 2 | one cultist |
   | A demigod's part (`Debris`, a leg, an arm, a plate) | 4 | four cultists, a little procession |
   | A wreck (`Wreck`) in the city's reach | 10 light, 20 medium, 35 heavy, 50 assault (the browser's salvage) | cut into parts by a surgeon's arm, each part carried in |
-  | A boulder, dropped in the mouth by the long arm | its ore, all at once | the long arm |
 
 - **The flame** is the city's side (M4's embers start here); for now it
   never goes out.
@@ -96,17 +99,21 @@ Ore BIG SCOOPER turns up ends as a new demigod walking out of the temple
 
 - **A column on the furnace**, 40 m (the crane's mast), with **a head** on
   top looking down with two teal eyes (the crane's NECK shape, kept) and
-  **three slender jointed arms** round it (the ARM shape, kept): two that
-  print and one long one.
-- **The long arm is the crane.** Its tip is the trolley (with its momentum,
-  7 to 80 m out), its cable and claw the hook, as built: it lifts boulders,
-  and now drops them in the furnace's mouth whole, or anywhere for the
-  cultists to mine. It is what you steer.
-- **The printing arms** work by themselves: each takes the next job in the
-  queue, swings out to its plot, and prints it. Two jobs at once; the rest
-  wait their turn. They also cut up a wreck in reach when idle.
-- **Its reach is the city**: 80 m, the outer ring's edge. Nothing is placed
-  past it.
+  **three slender jointed arms** round it (the ARM shape, kept; the owner:
+  "That sounds good").
+- **No hook** (the owner: "The hook needs to go, it wasn't satisfying"). The
+  crane's trolley, cable, claw and carrying are gone. What you steer up
+  here is **the surgeon's gaze**: a ring on the ground that glides where the
+  left stick points, with the trolley's momentum, and the view follows it.
+  The head turns to look at it. In BUILD it carries the plan.
+- **The arms print by themselves**: each takes the next job in the queue,
+  swings out to its plot, and prints it. Three jobs at once; the rest wait
+  their turn. Idle, they fold up against the column, and cut up a wreck in
+  reach.
+- **Its reach is the city**: 60 m to begin with (the crane's), the outer
+  ring's edge. Nothing is placed past it.
+- **Boulders** stay, as ore lying about for the cultists to mine; nothing
+  carries them.
 
 ### Placing and printing
 
@@ -183,7 +190,6 @@ furnace's mouth, and there's more to get.
 | `print` | Each layer | (none) | the arm's tip twitches | a hiss and a nozzle tick | only close, in the cockpit |
 | `raise` | A building done (`08-buildings.md`) | a nudge close by | squash and wobble | a clank and a soft thump | close by |
 | `smelt` | Something tipped in | (none) | the mouth flares | a glug and sparks; bigger for parts | a part: a short thud |
-| `smelt_big` | A boulder dropped in the mouth | the drop's shake | the furnace's rim jumps, sparks fountain | a deep glug and a hiss | a low roll |
 | `birth` | A demigod walks out of the temple | (none) | the door's gantry clanks up | the seat-thump, then cheering | a long low pulse |
 
 ## Controls
@@ -192,10 +198,9 @@ Up at the surgeon (was: up at a crane; Free Play, CITY: ON):
 
 | Pad | Keys | Does |
 |---|---|---|
-| Left stick | WASD | The long arm's tip, as the view faces (the trolley, as built). In BUILD, the plan. |
+| Left stick | WASD | The surgeon's gaze, as the view faces, gliding with momentum. In BUILD, the plan with it. |
 | Right stick | Arrows | Turn the view; zoom in and out. |
-| RT / LT | Left click / F | Lower / raise the claw. |
-| A | Space | Grab, or let go. In BUILD, place. |
+| A | Space | In BUILD, place. |
 | Y | E | BUILD, on or off. |
 | D-pad left / right | Z / C | In BUILD, what to place: HOME, TEMPLE (if there's none). |
 | X | R | Pick the next of your demigods in range. |
@@ -206,8 +211,8 @@ Up at the surgeon (was: up at a crane; Free Play, CITY: ON):
 
 ### Kept
 
-- **From the crane** (`10-city.md`): its handling, as the long arm; its two
-  shapes, now the head and the arms; stepping in within 220 m of the
+- **From the crane** (`10-city.md`): the trolley's glide, as the gaze; its
+  two shapes, now the head and the arms; stepping in within 220 m of the
   surgeon; going up to the nearest; mending near your cities (70 m, 3% a
   second; where a demigod mends is open in `../vision.md`); losing your
   demigod puts you back up.
@@ -225,8 +230,9 @@ Up at the surgeon (was: up at a crane; Free Play, CITY: ON):
 
 ### Changed
 
-- **The crane** becomes one of the surgeon's arms, and the city's middle
-  is the furnace.
+- **The crane** goes: no hook, no carrying (the owner). Its shapes become
+  the surgeon's head and arms, and the city's middle is the furnace.
+  DEVELOPER's CRANE SHAPE goes.
 - **Growth**: the camp no longer grows by ore; ore is metal, and homes make
   cultists from it. The count follows the homes, not the other way round
   (`08-buildings.md` built homes for the count).
@@ -241,15 +247,15 @@ Up at the surgeon (was: up at a crane; Free Play, CITY: ON):
 
 | What | Value | From |
 |---|---|---|
-| Plots | 8 spokes; rings at 28, 40, 52, 64, 76 m | new |
-| The surgeon's reach | 80 m | the crane's 60, stretched to the rings |
+| Plots | 8 spokes; rings at 28, 40, 52 m | new |
+| The surgeon's reach | 60 m; each furnace upgrade (later) a ring more | the crane's 60 |
 | A storey | 8 metal, 6 s | the browser's `buildTime` |
 | The temple | 60 metal, 15 s | the browser's `factory` 60 ore |
 | A cultist | 5 metal, 8 s, from a home with room | the crowd's `GROW` 5 |
-| A demigod | tons times 1.6 metal, 30 s times tons over 50; 3 a city | the browser's `mechCost`, `mechTime` |
+| A demigod | tons times 1.6 metal, 30 s times tons over 50; 3 a city (to be found in play: the owner) | the browser's `mechCost`, `mechTime` |
 | Metal in | ore 1, flattened 1, rubble 2, part 4, wreck 10 to 50 | the browser's `salvage` |
 | A city at the start | the furnace, the surgeon, the temple, 4 one-storey homes, 16 cultists, 20 metal | `START` 16, the browser's `startOre` 20 |
-| Printing arms | 2 | new |
+| Printing arms | 3 | new |
 
 ## How it's built
 
@@ -259,7 +265,8 @@ All of it in Free Play's CITY (DEVELOPER), where the crane is now.
   - `city.rs`: `City` gains `furnace: Furnace` (metal, the glow), `plots`,
     `buildings: Vec<Building>` (plot, kind, storeys, storeys printed, what
     it's making and how far), `jobs` (the queue) and `surgeon: Surgeon`
-    (the long arm, which is today's `Crane` renamed, and two printing arms).
+    (the gaze, which keeps the trolley's glide, the view, the pick, and
+    three arms). `Crane`, the hook and the carrying go.
     Stepping in, going up and mending stay here.
   - `print.rs` (new): plots, placing, the queue, printing with metal drawn
     as it goes.
@@ -282,8 +289,8 @@ All of it in Free Play's CITY (DEVELOPER), where the crane is now.
 Parts, each played before the next if the owner wants:
 
 1. **The furnace and metal**: the furnace at the middle; the cultists tip
-   ore in; METAL on the HUD. The surgeon's column and the long arm (the
-   crane moved onto it), dropping boulders in.
+   ore in; METAL on the HUD. The surgeon's column, head and arms; the hook
+   gone, the gaze steered instead.
 2. **Printing**: plots, BUILD, the printing arms, the cut-height draw, the
    tubes.
 3. **The factories**: homes make cultists, the temple makes demigods.
@@ -296,8 +303,7 @@ Parts, each played before the next if the owner wants:
 
 - In a city, ore carried home becomes metal, not a cultist; in DIGGER mode,
   five ore still grows one.
-- A boulder dropped in the mouth gives its ore at once; dropped beside it,
-  it's mined.
+- The gaze glides with momentum and stays within the reach.
 - Placing only on a free plot within reach, snapped to it; a storey only on
   a home with room for one.
 - Printing takes its time and its metal, a little at a time; with none it
@@ -312,7 +318,8 @@ Parts, each played before the next if the owner wants:
 - A part in reach is carried in by four; a wreck in reach is cut up.
 - **The whole loop**: in a city game, ore cut by the digger ends as a new
   demigod (sped up, headless).
-- The crane's tests (`cities.rs`) keep passing, as the long arm.
+- The crane's tests (`cities.rs`) for stepping in, going up, mending and
+  being destroyed keep passing; its hook and boulder tests go.
 
 In the game crate: the furnace, the surgeon, a home and the temple each in
 their triangle budget; a city of 40 buildings and 160 cultists, one printing,
@@ -331,35 +338,24 @@ holds 60 on the Deck's settings (`perf`).
   ends in the furnace.
 - Deck check: open.
 
-## Ask
+## Answered (2026-12-03)
 
-1. **The surgeon's look**: a column on the furnace with the NECK head on
-   top and three ARM arms (two print, one long one you steer)? Or more arms,
-   like the surgical robot?
-2. **The long arm**: keep the crane's handling and the boulders as the
-   thing you steer, now dropping them into the furnace? Or drop the hook and
-   just place?
-3. **Placing**: Y for BUILD, the plan snapping to the rings, A to place.
-   Right?
-4. **The layout**: 8 spokes and 5 rings, 80 m across the reach, the temple on
-   the first ring facing out. Bigger, smaller, or growing as the city does
-   (the reach growing with the column)?
-5. **Homes make cultists**, a storey housing four: so growth is printing
-   homes. Yes? And does a full city stop growing, or press more into each
-   home?
-6. **The temple**: a demigod every 30 s or so for its weight in metal, up to
-   three a city, made bay by bay through its door. Right rate? Right cap?
-7. **What goes in**: ore, the flattened, rubble, parts and wrecks, with the
-   metal each gives (Numbers). Anything else (a defeated rival's buildings,
-   boulders)?
-8. **Stomping homes**: now that it costs you a home (and gives back
-   rubble), still yes (`08-buildings.md` Ask 6)?
-9. **Printing's look**: layers glowing molten and cooling to paint. Right,
-   or something else?
-10. **Spec 08's open questions** still stand: the style (in the patron's
-    image, how silly, materials by place, eyes out), and the word
-    "cultists". Its Ask 4 and 5 (who builds, the temple's tiers) are
-    answered by this spec: the surgeon prints; the temple's tiers wait.
+1. **The surgeon's look**, a column with the NECK head and three ARM arms:
+   "That sounds good".
+2. **The hook**: "The hook needs to go, it wasn't satisfying". Gone; you
+   steer the gaze.
+3. **Placing**, Y for BUILD, snapping, A to place: "lets start with this".
+4. **The layout**: "the reach should grow as an upgrade down the road, the
+   furnace can be upgraded". Three rings to begin with; upgrades later.
+5. **Homes make cultists**, four a storey: "yes except the furnace can have
+   upgraded reach". A full city stops growing until its reach is upgraded.
+6. **The temple's rate and cap**: "this is a balancing decision that will
+   need gameplay time to determine". The placeholders stand.
+7. **What goes in**: not answered; the list above stands.
+8. **Stomping homes**: "yes".
+9. **Printing's look**, molten layers cooling to paint: "yes".
+10. **Spec 08's open questions** (the style, the word "cultists"): "to be
+    determined".
 
 ## Names (the owner's)
 
@@ -377,5 +373,6 @@ Any PR that shows them has a NAMING section.
 - **Breaking tubes**, raids on a city, standing orders.
 - **A thunkier way to build** than place-and-print (`../vision.md`,
   *Open*).
+- **The furnace's upgrades**, the first being its reach (a ring more each).
 - **Other buildings** (shrines, statues, `../world.md`), the temple's
   tiers, styles by place.
