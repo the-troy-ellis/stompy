@@ -17,6 +17,9 @@ use crate::terrain::Terrain;
 /// than this many times the gap between the feet, so they never cross: short, quick side-steps.
 pub const SIDE_GAP: f32 = 1.7;
 pub const SIDE_SHORT: f32 = 0.2;
+/// Walking backward the way it faces (`Mech::walk` round to pi, aim and walk's backpedal), the
+/// stride is this much shorter. (The old sticks' reverse, a negative speed, is as it was.)
+pub const BACK_SHORT: f32 = 0.15;
 /// The longest stride a mech takes walking the way it's walking (`Mech::walk`): no limit ahead or
 /// back; sideways, short enough that its feet never cross.
 pub fn side_cap(m: &Mech) -> f32 {
@@ -307,8 +310,10 @@ fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32, drive: Drive) -> V
     let sw = swing_now(m, pace);
     // Off ahead: the legs reach less far from their hips, and sideways the steps are short enough
     // that the feet never cross.
-    let across = m.walk.sin();
-    let d = (stride_of(m, pace, sw) * (1. - SIDE_SHORT * across * across)).min(side_cap(m));
+    // Backward (a backpedal on aim and walk), they reach less far behind than ahead, too.
+    let (across, back) = (m.walk.sin(), (-m.walk.cos()).max(0.));
+    let short = 1. - SIDE_SHORT * across * across - BACK_SHORT * back;
+    let d = (stride_of(m, pace, sw) * short).min(side_cap(m));
     let swing_of = |cyc: f32, i: usize| {
         let u = (cyc - g.legs()[i].ph).rem_euclid(1.) / sw;
         if u < 1. {

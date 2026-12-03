@@ -8,19 +8,19 @@ here is in `crates/game/src/controls.rs` (pure, with unit tests) and
 
 | Control | Does |
 |---|---|
-| Left stick | Where to walk, as the view faces: up ahead, sideways a strafe, back a backpedal, and between. It keeps facing the aim and steps that way: sideways in short, quick side-steps, a little slower off ahead (`specs/14-aim-and-walk.md`). |
-| Right stick | Turns the whole demigod and aims, as far round as you like and as fast for every one of them, and pitches the aim. Fine control near the centre, speed at the edge. Steers a guided volley. |
+| Left stick | Where to walk, as the view faces: up ahead, sideways a strafe, back a backpedal, and between, a little slower off ahead. A biped's legs swing round to walk that way, the torso holding the aim; pointed back, it backpedals. SLOWPOKE keeps facing the aim and side-steps (`specs/14-aim-and-walk.md`). |
+| Right stick | Turns the aim, as far round as you like and as fast for every demigod, and pitches it; past the torso's twist it drags the legs round. Fine control near the centre, speed at the edge. Steers a guided volley. |
 | Gyro | Fine aim, added to the aim, while a finger rests on the **right trackpad** (GYRO: RIGHT PAD, the default). GYRO: ALWAYS and OFF are in SETTINGS. |
 | RT | Energy weapons, held (beams stay on; bolts refire). |
 | RB | Ballistic weapons, held. |
 | LT | Missiles. Tap to fire a volley; hold to fly it from the nose camera; let go to detonate. |
 | LB | OOPS BUTTON (the fusion cannon): hold the scan on one mech for three seconds. |
 | A | Jump jets: hold to charge, let go to blast off. Steer the flight with the left stick. Knocked down: mash A to get up. |
-| B | Nothing on aim and walk (MECH STICKS OLD: centre the torso over the legs). |
+| B | The legs round under the aim (MECH STICKS OLD: the torso back over the legs). |
 | X | Next target (nearest first). |
 | Y | Zoom (toggle). |
 | Right stick click, R4, L4 | Punch (PURPLE PUNCHER only: punching is its own). |
-| R5 | As B (OLD: centre the torso, so the right thumb never leaves the stick). |
+| R5 | As B, so the right thumb never leaves the stick. |
 | L5, D-pad down | Full stop. |
 | Start, View | Pause. |
 | View held + Y, or F3 | The debug readout: fps, draws, particles, shots; then mechs alive, the sim's and the 3D drawing's ms a frame, and triangles (for measuring battles). |
@@ -148,10 +148,11 @@ surgeons.
 The owner (2026-12-03): "The range of motion is too restricted, we should
 probably move to a traditional fps control scheme where the left stick is
 walking direction, right sick is turning and aiming", and then "I think
-titanfall is the feel im aiming for". So the right stick turns the whole
-demigod, the same speed for all, and the left walks it any way while it
-faces the aim; the weight is in the steps, not slow turning
-(`specs/14-aim-and-walk.md`). The two below are how the old sticks (MECH
+titanfall is the feel im aiming for", and of side-stepping, "wouldn't mechs
+that were able to, twist their legs instead". So the right stick turns the
+aim, the same speed for all, and the left walks it any way, a biped's legs
+swinging round to walk there under a torso holding the aim; the weight is in
+the steps, not slow turning (`specs/14-aim-and-walk.md`). The two below are how the old sticks (MECH
 STICKS OLD) behave.
 
 ### The throttle is the stick
@@ -183,9 +184,9 @@ Steam Input is set to turn the gyro into mouse motion instead (see
 | Key | Does |
 |---|---|
 | W, A, S, D | Walk ahead, strafe left, backpedal, strafe right, as the view faces (MECH STICKS OLD: A and D turn the legs, W and S the throttle). |
-| Mouse | Turn the demigod and aim, and pitch (relative mouse, captured while playing; OLD: the torso's twist and pitch). |
+| Mouse | Turn and aim, and pitch (relative mouse, captured while playing; OLD: the torso's twist and pitch). |
 | Left button | Energy. Right button: ballistic. Middle button or F: missiles. G: OOPS BUTTON. |
 | Space | Jump jets (hold, let go). Knocked down: mash Space to get up. |
 | E, mouse button 4 | Punch (PURPLE PUNCHER only). |
-| C | OLD: centre the torso. R: next target. Z: zoom. X: full stop. |
+| C | The legs under the aim (OLD: centre the torso). R: next target. Z: zoom. X: full stop. |
 | Escape | Pause; back in menus. Enter: pick. |

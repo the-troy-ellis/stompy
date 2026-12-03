@@ -3,7 +3,7 @@
 //! legs and the torso apart, is kept beside it behind DEVELOPER's MECH STICKS.
 use super::*;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
-use stompy_sim::sticks::{walk_speed, Sticks, AIM_RATE, BACK, STRAFE};
+use stompy_sim::sticks::{walk_speed, Sticks, AIM_RATE, BACK, LEG_RATE, STRAFE, TWIST_MAX};
 
 fn aim_game(ch: Ch) -> Game {
     let mut g = flat_game(ch, 3);
@@ -75,45 +75,93 @@ fn every_demigod_turns_as_fast_as_you_aim_the_whole_of_it() {
             update(&mut g, &i, DT);
             turned += wrap(aim(&g) - last);
             last = aim(&g);
-            assert_eq!(g.p().twist, 0., "{ch:?}: it faces where it aims");
+            assert!(
+                g.p().twist.abs() <= TWIST_MAX + 1e-4,
+                "{ch:?}: over-twisted"
+            );
         }
         assert!(
             (turned - 2. * AIM_RATE).abs() < 0.05,
             "{ch:?}: turned {turned} rad in 2 s"
         );
+        // Let go: the legs come round under the aim, and the aim stays put.
+        let a = aim(&g);
+        steps(&mut g, &input(), 60 * 2);
+        assert!(g.p().twist.abs() < 0.05, "{ch:?}: twist {}", g.p().twist);
+        assert!(wrap(aim(&g) - a).abs() < 1e-4, "{ch:?}: the aim drifted");
+    }
+}
+
+#[test]
+fn a_bipeds_legs_swing_round_to_walk_as_fast_for_every_one() {
+    // From standing, a full strafe: the legs swing a quarter turn at the same speed on every
+    // biped, while the torso holds the aim.
+    for &ch in Ch::ALL {
+        let mut g = aim_game(ch);
+        if !stompy_sim::sticks::twists(g.p()) {
+            continue;
+        }
+        let a = aim(&g);
+        let mut i = input();
+        i.turn = 1.;
+        let mut t = 0.;
+        while g.p().twist > -(FRAC_PI_2 - 0.01) && t < 2. {
+            update(&mut g, &i, DT);
+            t += DT;
+            assert!(wrap(aim(&g) - a).abs() < 1e-4, "{ch:?}: the aim moved");
+        }
+        let want = (FRAC_PI_2 - 0.01) / LEG_RATE;
+        assert!((t - want).abs() < 3. * DT, "{ch:?}: took {t} s, not {want}");
     }
 }
 
 #[test]
 fn the_left_stick_walks_any_way_as_the_view_faces_still_facing_the_aim() {
-    for (turn, thr, want, share) in [
-        (0., 1., 0., 1.),
-        (1., 0., FRAC_PI_2, STRAFE),
-        (-1., 0., -FRAC_PI_2, STRAFE),
-        (0.7, 0.7, FRAC_PI_4, walk_speed(FRAC_PI_4)),
-        (-0.7, -0.7, -3. * FRAC_PI_4, walk_speed(3. * FRAC_PI_4)),
-        (0., -1., PI, BACK),
-    ] {
-        let mut g = aim_game(Ch::Kestrel);
-        let a = aim(&g);
-        let mut i = input();
-        (i.turn, i.thr) = (turn, thr);
-        steps(&mut g, &i, 60 * 3);
-        let from = at(&g);
-        steps(&mut g, &i, 60 * 2);
-        let off = wrap(went(&g, from, a) - want).abs();
-        assert!(off < 0.1, "stick ({turn}, {thr}): went {off} rad off");
-        assert!(
-            wrap(aim(&g) - a).abs() < 1e-4,
-            "stick ({turn}, {thr}): it turned"
-        );
-        let p = g.p();
-        let top = share.min(stompy_sim::sticks::walk_share(p)) * p.max_speed;
-        assert!(
-            p.speed > 0.9 * top && p.speed < 1.05 * top,
-            "stick ({turn}, {thr}): {} of {top}",
-            p.speed
-        );
+    // A biped (its legs swung round to walk ahead, or back for a backpedal) and SLOWPOKE (on four
+    // legs it side-steps, facing the aim).
+    for ch in [Ch::Kestrel, Ch::Warden] {
+        for (turn, thr, want, share) in [
+            (0., 1., 0., 1.),
+            (1., 0., FRAC_PI_2, STRAFE),
+            (-1., 0., -FRAC_PI_2, STRAFE),
+            (0.7, 0.7, FRAC_PI_4, walk_speed(FRAC_PI_4)),
+            (-0.7, -0.7, -3. * FRAC_PI_4, walk_speed(3. * FRAC_PI_4)),
+            (0., -1., PI, BACK),
+        ] {
+            let mut g = aim_game(ch);
+            let a = aim(&g);
+            let mut i = input();
+            (i.turn, i.thr) = (turn, thr);
+            steps(&mut g, &i, 60 * 3);
+            let from = at(&g);
+            steps(&mut g, &i, 60 * 2);
+            let off = wrap(went(&g, from, a) - want).abs();
+            assert!(off < 0.1, "stick ({turn}, {thr}): went {off} rad off");
+            assert!(
+                wrap(aim(&g) - a).abs() < 1e-4,
+                "stick ({turn}, {thr}): it turned"
+            );
+            let p = g.p();
+            let top = share.min(stompy_sim::sticks::walk_share(p, want)) * p.max_speed;
+            assert!(
+                p.speed > 0.9 * top && p.speed < 1.05 * top,
+                "{ch:?}, stick ({turn}, {thr}): {} of {top}",
+                p.speed
+            );
+            if stompy_sim::sticks::twists(p) {
+                assert!(
+                    p.walk.sin().abs() < 0.05,
+                    "{ch:?}: still side-stepping, {}",
+                    p.walk
+                );
+                assert!(
+                    (p.speed - share * p.max_speed).abs() < 0.05 * p.max_speed,
+                    "at the full share"
+                );
+            } else {
+                assert_eq!(p.twist, 0., "{ch:?} faces the aim");
+            }
+        }
     }
 }
 
@@ -228,7 +276,7 @@ fn the_old_way_is_unchanged() {
 
 #[test]
 fn only_the_demigod_you_drive_walks_off_its_heading() {
-    let mut g = aim_game(Ch::Kestrel);
+    let mut g = aim_game(Ch::Warden); // SLOWPOKE side-steps
     let mut i = input();
     i.turn = 1.;
     steps(&mut g, &i, 60 * 2);
@@ -323,5 +371,24 @@ fn strafing_the_feet_never_cross() {
                 "{ch:?}, stick {turn}: the feet crossed ({closest} m)"
             );
         }
+    }
+}
+
+#[test]
+#[ignore]
+fn print_steps_a_second() {
+    for &ch in Ch::ALL {
+        let mut line = format!("{ch:?}:");
+        for (name, turn, thr) in [("ahead", 0., 1.), ("strafe", 1., 0.), ("back", 0., -1.)] {
+            let mut g = aim_game(ch);
+            let mut i = input();
+            (i.turn, i.thr) = (turn, thr);
+            steps(&mut g, &i, 60 * 3);
+            g.events.clear();
+            steps(&mut g, &i, 60 * 3);
+            let n = sfx_count(&g, "step") as f32 / 3.;
+            line += &format!("  {name} {n:.1}/s at {:.1} m/s", g.p().speed);
+        }
+        eprintln!("{line}");
     }
 }
