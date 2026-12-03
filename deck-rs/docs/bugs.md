@@ -13,6 +13,8 @@ under the entry, marked as a note, but changes no code for it.
 | # | What happened | Where | Found |
 |---|---|---|---|
 | 9 | The cockpit's aperture blink stopped working, and the heat and jump jet animations too. | In a demigod's cockpit, on the Deck (what's on `main`: aim and walk, #462) | 2026-12-03 |
+| 10 | The digger ball's camera frequently swings around in the tunnels. | The digger, curled up, in its tunnels | 2026-12-03 |
+| 11 | The digger gets stuck trying to dig in an existing tunnel. | The digger, in its own tunnels | 2026-12-03 |
 
 Note on 9 (an agent's look, no code changed): the blink, the heat coils and the jets' glow all
 stop together in one case: DEVELOPER's COCKPIT FACE set to anything but AS IT IS. A forced face
@@ -22,6 +24,26 @@ row there, so a visit for MECH STICKS or BUILDING could have bumped it. The sett
 prefs. Run here (free play, the city's free play, the cockpit 3 s in), the blink comes on time and
 nothing in the cockpit, its readings or how the face is picked changed in #459 to #462. Not yet
 checked on the Deck.
+
+Note on 10 (an agent's look, no code changed): in a tunnel the camera has none of the open
+ground's guards. It chases the ball's heading at 8/s (`digger.rs`, `camera`), and three things
+throw it. Holding the stick back when stopped turns it round, a half turn at once,
+so the view swings right round. Off the floor (a bump, a bounce, up a wall), the tunnel's
+steering stops and the open ground's takes over, which turns it toward the stick as the camera
+faces, so the camera chases its own push. And at a mouth or a crossing the camera goes back and
+forth between the tunnel's way and the open ground's as "roofed" comes and goes. The drawn view
+(`digcam.rs`) has a hard switch too: it sits back along the ball's trail, or straight behind it
+when the trail bends more than 60°. Headless, riding a winding tunnel without touching the right
+stick, it never swung more than 1.2 rad in half a second; the swings need a stop, a bounce or a
+mouth.
+
+Note on 11 (an agent's look, no code changed): not seen headless. Riding a winding tunnel, stick
+ahead or leaning, buckets in or out, it never went under 1 m/s for more than 3 frames. What RT
+does in an old tunnel may be it: a fresh press of RT anywhere under a roof digs it in on the
+spot, and it bores on its own line (about 11 m/s) instead of riding the tunnel, so at a bend it
+bores into the wall. With RT held, pushing ahead into a bend or a dip reads as a wall in front
+(`surface`'s wall check, a metre ahead of the ball or a little below) and digs it in too. A
+question for the owner: was RT held when it stuck, and was it on a bend, a slope or a crossing?
 
 ## Fixed
 
