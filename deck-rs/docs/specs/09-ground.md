@@ -1162,9 +1162,8 @@ digger can't fight, so it never ends. The controls are in
   dust stream back past its flanks where the rim meets the walls. Each bite
   squashes it, harder in harder ground. Clods and sparks now land on
   whatever ground is under them, a tunnel's floor included, and bounce
-  back off its walls (they used to
-  jump up onto the surface over the tunnel). The bore's sound and rumble are
-  as before. Test: `boring_its_buckets_throw_what_they_cut_back_into_its_tunnel`.
+  back off its walls (they used to jump up onto the surface over the
+  tunnel). The bore's sound and rumble are as before. Test: `boring_its_buckets_throw_what_they_cut_back_into_its_tunnel`.
   Ask after play: more clods, a heavier shudder per bite, a sound per bite?
 
 ## Parts
