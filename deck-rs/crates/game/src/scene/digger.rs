@@ -41,25 +41,32 @@ impl Scene {
         let base = M4::t(d.pos.x, d.pos.y, d.pos.z)
             * M4::basis(x, y, z)
             * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5);
-        // How curled: 1 a ball, 0 standing; and how much it stands.
-        let c = smooth(1. - d.open);
-        let w = 1. - c;
+        // How far through its transformation (0 standing, 1 a ball), and each part's share.
+        let p = curl_pose(1. - d.open);
+        // Walking, its body bobs and sways over its planted feet (`anim::digger_body`).
+        let (walk, unwalk) = crate::anim::body_m(&crate::anim::digger_body(d));
+        let body_at = base * walk;
         // Where the shields' grips are standing, and the shoulders.
         let grip = |side: f32| v3(side * 1.95, 0.25, 0.15);
         let shoulder = |side: f32| v3(side * 0.65, 0.6, -0.05);
-        // The shields: the ball's sides, rolling; standing, out on its arms, flattened to discs.
+        // The shields: standing, flat discs out on its arms; the arms swing them in and they
+        // clap shut round it as the ball's two sides (a snap just past shut), which roll.
         for (k, side) in [-1f32, 1.].into_iter().enumerate() {
-            let at = grip(side) * w;
-            let sm = base
+            let at = grip(side) * (1. - p.shut);
+            let sm = body_at
                 * M4::t(at.x, at.y, at.z)
-                * M4::s(lerp(0.32, 1., c), lerp(0.8, 1., c), lerp(0.8, 1., c));
+                * M4::s(
+                    lerp(0.32, 1., p.shields),
+                    lerp(0.8, 1., p.shields),
+                    lerp(0.8, 1., p.shields),
+                );
             gl.draw(&m.shield[k], &sm, one, 0.);
         }
-        // The bucket wheel: the band round the ball, or its body standing; it spins as it digs,
-        // and the arms lower it to dig down and raise it to dig up.
-        let body = base
-            * M4::t(0., lerp(0.1, d.lift.x * 0.55, c), 0.)
-            * M4::s1(lerp(0.72, 1., c))
+        // The bucket wheel: its body standing, swelling to the band round the ball; it spins as
+        // it digs, and the arms lower it to dig down and raise it to dig up.
+        let body = body_at
+            * M4::t(0., lerp(0.1, d.lift.x * 0.55, p.wheel), 0.)
+            * M4::s1(lerp(0.72, 1., p.wheel))
             * M4::rx(-d.wheel);
         gl.draw(&m.wheel, &body, one, 0.);
         let out = smooth(d.buckets);
@@ -71,65 +78,147 @@ impl Scene {
                 * M4::s(1., lerp(0.5, 1., out), 1.);
             gl.draw(&m.scoop, &sm, one, 0.);
         }
-        if w > 0.02 {
-            // The frame round the wheel, the head on its neck, its eyes lit.
+        if p.standing {
+            // The frame round the wheel folds in behind it.
             gl.draw(
                 &m.frame,
-                &(base * M4::t(0., 0.1, 0.) * M4::s1(w * 0.85)),
+                &(body_at * M4::t(0., 0.1 * (1. - p.frame), 0.) * M4::s1(lerp(0.85, 0.7, p.frame))),
                 one,
                 0.,
             );
-            let hm = base * M4::t(0., 1.75 * w, 0.4 * w) * M4::rx(0.12) * M4::s1(w);
+            // The head ducks: it tips forward, face down, and sinks into the frame between the
+            // shields, a pill bug tucking in (its size kept until it's inside).
+            let hm = body_at
+                * M4::t(0., lerp(1.75, 0.5, p.head), lerp(0.4, 0.3, p.head))
+                * M4::rx(lerp(0.12, 1.3, p.head))
+                * M4::s1(lerp(1., 0.8, p.inside));
             gl.draw(&m.head, &hm, one, 0.);
-            // Its two teal pupils, the demigods' signature.
-            gl.mode(Mode::Emissive);
-            for x in [-DIG_EYES[0], DIG_EYES[0]] {
-                gl.draw(
-                    &m.eye,
-                    &(hm * M4::t(x, DIG_EYES[1], DIG_EYES[2])),
-                    PUPIL,
-                    1.,
-                );
+            // Its two teal pupils, the demigods' signature (they go out as it tucks in).
+            if p.head < 0.85 {
+                gl.mode(Mode::Emissive);
+                for x in [-DIG_EYES[0], DIG_EYES[0]] {
+                    gl.draw(
+                        &m.eye,
+                        &(hm * M4::t(x, DIG_EYES[1], DIG_EYES[2])),
+                        PUPIL,
+                        1.,
+                    );
+                }
+                gl.mode(Mode::Lit);
             }
-            gl.mode(Mode::Lit);
-            // The arms, out to the shields' grips.
-            for (k, side) in [-1f32, 1.].into_iter().enumerate() {
-                let (a, b) = (shoulder(side) * w, grip(side) * w);
-                gl.draw(
-                    &m.arm[k],
-                    &(base * along_x(a, b, DIG_ARM, side, w)),
-                    one,
-                    0.,
-                );
+            // The arms, out to the shields' grips; as the shields close they fold back into
+            // their shoulders.
+            let arm_k = 1. - p.arms;
+            if arm_k > 0.02 {
+                for (k, side) in [-1f32, 1.].into_iter().enumerate() {
+                    let (a, b) = (shoulder(side), grip(side) * (1. - p.shut));
+                    let b = a + (b - a) * arm_k;
+                    gl.draw(
+                        &m.arm[k],
+                        &(body_at * along_x(a, b, DIG_ARM, side, arm_k.max(0.3))),
+                        one,
+                        0.,
+                    );
+                }
             }
-            // The legs: standing on the ground, reaching down to its planted feet (they stay
-            // where they landed: two-bone legs, the knees forward); in the air or folding, tucked.
+            // The legs: standing, reaching down to its planted feet (they stay where they
+            // landed, whatever the body does: two-bone legs, the knees forward). Curling, they
+            // fold up: the feet drawn up under the front of the wheel, the knees up to its chest.
             let (c, sn) = (d.heading.cos(), d.heading.sin());
-            let local = |p: V3| {
-                let q = p - d.pos;
-                v3(q.x * c - q.z * sn, q.y, q.x * sn + q.z * c)
+            let local = |q: V3| {
+                let q = q - d.pos;
+                unwalk.apply(v3(q.x * c - q.z * sn, q.y, q.x * sn + q.z * c))
             };
             for (k, side) in [(0, 1f32), (1, -1.)] {
-                let hip = v3(side * 0.75, -0.55, 0.);
-                let ankle = if d.feet_ok {
+                let stand_hip = v3(side * 0.75, -0.55, 0.);
+                let stand_ankle = if d.feet_ok {
                     local(d.feet[k].pos) + v3(0., 0.35, 0.)
                 } else {
                     v3(side * 0.85, -1.85, -0.1)
                 };
+                let hip = stand_hip.mix(v3(side * 0.6, -0.35, 0.), p.legs);
+                let ankle = stand_ankle.mix(v3(side * 0.55, -0.7, 0.75), p.legs);
                 let knee = stompy_sim::gait::solve_knee(
                     hip,
                     ankle,
-                    v3(side * 0.2, 0., 1.),
+                    v3(side * 0.2, 0.3 * p.legs, 1.),
                     DIG_THIGH,
                     DIG_SHIN,
                 );
-                let (hip, knee, ankle) = (hip * w, knee * w, ankle * w);
-                gl.draw(&m.thigh, &(base * limb(hip, knee, w)), one, 0.);
-                gl.draw(&m.shin, &(base * limb(knee, ankle, w)), one, 0.);
-                let fm = base * M4::t(ankle.x, ankle.y, ankle.z) * M4::s1(w);
+                let lk = lerp(1., 0.8, p.inside);
+                gl.draw(&m.thigh, &(body_at * limb(hip, knee, lk)), one, 0.);
+                gl.draw(&m.shin, &(body_at * limb(knee, ankle, lk)), one, 0.);
+                // The foot: flat on the ground standing; folded, its sole turned out and back.
+                let fm =
+                    body_at * M4::t(ankle.x, ankle.y, ankle.z) * M4::rx(-1.4 * p.legs) * M4::s1(lk);
                 gl.draw(&m.foot, &fm, one, 0.);
             }
         }
         self.digger = Some(meshes);
+    }
+}
+
+/// How far each part is through the digger's transformation at `t` (0 standing, 1 a ball), each
+/// 0 to 1 (the owner, 2026-12-03: "more of a transformation instead of the head shrinking into
+/// the center"). In order, curling: the legs fold up (the first half), the head ducks and sinks
+/// in, the wheel swells to its band, the arms swing the shields in and they clap shut round it
+/// (the last two thirds, a snap just past shut). Standing up it plays backward.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct CurlPose {
+    pub legs: f32,
+    pub head: f32,
+    pub frame: f32,
+    pub wheel: f32,
+    pub arms: f32,
+    /// The shields' thickness, flat discs to the ball's sides, and how far in they've come (a
+    /// little past 1 at the snap).
+    pub shields: f32,
+    pub shut: f32,
+    /// The last of it, all but shut: what's tucked in eases a little smaller to stay inside.
+    pub inside: f32,
+    /// Whether anything but the ball shows (once shut, the rest is inside it).
+    pub standing: bool,
+}
+pub(super) fn curl_pose(t: f32) -> CurlPose {
+    let t = clamp(t, 0., 1.);
+    let stage = |a: f32, b: f32| smooth((t - a) / (b - a));
+    let s = clamp((t - 0.45) / 0.55, 0., 1.);
+    // Eased in, then a snap: past shut a hair and back.
+    let snap = smooth(s) + 0.1 * (PI * clamp((s - 0.7) / 0.3, 0., 1.)).sin();
+    CurlPose {
+        legs: stage(0., 0.45),
+        head: stage(0.15, 0.6),
+        frame: stage(0.3, 0.8),
+        wheel: stage(0.3, 0.9),
+        arms: stage(0.5, 0.85),
+        shields: smooth(s),
+        shut: snap,
+        inside: stage(0.6, 0.95),
+        standing: t < 0.97,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_transforms_in_order_and_nothing_shrinks_away_while_it_shows() {
+        // Standing: as it stands; a ball: shut, the rest inside.
+        let p = curl_pose(0.);
+        assert_eq!((p.legs, p.head, p.shut, p.inside), (0., 0., 0., 0.));
+        assert!(p.standing);
+        let p = curl_pose(1.);
+        assert!((p.shut - 1.).abs() < 1e-4 && !p.standing);
+        // The legs fold first, the head ducks in next, the shields close last, past shut a hair.
+        let at = |t: f32| curl_pose(t);
+        assert!(at(0.3).legs > 0.6 && at(0.3).shut < 0.01);
+        assert!(at(0.5).legs > 0.99 && at(0.5).head > 0.5 && at(0.5).shut < 0.05);
+        let most = (0..=100)
+            .map(|k| at(k as f32 / 100.).shut)
+            .fold(0f32, f32::max);
+        assert!(most > 1.01 && most < 1.1, "the snap: {most}");
+        // The head and legs keep their size until it's nearly shut.
+        assert!(at(0.6).inside < 0.01);
     }
 }

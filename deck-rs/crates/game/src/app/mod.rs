@@ -31,7 +31,7 @@ pub enum Screen {
     Debrief,
 }
 mod menus;
-mod prefs;
+pub(crate) mod prefs;
 mod tools;
 pub use prefs::*;
 pub use tools::Args;
@@ -107,6 +107,8 @@ pub struct App {
     /// The tools' lean while curled and driven ahead (`--dig-fork`: up its left wall).
     pub(crate) dig_lean: f32,
     dig_rev: bool,
+    /// The tools' `--dig-open`: the digger held this far stood up, standing still (its pose).
+    pub(super) dig_open: Option<f32>,
 }
 
 /// The version, and which build: the CI run's number and the commit it was built from
@@ -235,6 +237,7 @@ impl App {
         self.g.build = build_of(p);
         self.g.sticks = sticks_of(p);
         self.g.no_dash = p.dev && p.dev_no_dash;
+        self.g.dig_opts.agile = !(p.dev && p.dev_old_ball);
         self.debug = on && p.dev_readout;
         self.demo = on && p.dev_demo;
         self.watch = if on {
@@ -266,6 +269,7 @@ impl App {
                 tunnel_r: stompy_sim::digger::TUNNEL_SIZES[p.dev_tunnel],
                 gentle: p.dev_gentle,
                 push: p.dev_push,
+                agile: !p.dev_old_ball,
             }
         } else {
             Default::default()
@@ -455,6 +459,7 @@ impl App {
             hold: None,
             dig_lean: 0.,
             dig_rev: false,
+            dig_open: None,
         };
         tools::apply(&mut app, a);
         Ok(app)
@@ -532,6 +537,9 @@ impl App {
                 // A fixed 1/60 step, up to four after a hitch; presses count on the first step only.
                 while acc >= STEP && n < 4 {
                     update(&mut self.g, &i, STEP as f32);
+                    if let (Some(x), Some(d)) = (self.dig_open, self.g.digger.as_mut()) {
+                        d.open = x;
+                    }
                     acc -= STEP;
                     n += 1;
                     (

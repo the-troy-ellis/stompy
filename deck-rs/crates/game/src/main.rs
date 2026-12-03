@@ -23,6 +23,8 @@
 //!   --digger             free play as the digger (part 4 of docs/specs/09-ground.md);
 //!                        --dig-dive dives it in and bores ahead through the --skip seconds;
 //!                        --dig-walk walks it ahead; --dig-rev spins it up, holding LT;
+//!                        --dig-curl S presses X (curl up, or stand up) S seconds into the --skip;
+//!                        --dig-open X shows it X of the way stood up (0 a ball), standing still;
 //!                        --dig-surf puts it in a bending tube underground at speed;
 //!                        --dig-air throws it 25 m up;
 //!                        --dig-climb puts it at the foot of a trench's wall, climbing it;
@@ -46,6 +48,9 @@
 //!                        demigods near and far, tiny robots, a crater, smoke dissolving
 //! The last five are for the tools (tools/shot.sh): screenshots on a box with no display.
 // Indexed loops over parallel arrays and long drawing signatures read better here than the alternatives.
+// On Windows, no console window behind the game (a release build; a debug build keeps it for
+// the tools' output).
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 #![allow(
     clippy::needless_range_loop,
     clippy::too_many_arguments,
@@ -120,6 +125,8 @@ fn main() {
         sticks: None,
         hold: None,
         dash_at: None,
+        curl_at: None,
+        dig_open: None,
         crowd_look: None,
         ore_look: false,
         dig_view: None,
@@ -186,6 +193,8 @@ fn main() {
             }
             "--hold" => a.hold = Some((num(it.next()) as f32, num(it.next()) as f32)),
             "--dash" => a.dash_at = Some(num(it.next()) as f32),
+            "--dig-curl" => (a.digger, a.curl_at) = (true, Some(num(it.next()) as f32)),
+            "--dig-open" => (a.digger, a.dig_open) = (true, Some(num(it.next()) as f32)),
             "--build" => {
                 use stompy_sim::print::Build;
                 a.build = match it.next().map(|s| s.as_str()) {

@@ -140,10 +140,8 @@ impl Scene {
                     if near_face {
                         b.fx(Fx::Disc, true, &(tb * at), col.map(|c| c * k), k);
                     } else {
-                        // How wide it is drawn, and wider if that would be under a pixel or two.
-                        let r = v3(at.0[0], at.0[1], at.0[2]).len() * m.ch.scale;
-                        let grow = (dist * DOT_MIN / r.max(1e-3)).max(1.);
-                        let dot = tb * at * M4::s(grow, 1., grow);
+                        let (gx, gz) = dot_grow(&at, m.ch.scale, dist);
+                        let dot = tb * at * M4::s(gx, 1., gz);
                         b.fx(Fx::Disc, true, &dot, PUPIL, 1.);
                     }
                 }
@@ -474,5 +472,123 @@ impl Scene {
         m.down?;
         let rag = rag.map(|r| (r.pose(m), r.handoff));
         anim::down_pose(m, rag)
+    }
+}
+
+/// A far-off pupil's dot (`at`, a disc across its x and z, on a demigod `scale` times its size,
+/// `dist` away): how much wider to draw it each way so neither is under a pixel or two. Each way
+/// on its own: a slit grows across, never along (bug 7: both grew by the narrow side's factor, so
+/// a slit's long side was drawn many times too big).
+fn dot_grow(at: &M4, scale: f32, dist: f32) -> (f32, f32) {
+    let need = dist * DOT_MIN;
+    let grow = |c: usize| {
+        let r = v3(at.0[c], at.0[c + 1], at.0[c + 2]).len() * scale;
+        (need / r.max(1e-3)).max(1.)
+    };
+    (grow(0), grow(8))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Bug 7: far off, every demigod's pupil is drawn at least a pixel or two across each way and
+    /// never longer than it is, or that minimum, either way.
+    #[test]
+    fn far_pupils_grow_each_way_on_their_own() {
+        let look = crate::pupil::Look {
+            wander: 0.,
+            ..Default::default()
+        };
+        for &ch in Ch::ALL {
+            let s = stompy_sim::data::chassis(ch).scale;
+            for dist in [100., 300., 800.] {
+                for at in crate::models::pupils(ch, 0., 0., &look) {
+                    let (gx, gz) = dot_grow(&at, s, dist);
+                    let dot = at * M4::s(gx, 1., gz);
+                    let need = dist * DOT_MIN;
+                    for c in [0, 8] {
+                        let was = v3(at.0[c], at.0[c + 1], at.0[c + 2]).len() * s;
+                        let now = v3(dot.0[c], dot.0[c + 1], dot.0[c + 2]).len() * s;
+                        assert!(now >= need * 0.999, "{ch:?} at {dist} m: {now} across");
+                        assert!(
+                            now <= was.max(need) * 1.001,
+                            "{ch:?} at {dist} m: {now} m, was {was}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Bug 8: walking backward, or stopping and reversing straight after walking, on the old
+    /// sticks (the AI's way) and either drive, no demigod's legs reach past their length from
+    /// their hips as drawn, or further than walking ahead (a little past it, at speed) does.
+    #[test]
+    fn legs_reach_no_further_walking_backward_than_ahead() {
+        use stompy_sim::data::*;
+        use stompy_sim::drive::Drive;
+        use stompy_sim::update::update;
+        use stompy_sim::{Game, Input};
+        // The legs' worst reach as drawn, over 8 s on throttle `thr(second)`.
+        let reach = |ch: Ch, drive: Drive, thr: fn(usize) -> f32| {
+            let mut g = Game::new(3);
+            stompy_sim::state::start_free_play(
+                &mut g,
+                Biome::Dusk,
+                TimeOfDay::Dusk,
+                Weather::Clear,
+                0,
+                3,
+                ch,
+                Diff::Normal,
+                true,
+            );
+            g.drive = drive;
+            let mut worst = 0f32;
+            for f in 0..60 * 8 {
+                let i = Input {
+                    thr: thr(f / 60),
+                    ..Default::default()
+                };
+                update(&mut g, &i, 1. / 60.);
+                let m = g.p();
+                let (geo, sc) = (m.geo, m.ch.scale);
+                // The hips as `draw` puts them.
+                let base = M4::t(m.x, m.y + m.bob - m.sag.x, m.z)
+                    * M4::ry(m.yaw)
+                    * M4::s1(sc)
+                    * M4::rx(m.tilt_p.x)
+                    * M4::rz(m.lean + m.tilt_r.x)
+                    * M4::t(m.sway, 0., m.surge);
+                let walk = crate::anim::profile(m.key())
+                    .map_or_else(Default::default, |pr| crate::anim::body(pr, m));
+                let base = base * M4::t(walk.sway, walk.bob, 0.) * M4::rz(walk.roll);
+                for (k, l) in geo.legs().iter().enumerate() {
+                    let hip = base.apply(v3(l.hx, geo.hip, l.hz));
+                    let ankle = m.feet[k].pos + v3(0., geo.ankle * sc, 0.);
+                    worst = worst.max((ankle - hip).len() / ((geo.l1 + geo.l2) * sc));
+                }
+            }
+            worst
+        };
+        for drive in [Drive::New, Drive::Old] {
+            for &ch in Ch::ALL {
+                let ahead = reach(ch, drive, |_| 1.);
+                let back = reach(ch, drive, |_| -1.);
+                let stop_go = reach(ch, drive, |s| match s {
+                    0..=2 => 1.,
+                    3 => 0.,
+                    _ => -1.,
+                });
+                assert!(ahead < 1.08, "{drive:?} {ch:?}: ahead {ahead}");
+                for (name, r) in [("backward", back), ("stopping and reversing", stop_go)] {
+                    assert!(
+                        r <= ahead.max(1.) + 0.02,
+                        "{drive:?} {ch:?}: {name} reaches {r}, ahead {ahead}"
+                    );
+                }
+            }
+        }
     }
 }

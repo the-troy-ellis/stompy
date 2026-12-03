@@ -1116,6 +1116,63 @@ digger can't fight, so it never ends. The controls are in
   - the rest of tubes (part 5): linings, lamps, their own whoosh, and
     the cultists in them. Recording the paths and riding them came early
     (below).
+- **Bugs 10 and 11** (2026-12-03, `docs/bugs.md`): in a tunnel the camera
+  sits behind only when it steers along its tunnel or its bore; steered as
+  the camera faces (spinning the gyro up, standing, at a mouth), it follows
+  as on the surface, so it can't chase its own heading round. Braked to a
+  stop with the stick held back, it stays facing on; a fresh pull back
+  turns it round. The drawn view eases between its tunnel and surface
+  places, and along its trail, instead of switching. Boring, slow, it turns
+  quicker (`SPOT_V`, up to `BORE_TURN` from a stop) and the stick's side
+  creeps it on as it turns (`SIDE_PUSH`): stopped in its tunnel and pushed
+  toward a branch, it faces it in about a second and a half and bores off.
+- **Its walk and its transformation** (2026-12-03; the owner: "The digger
+  needs to bob and sway when it walks, like the other mechs do. The
+  transition into ball mode needs to be refined to more of a
+  transformation instead of the head shrinking into the center"). Drawn
+  only. Walking, it waddles: it dips as each foot lands (0.16 m), rocks
+  over the planted foot (0.2 m, leaning 0.09 rad), nods into each step and
+  turns its shoulders a little, its feet staying where they landed
+  (`anim::digger_body`). Curling, in order (`scene::digger::curl_pose`):
+  the legs fold up, the feet drawn under the front of the wheel; the head
+  ducks face down and sinks into the frame, its eyes going out; the wheel
+  swells to its band; the arms swing the shields in and they clap shut, a
+  hair past shut and back. Nothing shrinks while it shows. Standing up plays
+  it backward. It takes 0.42 s to curl and 0.45 s to stand (was 0.2 and
+  0.33). Tools: `--dig-curl S`, `--dig-open X` (held that far stood up).
+  Ask after play: quicker or slower; a clunk as the shields shut?
+- **The leap** (2026-12-03; the owner: "I think he should leap forward when
+  transforming so the ball starts out with some momentum"). X from standing
+  on the ground: it leaps off the way the left stick points (as the camera
+  faces), or the way it faces let go, at 11 m/s on top of what it walked
+  that way and 6 m/s up (`LEAP_V`, `LEAP_UP`), spinning as it will roll. It
+  curls up in the air and lands about 7 m on, rolling without a skid. A
+  stamp (the hop's sound, louder), dust off its feet, the curl's thump in
+  the hands, a squash; the landing's thump. Not when LT curls it (it
+  braces to spin up) nor when RT does. `Did::Leap`. Test:
+  `curling_up_from_standing_it_leaps_and_lands_rolling`. Ask after play:
+  further, higher, or only with the stick pushed?
+- **Carving, not pushing** (2026-12-03; the owner: "the digging looks like
+  its just pushing the walls out of the way instead of carving into the
+  soil"). Boring, each bucket that passes the face (eight a turn of the
+  wheel) takes a bite: clods of what it cut fly up off the face and back
+  over the ball, faster than it goes, and land on the tunnel's floor behind
+  it (a spray of loose ground, clods of earth, a chip of rock; half the size
+  of a crater's). Off rock, a pair of small sparks at the rim. Small puffs of
+  dust stream back past its flanks where the rim meets the walls. Each bite
+  squashes it, harder in harder ground. Clods and sparks now land on
+  whatever ground is under them, a tunnel's floor included, and bounce
+  back off its walls (they used to jump up onto the surface over the
+  tunnel). The bore's sound and rumble are as before. Test: `boring_its_buckets_throw_what_they_cut_back_into_its_tunnel`.
+  Ask after play: more clods, a heavier shudder per bite, a sound per bite?
+- **A stream of dust** (2026-12-03; the owner, after bug 12: "More dust when
+  its rolling so its a stream of dust instead of puffs"). Rolling on the
+  ground, a small puff off each side every 0.45 m it rolls (`DUST_EVERY`),
+  spread along its way so they overlap at any speed: two trails of dust
+  behind it, the lane between them clear for the camera. Each is kicked out
+  a little and left where it was kicked up. Test:
+  `rolling_its_dust_kicks_out_to_its_sides_and_stays_behind`. Ask after
+  play: thicker, taller, or longer lasting?
 
 ## Parts
 

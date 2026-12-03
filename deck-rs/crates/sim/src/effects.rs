@@ -27,6 +27,12 @@ pub fn particle(
     kind: PKind,
     grav: f32,
 ) {
+    // A turn of its own from where and how it starts (no draw on the game's dice: the same
+    // game plays the same with or without it).
+    let h =
+        (p.x * 12.9898 + p.y * 78.233 + p.z * 37.719 + v.x * 4.1 + v.y * 7.3 + v.z * 2.9 + life)
+            .sin()
+            * 43758.547;
     let np = Particle {
         p,
         v,
@@ -36,6 +42,7 @@ pub fn particle(
         grav,
         col,
         kind,
+        turn: (h - h.floor()) * TAU,
     };
     if g.parts.len() < MAX_PARTS {
         g.parts.push(np);
@@ -66,10 +73,14 @@ pub fn step_particles(g: &mut Game, dt: f32) {
             }
             PKind::Spark | PKind::Debris => {
                 p.v.y -= p.grav * dt;
-                let gy = ter.height(p.p.x, p.p.z);
-                if p.p.y < gy + 0.2 && p.v.y < 0. {
-                    p.p.y = gy + 0.2;
+                // Down onto whatever ground is under it: the surface, or a tunnel's floor (not
+                // the surface over the tunnel: what the digger throws back lands in its tunnel).
+                if p.v.y < 0. && ter.solid(p.p + v3(0., p.v.y * dt - 0.2, 0.)) {
                     p.v = v3(p.v.x * 0.4, -p.v.y * 0.3, p.v.z * 0.4);
+                }
+                // And off a wall (a tunnel's side), back the way it came, slower.
+                if ter.solid(p.p + v3(p.v.x, 0., p.v.z) * dt) {
+                    p.v = v3(-p.v.x * 0.3, p.v.y, -p.v.z * 0.3);
                 }
             }
             PKind::Shock => {}

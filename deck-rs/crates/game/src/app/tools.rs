@@ -73,6 +73,10 @@ pub struct Args {
     pub hold: Option<(f32, f32)>,
     /// A dash pressed this many seconds into the skip (tools; docs/specs/15-dash.md).
     pub dash_at: Option<f32>,
+    /// X pressed this many seconds into the skip: the digger curls up (or stands up).
+    pub curl_at: Option<f32>,
+    /// The digger shown this far stood up (0 a ball, 1 standing), standing still (its pose).
+    pub dig_open: Option<f32>,
     /// The tiny robots lined up by a demigod's feet, looked at from this many radians round (tools).
     pub crowd_look: Option<f32>,
     /// As the digger: an ore pit 20 m from its camp, the camp watched from above (tools).
@@ -255,6 +259,7 @@ pub(super) fn apply(app: &mut App, a: Args) {
             }
             app.dig_walk |= a.dig_walk;
             app.dig_rev = a.dig_rev;
+            app.dig_open = a.dig_open;
         }
         if a.city {
             city_mode(&mut app.g);
@@ -335,6 +340,7 @@ pub(super) fn apply(app: &mut App, a: Args) {
                 (i.turn, i.thr) = (x, y);
             }
             i.dash = a.dash_at.is_some_and(|d| (d..d + 1. / 60.).contains(&t));
+            i.target |= a.curl_at.is_some_and(|d| (d..d + 1. / 60.).contains(&t));
             i.missile |= a.dig_rev;
             if a.dig_dive {
                 // B once it's down on the ground dives it in; then full ahead, curving gently,

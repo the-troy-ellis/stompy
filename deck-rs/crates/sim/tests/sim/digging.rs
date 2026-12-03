@@ -75,10 +75,16 @@ pub(crate) fn x(i: &mut Input) {
     i.target = true;
 }
 
-/// Curled up in a ball (X), and settled.
+/// Curled up in a ball (X), and settled: it leaps as it curls, so landed and rolled to a stop.
 pub(crate) fn curled(g: &mut Game) {
     if !dg(g).ball {
         tap(g, x, &input(), 20);
+        for _ in 0..600 {
+            if dg(g).phase == Phase::Rolling && dg(g).speed() < 0.3 {
+                break;
+            }
+            update(g, &input(), DT);
+        }
     }
 }
 
@@ -91,8 +97,11 @@ pub(crate) fn scoop(i: &mut Input) {
 fn the_digger_rolls_on_the_surface_and_hops() {
     let mut g = dig_game(5);
     assert_eq!(dg(&g).phase, Phase::Rolling);
-    let did = tap(&mut g, x, &input(), 20);
-    assert!(did.contains(&Did::Curl) && dg(&g).ball && dg(&g).open < 0.1);
+    // X: it leaps forward as it curls (in under half a second: long enough to see it transform)
+    // and comes down rolling.
+    let did = tap(&mut g, x, &input(), 30);
+    assert!(did.contains(&Did::Leap) && dg(&g).ball && dg(&g).open < 0.1);
+    steps(&mut g, &input(), 60);
     let go = Input { thr: 1., ..input() };
     steps(&mut g, &go, 180);
     let d = dg(&g);
@@ -888,8 +897,8 @@ fn spun_up_in_a_tube_it_shoots_off_like_a_plunger() {
 fn launched_at_a_bank_it_never_passes_into_the_ground() {
     use stompy_sim::digger::REV_T;
     let mut g = dig_game(7);
-    trench(&mut g);
     curled(&mut g);
+    trench(&mut g);
     steps(&mut g, &rev_in(input()), (REV_T * 60.) as usize + 5);
     for f in 0..240 {
         update(&mut g, &input(), DT);
@@ -1379,18 +1388,18 @@ fn curled_it_climbs_a_wall_held_into_it() {
 fn let_go_on_a_wall_it_drops_off() {
     let mut g = dig_game(7);
     let (floor, _) = at_the_foot_of_a_wall(&mut g);
-    // Up the wall a way...
+    // Up the wall a way (well short of its top: let go near it, it coasts up over the lip)...
     let mut on = 0;
     for _ in 0..60 * 4 {
         update(&mut g, &Input { thr: 1., ..input() }, DT);
         if dg(&g).wall.is_some() && dg(&g).pos.y > floor + 3. {
             on += 1;
-            if on > 10 {
+            if on > 4 {
                 break;
             }
         }
     }
-    assert!(on > 10, "up on the wall");
+    assert!(on > 4, "up on the wall");
     // ...the stick let go: it doesn't hang there (it coasts on up a moment, then back down).
     let y = dg(&g).pos.y;
     steps(&mut g, &input(), 150);
@@ -1609,4 +1618,351 @@ fn riding_your_line_picks_the_branch_and_a_fork_is_told_before_it_comes() {
     let (under, up) = (ride(false, 120), ride(true, 200));
     assert!(under.y < -1. && under.z > 45., "on under it: {under:?}");
     assert!(up.y > 4., "hopped, up into it: {up:?}");
+}
+
+/// Bored a straight tunnel, buckets in, rolled along it and let go: stopped on its floor.
+fn rolled_to_a_stop_in_its_tunnel() -> Game {
+    let mut g = tunnel_game(10);
+    let dig = Input {
+        thr: 1.,
+        energy: true,
+        ..input()
+    };
+    tap(&mut g, b, &dig, 30);
+    steps(&mut g, &bore(-0.3), 30);
+    steps(&mut g, &dig, 120);
+    steps(&mut g, &input(), 400);
+    assert!(dg(&g).roofed(&g) && dg(&g).speed() < 1., "stopped in it");
+    g
+}
+
+#[test]
+fn stopped_in_its_tunnel_it_turns_toward_a_branch_and_bores_off() {
+    // Bug 11, the owner, 2026-12-03: "the digger gets stuck trying to dig in an existing
+    // tunnel"; "It was when i was stopped and tried to branch out. It wasn't completely stuck but
+    // it would dig very slowly". (The stick's side only turned it, as slowly as at speed, and
+    // only its ahead pushed: sideways it sat and turned, 30° a second.)
+    let mut g = rolled_to_a_stop_in_its_tunnel();
+    let (p0, h0) = (dg(&g).pos, dg(&g).heading);
+    let ax = v3(h0.sin(), 0., h0.cos());
+    let off = |g: &Game| {
+        let o = dg(g).pos - p0;
+        (o - ax * o.dot(ax)).len()
+    };
+    // RT and the stick toward the branch: it comes round, creeping on as it turns.
+    let side = Input {
+        turn: 1.,
+        energy: true,
+        ..input()
+    };
+    steps(&mut g, &side, 90);
+    let d = dg(&g);
+    assert_eq!(d.phase, Phase::Under);
+    let turned = wrap(d.heading - h0).abs();
+    assert!(turned > 1.3, "faced the branch in 1.5 s: {turned}");
+    assert!(d.vel.len() > 2., "creeping on: {}", d.vel.len());
+    // Then ahead: off at its full boring speed.
+    steps(&mut g, &bore(0.), 90);
+    assert!(dg(&g).vel.len() > 9., "{}", dg(&g).vel.len());
+    assert!(off(&g) > 10., "off the old tunnel: {}", off(&g));
+    // Bored at speed, it still turns no tighter than a ball can ride
+    // (`bored_gently_it_turns_and_pitches_no_tighter_than_a_ball_can_ride`).
+}
+
+#[test]
+fn in_its_tunnel_the_camera_only_swings_round_when_it_turns_round() {
+    // Bug 10, the owner, 2026-12-03: "The camera frequently swings around".
+    let mut g = rolled_to_a_stop_in_its_tunnel();
+    let back = Input {
+        thr: -1.,
+        ..input()
+    };
+    // Stopped at its tunnel's end, pulled back: it turns round, and the camera comes round
+    // behind it.
+    let (h0, c0) = (dg(&g).heading, dg(&g).cam_yaw);
+    steps(&mut g, &back, 60);
+    assert!(wrap(dg(&g).heading - h0).abs() > 3., "turned round");
+    assert!(wrap(dg(&g).cam_yaw - c0).abs() > 2.5, "the camera after it");
+    // Back along it, then braked to a stop with the stick held back: it stays facing on, and so
+    // does the camera (it used to turn round the moment it stopped, and the camera with it).
+    steps(&mut g, &Input { thr: 1., ..input() }, 50);
+    assert!(dg(&g).speed() > 4., "rolling: {}", dg(&g).speed());
+    assert!(dg(&g).roofed(&g), "still under its roof");
+    let (h0, c0) = (dg(&g).heading, dg(&g).cam_yaw);
+    steps(&mut g, &back, 50);
+    assert!(dg(&g).speed() < 1., "braked to a stop");
+    steps(&mut g, &back, 60); // (and held there, on its tunnel's slope)
+    assert!(wrap(dg(&g).heading - h0).abs() < 0.3, "still facing on");
+    assert!(wrap(dg(&g).cam_yaw - c0).abs() < 0.3, "the camera stayed");
+    // Let go and pulled back again: now it turns round.
+    steps(&mut g, &input(), 10);
+    steps(&mut g, &back, 30);
+    assert!(wrap(dg(&g).heading - h0).abs() > 3., "turned round");
+    let mut g = rolled_to_a_stop_in_its_tunnel();
+    // Stopped, spinning the gyro up (LT) with the stick to a side: it turns on the spot as the
+    // stick points from the camera, and the camera doesn't chase it round and round.
+    let c0 = dg(&g).cam_yaw;
+    let spin = Input {
+        missile: true,
+        turn: 1.,
+        ..input()
+    };
+    let mut most = 0f32;
+    for _ in 0..120 {
+        update(&mut g, &spin, DT);
+        most = most.max(wrap(dg(&g).cam_yaw - c0).abs());
+    }
+    assert!(most < 0.3, "the camera swung {most}");
+}
+
+#[test]
+fn agile_the_ball_gets_going_quicker_and_carves_round_keeping_its_speed() {
+    // The owner, 2026-12-03: "Can we make the ball feel more agile? Rolling on the surface feels
+    // tedious". (As it was: 18 m/s never reached in 5 s; held sideways at speed, 2 s to come
+    // round 90°; a slalom of half seconds swung it 2 m.)
+    let run = |agile: bool| {
+        let mut g = dig_game(20);
+        g.dig_opts.agile = agile;
+        curled(&mut g);
+        let go = Input { thr: 1., ..input() };
+        let mut to18 = None;
+        for f in 0..300 {
+            update(&mut g, &go, DT);
+            if dg(&g).speed() > 18. && to18.is_none() {
+                to18 = Some(f);
+            }
+        }
+        // Held sideways at speed: how long it takes to come round 90°, and what it keeps.
+        let (v0, sp0) = (dg(&g).vel, dg(&g).speed());
+        let a0 = v0.x.atan2(v0.z);
+        let side = Input {
+            turn: 1.,
+            ..input()
+        };
+        let mut round = None;
+        for f in 0..300 {
+            update(&mut g, &side, DT);
+            let v = dg(&g).vel;
+            if wrap(v.x.atan2(v.z) - a0).abs() > PI / 2. && round.is_none() {
+                round = Some((f, dg(&g).speed() / sp0));
+            }
+        }
+        // Pulled back at speed: still a brake, then round.
+        let mut g = dig_game(20);
+        g.dig_opts.agile = agile;
+        curled(&mut g);
+        steps(&mut g, &go, 300);
+        let mut stopped = None;
+        for f in 0..120 {
+            update(
+                &mut g,
+                &Input {
+                    thr: -1.,
+                    ..input()
+                },
+                DT,
+            );
+            if dg(&g).speed() < 1. && stopped.is_none() {
+                stopped = Some(f);
+            }
+        }
+        (to18, round.unwrap(), stopped.unwrap())
+    };
+    let (was18, (was_round, _), was_stop) = run(false);
+    let (to18, (round, kept), stop) = run(true);
+    assert!(was18.is_none(), "as it was, slow to get going: {was18:?}");
+    assert!(to18.unwrap() < 150, "18 m/s in {to18:?} frames");
+    assert!(
+        round < 50 && round * 3 < was_round,
+        "round in {round}, was {was_round}"
+    );
+    assert!(kept > 0.85, "kept {kept} of its speed");
+    assert!(
+        stop <= was_stop + 6,
+        "brakes as it did: {stop} against {was_stop}"
+    );
+}
+
+#[test]
+fn curling_up_from_standing_it_leaps_and_lands_rolling() {
+    // The owner, 2026-12-03: "I think he should leap forward when transforming so the ball starts
+    // out with some momentum".
+    let leap = |hold: Input| {
+        let mut g = dig_game(5);
+        let (at, c) = (dg(&g).pos, dg(&g).cam_yaw);
+        let did = tap(&mut g, x, &hold, 0);
+        assert!(did.contains(&Did::Leap));
+        let (mut high, mut landed) = (0f32, None);
+        for f in 0..120 {
+            update(&mut g, &hold, DT);
+            let d = dg(&g);
+            high = high.max(d.pos.y - at.y);
+            if landed.is_none() && f > 5 && d.phase == Phase::Rolling {
+                landed = Some(d.pos);
+            }
+        }
+        let landed = landed.expect("down again");
+        let d = dg(&g);
+        let (ahead, left) = (v3(c.sin(), 0., c.cos()), v3(c.cos(), 0., -c.sin()));
+        (high, landed - at, d.vel, d.roll_w(), ahead, left, d.open)
+    };
+    // Let go: off the way it faces (here, the way the camera looks), up and over, and down a
+    // ball, rolling on.
+    let (high, went, vel, roll, ahead, _, open) = leap(input());
+    assert!(high > 0.8, "up off the ground: {high}");
+    let along = went.dot(ahead);
+    assert!((4. ..10.).contains(&along), "landed {along} m on");
+    assert!(open < 0.05, "curled up by then");
+    assert!(vel.dot(ahead) > 5., "rolling on: {}", vel.dot(ahead));
+    assert!(
+        (roll - vel.len()).abs() < 3.,
+        "rolling, not skidding: {roll} at {}",
+        vel.len()
+    );
+    // The stick held left: off to the left.
+    let (_, went, _, _, ahead, left, _) = leap(Input {
+        turn: 1.,
+        ..input()
+    });
+    assert!(
+        went.dot(left) > 4. && went.dot(ahead).abs() < 2.,
+        "{went:?}"
+    );
+    // Curled, X stands it up: no leap.
+    let mut g = dig_game(5);
+    curled(&mut g);
+    let did = tap(&mut g, x, &input(), 0);
+    assert!(did.contains(&Did::Uncurl) && !did.contains(&Did::Leap));
+}
+
+#[test]
+fn boring_its_buckets_throw_what_they_cut_back_into_its_tunnel() {
+    // The owner, 2026-12-03: "the digging looks like its just pushing the walls out of the way
+    // instead of carving into the soil".
+    let mut g = tunnel_game(10);
+    let dig = Input {
+        thr: 1.,
+        energy: true,
+        ..input()
+    };
+    tap(&mut g, b, &dig, 30);
+    steps(&mut g, &bore(-0.3), 40);
+    steps(&mut g, &dig, 60);
+    assert_eq!(dg(&g).phase, Phase::Under);
+    let (pos, fwd) = (dg(&g).pos, dg(&g).fwd());
+    let clods: Vec<_> = g
+        .parts
+        .iter()
+        .filter(|p| p.kind == PKind::Debris)
+        .map(|p| p.p)
+        .collect();
+    assert!(clods.len() > 10, "clods: {}", clods.len());
+    let behind = clods.iter().filter(|p| (**p - pos).dot(fwd) < -2.).count();
+    assert!(
+        behind * 2 > clods.len(),
+        "thrown back past it: {behind} of {}",
+        clods.len()
+    );
+    // Down in what it cut, not up on the ground over it, and not inside the walls.
+    for p in &clods {
+        assert!(
+            p.y < g.ter.undug(p.x, p.z) - 3.,
+            "up on the ground at {p:?}"
+        );
+        assert!(!g.ter.solid(*p), "in the ground at {p:?}");
+    }
+    assert!(g.parts.iter().any(|p| p.kind == PKind::Dust), "and dust");
+}
+
+#[test]
+fn rolling_its_dust_kicks_out_to_its_sides_and_stays_behind() {
+    // Bug 12 (the owner, 2026-12-03): "There is a visual bug with the dust when the ball is
+    // rolling on the surface where the dust follows the ball and stutters its animation".
+    let mut g = dig_game(20);
+    curled(&mut g);
+    let go = Input { thr: 1., ..input() };
+    steps(&mut g, &go, 180);
+    g.parts.clear();
+    steps(&mut g, &go, 40);
+    let d = dg(&g);
+    assert!(d.speed() > 10., "rolling at speed: {}", d.speed());
+    let ahead = v3(d.vel.x, 0., d.vel.z).norm();
+    let side = v3(ahead.z, 0., -ahead.x);
+    let dust: Vec<_> = g.parts.iter().filter(|p| p.kind == PKind::Dust).collect();
+    assert!(dust.len() >= 4, "dust: {}", dust.len());
+    let (mut left, mut right) = (0, 0);
+    for p in &dust {
+        let off = p.p - d.pos;
+        // Out to its sides, never in the lane behind it where the camera looks along.
+        let lat = off.dot(side);
+        assert!(lat.abs() > 1.2, "in its wake, {lat} m off its line");
+        if lat > 0. {
+            left += 1;
+        } else {
+            right += 1;
+        }
+        // Left where it was kicked up: it doesn't go along with the ball.
+        assert!(p.v.dot(ahead) < d.speed() * 0.2, "keeping up with it");
+        assert!(p.size < 1.4, "a small puff, not a cloud: {}", p.size);
+    }
+    assert!(left > 0 && right > 0, "both sides: {left} and {right}");
+    // A stream, not puffs (the owner, 2026-12-03: "More dust when its rolling so its a stream of
+    // dust instead of puffs"): along each side, behind it, no gap wider than a puff.
+    assert!(
+        dust.len() >= 40,
+        "dust: {} at {} m/s",
+        dust.len(),
+        d.speed()
+    );
+    for flank in [1., -1.] {
+        let mut along: Vec<f32> = dust
+            .iter()
+            .map(|p| p.p - d.pos)
+            .filter(|o| o.dot(side) * flank > 0.)
+            .map(|o| -o.dot(ahead))
+            .filter(|a| *a > 0. && *a < 10.)
+            .collect();
+        along.sort_by(f32::total_cmp);
+        let gap = along.windows(2).map(|w| w[1] - w[0]).fold(0., f32::max);
+        assert!(
+            along.len() > 10 && gap < 1.2,
+            "side {flank}: {} puffs, gap {gap} m",
+            along.len()
+        );
+    }
+}
+
+#[test]
+fn a_particle_keeps_its_own_turn_whatever_goes_before_it() {
+    // Bug 12: puffs were drawn turned by their place in the list, so each time one before them
+    // went they all jumped to a new turn.
+    let mut g = dig_game(21);
+    g.parts.clear();
+    for k in 0..6 {
+        let life = if k % 2 == 0 { 0.05 } else { 2. };
+        let p = v3(k as f32, 5., 0.);
+        stompy_sim::effects::particle(
+            &mut g,
+            p,
+            v3(0., 1., 0.),
+            life,
+            1.,
+            [0.5; 3],
+            PKind::Dust,
+            0.,
+        );
+    }
+    let before: Vec<f32> = g
+        .parts
+        .iter()
+        .filter(|p| p.life > 1.)
+        .map(|p| p.turn)
+        .collect();
+    assert!(
+        before.windows(2).all(|w| (w[0] - w[1]).abs() > 1e-3),
+        "each its own"
+    );
+    stompy_sim::effects::step_particles(&mut g, 0.1);
+    let after: Vec<f32> = g.parts.iter().map(|p| p.turn).collect();
+    assert_eq!(after, before);
 }

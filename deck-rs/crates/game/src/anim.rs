@@ -418,6 +418,46 @@ pub fn body(p: &Profile, m: &Mech) -> Body {
         yaw: p.swagger * k * side * over,
     }
 }
+/// The digger's walk (drawn only, as the demigods'; the owner, 2026-12-03: "The digger needs to
+/// bob and sway when it walks, like the other mechs do"): a stocky waddle. It dips as each foot
+/// lands, rocks and leans over the planted one, nods into each step, and its shoulders turn a
+/// little against its hips. At full walking pace; standing still, curled or in the air, none.
+pub const DIG_BOB: f32 = 0.16;
+pub const DIG_SWAY: f32 = 0.2;
+pub const DIG_ROLL: f32 = 0.09;
+pub const DIG_NOD: f32 = 0.06;
+pub const DIG_SWAGGER: f32 = 0.08;
+pub fn digger_body(d: &stompy_sim::digger::Digger) -> Body {
+    use stompy_sim::digger::{Phase, SWING, WALK_MAX};
+    let k = clamp(d.speed() / WALK_MAX, 0., 1.2) * clamp((d.open - 0.5) * 2., 0., 1.);
+    if k < 0.02 || !d.feet_ok || d.phase != Phase::Rolling {
+        return Body::default();
+    }
+    // Steps since its first foot (the +x one) last landed: a footfall at every whole and half.
+    let since = d.cyc - SWING;
+    let over = (TAU * (since - (1. - SWING) * 0.5)).cos();
+    let f = (2. * since).rem_euclid(1.);
+    let thrust = if f < 0.22 {
+        f / 0.22
+    } else {
+        1. - (f - 0.22) / 0.78
+    };
+    Body {
+        bob: -DIG_BOB * k * (TAU * 2. * since).cos(),
+        sway: DIG_SWAY * k * over,
+        roll: -DIG_ROLL * k * over,
+        peck: 0.,
+        nod: DIG_NOD * k * (smooth(thrust) - 0.5),
+        yaw: DIG_SWAGGER * k * over,
+    }
+}
+/// The body's walk as a matrix in its own frame (x across, y up, z ahead), and its inverse (to
+/// take a planted foot, where it is, into the walking body's frame: the feet never move).
+pub fn body_m(b: &Body) -> (M4, M4) {
+    let m = M4::t(b.sway, b.bob, b.peck) * M4::rz(b.roll) * M4::rx(b.nod) * M4::ry(b.yaw);
+    let inv = M4::ry(-b.yaw) * M4::rx(-b.nod) * M4::rz(-b.roll) * M4::t(-b.sway, -b.bob, -b.peck);
+    (m, inv)
+}
 /// A knocked-down mech's pose, drawn: where its hips are and how they're turned, the torso's lean,
 /// each foot, each arm. Hips: height as a share of the standing hip height, forward (metres),
 /// leaned back and rolled (radians). Feet: [x, height, z] in the mech's ground frame (metres; legs
@@ -698,6 +738,41 @@ pub fn kick(p: &Profile, frames: u64, big: bool) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_digger_bobs_and_sways_walking_and_its_feet_stay_put() {
+        use stompy_sim::digger::{Digger, Phase, SWING, WALK_MAX};
+        let mut d = Digger::new(v3(0., 0., 0.), 0.);
+        (d.phase, d.feet_ok, d.open) = (Phase::Rolling, true, 1.);
+        // Standing still, none.
+        assert_eq!(digger_body(&d), Body::default());
+        // Walking at its pace: lowest as each foot lands, highest between; over one foot, then
+        // the other, a stride apart.
+        d.vel = v3(0., 0., WALK_MAX);
+        let at = |d: &mut Digger, c: f32| {
+            d.cyc = c.rem_euclid(1.);
+            digger_body(d)
+        };
+        let land = at(&mut d, SWING);
+        let mid = at(&mut d, SWING + 0.25);
+        assert!(land.bob < -0.1 && mid.bob > 0.1, "{} {}", land.bob, mid.bob);
+        let (a, b) = (
+            at(&mut d, SWING + (1. - SWING) * 0.5),
+            at(&mut d, SWING + (1. - SWING) * 0.5 + 0.5),
+        );
+        assert!(a.sway > 0.15 && b.sway < -0.15, "{} {}", a.sway, b.sway);
+        assert!(a.roll * a.sway < 0., "it leans over the planted foot");
+        // Curled, none.
+        d.open = 0.;
+        assert_eq!(at(&mut d, SWING), Body::default());
+        // Its feet are drawn where they are: the body's walk and its undoing cancel out.
+        d.open = 1.;
+        for k in 0..20 {
+            let (m, inv) = body_m(&at(&mut d, k as f32 / 20.));
+            let p = v3(0.85, -1.5, 0.6);
+            assert!((m.apply(inv.apply(p)) - p).len() < 1e-4);
+        }
+    }
     /// The most the get-up's hips may change speed in a frame (m/s).
     const GETUP_JERK: f32 = 3.;
     #[test]

@@ -433,6 +433,33 @@ default (DEVELOPER can still turn it off); the tunnel push stays a switch, off.
 - The tube's rounded path (`near_smooth`) is gone with the old wall; the
   recorded line stays for mouths, forks and the tiny robots.
 
+### Agile (2026-12-03)
+
+The owner: "Can we make the ball feel more agile? Rolling on the surface
+feels tedious". On the surface a free ball turned only by grinding the spin
+it had round on the ground's grip, and its motor's power ran out well short
+of its top speed. Now, on gentle ground (where a wheel's tread holds, so
+banks and walls climb as before) and out of its tunnels:
+
+- **It carves.** Pushed off the way it's rolling, its speed and spin turn
+  toward the push together, up to 3 radians a second and no harder than
+  40 m/s² across its way (`carve_round`). Pushed back against its way (past
+  2 radians off), it brakes as before.
+- **More power**: 420 for 260 (`AGILE_POWER`), so it gets going quicker.
+
+| | As it was | Agile |
+|---|---|---|
+| 10 m/s from still | 0.77 s | 0.58 s |
+| 18 m/s from still | never in 5 s (16.5) | 1.9 s |
+| Held sideways at speed, round 90° | 2.1 s, slowing to 16.5 m/s | 0.6 s, keeping 20 |
+| A slalom, half a second each way | swung 2.2 m | 13.8 m |
+| Pulled back at speed, stopped | 0.95 s | 0.97 s |
+
+DEVELOPER's BALL: AGILE (the default) or AS IT WAS, right away (pref
+`devOldBall`). Test: `agile_the_ball_gets_going_quicker_and_carves_round_keeping_its_speed`.
+Ask after play: quick enough, or more? Too twitchy? Should a hard carve
+throw dust and scrape?
+
 ## Risks
 
 - **Feel moves.** Physics brings its own feel; what's tuned now will feel

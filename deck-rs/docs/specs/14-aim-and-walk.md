@@ -133,7 +133,7 @@ walks off its legs; the old sticks unchanged; a jump steers the stick's way.
 2. **The aim's speed**, 3 rad/s at full tilt, the same for everyone.
 3. **SLOWPOKE side-stepping** while the bipeds twist.
 4. **Backpedalling** at 70%.
-5. **Bug 8** (SLOWPOKE's legs stretch walking backward, on the old sticks)
-   may show more now that backpedalling is easy.
+5. **Bug 8** (SLOWPOKE's legs stretching walking backward): measured as
+   drawn, they don't (`docs/bugs.md`); say if it still looks wrong.
 
 Deck check: open.

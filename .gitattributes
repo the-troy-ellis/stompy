@@ -1,0 +1,2 @@
+# Windows reads .bat files as it runs them; they keep Windows line endings.
+deck-rs/tools/windows/*.bat text eol=crlf

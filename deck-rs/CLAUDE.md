@@ -46,7 +46,8 @@ Rules that are easy to miss:
   until the owner picks it, even if it looks like a one-liner.
 - Every push to `main` that passes CI is published as the `deck-rs-latest`
   release, and the owner's Deck installs it on its next start
-  (`tools/stompy-launch.sh`). Keep `main` playable.
+  (`tools/stompy-launch.sh`); a Windows build for testers goes out as
+  `windows-latest` (`docs/testers.md`). Keep `main` playable, on both.
 - New sim logic gets a test in `crates/sim/tests/sim/` (a file per area). Mechs are indices,
   not references; the sim talks to the outside only through `Game::events`.
 

@@ -146,8 +146,8 @@ fn feet_never_slide_on_either_drive() {
                     }
                     was[k] = (ft.pos, ft.lifted);
                 }
-                // (how far the legs stretch walking backward is bug 8, both drives: not checked
-                // here; walking forward, `feet_never_slide_on_any_chassis` checks it)
+                // (how far the legs reach walking backward, both drives: bug 8, checked as drawn
+                // in the game's `legs_reach_no_further_walking_backward_than_ahead`)
             }
             assert!(
                 slide < 1e-3,

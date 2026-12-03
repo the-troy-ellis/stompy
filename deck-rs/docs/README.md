@@ -18,6 +18,7 @@ Read in this order the first time:
 | [architecture.md](architecture.md) | The code as it is: the sim, the platform, the renderer, how they talk, the invariants. |
 | [controls.md](controls.md) | The Deck layout, the gyro, the paddles, and the keyboard and mouse second. |
 | [deck-setup.md](deck-setup.md) | Building it, putting it on the Deck, the Steam Input layout, playtesting. |
+| [testers.md](testers.md) | A tester on a Windows PC: the `windows-latest` build, what is in it, how their notes come back. |
 | [parity.md](parity.md) | **The plan**: the order things are built in (P1 to P6), where each stands, how a feature comes across from the deprecated browser version, and the decision log. |
 | [roadmap.md](roadmap.md) | The milestones, what is in each, what the owner plays before the next starts. |
 | [workflow.md](workflow.md) | How work is claimed, tested, playtested on the Deck and merged. The definition of done. |
