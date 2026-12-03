@@ -71,9 +71,8 @@ pub struct Scene {
     /// drawn; and a line-up of them for the tools' look at them (`--crowd-look`): where, facing,
     /// which shape, which side, how tall.
     bots: Option<Vec<Mesh>>,
-    /// The cities' cranes, built on first use, and which shape they are (`citygfx::SHAPES`).
-    cranes: Option<crate::citygfx::CraneMeshes>,
-    pub crane_shape: usize,
+    /// The cities' furnaces, surgeons and buildings, built on first use.
+    cities: Option<crate::citygfx::CityMeshes>,
     pub mock_crowd: Vec<(V3, f32, usize, u8, f32)>,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
     anims: Vec<Option<Anim>>,
@@ -396,8 +395,7 @@ impl Scene {
             rags: vec![],
             digger: None,
             bots: None,
-            cranes: None,
-            crane_shape: 0,
+            cities: None,
             mock_crowd: vec![],
             faces: vec![],
         }
@@ -711,7 +709,8 @@ impl Scene {
         self.draw_debris(gl, g);
         self.draw_shots(g);
         let p = g.p();
-        if let (Some(at), true, None) = (p.jet.at, p.jet.charge > 0. || p.jet.blasted, g.crane()) {
+        if let (Some(at), true, None) = (p.jet.at, p.jet.charge > 0. || p.jet.blasted, g.surgeon())
+        {
             // Where this blast comes down: a ring on the ground, white on a stomp.
             let r = p.radius() * 1.2;
             gl.mode(Mode::Emissive);

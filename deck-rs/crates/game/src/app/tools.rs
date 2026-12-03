@@ -79,15 +79,14 @@ pub struct Args {
     /// (tools: clips of a punch); and no HUD at all (tools: shots to show people).
     pub punch_look: bool,
     pub no_hud: bool,
-    /// Free play's CITY, up at your first city's crane (tools); and with a boulder on its hook,
-    /// swinging (tools).
+    /// Free play's CITY, up at your first city's surgeon (tools); and with homes placed and
+    /// printing, in BUILD (tools).
     pub city: bool,
-    pub crane_look: bool,
-    /// And stepped into the demigod nearest the hook (tools).
+    pub city_look: bool,
+    /// And stepped into the demigod nearest the gaze (tools).
     pub city_in: bool,
-    /// The cranes' shape for this run (tools; `citygfx.rs`); and a close look at its tip.
-    pub crane_shape: Option<usize>,
-    pub crane_close: bool,
+    /// A close look at the furnace and the surgeon from the side (tools).
+    pub surgeon_close: bool,
 }
 /// An aware foe of chassis `k` (selector order), `d` metres in front of the player, coming for
 /// them.
@@ -160,9 +159,6 @@ pub(super) fn apply(app: &mut App, a: Args) {
     }
     if let Some(d) = a.dither {
         app.prefs.dither = d.min(3);
-    }
-    if let Some(k) = a.crane_shape {
-        app.scene.crane_shape = k.min(crate::citygfx::SHAPES - 1);
     }
     if let Some(k) = a.pattern {
         app.scene.pattern = k.min(crate::dither::N - 1);
@@ -247,21 +243,15 @@ pub(super) fn apply(app: &mut App, a: Args) {
         }
         if a.city {
             city_mode(&mut app.g);
-            if a.crane_look {
-                crane_look(&mut app.g);
+            if a.city_look {
+                city_look(&mut app.g);
             }
-            if a.crane_close {
-                // From the side and a little below, near the tip: the limb's end, its eyes,
-                // the claw on the boulder.
-                let cr = &app.g.cities[0].crane;
-                let tip = cr.trolley + v3(0., crate::citygfx::HANG, 0.);
-                let top = cr.top();
-                let out = v3(cr.trolley.x - top.x, 0., cr.trolley.z - top.z).norm();
-                let side = v3(out.z, 0., -out.x);
-                let mid = (tip + cr.hook) * 0.5;
+            if a.surgeon_close {
+                // From the side and a little up: the furnace, its ramp, the column, the arms.
+                let o = app.g.cities[0].pos;
                 app.crowd_cam = Some(Cam {
-                    eye: mid + out * 22. + side * 20. - v3(0., 2., 0.),
-                    at: mid - out * 2.,
+                    eye: o + v3(-62., 26., -44.),
+                    at: o + v3(0., 18., 4.),
                     fov: 0.9,
                     roll: 0.,
                 });
@@ -327,17 +317,6 @@ pub(super) fn apply(app: &mut App, a: Args) {
                 (i.thr, i.turn) = (1., if straight { 0. } else { 0.15 });
             }
             i.missile |= a.dig_rev;
-            if a.crane_look {
-                // The trolley run out and back in, then let go, so the boulder swings.
-                let run = a.skip - 0.8;
-                i.thr = if t < run * 0.5 {
-                    1.
-                } else if t < run {
-                    -1.
-                } else {
-                    0.
-                };
-            }
             if a.dig_dive {
                 // B once it's down on the ground dives it in; then full ahead, curving gently,
                 // angled down a while (out of the sand), then level.
@@ -435,45 +414,30 @@ fn fork_tube(g: &mut stompy_sim::Game) {
     d.spin_to(v3(0., 1., 0.), f, 16.);
 }
 
-/// The tools' `--crane-look`: the first city's crane with a boulder on its hook (the trolley run
-/// over the nearest one in reach, the hook dropped onto it, A pressed).
-fn crane_look(g: &mut stompy_sim::Game) {
-    use stompy_sim::city::{self, REACH};
-    let Some(cr) = g.cities.first().map(|c| c.crane.clone()) else {
-        return;
-    };
-    let near = (0..g.boulders.len())
-        .filter(|&b| {
-            hypot2(
-                g.boulders[b].pos.x - cr.base.x,
-                g.boulders[b].pos.z - cr.base.z,
-            ) < REACH
-        })
-        .min_by(|&a, &b| {
-            let d = |k: usize| {
-                hypot2(
-                    g.boulders[k].pos.x - cr.base.x,
-                    g.boulders[k].pos.z - cr.base.z,
-                )
-            };
-            d(a).total_cmp(&d(b))
-        });
-    let Some(b) = near else {
-        return;
-    };
-    let at = g.boulders[b].pos;
-    let r = g.boulders[b].r(city::ore_in(g, b));
-    let crane = &mut g.cities[0].crane;
-    crane.trolley = v3(at.x, crane.top().y, at.z);
-    crane.hook = at + v3(0., r + 0.5, 0.);
-    crane.cable = crane.trolley.y - crane.hook.y;
-    crane.look = (at.x - crane.base.x).atan2(at.z - crane.base.z) + 0.9;
-    let grab = Input {
-        jets: true,
-        ..Default::default()
-    };
-    city::control(g, &grab, 1. / 60.);
-    g.cities[0].crane.cable = 16.;
+/// The tools' `--city-look`: in the first city, BUILD on, and homes placed (a storey on one of
+/// the first, new ones on the second ring), the furnace topped up so the arms print them.
+fn city_look(g: &mut stompy_sim::Game) {
+    use stompy_sim::print::{self, Kind, Plan};
+    g.cities[0].furnace.metal += 60.;
+    let o = g.cities[0].pos;
+    for (ring, gap) in [(1, 0), (1, 7), (1, 2)] {
+        let pos = print::plot_pos(g, 0, ring, gap);
+        print::place(
+            g,
+            0,
+            Plan::New {
+                kind: Kind::Home,
+                ring,
+                gap,
+                pos,
+            },
+        );
+    }
+    print::place(g, 0, Plan::Storey { b: 1 });
+    let s = &mut g.cities[0].surgeon;
+    s.build = true;
+    s.gaze = o + v3(30., 0., -30.);
+    s.look = 2.4;
 }
 
 /// The tools' `--ore-look`: an ore pit dug 20 m from the digger's camp (a face of ore on its

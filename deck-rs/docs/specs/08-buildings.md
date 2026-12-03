@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Proposed** (2026-11-29; the owner: "plan out the style of the buildings and temple factories and how they pop up, the buildings should be proportional to the number of cultists"). Mockups shown to the owner; waiting on the Ask below; no code yet. |
+| Status | **Proposed** (2026-11-29; the owner: "plan out the style of the buildings and temple factories and how they pop up, the buildings should be proportional to the number of cultists"). Mockups shown to the owner; waiting on the Ask below; no code yet. **Partly superseded** (2026-12-03): the vision walk-through puts the smelting in a furnace at the city's middle and has the surgeon print the buildings you place, homes making cultists (`13-furnace-and-surgeon.md`). The look below stands; the pop-up by count, the hoppers and the smelter don't; Ask 4 and 5 are answered there. |
 | Milestone | P2, the engine, part 4 (buildings at two scales, `../parity.md`); the growth rule feeds P4 |
 | Depends on | `../world.md` (temples are factories, the honour of the foot), `07-crowd.md` (the cultists), `02-look.md`, `01-thunk.md` |
 

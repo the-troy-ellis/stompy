@@ -153,7 +153,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
             crate::digger::step(g, i, dt); // your mech is parked; the controls are the digger's
             crate::crowd::step(g, dt);
         }
-        Seat::Crane(_) => crate::city::control(g, i, dt), // the demigod you left thinks for itself
+        Seat::Surgeon(_) => crate::city::control(g, i, dt), // the demigod you left thinks for itself
         Seat::Mech | Seat::Watch => {
             if i.up {
                 crate::city::go_up(g);
@@ -193,7 +193,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
         g.sfx(Sfx::Lock, None);
     }
     // Driving the digger or up at a crane, your demigod's own controls are off.
-    let digging = matches!(g.seat, Seat::Digger | Seat::Crane(_));
+    let digging = matches!(g.seat, Seat::Digger | Seat::Surgeon(_));
     if !g.paused && !digging {
         jet_lock(g, g.player);
     }
@@ -212,7 +212,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     let armed = live && g.p().melee.is_none() && g.p().down.is_none();
     let guiding = g.guide.is_some();
     g.pm().beam_on = armed && i.energy && !guiding;
-    if g.crane().is_none() {
+    if g.surgeon().is_none() {
         fusion_tick(g, g.player, dt, armed && i.fusion && !guiding);
     }
     if armed && i.energy && !guiding {
@@ -221,14 +221,14 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     if armed && i.ballistic {
         fire_cat(g, Cat::Ballistic);
     }
-    if g.crane().is_none() {
+    if g.surgeon().is_none() {
         missile_trigger(g, armed && (i.missile || i.missile_tap));
         steer_volley(g, dt);
     }
 
     for id in 0..g.mechs.len() {
         // A knocked-down AI mashes to get up, at a rate set by difficulty, thinking or not.
-        let ai = id != g.player || g.crane().is_some();
+        let ai = id != g.player || g.surgeon().is_some();
         if ai && g.mechs[id].down.is_some() && g.rng.chance(AI_MASH[g.diff.i()] * dt) {
             crate::down::mash(g, id);
         }
@@ -258,6 +258,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     }
     cool_armour(g, dt);
     apart(g);
+    crate::city::solid(g);
     tick_objectives(g);
     step_bursts(g, dt);
     step_shots(g, dt);

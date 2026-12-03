@@ -508,7 +508,7 @@ pub fn draw_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
     match (g.seat, &g.digger) {
         (Seat::Watch, _) => return watch_hud(h, gl, g, o),
         (Seat::Digger, Some(d)) => return dig_hud(h, gl, g, d, o),
-        (Seat::Crane(c), _) => return crane_hud(h, gl, g, vp, c, o),
+        (Seat::Surgeon(c), _) => return surgeon_hud(h, gl, g, vp, c, o),
         _ => {}
     }
     let p = g.p();
@@ -832,29 +832,63 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
     h.flush(gl, 1.);
 }
 /// Watching a battle: no cockpit, only the two sides, the clock, the controls and the readout.
-/// Up at a crane (docs/specs/10-city.md): the city, its ore and robots, what's on the hook, the
-/// demigod you'd step into (named over it, with how whole it is), the controls.
-fn crane_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpts) {
-    use stompy_sim::city;
+/// Up at a surgeon (docs/specs/13-furnace-and-surgeon.md): the city, its metal, its robots and
+/// their room, what's printing; the demigod you'd step into (named over it, with how whole it
+/// is); in BUILD, what A would place; the controls.
+fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpts) {
+    use stompy_sim::{city, factory, print};
     let s = (o.scale * h.h / 800.).max(0.5);
     let city = &g.cities[c];
-    let title = format!("{}  {}", CRANE_NAME, city_name(city.kind));
+    let title = format!("{}  {}", SURGEON_NAME, city_name(city.kind));
     h.text(16. * s, 14. * s, 2. * s, &title, DIM);
-    let camp = &g.crowd.camps[city.camp];
-    let here = g
-        .crowd
-        .bots
-        .iter()
-        .filter(|b| b.camp == city.camp && b.job != stompy_sim::crowd::Job::Flat)
-        .count();
-    let t = format!("ORE {}   ROBOTS {}", camp.ore, here);
+    let t = format!(
+        "{} {}   ROBOTS {} OF {}",
+        METAL_NAME,
+        city.furnace.metal.floor() as i32,
+        factory::people(g, c),
+        factory::room(g, c)
+    );
     h.text(16. * s, 34. * s, 2. * s, &t, GREEN);
-    if let Some(b) = city.crane.load {
-        let t = format!("ON THE HOOK  ORE {}", city::ore_in(g, b));
-        h.text(16. * s, 54. * s, 2. * s, &t, AMBER);
+    let waiting = city.buildings.iter().filter(|b| b.waiting()).count();
+    let dry = city.surgeon.arms.iter().any(|a| a.job.is_some() && a.dry);
+    if waiting > 0 {
+        let t = format!("PRINTING {waiting}");
+        h.text(16. * s, 54. * s, 2. * s, &t, GREEN);
+    }
+    if dry {
+        h.text(16. * s, 74. * s, 2. * s, &format!("NO {METAL_NAME}"), AMBER);
+    }
+    if let Some(b) = print::temple(g, c).filter(|&b| city.buildings[b].making > 0.) {
+        let (_, time) = factory::demigod_cost(city.kind);
+        let k = city.buildings[b].making / time;
+        let t = format!("MAKING {}  {}%", chassis_name(city.kind), (k * 100.) as i32);
+        h.text(16. * s, 94. * s, 2. * s, &t, GREEN);
+    }
+    if city.surgeon.build {
+        let kind = city.surgeon.choice;
+        let what = match print::plan(g, c, kind, city.surgeon.gaze) {
+            Some(print::Plan::Storey { .. }) => STOREY_NAME.to_string(),
+            Some(print::Plan::New { kind, .. }) => building_name(kind).to_string(),
+            None => format!("NO ROOM FOR A {}", building_name(kind)),
+        };
+        let cost = match kind {
+            print::Kind::Home => print::STOREY_METAL,
+            print::Kind::Temple => print::TEMPLE_METAL,
+        };
+        let t = format!("{}  {}  {} {}", BUILD_NAME, what, cost as i32, METAL_NAME);
+        h.text_c(h.w / 2., 64. * s, 2.4 * s, &t, GREEN);
+        let keys = if o.pad {
+            "LEFT STICK MOVE   A PLACE   D-PAD WHAT   Y OR B DONE"
+        } else {
+            "WASD MOVE   SPACE PLACE   Z C WHAT   E OR TAB DONE"
+        };
+        h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
+        readout(h, g, o, s);
+        h.flush(gl, 1.);
+        return;
     }
     let list = city::in_range(g);
-    let pick = city.crane.pick.or(list.first().copied());
+    let pick = city.surgeon.pick.or(list.first().copied());
     if let Some(id) = pick {
         let m = &g.mechs[id];
         let top = v3(m.x, m.y + 11. * m.ch.scale, m.z);
@@ -877,9 +911,9 @@ fn crane_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpts)
         h.text_c(h.w / 2., 64. * s, 2. * s, "NO DEMIGOD IN RANGE", AMBER);
     }
     let keys = if o.pad {
-        "LEFT STICK TROLLEY   RT DOWN   LT UP   A GRAB   RIGHT STICK LOOK   X PICK   B NEXT CITY"
+        "LEFT STICK MOVE   Y BUILD   RIGHT STICK LOOK   X PICK   B NEXT CITY"
     } else {
-        "WASD TROLLEY   LEFT CLICK DOWN   F UP   SPACE GRAB   ARROWS LOOK   R PICK   TAB NEXT CITY"
+        "WASD MOVE   E BUILD   ARROWS LOOK   R PICK   TAB NEXT CITY"
     };
     h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
     readout(h, g, o, s);

@@ -639,34 +639,57 @@ impl Audio {
             }
             // The rush of speed: rolling over the ground, a low rumble of grit; through a tube, a
             // whoosh, higher and louder the faster.
-            // The crane's hook closing: on a boulder, a heavy clank and the cable taking the
-            // weight (a low groan); on nothing, a light clack.
-            Sfx::Grab(true) => {
-                os.push((Square, 320., 240., 0.08, 0.12, 0.));
-                ns.push((0.06, 0.15, 3000., 1200., Band, 0.));
-                os.push((Saw, 70., 55., 0.45, 0.12, 0.06));
+            // Something tipped into a furnace: a deep glug, a bubble, a spit of sparks; bigger
+            // for bigger things.
+            Sfx::Smelt(k) => {
+                os.push((Sine, 120., 55., 0.28, 0.12 + 0.25 * k, 0.));
+                os.push((Sine, 280., 520., 0.06, 0.04 + 0.04 * k, 0.12));
+                ns.push((0.18, 0.04 + 0.1 * k, 5200., 2600., Band, 0.05));
             }
-            Sfx::Grab(false) => {
+            // A building placed: a firm clunk; nowhere to place it, a light clack.
+            Sfx::Place(true) => {
+                os.push((Square, 300., 220., 0.06, 0.1, 0.));
+                os.push((Sine, 120., 70., 0.16, 0.18, 0.));
+            }
+            Sfx::Place(false) => {
                 os.push((Square, 520., 430., 0.05, 0.06, 0.));
                 ns.push((0.04, 0.06, 3500., 1800., Band, 0.));
             }
+            // A layer printed: a hiss of the nozzle and a tick.
+            Sfx::Print => {
+                ns.push((0.09, 0.035, 4200., 3000., Band, 0.));
+                os.push((Square, 1500., 1450., 0.02, 0.025, 0.06));
+            }
+            // A storey or the temple printed and settling (or a part on a demigod being made):
+            // a clank and a soft thump, deeper for bigger.
+            Sfx::Raise(k) => {
+                os.push((Square, 260., 190., 0.08, 0.06 + 0.05 * k, 0.));
+                os.push((Sine, 85., 38., 0.32, 0.15 + 0.3 * k, 0.03));
+                ns.push((0.25, 0.04 + 0.08 * k, 500., 120., Low, 0.04));
+            }
+            // A demigod walking out of its temple: the gantry's clank, a deep thump, and a crowd's
+            // chirps.
+            Sfx::Birth => {
+                os.push((Square, 220., 150., 0.12, 0.1, 0.));
+                os.push((Sine, 60., 28., 0.7, 0.55, 0.05));
+                for k in 0..3 {
+                    let d = 0.35 + k as f32 * 0.11;
+                    os.push((Sine, 800. + 90. * k as f32, 1150., 0.08, 0.05, d));
+                }
+            }
+            // A pick in BUILD: a dry tick.
+            Sfx::Pick => os.push((Square, 700., 700., 0.03, 0.04, 0.)),
             // The digger's bucket biting into a wall it climbs: a short gritty scrape and a clink.
             Sfx::Climb(k) => {
                 ns.push((0.07, 0.06 + 0.05 * k, 2200., 700., Band, 0.));
                 os.push((Square, 380. + 120. * k, 300., 0.04, 0.03, 0.));
             }
-            // A boulder landing: the deepest thud the crane makes, a crack, and the ground's rumble.
-            Sfx::Drop(k) => {
-                os.push((Sine, 75., 28., 0.55, 0.35 + 0.4 * k, 0.));
-                ns.push((0.08, 0.15 + 0.25 * k, 1800., 400., Band, 0.));
-                ns.push((0.7, 0.1 + 0.2 * k, 300., 60., Low, 0.05));
-            }
-            // Into a demigod from the crane: a rising sweep that drops into a seat-thump.
+            // Into a demigod from the surgeon: a rising sweep that drops into a seat-thump.
             Sfx::StepIn => {
                 os.push((Sine, 220., 880., 0.22, 0.08, 0.));
                 os.push((Sine, 90., 40., 0.3, 0.3, 0.2));
             }
-            // Back up to the crane: a falling sweep and a soft clunk of the cab.
+            // Back up to the surgeon: a falling sweep and a soft clunk.
             Sfx::StepOut => {
                 os.push((Sine, 880., 220., 0.25, 0.07, 0.));
                 os.push((Square, 260., 200., 0.06, 0.05, 0.22));

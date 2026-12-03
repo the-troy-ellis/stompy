@@ -380,10 +380,6 @@ impl App {
                     ),
                     ("DITHER PATTERN", crate::dither::NAMES[p.dev_pattern].into()),
                     (
-                        "CRANE SHAPE",
-                        crate::citygfx::SHAPE_NAMES[p.dev_crane].into(),
-                    ),
-                    (
                         "TUNNEL SIZE",
                         format!(
                             "{} M",
@@ -475,14 +471,13 @@ impl App {
                         8 => p.dev_old_ground = !p.dev_old_ground,
                         9 => p.dev_fine_ground = !p.dev_fine_ground,
                         10 => p.dev_pattern = wrap(p.dev_pattern as i32 + di, crate::dither::N),
-                        11 => p.dev_crane = wrap(p.dev_crane as i32 + di, crate::citygfx::SHAPES),
-                        12 => {
+                        11 => {
                             let n = stompy_sim::digger::TUNNEL_SIZES.len();
                             p.dev_tunnel = wrap(p.dev_tunnel as i32 + di, n)
                         }
-                        13 => p.dev_gentle = !p.dev_gentle,
-                        14 => p.dev_push = !p.dev_push,
-                        15 => p.dev_old_drive = !p.dev_old_drive,
+                        12 => p.dev_gentle = !p.dev_gentle,
+                        13 => p.dev_push = !p.dev_push,
+                        14 => p.dev_old_drive = !p.dev_old_drive,
                         _ => {}
                     }
                     self.apply_dev();

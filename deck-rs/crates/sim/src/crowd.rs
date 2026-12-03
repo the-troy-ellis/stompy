@@ -40,9 +40,12 @@ const FLAT_T: f32 = 30.;
 pub struct Camp {
     pub pos: V3,
     pub team: u8,
-    /// Ore brought home, all told, and how many have joined from it.
+    /// Ore brought home, all told, and how many have joined from it (a camp with no furnace).
     pub ore: u32,
     pub grown: u32,
+    /// The city whose furnace they feed (`city.rs`), if any: there, what they bring goes up its
+    /// ramp and into it, and they don't grow by ore (homes make them: `factory.rs`).
+    pub furnace: Option<usize>,
 }
 /// A face of ore the digger cut, and how much is left in it.
 #[derive(Clone, Debug)]
@@ -58,6 +61,8 @@ pub enum Job {
     Out,
     Mining,
     Home,
+    /// Up the furnace's ramp with it, to tip it in (`city::ramp`).
+    Tip,
     /// Flattened by the digger.
     Flat,
 }
@@ -121,6 +126,7 @@ pub fn found_camp(g: &mut Game, pos: V3, team: u8) -> usize {
         team,
         ore: 0,
         grown: 0,
+        furnace: None,
     });
     for _ in 0..START {
         spawn(g, c);
@@ -128,11 +134,26 @@ pub fn found_camp(g: &mut Game, pos: V3, team: u8) -> usize {
     c
 }
 fn spawn(g: &mut Game, c: usize) {
-    let camp = &g.crowd.camps[c];
-    let (pos, team) = (camp.pos, camp.team);
+    let pos = g.crowd.camps[c].pos;
     let r = &mut g.rng;
     let (a, d) = (r.range(0., TAU), r.range(1., 7.));
-    let at = pos + v3(a.cos() * d, 0., a.sin() * d);
+    spawn_at(g, c, pos + v3(a.cos() * d, 0., a.sin() * d));
+}
+/// One more of camp `c`'s, made by a home at `at` (`factory.rs`): it walks to the yard.
+pub fn born(g: &mut Game, c: usize, at: V3) {
+    spawn_at(g, c, at);
+    let home = g.crowd.camps[c].pos;
+    let bt = g.crowd.bots.last_mut().unwrap();
+    bt.route = vec![Way {
+        at: home,
+        under: false,
+    }];
+    (bt.job, bt.step) = (Job::Home, 0);
+    g.sfx(Sfx::Grow, Some(at));
+}
+fn spawn_at(g: &mut Game, c: usize, at: V3) {
+    let team = g.crowd.camps[c].team;
+    let r = &mut g.rng;
     let shape = (r.next() * 6.) as u8 % 6;
     let (heading, think) = (r.range(0., TAU), r.range(0., 1.));
     let at = v3(at.x, g.ter.height(at.x, at.z), at.z);
@@ -323,9 +344,12 @@ pub fn step(g: &mut Game, dt: f32) {
     }
     // Flattened ones fade away.
     g.crowd.bots.retain(|b| b.job != Job::Flat || b.t > 0.);
-    // Ore home grows the camp.
+    // Ore home grows a camp with no furnace.
     for c in 0..g.crowd.camps.len() {
         let camp = &g.crowd.camps[c];
+        if camp.furnace.is_some() {
+            continue;
+        }
         let want = camp.ore / GROW;
         let here = g.crowd.bots.iter().filter(|b| b.camp == c).count();
         if camp.grown < want && here < CAP {
@@ -404,7 +428,7 @@ fn bot(g: &mut Game, b: usize, dt: f32) {
                 g.sfx(Sfx::Mined, Some(at));
             }
         }
-        Job::Out | Job::Home => {
+        Job::Out | Job::Home | Job::Tip => {
             walk(g, b, dt);
         }
     }
@@ -431,7 +455,29 @@ fn walk(g: &mut Game, b: usize, dt: f32) {
     }
     let dir = flat * (1. / d);
     bt.heading = dir.x.atan2(dir.z);
-    let (x, z) = (bt.pos.x + dir.x * go, bt.pos.z + dir.z * go);
+    let (mut x, mut z) = (bt.pos.x + dir.x * go, bt.pos.z + dir.z * go);
+    // Over the ground, round the furnace rather than through it.
+    if !(to.under || was_under) {
+        let camp = bt.camp;
+        if let Some(f) = g.crowd.camps[camp].furnace {
+            let o = g.cities[f].pos;
+            let r = crate::city::FURNACE_R + 0.6; // inside the ramp's foot
+            let (ox, oz) = (x - o.x, z - o.z);
+            let od = hypot2(ox, oz);
+            if od < r && od > 1e-3 {
+                // Out to its edge, and on round it the shorter way.
+                let (nx, nz) = (ox / od, oz / od);
+                let turn = if nx * dir.z - nz * dir.x > 0. {
+                    1.
+                } else {
+                    -1.
+                };
+                x = o.x + nx * r + nz * turn * go;
+                z = o.z + nz * r - nx * turn * go;
+            }
+        }
+    }
+    let bt = &mut g.crowd.bots[b];
     // In a tunnel, along its floor; over the ground, on it.
     let y = if to.under || was_under {
         let k = go / d;
@@ -451,12 +497,33 @@ fn arrive(g: &mut Game, b: usize) {
         Job::Home => {
             let c = bt.camp;
             if bt.carry {
-                bt.carry = false;
                 g.crowd.camps[c].ore += 1;
+                if let Some(f) = g.crowd.camps[c].furnace {
+                    // Up the ramp with it.
+                    let up = crate::city::ramp(g, f);
+                    let bt = &mut g.crowd.bots[b];
+                    (bt.job, bt.route, bt.step) = (Job::Tip, up, 0);
+                    return;
+                }
+                g.crowd.bots[b].carry = false;
             }
             let bt = &mut g.crowd.bots[b];
             (bt.job, bt.spot, bt.t) = (Job::Idle, None, 1.);
             bt.route.clear();
+        }
+        Job::Tip => {
+            // Tipped in: ore to ore. Then back down the ramp to the yard.
+            let (c, carry) = (bt.camp, bt.carry);
+            bt.carry = false;
+            let home = g.crowd.camps[c].pos;
+            if let Some(f) = g.crowd.camps[c].furnace {
+                if carry {
+                    crate::city::smelt(g, f, 1.);
+                }
+                let down = back(&crate::city::ramp(g, f), home);
+                let bt = &mut g.crowd.bots[b];
+                (bt.job, bt.route, bt.step) = (Job::Home, down, 0);
+            }
         }
         _ => {}
     }

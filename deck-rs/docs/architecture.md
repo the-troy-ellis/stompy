@@ -38,7 +38,9 @@ deck-rs/
 | `math.rs`, `rng.rs`, `spring.rs` | `V3` and `M4` (column-major, OpenGL's layout), mulberry32, damped springs. |
 | `terrain.rs` | The ground: a 96 by 96 grid of 24 m cells with value-noise heights and a flat zone round the start. `height` samples the same triangle split the mesh is built from. `ray` marches and bisects. |
 | `state.rs` | `Game::new`, `new_mech` (the stock loadout, the AI, the feet, the springs), `start_mission`, `start_free_play`, palettes by time of day, the fog. |
-| `city.rs` | Cities and their cranes (`specs/10-city.md`): the trolley, cable and hook, ore boulders the robots mine, stepping into a demigod within range and going back up, mending near home. |
+| `city.rs` | Cities (`specs/13-furnace-and-surgeon.md`): the furnace and its metal, the ramp the robots climb to tip things in, the surgeon's gaze, ore boulders the robots mine, stepping into a demigod within range and going back up, mending near home, the furnace solid. |
+| `print.rs` | Placing and printing (`specs/13-furnace-and-surgeon.md`): the rings and spokes of plots, BUILD, the queue, the surgeon's arms printing layer by layer as the metal lets them, the temple solid. |
+| `factory.rs` | Every building a factory (`specs/13-furnace-and-surgeon.md`): homes making robots while there's room and metal, the temple making the city's kind of demigod up to its cap. |
 | `update.rs` | One frame: the player's controls into the mech, the aim ray, the lock, the triggers by category, every mech's think and step, beams, collisions, objectives, shots, deaths, pulses, particles, debris, wrecks, the camera numbers' decay. |
 | `geom.rs` | Frames, `muzzle_of`, `eye_of`, `center_of`, the upright-cylinder ray test, `ray_hit` (mechs then ground), `section_hit`, `lead_point`, line of sight. |
 | `gait.rs` | Planted feet and the distance clock: the swing, the footfall, the pendulum body on its springs; `solve_knee` for the renderer. |
@@ -59,17 +61,19 @@ deck-rs/
 - **`Game` is the one state object.** Only the sim mutates it; the renderer
   and HUD read it; input writes nothing to it directly (it makes an `Input`).
 - **What you control is `Game::seat`** (`Seat`): your demigod (`Mech`, the
-  cockpit), the digger (`Digger`), a city's crane (`Crane(city)`), or watching
+  cockpit), the digger (`Digger`), a city's surgeon (`Surgeon(city)`), or watching
   (`Watch`). The sim's controls, the app's camera (`App::follow_seat`) and the
   HUD each follow it, and `Game::parked` (watching or digging: your demigod is
-  off the field and nobody targets it), `watching`, `digging` and `crane` read
+  off the field and nobody targets it), `watching`, `digging` and `surgeon` read
   it. The digger itself is `Game::digger`, there whether or not you're in it.
 - **Mechs are indices** (`MechId`) into `Game::mechs`, never references.
   The player is `Game::player`: index 0 (`PLAYER`) at the start, changed only
-  by stepping into another of your demigods from a city's crane (`city.rs`,
-  `specs/10-city.md`); while you're up at a crane (`Game::god`) it is the one
+  by stepping into another of your demigods from a city's surgeon (`city.rs`,
+  `specs/13-furnace-and-surgeon.md`); while you're up at a surgeon it is the one
   you were last in, thinking for itself. A mech stays in the list for the
   whole match (the dead become wrecks), so an index is good for the match.
+  New ones are added during a city game (a temple's demigods: `factory.rs`),
+  never removed.
 - **`Input`** (`controls.rs` → `update`): `thr`, `turn`, `twist`, `pitch`
   (-1..1 rates), `twist_by`, `pitch_by` (radians this frame, from the gyro
   and the mouse), the held triggers by category, and the presses.
@@ -109,7 +113,7 @@ ELIMINATE is implemented.
 | File | Role |
 |---|---|
 | `main.rs` | Arguments, then `App::new` and `run`. |
-| `app/` | `mod.rs`: the effects sink (events into sound, voice text and rumble), starting a match, the fixed-step loop, the camera for what you're controlling (`follow_seat`), the menu's turntable. `prefs.rs`: the settings file. `menus.rs`: every screen but play. `tools.rs`: the command line (`Args`), the tools' set-ups (`--crowd-look`, `--ore-look`, `--dither-look`, `--crane-look`...), the demo pilot and screenshots. |
+| `app/` | `mod.rs`: the effects sink (events into sound, voice text and rumble), starting a match, the fixed-step loop, the camera for what you're controlling (`follow_seat`), the menu's turntable. `prefs.rs`: the settings file. `menus.rs`: every screen but play. `tools.rs`: the command line (`Args`), the tools' set-ups (`--crowd-look`, `--ore-look`, `--dither-look`, `--city-look`...), the demo pilot and screenshots. |
 | `platform.rs` | SDL: a 3.3 core context with vsync, the pad (hidapi for the Deck, so paddles, trackpad touch and the gyro come through), keyboard and mouse, rumble (the strongest buzz wins until it runs out). |
 | `controls.rs` | `Raw` → `Input` and the menus' presses. Pure, with unit tests. The Deck layout is at its top. |
 | `audio.rs` | The synthesiser in SDL's audio callback: oscillator and filtered-noise voices for the one-shots (the reference's recipes), the sub-bass thump through a soft clipper, the loops (hum, jets, servo, beam, sizzle, fusion scan) on a bus that ducks under impacts. No samples yet. |

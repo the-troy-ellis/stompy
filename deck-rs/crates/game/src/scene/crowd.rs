@@ -96,7 +96,7 @@ impl Scene {
             }
         }
         // A face the digger cut: a few lumps of ore on the floor by it, while there's ore left.
-        // (A boulder's is the boulder, drawn with the cranes.)
+        // (A boulder's is the boulder, drawn with the cities.)
         let boulder: Vec<usize> = g.boulders.iter().map(|b| b.spot).collect();
         for (_, sp) in crowd
             .spots

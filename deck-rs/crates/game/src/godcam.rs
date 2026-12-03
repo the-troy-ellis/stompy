@@ -1,15 +1,15 @@
-//! The view from a crane (docs/specs/10-city.md): up and back from the hook, looking down on it,
-//! turned and zoomed by the right stick (`Crane::look`, `Crane::zoom`). It glides after the hook
-//! rather than sitting on it, so the swing shows; going over to another city it flies there. A
-//! boulder landing shakes it (the sim's `shake`, from the drop's feel row).
+//! The view from a surgeon (docs/specs/13-furnace-and-surgeon.md): up and back from its gaze,
+//! looking down on it, turned and zoomed by the right stick (`Surgeon::look`, `Surgeon::zoom`). It
+//! glides after the gaze rather than sitting on it; going over to another city it flies there.
+//! Something big landing shakes it (the sim's `shake`).
 use crate::scene::Cam;
 use stompy_sim::math::*;
 use stompy_sim::Game;
 
-/// Near and far: how far back from the hook (m) and how high over it.
+/// Near and far: how far back from the gaze (m) and how high over it.
 const BACK: [f32; 2] = [48., 150.];
 const UP: [f32; 2] = [20., 75.];
-/// How fast it catches the hook up (a share a second), and turns with the look.
+/// How fast it catches the gaze up (a share a second), and turns with the look.
 const FOLLOW: f32 = 3.;
 const TURN: f32 = 6.;
 
@@ -25,10 +25,9 @@ impl GodCam {
         self.live = false;
     }
     pub fn update(&mut self, g: &Game, c: usize, dt: f32) -> Cam {
-        let cr = &g.cities[c].crane;
-        // Between the hook and the ground under it: the swing reads, the ground stays in view.
-        let ground = g.ter.height(cr.hook.x, cr.hook.z);
-        let focus = v3(cr.hook.x, (cr.hook.y + ground) * 0.5, cr.hook.z);
+        let cr = &g.cities[c].surgeon;
+        // A little over the gaze, so what's built there stands in the middle of the view.
+        let focus = cr.gaze + v3(0., 4., 0.);
         if !self.live {
             (self.at, self.yaw, self.zoom, self.live) = (focus, cr.look, cr.zoom, true);
         }

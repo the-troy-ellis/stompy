@@ -32,7 +32,7 @@ pub struct Prefs {
     pub punchers: bool,
     /// Free Play's DIGGER (developer mode's): play the digger (docs/specs/09-ground.md, part 4).
     pub digger: bool,
-    /// Free Play's CITY (developer mode's): your cities and their cranes (docs/specs/10-city.md).
+    /// Free Play's CITY (developer mode's): your cities, their furnaces and surgeons (docs/specs/13-furnace-and-surgeon.md).
     pub city: bool,
     pub cleared: u32,
     /// Developer mode (the owner, 2026-11-29: the default while the game is being made):
@@ -67,8 +67,6 @@ pub struct Prefs {
     pub dev_old_drive: bool,
     /// The dither's pattern (`dither.rs`): 0 is the look, the rest are to compare against it.
     pub dev_pattern: usize,
-    /// The cranes' shape (`citygfx.rs`): two to choose from.
-    pub dev_crane: usize,
 }
 impl Default for Prefs {
     fn default() -> Prefs {
@@ -113,7 +111,6 @@ impl Default for Prefs {
             dev_gentle: true,
             dev_old_drive: false,
             dev_push: false,
-            dev_crane: 0,
         }
     }
 }
@@ -237,9 +234,6 @@ impl Prefs {
                 "devGentle" => p.dev_gentle = v != 0.,
                 "devPush" => p.dev_push = v != 0.,
                 "devOldDrive" => p.dev_old_drive = v != 0.,
-                "devCrane" => {
-                    p.dev_crane = clamp(v, 0., (crate::citygfx::SHAPES - 1) as f32) as usize
-                }
                 "devPattern" => {
                     p.dev_pattern = clamp(v, 0., (crate::dither::N - 1) as f32) as usize
                 }
@@ -274,7 +268,6 @@ impl Prefs {
             + &format!("devGentle={}\n", b(self.dev_gentle))
             + &format!("devPush={}\n", b(self.dev_push))
             + &format!("devOldDrive={}\n", b(self.dev_old_drive))
-            + &format!("devCrane={}\n", self.dev_crane)
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
             b(self.dev),
