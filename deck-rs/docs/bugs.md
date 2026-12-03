@@ -10,23 +10,13 @@ under the entry, marked as a note, but changes no code for it.
 
 ## Open
 
-| # | What happened | Where | Found |
-|---|---|---|---|
-| 9 | The cockpit's aperture blink stopped working, and the heat and jump jet animations too. | In a demigod's cockpit, on the Deck (what's on `main`: aim and walk, #462) | 2026-12-03 |
-
-Note on 9 (an agent's look, no code changed): the blink, the heat coils and the jets' glow all
-stop together in one case: DEVELOPER's COCKPIT FACE set to anything but AS IT IS. A forced face
-fixes the reading (heat, the jets' fuel) and the mood, and the blink only plays on the two blink
-faces (`cockpit.rs`, `draw`'s `pose`). DEVELOPER is on by default, and the D-pad's sides change a
-row there, so a visit for MECH STICKS or BUILDING could have bumped it. The setting is kept in the
-prefs. Run here (free play, the city's free play, the cockpit 3 s in), the blink comes on time and
-nothing in the cockpit, its readings or how the face is picked changed in #459 to #462. Not yet
-checked on the Deck.
+None.
 
 ## Fixed
 
 | # | What happened | Fixed in |
 |---|---|---|
+| 9 | The cockpit's aperture blink stopped working, and the heat and jump jet animations too. Not a fault in the game: DEVELOPER's COCKPIT FACE had been set to a forced face (the D-pad's sides change the picked DEVELOPER row, and it's kept in the prefs), which freezes the face, its readings and the blink. The owner set it back to AS IT IS on the Deck and it all works again. No code changed. | 2026-12-03, on the Deck (a setting) |
 | 11 | The digger gets stuck trying to dig in an existing tunnel; "It was when i was stopped and tried to branch out. It wasn't completely stuck but it would dig very slowly". Boring, the stick's side only turned it, as slowly from a stop as at speed (30° a second), and only its ahead pushed, so pushed toward a branch it sat and turned. Now, slow, a bore turns quicker, up to its full turn from a stop, and the stick's side creeps it on as it turns: from a stop it faces a branch in about a second and a half and bores off; at speed it still turns no tighter than a ball can ride. A test bores a tunnel, stops in it and branches off. | 2026-12-03, on `claude/adoring-babbage-2p3dxn` |
 | 10 | The digger ball's camera frequently swings around in the tunnels. In a tunnel the camera chased the ball's heading with none of the open ground's guards, and three things threw the heading: braked to a stop with the stick held back, it turned round at once; spinning the gyro up or standing, it steered as the camera faces, so the camera chased a heading that chased the camera (round and round: 3.1 rad in 2 s, stick sideways); and near a mouth, under a thin roof, the same. Now the camera sits behind it only when it steers along its tunnel or its bore, and otherwise follows as on the surface; braked to a stop it stays facing on, and a fresh pull back turns it round. The drawn view (`digcam.rs`) now eases between its tunnel and surface places and along its trail instead of switching. A test checks each. | 2026-12-03, on `claude/adoring-babbage-2p3dxn` |
 | 8 | SLOWPOKE's legs stretch longer than they are when it walks backward. Measured again as drawn (from each leg's hip where the body is drawn, its lean, sway and lurch and its walk included, to the ankle), it doesn't: walking backward or stopping and reversing straight after walking, on either drive, its legs reach no further than walking ahead: backward 0.92 (new drive) and 0.99 (old) of their length; stopping and reversing 1.05 and 1.03, the same as walking ahead. The 1.25 and 1.42 found before came from a measurement that wasn't kept; it can't have put each leg's hip where it's drawn. No code changed in the gait; a test now checks every demigod walking backward and reversing, both drives, as drawn (`legs_reach_no_further_walking_backward_than_ahead`: never past the leg, or 2% past walking ahead; PURPLE PUNCHER on the old drive is the nearest, 1.02 against 1.01). | 2026-12-03, on `claude/adoring-babbage-2p3dxn` |
