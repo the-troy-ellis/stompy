@@ -12,17 +12,7 @@ under the entry, marked as a note, but changes no code for it.
 
 | # | What happened | Where | Found |
 |---|---|---|---|
-| 7 | Some mechs' teal pupils are too big when far away. | Any mission or free play: other demigods past the distance where their pupils stop being expressive (60 m times their size) | 2026-12-01 |
-| 8 | SLOWPOKE's legs stretch longer than they are when it walks backward: a foot ends up to 1.25 times the leg's length from its hip reversing from standing, 1.42 times when stopping and reversing straight after walking. Found by an agent, not the owner: it happens with the old drive and the new one (1.11 and 1.27 times), so it's the four-legged gait walking backward, not the drive. The two-legged demigods stay within their legs. | Any demigod fight or free play as SLOWPOKE, walking backward; measured on flat ground (`feet_never_slide_on_either_drive`'s stop-and-go run) | 2026-12-02 |
 | 9 | The cockpit's aperture blink stopped working, and the heat and jump jet animations too. | In a demigod's cockpit, on the Deck (what's on `main`: aim and walk, #462) | 2026-12-03 |
-
-Note on 7 (an agent's look, no code changed): far off, each pupil is drawn as a still dot made
-wider if it would be under a pixel or two (`scene/mod.rs`, `DOT_MIN`). How much wider is worked out
-from the pupil's width along one of its axes only, and then the dot is widened that much along
-both. So a pupil that's narrow one way and long the other (a slit) is widened by the narrow
-side's factor in both directions, which would make its long side many times too big. That would
-explain why it's only some mechs: the ones whose pupil style is a slit or a bar. Not yet checked
-on screen.
 
 Note on 9 (an agent's look, no code changed): the blink, the heat coils and the jets' glow all
 stop together in one case: DEVELOPER's COCKPIT FACE set to anything but AS IT IS. A forced face
@@ -37,6 +27,8 @@ checked on the Deck.
 
 | # | What happened | Fixed in |
 |---|---|---|
+| 8 | SLOWPOKE's legs stretch longer than they are when it walks backward. Measured again as drawn (from each leg's hip where the body is drawn, its lean, sway and lurch and its walk included, to the ankle), it doesn't: walking backward or stopping and reversing straight after walking, on either drive, its legs reach no further than walking ahead: backward 0.92 (new drive) and 0.99 (old) of their length; stopping and reversing 1.05 and 1.03, the same as walking ahead. The 1.25 and 1.42 found before came from a measurement that wasn't kept; it can't have put each leg's hip where it's drawn. No code changed in the gait; a test now checks every demigod walking backward and reversing, both drives, as drawn (`legs_reach_no_further_walking_backward_than_ahead`: never past the leg, or 2% past walking ahead; PURPLE PUNCHER on the old drive is the nearest, 1.02 against 1.01). | 2026-12-03, on `claude/adoring-babbage-2p3dxn` |
+| 7 | Some mechs' teal pupils are too big when far away. Far off, a pupil is drawn as a still dot, widened if it would be under a pixel or two; how much was worked out from its width one way and applied both ways, so a pupil long one way and narrow the other (SLOWPOKE's, along its visor) had its long side blown up many times. Now each way grows on its own, only as far as that way needs (`scene::mechs::dot_grow`); a test checks every demigod's pupils at 100, 300 and 800 m (and fails on the old way). | 2026-12-03, on `claude/adoring-babbage-2p3dxn` |
 | 6 | Some triangles not connected to the mesh and see-through, especially in the tunnels. A crack between two drawn chunks of the ground: a chunk's drawing reads one corner before it and two past it, but a dig marked for redrawing only the chunks it changed and their neighbours below, so a bite at a chunk's edge or corner could leave a neighbour (the next one on, or a diagonal one) showing the ground from before. A dig now marks every chunk that reads a corner it changed (`Grid::mark_box`); a test digs small bites on chunk edges and corners, redraws only what was marked, and checks it matches drawing everything. | 2026-11-30, on `claude/adoring-babbage-2p3dxn` (PR #447) |
 | 5 | Some mechs have floating parts, shoulders not connected to the body. Measured along each shoulder's line: SLOWPOKE's joints hung up to 0.35 m clear of its body, SKEDADDLE's and BIG TROUBLE's only grazed it, LONG LARRY's barely reached in. Now where a shoulder reaches less than 0.2 m into the body, a socket runs from inside the body out into the joint, worked out from each model's shape, detailed and plain (`mesh::socket`; drawing only, the arms hang where the sim has them). A test checks every demigod at both detail levels. | 2026-11-30, on `claude/adoring-babbage-2p3dxn` (PR #447) |
 | 4 | When mechs explode they leave a circle that floats, e.g. one jumping when it explodes. The burn mark took the height it was given: a death in the air gave the mech's own, and a blast laid its burn before the crater was dug under it. Now a burn always lies on the ground where it is, and one on ground that's dug or slides away goes with it. A test kills a mech in the air and digs a crater under a burn. | 2026-11-30, on `claude/adoring-babbage-2p3dxn` (PR #447) |
