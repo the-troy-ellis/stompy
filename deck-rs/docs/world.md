@@ -1,7 +1,10 @@
 # The world
 
-**Draft** (2026-11-28): being worked out with the owner. What is decided is
-marked so; the rest is proposed. Nothing here is told to the player as a
+Being worked out with the owner since 2026-11-28. The walk-through of the
+vision on 2026-12-03 decided the bulk of it: the cities' moods, the furnace,
+the flames and the map ([vision.md](vision.md), and *Decided* below). What
+is decided is marked so; the rest is proposed, and a proposal a later
+decision replaced says so. Nothing here is told to the player as a
 story: the world is shown (statues, shrines, relics, the way robots act),
 and the few words on screen keep the board-book voice.
 
@@ -64,7 +67,8 @@ and the few words on screen keep the board-book voice.
   up scoops that spin and dig**. Ours, in our look, not a copy.
   **Its tunnels are the fastest way about** (the owner): slowest digging,
   then rolling on the surface, fastest rolling through its tunnels.
-- **The builder and the buildings** (the owner). A **builder** demigod
+- **The builder and the buildings** (the owner). *(The builder demigod is
+  superseded: the surgeon prints the city, below.)* A **builder** demigod
   puts up the buildings; the **buildings make tiny robots**. So the whole
   loop: the digger reveals ore, the tiny robots gather it and bring it
   home, the builder raises buildings, the buildings make more tiny robots,
@@ -124,6 +128,63 @@ and the few words on screen keep the board-book voice.
   City round its Man. **How big the city is, is how far the arms reach**:
   it can build only where they reach, so to grow the city its arms grow.
 
+### Decided in the vision walk-through (2026-12-03)
+
+- **The cities' moods: devotion, fear and apathy** (the owner: "one drive
+  is to maintain devotion of your cultists. This is one of the things that
+  keep you switching between mechs"; "there should be a balance between
+  devotion, fear, and apathy"). Each city's cultists feel one of three ways
+  about their demigod. **Devoted**: it comes round and does great deeds;
+  they work well, cheer, and keep working while you're away. **Afraid**: it
+  is all force; they work flat out under its foot but break when raided, and
+  the fear fades once it leaves. **Apathetic**: it stays away; they work
+  slowly and care about nothing. Each mood is good for something ("fear as a
+  tool is very Stompy"). This answers *Worship* below: it's the game's main
+  pressure, not flavour.
+- **Raw output or cheerful devotion** (the owner): "if growth is all you
+  care about the meter should be a bit more on the fear side, but that makes
+  the cultists not as jovial. So the player has to decide if they want raw
+  output or balanced output and cheerfully devoted cultists."
+- **You are the god in the machine** (the owner: "Yes i think that is
+  generally the idea you are the god in the machine"). Only the demigod
+  you're in is a god to its city; the rest are working machines. So the
+  moods move where you are, and you hop between cities to tend them.
+- **You lead from inside** (the owner: "you march your demigods into battle
+  which solves the multi unit control problem"). The demigods near you
+  follow your lead; far ones follow standing orders set at a surgeon and
+  fight on their own. (This settles *You* below.)
+- **The furnace and the 3D-printing surgeon** (the owner: "The central
+  robot surgeon works like a 3d printer it has a smelting furnace at its
+  base to create the raw metal it uses to build the city. Flattened cultists
+  get thrown in and melted down"; "The cultists throw everything in, ore
+  building rubble, demigod parts, etc. into the central furnace. Tubes of
+  molten metal feed the factories in the city"). Ore to ore, literally.
+  This replaces the temple's hoppers and its smelter below: everything goes
+  into the one furnace at the city's middle.
+- **Every building is a factory** (the owner: "the buildings that arent
+  temples are factories that produce the population of cultists for the
+  city"). The temple makes the city's kind of demigod; every other building
+  makes cultists. Each is fed molten metal by a tube.
+- **Building, for now: place it and it prints** (the owner: "For now lets
+  just have it place and and then print automatically"). You choose the
+  building and the spot; the surgeon's arm prints it layer by layer. A
+  thunkier way is wanted later ("b is the fallback if we cant come up with a
+  fun thunk appropriate method"); the ideas so far are in `vision.md`.
+- **A city is whoever's flame burns in its furnace** (the owner: "capturing
+  another city would involve extinguishing their furnace flame and lighting
+  your own in it"). **The ember is carried** by a demigod from one of your
+  furnaces; if the carrier falls, it goes out. **Devotion is defence**: a
+  devoted city's flame burns hot and is hard to put out (the owner: "Yes,
+  devotion as defence, carry the ember"). A city just taken starts afraid.
+  This answers *New cities* below.
+- **A fixed number of furnaces on a map, and a race for them** (the owner:
+  "There is a fixed number of dead furnaces on a map and your rivals are
+  going for them too. Do you build out your existing cities to get more out
+  of them or expand and try to capture more?").
+- **You win a map when every furnace on it is yours** (the owner: "That
+  also has a win condition: all the furnaces are captured"). What happens
+  after, and losing, are open.
+
 ## Proposed
 
 ### In one line
@@ -147,7 +208,8 @@ a demigod.
 
 ### You
 
-The god above: a crane in the sky (decided, above). From it you tend your
+*(Mostly decided since: you're the god in the machine, and you lead from
+inside; see* Decided*.)* The god above: a crane in the sky (decided, above). From it you tend your
 city and its temple (the command view); when you choose, you jump into one
 of your demigods within its range and walk the world through its eyes (the
 cockpit: the demigod's head, seen from inside, in 3D).
@@ -168,7 +230,10 @@ come for your temple; yours go for theirs.
 
 ### The temple (a factory)
 
-What the tiny robots see, and what is happening:
+*(Partly superseded: everything now goes into the central furnace, and the
+temple is a factory fed molten metal by a tube; see* Decided*. Salvage,
+summoning and the cheering still stand as proposals.)* What the tiny robots
+see, and what is happening:
 
 - They carry **ore** up the temple steps as tribute: feedstock into the
   hoppers, the steady supply.
@@ -228,8 +293,9 @@ and dry: "Relic recovered. The faithful are pleased."
   - How many arms, and how the pad drives them: two, one to each stick and
     trigger (a hand each, as at a surgeon's console), the gyro turning the
     wrist? A third holding a part steady, or carrying the view, on its own?
-  - Is building always the mini-game, or only for some parts, with quick
-    placing for the rest?
+  - *(Decided for now: placed, then printed by itself; a thunkier way is
+    wanted later.)* Is building always the mini-game, or only for some
+    parts, with quick placing for the rest?
   - Mending as surgery too: a hurt demigod walks into the middle and the
     arms refit what it lost?
   - The city's plan: whole rings, or a horseshoe open on one side as at
@@ -266,7 +332,8 @@ and dry: "Relic recovered. The faithful are pleased."
    funny"): APERTA and IMPAKTRA liked, not yet confirmed. Candidates in
    that sound next; the owner picks. Until then the confirmed names stay in
    `crates/sim/src/data/names.rs` (keys never change).
-0. **New cities:** do you start with one city and found the others (with
+0. *(Decided: you light your flame in their furnace, or in a cold one; see
+   Decided.)* **New cities:** do you start with one city and found the others (with
    salvage of that kind, or a relic of it?), or win them from rivals, or
    both?
 1. **The buildings:** what they cost (ore, brought by the tiny robots?),
@@ -276,7 +343,7 @@ and dry: "Relic recovered. The faithful are pleased."
 2. **Which needs become systems:** power (a Spark deep in the ground,
    beside ore), memory (relics unlock demigods), protection (the loop
    itself)? The rest stays flavour.
-3. **Worship:** flavour only (the tiny robots' view of the factory), or
+3. *(Decided: a resource, the moods; see Decided.)* **Worship:** flavour only (the tiny robots' view of the factory), or
    a resource (devotion, say, as how hard the tiny robots work)?
 4. **The tiny robots' manner:** beeping, squabbling characters of their
    own, or a simple crowd?
