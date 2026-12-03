@@ -532,7 +532,7 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
         return;
     };
     d.last = None;
-    let (a, b, scoop) = (i.jets, i.centre, i.punch);
+    let (a, b, scoop) = (i.jets, i.centre, i.punch || i.dash); // L4 scoops as R4 does
     let (pa, pb, ps) = (a && !d.was[0], b && !d.was[1], scoop && !d.was[2]);
     d.was = [a, b, scoop];
     // X: curl up, or stand up (not while boring: the buckets are on the ball).

@@ -16,7 +16,8 @@
 //!                        --craters N blasts N craters ahead of you during the first seconds
 //!   --sticks aim|old     your demigod on aim and walk, or the old sticks (DEVELOPER's MECH STICKS;
 //!                        a tools run is on the old ones unless asked); --hold X Y the left
-//!                        stick held X left and Y ahead (-1 to 1) throughout
+//!                        stick held X left and Y ahead (-1 to 1) throughout; --dash S a dash
+//!                        pressed S seconds into the --skip (docs/specs/15-dash.md)
 //!   --place N            free play in place N (0 the desert, 1 the glacier, 2 volcanic, 3 forest);
 //!                        --pit-cam watches the first of the --craters from above it
 //!   --digger             free play as the digger (part 4 of docs/specs/09-ground.md);
@@ -118,6 +119,7 @@ fn main() {
         build: None,
         sticks: None,
         hold: None,
+        dash_at: None,
         crowd_look: None,
         ore_look: false,
         dig_view: None,
@@ -183,6 +185,7 @@ fn main() {
                 }
             }
             "--hold" => a.hold = Some((num(it.next()) as f32, num(it.next()) as f32)),
+            "--dash" => a.dash_at = Some(num(it.next()) as f32),
             "--build" => {
                 use stompy_sim::print::Build;
                 a.build = match it.next().map(|s| s.as_str()) {

@@ -14,6 +14,7 @@ under the entry, marked as a note, but changes no code for it.
 |---|---|---|---|
 | 7 | Some mechs' teal pupils are too big when far away. | Any mission or free play: other demigods past the distance where their pupils stop being expressive (60 m times their size) | 2026-12-01 |
 | 8 | SLOWPOKE's legs stretch longer than they are when it walks backward: a foot ends up to 1.25 times the leg's length from its hip reversing from standing, 1.42 times when stopping and reversing straight after walking. Found by an agent, not the owner: it happens with the old drive and the new one (1.11 and 1.27 times), so it's the four-legged gait walking backward, not the drive. The two-legged demigods stay within their legs. | Any demigod fight or free play as SLOWPOKE, walking backward; measured on flat ground (`feet_never_slide_on_either_drive`'s stop-and-go run) | 2026-12-02 |
+| 9 | The cockpit's aperture blink stopped working, and the heat and jump jet animations too. | In a demigod's cockpit, on the Deck (what's on `main`: aim and walk, #462) | 2026-12-03 |
 
 Note on 7 (an agent's look, no code changed): far off, each pupil is drawn as a still dot made
 wider if it would be under a pixel or two (`scene/mod.rs`, `DOT_MIN`). How much wider is worked out
@@ -22,6 +23,15 @@ both. So a pupil that's narrow one way and long the other (a slit) is widened by
 side's factor in both directions, which would make its long side many times too big. That would
 explain why it's only some mechs: the ones whose pupil style is a slit or a bar. Not yet checked
 on screen.
+
+Note on 9 (an agent's look, no code changed): the blink, the heat coils and the jets' glow all
+stop together in one case: DEVELOPER's COCKPIT FACE set to anything but AS IT IS. A forced face
+fixes the reading (heat, the jets' fuel) and the mood, and the blink only plays on the two blink
+faces (`cockpit.rs`, `draw`'s `pose`). DEVELOPER is on by default, and the D-pad's sides change a
+row there, so a visit for MECH STICKS or BUILDING could have bumped it. The setting is kept in the
+prefs. Run here (free play, the city's free play, the cockpit 3 s in), the blink comes on time and
+nothing in the cockpit, its readings or how the face is picked changed in #459 to #462. Not yet
+checked on the Deck.
 
 ## Fixed
 

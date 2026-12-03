@@ -79,6 +79,7 @@ fn landing_dust(g: &mut Game, id: MechId, ground: f32, force: f32) {
     }
 }
 pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
+    crate::dash::step(g, id, dt);
     let slope = if g.mechs[id].air {
         1.
     } else {
@@ -112,7 +113,9 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
     } else {
         m.throttle * max_s
     };
-    if drive == Drive::New {
+    if m.dash.is_some() {
+        m.speed = 0.; // dashing: the jets carry it (dash.rs), not its legs
+    } else if drive == Drive::New {
         crate::drive::speed(m, target, dt); // the steps push it
     } else {
         m.ask = target;
@@ -120,6 +123,8 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
     }
     let fly = if m.air && m.jet.blasted {
         m.jet.fly
+    } else if let Some(d) = m.dash {
+        d.v
     } else {
         [0., 0.]
     };
@@ -178,7 +183,10 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
         let m = &g.mechs[id];
         g.ter.height(m.x, m.z)
     };
+    let fuel = g.mechs[id].fuel;
     jets::step_jets(g, id, dt);
+    crate::dash::refuel(g, id, dt);
+    crate::dash::back_in(g, id, fuel);
     let m = &mut g.mechs[id];
     m.vy -= 18. * dt;
     m.y += m.vy * dt;
@@ -190,11 +198,12 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
         }
     }
     let m = &g.mechs[id];
-    // Thrown, it comes down only when it meets the ground (no snapping to it from above).
+    // Thrown, it comes down only when it meets the ground (no snapping to it from above); a
+    // dash, once its time is up.
     let landing = if m.thrown {
         m.vy <= 0. && m.y <= ground + 0.05
     } else {
-        m.vy <= 0. && m.y - ground < 1.2
+        m.vy <= 0. && m.y - ground < 1.2 && m.dash.is_none_or(|d| d.t <= 0.)
     };
     if m.thrown && landing {
         // A throw's landing: the skid starts, and the feet sit where it comes down.
@@ -206,13 +215,18 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
             f.lifted = false;
         }
     }
-    let m = &g.mechs[id];
+    let (air, down) = (g.mechs[id].air, g.mechs[id].down.is_some());
     if landing {
-        if m.air && m.down.is_some() {
+        if air && down {
             // Knocked down, the slam is the landing (down.rs).
             g.mechs[id].air_t = 0.;
-        } else if m.air {
-            let force = clamp(-m.vy / 20., 0.25, 1.);
+        } else if air {
+            let m = &mut g.mechs[id];
+            let force = if m.dash.is_some() {
+                crate::dash::land(m) // it walks on with what it carries
+            } else {
+                clamp(-m.vy / 20., 0.25, 1.)
+            };
             let at = m.pos();
             g.mechs[id].air_t = 0.;
             feel(
@@ -244,7 +258,7 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
         m.y = ground;
         m.vy = 0.;
         m.air = false;
-    } else if m.y > ground + 1.2 || m.thrown {
+    } else if g.mechs[id].y > ground + 1.2 || g.mechs[id].thrown {
         g.mechs[id].air = true;
     }
     let m = &mut g.mechs[id];

@@ -71,6 +71,8 @@ pub struct Args {
     pub sticks: Option<stompy_sim::sticks::Sticks>,
     /// The left stick held this way, left and ahead, through the skip and after (tools).
     pub hold: Option<(f32, f32)>,
+    /// A dash pressed this many seconds into the skip (tools; docs/specs/15-dash.md).
+    pub dash_at: Option<f32>,
     /// The tiny robots lined up by a demigod's feet, looked at from this many radians round (tools).
     pub crowd_look: Option<f32>,
     /// As the digger: an ore pit 20 m from its camp, the camp watched from above (tools).
@@ -332,6 +334,7 @@ pub(super) fn apply(app: &mut App, a: Args) {
             if let Some((x, y)) = a.hold {
                 (i.turn, i.thr) = (x, y);
             }
+            i.dash = a.dash_at.is_some_and(|d| (d..d + 1. / 60.).contains(&t));
             i.missile |= a.dig_rev;
             if a.dig_dive {
                 // B once it's down on the ground dives it in; then full ahead, curving gently,

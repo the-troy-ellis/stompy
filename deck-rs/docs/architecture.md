@@ -52,6 +52,7 @@ deck-rs/
 | `fusion.rs` | The OOPS BUTTON: the scan (slack, grace, assist), the discharge (heat to 140, shutdown, feedback), the pulse that kills on arrival. |
 | `melee.rs` | The punch (wind-up, hit frame, recovery), the stomp, `knock` (mass-scaled, with the aim jolt), the drawn pose. |
 | `jets.rs` | Blast-off jets: charge, the lock and the aimed blast, the ring, the flight's steering and where it lands. |
+| `dash.rs` | The dash (`specs/15-dash.md`): a hop on the jets the way the stick points, half the fuel, the feet tucked up; walking on with what it lands with; the shove into an enemy; a dashing tank for a demigod without jump jets. |
 | `ai.rs` | Perception (sight, the react delay, the shout, lost contact), the profiles (baseline, harass, line, skirmish, sniper, brawler) as drivers and shapers, fire discipline by difficulty, `think`. |
 | `effects.rs` | Messages, the particle pool, debris, `hit_sparks`, `explode`, scorches. |
 | `voice.rs` | The cockpit voice's pools: a seeded pick, no dry line twice, one a minute. |

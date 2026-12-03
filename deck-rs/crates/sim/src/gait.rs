@@ -287,6 +287,21 @@ fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32, drive: Drive) -> V
     };
     let dyaw = wrap(m.yaw - m.last_yaw).abs();
     m.last_yaw = m.yaw;
+    if let (true, Some(d)) = (m.air, m.dash) {
+        // A dash (docs/specs/15-dash.md): the feet tuck up off the ground and come down again
+        // under it as it lands, up the whole way.
+        let u = clamp(1. - d.t / crate::dash::DASH_T, 0., 1.);
+        let tuck = 0.9 * s * (PI * u).sin();
+        for i in 0..g.n_legs {
+            let r = rest_foot(ter, m, i, 0.);
+            m.feet[i].pos = v3(r.x, r.y + tuck, r.z);
+            m.feet[i].lifted = true;
+            m.feet[i].yaw = m.yaw;
+        }
+        (m.bob, m.sway, m.hip_yaw, m.surge, m.was_air) = (0., 0., 0., 0., true);
+        still_body(m);
+        return down;
+    }
     if m.air {
         // The legs hang under the body until touchdown.
         for i in 0..g.n_legs {
@@ -304,6 +319,7 @@ fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32, drive: Drive) -> V
         m.cyc = rest_cyc(&g);
         for i in 0..g.n_legs {
             m.feet[i].pos = rest_foot(ter, m, i, 0.);
+            m.feet[i].lifted = false;
             m.feet[i].yaw = m.yaw;
         }
     }

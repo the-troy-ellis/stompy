@@ -19,7 +19,8 @@ here is in `crates/game/src/controls.rs` (pure, with unit tests) and
 | B | The legs round under the aim (MECH STICKS OLD: the torso back over the legs). |
 | X | Next target (nearest first). |
 | Y | Zoom (toggle). |
-| Right stick click, R4, L4 | Punch (PURPLE PUNCHER only: punching is its own). |
+| Left stick click, L4 | Dash: a hop on the jets the way the left stick points, as the view faces; let go, straight back. Half the jets' fuel, no heat; not in the air (`specs/15-dash.md`). |
+| Right stick click, R4 | Punch (PURPLE PUNCHER only: punching is its own). |
 | R5 | As B, so the right thumb never leaves the stick. |
 | L5, D-pad down | Full stop. |
 | Start, View | Pause. |
@@ -67,6 +68,8 @@ cleared, and the main menu has DEVELOPER, the tools' options on the pad:
   the cities' buildings come (`specs/13-furnace-and-surgeon.md`). On AUTO
   every city queues what it needs and there is no BUILD; on PLACE you place
   them with Y, the D-pad and A. Right away.
+- DASH: ON (the default) or OFF, the dash on the left stick's click
+  (`specs/15-dash.md`). Right away.
 - GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,
   part 1); the lines show on the screen while it's picked and are saved as
   `~/.config/stompy-rs/ground-test.txt`. It takes a few seconds.
@@ -119,7 +122,7 @@ up into a ball to roll, dig and ride its tunnels.
 | A | Space | Hop, off whatever it's on (standing, a jump; it lands on its feet; on a wall, away from it). | Boring: burst straight up and out, from any depth. In a tunnel: hop. |
 | B | C | With the buckets out, dive in: steeply, down under a roof, then at the right stick's angle. | |
 | (rolling into a demigod) | | Curled and fast, a ram: over 36 km/h an enemy is shoved and staggered, over 86 km/h knocked down. It bounces off, dazed a moment. Slower, it just stops. | |
-| R4, L4, right stick click | E | Scoop: a bite ahead and down, or straight down standing still. Pressed in rhythm they chain, bigger each time, up to four. | |
+| R4, L4, right stick click | E, Shift | Scoop: a bite ahead and down, or straight down standing still. Pressed in rhythm they chain, bigger each time, up to four. | |
 | Right stick sideways, or the gyro | The mouse sideways | Swing the camera round; it stays there a moment, then lazily follows the way it's going (not when it's coming back toward it). | Underground and in a tube it sits close behind. |
 
 A pit or a caved-in tunnel under a demigod knocks it down.
@@ -187,6 +190,7 @@ Steam Input is set to turn the gyro into mouse motion instead (see
 | Mouse | Turn and aim, and pitch (relative mouse, captured while playing; OLD: the torso's twist and pitch). |
 | Left button | Energy. Right button: ballistic. Middle button or F: missiles. G: OOPS BUTTON. |
 | Space | Jump jets (hold, let go). Knocked down: mash Space to get up. |
+| Shift, mouse button 5 | Dash, the way W A S D point (none held: back). |
 | E, mouse button 4 | Punch (PURPLE PUNCHER only). |
 | C | The legs under the aim (OLD: centre the torso). R: next target. Z: zoom. X: full stop. |
 | Escape | Pause; back in menus. Enter: pick. |

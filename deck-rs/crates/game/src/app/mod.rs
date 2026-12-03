@@ -234,6 +234,7 @@ impl App {
         self.g.drive = drive_of(p);
         self.g.build = build_of(p);
         self.g.sticks = sticks_of(p);
+        self.g.no_dash = p.dev && p.dev_no_dash;
         self.debug = on && p.dev_readout;
         self.demo = on && p.dev_demo;
         self.watch = if on {
@@ -256,6 +257,8 @@ impl App {
         self.g.build = build_of(&self.prefs);
         // Aim and walk, unless developer mode asks for the old sticks (or flies it itself).
         self.g.sticks = sticks_of(&self.prefs);
+        // The dash, unless developer mode turns it off.
+        self.g.no_dash = self.prefs.dev && self.prefs.dev_no_dash;
         // The digger's tunnels as they are, unless developer mode asks to try others.
         let p = &self.prefs;
         self.g.dig_opts = if p.dev {

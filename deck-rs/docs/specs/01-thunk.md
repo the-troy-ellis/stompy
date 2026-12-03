@@ -63,7 +63,12 @@ storey or the temple printed and settling, by how big, less the further away:
 a nudge, a soft thump, a puff of dust; the building squashes and wobbles as it
 settles), birth (a demigod walking out of its temple, less the further away:
 the ground shaken, a long low pulse). The crane's grab and drop went with the
-hook.
+hook. The dash's (`15-dash.md`): dash (off on the jets: a drop
+of the eye, a sharp shake, the body crouching and springing, the torso rolling
+away from the way it goes, a short low cough, a puff, a strong buzz in the
+hands; it comes down with land, light; into a demigod, punch, with the
+digger's ram boom), dashBack (fuel enough to dash again: a light tick in the
+hands and a soft click).
 
 ## The rumble
 
