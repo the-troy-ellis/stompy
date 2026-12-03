@@ -31,7 +31,7 @@ pub enum Screen {
     Debrief,
 }
 mod menus;
-mod prefs;
+pub(crate) mod prefs;
 mod tools;
 pub use prefs::*;
 pub use tools::Args;

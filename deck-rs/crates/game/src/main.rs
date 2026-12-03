@@ -48,6 +48,9 @@
 //!                        demigods near and far, tiny robots, a crater, smoke dissolving
 //! The last five are for the tools (tools/shot.sh): screenshots on a box with no display.
 // Indexed loops over parallel arrays and long drawing signatures read better here than the alternatives.
+// On Windows, no console window behind the game (a release build; a debug build keeps it for
+// the tools' output).
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 #![allow(
     clippy::needless_range_loop,
     clippy::too_many_arguments,

@@ -186,7 +186,7 @@ Deck can be set down or shifted in the hands without the aim wandering. If
 Steam Input is set to turn the gyro into mouse motion instead (see
 [deck-setup.md](deck-setup.md)), that works too: mouse motion is fine aim.
 
-## Keyboard and mouse (Linux desktop, second)
+## Keyboard and mouse (a PC, second)
 
 | Key | Does |
 |---|---|

@@ -217,13 +217,7 @@ pub fn run() -> Vec<String> {
 }
 
 fn saved_path() -> std::path::PathBuf {
-    std::env::var_os("XDG_CONFIG_HOME")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| {
-            std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config")
-        })
-        .join("stompy-rs")
-        .join("ground-test.txt")
+    crate::app::prefs::config_dir().join("ground-test.txt")
 }
 /// Runs the measurements and saves them next to the settings, for the owner to send back.
 pub fn run_and_save() -> Vec<String> {

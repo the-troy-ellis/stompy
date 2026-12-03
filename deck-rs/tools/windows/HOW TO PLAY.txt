@@ -1,0 +1,84 @@
+STOMPY
+======
+
+Big robots stomp around. You drive one. It is not finished.
+Thank you for playing it.
+
+
+STARTING IT
+-----------
+
+1. Unzip the whole folder somewhere, like your Desktop.
+   Keep stompy.exe and SDL2.dll together.
+2. Double-click stompy.exe.
+3. Windows may say "Windows protected your PC".
+   The game is not signed, so it says that.
+   Click "More info", then "Run anyway".
+
+It starts fullscreen. To play in a window, go to SETTINGS,
+turn FULLSCREEN off, and start it again.
+
+To quit: Escape, then MAIN MENU, then QUIT.
+
+
+WHAT YOU NEED
+-------------
+
+A controller is best: an Xbox or PlayStation pad.
+Plug it in before you start the game.
+A mouse and keyboard work too.
+
+It needs a graphics card that does OpenGL 3.3.
+Almost any computer from the last ten years does.
+
+
+PLAYING
+-------
+
+FREE PLAY, then GO, drops you in a field with some enemy robots.
+
+                  Controller       Keyboard and mouse
+  Walk            Left stick       W A S D
+  Aim             Right stick      Mouse
+  Shoot           RT and RB        Left and right mouse buttons
+  Missiles        LT               Middle mouse button or F
+  Jump jets       A, hold, let go  Space, hold, let go
+  Dash            Left stick click Shift
+  Pause           Start            Escape
+
+THE DIGGER
+
+The digger is a robot that rolls up into a ball and digs tunnels.
+To try it: FREE PLAY, set DIGGER to ON, then GO.
+
+                  Controller       Keyboard and mouse
+  Move            Left stick       W A S D
+  Ball or stand   X                R
+  Dig             RT, hold         Left mouse button, hold
+  Dive in         B                C
+  Hop             A                Space
+  Spin up         LT, hold, let go F, hold, let go
+  Look round      Right stick      Mouse
+
+Roll into a hill with the digger held on dig. It bores in.
+Let go of dig and it rides its tunnel.
+
+
+SENDING NOTES
+-------------
+
+Every note helps, even "this felt bad".
+
+Please say:
+
+- Which build. It is written small in the bottom right corner
+  of the title screen, like "0.2.0  BUILD 57  1A2B3C4".
+- What you were doing.
+- What happened, and what you thought would happen.
+- How it felt. Heavy? Slow? Floaty? Fun?
+
+A picture helps a lot. Windows + Shift + S takes one.
+
+If something goes very wrong, your settings are kept in
+%APPDATA%\stompy-rs
+Delete that folder to start fresh.

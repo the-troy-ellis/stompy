@@ -1,6 +1,6 @@
 name: Steam Deck (Rust)
-# Checked on pull requests, and on main (which also publishes the build); not again on every
-# push to a branch with a PR open, to keep within the private repository's Actions minutes.
+# Checked on pull requests, and on main (which also publishes the builds: the Deck's, and a
+# Windows one for testers); not again on every push to a branch with a PR open.
 on:
   push:
     branches: [main]
@@ -52,3 +52,69 @@ jobs:
           gh release create deck-rs-latest dist/stompy-rs.tar.gz dist/stompy-rs.tar.gz.sha256 \
             --target "$GITHUB_SHA" --prerelease --title "Stompy for the Deck (latest build)" \
             --notes "Built from ${GITHUB_SHA::7}. The Deck's launcher (deck-rs/tools/stompy-launch.sh) installs this on its next start."
+
+  # A Windows build for testers on a PC: stompy.exe, SDL's own SDL2.dll (the official Windows
+  # build, pinned and checked, so no CMake and nothing new in the Linux build), and the sheet
+  # that tells them how to play and send notes (deck-rs/tools/windows). Checked here on every
+  # PR; on main, published as the release tagged windows-latest, replaced each time.
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: deck-rs
+    env:
+      SDL2_VERSION: "2.32.10"
+      SDL2_SHA256: "af347939395a58b365846aaea27391e69f9ec9d4dd650d6ac40802159b418a6e"
+    steps:
+      - uses: actions/checkout@v4
+      - name: SDL2 for Windows
+        run: |
+          $v = $env:SDL2_VERSION
+          Invoke-WebRequest "https://github.com/libsdl-org/SDL/releases/download/release-$v/SDL2-devel-$v-VC.zip" -OutFile "$env:RUNNER_TEMP/sdl2.zip"
+          $h = (Get-FileHash "$env:RUNNER_TEMP/sdl2.zip" -Algorithm SHA256).Hash.ToLower()
+          if ($h -ne $env:SDL2_SHA256) { throw "SDL2's checksum is $h, not the pinned one" }
+          Expand-Archive "$env:RUNNER_TEMP/sdl2.zip" -DestinationPath $env:RUNNER_TEMP
+          $lib = "$env:RUNNER_TEMP\SDL2-$v\lib\x64"
+          "SDL2_LIB=$lib" >> $env:GITHUB_ENV
+          "RUSTFLAGS=-L native=$lib" >> $env:GITHUB_ENV
+          $lib >> $env:GITHUB_PATH   # SDL2.dll for the tests
+      - run: rustup toolchain install
+      - run: cargo test --workspace
+      - name: Build
+        env:
+          STOMPY_RUN: ${{ github.run_number }}
+        run: |
+          $env:STOMPY_BUILD = (git rev-parse --short HEAD)
+          cargo build --release --locked -p stompy
+      - name: Package
+        run: |
+          New-Item -ItemType Directory -Force dist/Stompy | Out-Null
+          Copy-Item target/release/stompy.exe, "$env:SDL2_LIB/SDL2.dll" dist/Stompy/
+          Copy-Item "$env:RUNNER_TEMP/SDL2-$env:SDL2_VERSION/LICENSE.txt" dist/Stompy/SDL2-LICENSE.txt
+          Copy-Item "tools/windows/HOW TO PLAY.txt" dist/Stompy/
+          Compress-Archive -Path dist/Stompy -DestinationPath dist/Stompy-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Stompy-windows
+          path: deck-rs/dist/Stompy-windows.zip
+
+  release-windows:
+    needs: [build-and-test, windows]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: windows-release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Stompy-windows
+      - name: Publish as windows-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete windows-latest --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create windows-latest Stompy-windows.zip --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --title "Stompy for Windows (latest build)" \
+            --notes "Built from ${GITHUB_SHA::7}. Unzip it, run stompy.exe, and read HOW TO PLAY.txt."
