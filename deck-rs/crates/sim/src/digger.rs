@@ -169,6 +169,13 @@ const CAM_HOLD: f32 = 1.;
 const CAM_FOLLOW: f32 = 1.;
 /// A hop on A, on the surface.
 const HOP: f32 = 8.;
+/// Curling up from standing on the ground (X), it leaps (the owner, 2026-12-03: "I think he
+/// should leap forward when transforming so the ball starts out with some momentum"): off the
+/// way the stick points (as the camera faces), or the way it faces let go, this fast (m/s; on
+/// top of what it walked that way), and up this fast: about 7 m on, curled up in the air, landing
+/// rolling.
+const LEAP_V: f32 = 11.;
+const LEAP_UP: f32 = 6.;
 /// Walking, standing (the owner, 2026-12-01: "Lets try out walking as its own thing with the spin
 /// up / boost as an option"): slow and sure-footed. Its top speed ahead (16 km/h) and back, how
 /// quickly it gets there and stops, how fast it turns on the spot, and the steepest ground it
@@ -395,9 +402,11 @@ pub struct DigFoot {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Did {
-    /// Curled up into a ball, stood up out of one.
+    /// Curled up into a ball, stood up out of one; curled up leaping off its feet (the leap
+    /// follows the curl the same frame).
     Curl,
     Uncurl,
+    Leap,
     /// Launched after spinning up, or the gyro dumped into speed.
     Boost,
     /// Rammed a demigod: knocked it down (true), or shoved it (false).
@@ -564,7 +573,11 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
         if d.ball {
             uncurl(g, &mut d);
         } else {
+            let standing = d.phase == Phase::Rolling && d.open > 0.5;
             curl(g, &mut d);
+            if standing {
+                leap(g, &mut d, i);
+            }
         }
     }
     // A fresh press of RT, not a hold. Digging curls it up: the buckets are round the ball.
@@ -1838,6 +1851,25 @@ fn curl(g: &mut Game, d: &mut Digger) {
     d.squash.kick(3.);
     me(g, Feel::Curl, 0.7);
     g.sfx(Sfx::Curl(true), None);
+}
+/// Curling up from standing: a leap off its feet, the way the stick points or the way it faces,
+/// spinning as it'll roll when it lands. A stamp, dust off its feet, the curl's thump.
+fn leap(g: &mut Game, d: &mut Digger, i: &Input) {
+    let way = stick(d, i).map_or(d.heading, |(w, _)| w);
+    d.heading = way;
+    let fwd = d.fwd();
+    let h = v3(d.vel.x, 0., d.vel.z);
+    let sp = LEAP_V + h.dot(fwd).max(0.);
+    d.vel = fwd * sp + v3(0., LEAP_UP, 0.);
+    d.spin_to(v3(0., 1., 0.), fwd, sp);
+    d.phase = Phase::Air;
+    d.wall = None;
+    d.grip_off = GRIP_OFF;
+    d.last = Some(Did::Leap);
+    d.squash.kick(5.);
+    me(g, Feel::Curl, 1.);
+    g.sfx(Sfx::Land(0.6), None);
+    dust_ring(g, d.pos - v3(0., ROLL_R, 0.), 8);
 }
 /// Standing up out of a ball (once it's slow enough: until then it brakes): off any tube.
 fn uncurl(g: &mut Game, d: &mut Digger) {

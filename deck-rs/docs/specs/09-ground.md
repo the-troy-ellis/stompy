@@ -1141,6 +1141,17 @@ digger can't fight, so it never ends. The controls are in
   it backward. It takes 0.42 s to curl and 0.45 s to stand (was 0.2 and
   0.33). Tools: `--dig-curl S`, `--dig-open X` (held that far stood up).
   Ask after play: quicker or slower; a clunk as the shields shut?
+- **The leap** (2026-12-03; the owner: "I think he should leap forward when
+  transforming so the ball starts out with some momentum"). X from standing
+  on the ground: it leaps off the way the left stick points (as the camera
+  faces), or the way it faces let go, at 11 m/s on top of what it walked
+  that way and 6 m/s up (`LEAP_V`, `LEAP_UP`), spinning as it will roll. It
+  curls up in the air and lands about 7 m on, rolling without a skid. A
+  stamp (the hop's sound, louder), dust off its feet, the curl's thump in
+  the hands, a squash; the landing's thump. Not when LT curls it (it
+  braces to spin up) nor when RT does. `Did::Leap`. Test:
+  `curling_up_from_standing_it_leaps_and_lands_rolling`. Ask after play:
+  further, higher, or only with the stick pushed?
 
 ## Parts
 

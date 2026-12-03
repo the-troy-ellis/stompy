@@ -423,8 +423,8 @@ fn without_the_gyro_it_rolls_like_a_ball_and_on_it_like_a_wheel() {
     // lands and stays down.
     let hit = |gyro: bool| {
         let mut g = dig_game(7);
-        trench(&mut g);
         curled(&mut g);
+        trench(&mut g);
         let dd = g.digger.as_mut().unwrap();
         let f = dd.fwd();
         dd.vel = f * 22.;

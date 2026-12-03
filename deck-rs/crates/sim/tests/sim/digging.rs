@@ -75,10 +75,16 @@ pub(crate) fn x(i: &mut Input) {
     i.target = true;
 }
 
-/// Curled up in a ball (X), and settled.
+/// Curled up in a ball (X), and settled: it leaps as it curls, so landed and rolled to a stop.
 pub(crate) fn curled(g: &mut Game) {
     if !dg(g).ball {
         tap(g, x, &input(), 20);
+        for _ in 0..600 {
+            if dg(g).phase == Phase::Rolling && dg(g).speed() < 0.3 {
+                break;
+            }
+            update(g, &input(), DT);
+        }
     }
 }
 
@@ -91,9 +97,11 @@ pub(crate) fn scoop(i: &mut Input) {
 fn the_digger_rolls_on_the_surface_and_hops() {
     let mut g = dig_game(5);
     assert_eq!(dg(&g).phase, Phase::Rolling);
-    // (curled up in under half a second: long enough to see it transform)
+    // X: it leaps forward as it curls (in under half a second: long enough to see it transform)
+    // and comes down rolling.
     let did = tap(&mut g, x, &input(), 30);
-    assert!(did.contains(&Did::Curl) && dg(&g).ball && dg(&g).open < 0.1);
+    assert!(did.contains(&Did::Leap) && dg(&g).ball && dg(&g).open < 0.1);
+    steps(&mut g, &input(), 60);
     let go = Input { thr: 1., ..input() };
     steps(&mut g, &go, 180);
     let d = dg(&g);
@@ -889,8 +897,8 @@ fn spun_up_in_a_tube_it_shoots_off_like_a_plunger() {
 fn launched_at_a_bank_it_never_passes_into_the_ground() {
     use stompy_sim::digger::REV_T;
     let mut g = dig_game(7);
-    trench(&mut g);
     curled(&mut g);
+    trench(&mut g);
     steps(&mut g, &rev_in(input()), (REV_T * 60.) as usize + 5);
     for f in 0..240 {
         update(&mut g, &input(), DT);
@@ -1773,4 +1781,56 @@ fn agile_the_ball_gets_going_quicker_and_carves_round_keeping_its_speed() {
         stop <= was_stop + 6,
         "brakes as it did: {stop} against {was_stop}"
     );
+}
+
+#[test]
+fn curling_up_from_standing_it_leaps_and_lands_rolling() {
+    // The owner, 2026-12-03: "I think he should leap forward when transforming so the ball starts
+    // out with some momentum".
+    let leap = |hold: Input| {
+        let mut g = dig_game(5);
+        let (at, c) = (dg(&g).pos, dg(&g).cam_yaw);
+        let did = tap(&mut g, x, &hold, 0);
+        assert!(did.contains(&Did::Leap));
+        let (mut high, mut landed) = (0f32, None);
+        for f in 0..120 {
+            update(&mut g, &hold, DT);
+            let d = dg(&g);
+            high = high.max(d.pos.y - at.y);
+            if landed.is_none() && f > 5 && d.phase == Phase::Rolling {
+                landed = Some(d.pos);
+            }
+        }
+        let landed = landed.expect("down again");
+        let d = dg(&g);
+        let (ahead, left) = (v3(c.sin(), 0., c.cos()), v3(c.cos(), 0., -c.sin()));
+        (high, landed - at, d.vel, d.roll_w(), ahead, left, d.open)
+    };
+    // Let go: off the way it faces (here, the way the camera looks), up and over, and down a
+    // ball, rolling on.
+    let (high, went, vel, roll, ahead, _, open) = leap(input());
+    assert!(high > 0.8, "up off the ground: {high}");
+    let along = went.dot(ahead);
+    assert!((4. ..10.).contains(&along), "landed {along} m on");
+    assert!(open < 0.05, "curled up by then");
+    assert!(vel.dot(ahead) > 5., "rolling on: {}", vel.dot(ahead));
+    assert!(
+        (roll - vel.len()).abs() < 3.,
+        "rolling, not skidding: {roll} at {}",
+        vel.len()
+    );
+    // The stick held left: off to the left.
+    let (_, went, _, _, ahead, left, _) = leap(Input {
+        turn: 1.,
+        ..input()
+    });
+    assert!(
+        went.dot(left) > 4. && went.dot(ahead).abs() < 2.,
+        "{went:?}"
+    );
+    // Curled, X stands it up: no leap.
+    let mut g = dig_game(5);
+    curled(&mut g);
+    let did = tap(&mut g, x, &input(), 0);
+    assert!(did.contains(&Did::Uncurl) && !did.contains(&Did::Leap));
 }
