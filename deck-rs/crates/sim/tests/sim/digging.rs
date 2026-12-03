@@ -91,7 +91,8 @@ pub(crate) fn scoop(i: &mut Input) {
 fn the_digger_rolls_on_the_surface_and_hops() {
     let mut g = dig_game(5);
     assert_eq!(dg(&g).phase, Phase::Rolling);
-    let did = tap(&mut g, x, &input(), 20);
+    // (curled up in under half a second: long enough to see it transform)
+    let did = tap(&mut g, x, &input(), 30);
     assert!(did.contains(&Did::Curl) && dg(&g).ball && dg(&g).open < 0.1);
     let go = Input { thr: 1., ..input() };
     steps(&mut g, &go, 180);

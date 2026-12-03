@@ -1126,6 +1126,21 @@ digger can't fight, so it never ends. The controls are in
   quicker (`SPOT_V`, up to `BORE_TURN` from a stop) and the stick's side
   creeps it on as it turns (`SIDE_PUSH`): stopped in its tunnel and pushed
   toward a branch, it faces it in about a second and a half and bores off.
+- **Its walk and its transformation** (2026-12-03; the owner: "The digger
+  needs to bob and sway when it walks, like the other mechs do. The
+  transition into ball mode needs to be refined to more of a
+  transformation instead of the head shrinking into the center"). Drawn
+  only. Walking, it waddles: it dips as each foot lands (0.16 m), rocks
+  over the planted foot (0.2 m, leaning 0.09 rad), nods into each step and
+  turns its shoulders a little, its feet staying where they landed
+  (`anim::digger_body`). Curling, in order (`scene::digger::curl_pose`):
+  the legs fold up, the feet drawn under the front of the wheel; the head
+  ducks face down and sinks into the frame, its eyes going out; the wheel
+  swells to its band; the arms swing the shields in and they clap shut, a
+  hair past shut and back. Nothing shrinks while it shows. Standing up plays
+  it backward. It takes 0.42 s to curl and 0.45 s to stand (was 0.2 and
+  0.33). Tools: `--dig-curl S`, `--dig-open X` (held that far stood up).
+  Ask after play: quicker or slower; a clunk as the shields shut?
 
 ## Parts
 

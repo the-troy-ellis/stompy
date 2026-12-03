@@ -107,6 +107,8 @@ pub struct App {
     /// The tools' lean while curled and driven ahead (`--dig-fork`: up its left wall).
     pub(crate) dig_lean: f32,
     dig_rev: bool,
+    /// The tools' `--dig-open`: the digger held this far stood up, standing still (its pose).
+    pub(super) dig_open: Option<f32>,
 }
 
 /// The version, and which build: the CI run's number and the commit it was built from
@@ -457,6 +459,7 @@ impl App {
             hold: None,
             dig_lean: 0.,
             dig_rev: false,
+            dig_open: None,
         };
         tools::apply(&mut app, a);
         Ok(app)
@@ -534,6 +537,9 @@ impl App {
                 // A fixed 1/60 step, up to four after a hitch; presses count on the first step only.
                 while acc >= STEP && n < 4 {
                     update(&mut self.g, &i, STEP as f32);
+                    if let (Some(x), Some(d)) = (self.dig_open, self.g.digger.as_mut()) {
+                        d.open = x;
+                    }
                     acc -= STEP;
                     n += 1;
                     (

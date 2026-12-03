@@ -183,7 +183,7 @@ const UNCURL_BRAKE: f32 = 22.;
 /// Its gait: a step cycle this long (m), each foot in the air this share of it, lifted this high,
 /// its feet this far out from its middle.
 const STRIDE: f32 = 2.8;
-const SWING: f32 = 0.4;
+pub const SWING: f32 = 0.4;
 const FOOT_LIFT: f32 = 0.55;
 pub const FOOT_X: f32 = 0.85;
 /// Spinning up (LT held): it braces and stops (m/s²), its spin builds to full in `REV_T`
@@ -684,7 +684,8 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     d.lift.step(dt, lift);
     // Standing up, once it's slow enough to; curled, a ball.
     let stand = !d.ball && d.phase != Phase::Under && d.speed() <= WALK_MAX + 1.;
-    d.open = clamp(d.open + if stand { dt * 3. } else { -dt * 5. }, 0., 1.);
+    // (under half a second to curl and to stand: long enough to see it transform)
+    d.open = clamp(d.open + if stand { dt * 2.2 } else { -dt * 2.4 }, 0., 1.);
     d.squash.step(dt, 0.);
     if (d.pos - *d.trail.last().unwrap_or(&d.pos)).len() >= TRAIL_STEP {
         d.trail.push(d.pos);
