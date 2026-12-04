@@ -55,6 +55,10 @@ Windows build that fails never holds back the Deck's.
 - Nobody has played the Windows build on a real Windows machine yet: CI builds
   it and runs every test on Windows, but the first run on a tester's PC is its
   first real check.
+- The launcher downloads from the release's public address, with no token:
+  it works only while the repository is public. Gone private, the move is to
+  publish the Windows builds somewhere public (itch.io with a restricted page,
+  or a public repository of builds only) and point the launcher there.
 
 ## Their notes
 
