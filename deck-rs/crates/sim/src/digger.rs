@@ -41,6 +41,11 @@ pub struct DigOpts {
     /// of just rolling freely"); or, as it was, in a tunnel the stick drives it on the way it
     /// faces and leans it up the sides.
     pub free: bool,
+    /// On the gyro it climbs walls (the owner, 2026-12-04: "if the gyro is engaged it should be
+    /// able to climb walls"): its buckets cling to anything, pushed at a wall it climbs from still,
+    /// it drives up under overhangs, leans further round a tunnel, and let go on a wall it's off up
+    /// it. Off, the gyro as it was before.
+    pub climb: bool,
 }
 impl Default for DigOpts {
     fn default() -> Self {
@@ -50,6 +55,7 @@ impl Default for DigOpts {
             push: false,
             agile: true,
             free: true,
+            climb: true,
         }
     }
 }
@@ -882,7 +888,7 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     if let Some(sp) = d.launch.take() {
         let n = d.floor.unwrap_or(v3(0., 1., 0.));
         let way = drive_dir(fwd, n);
-        if grounded && (d.roofed(g) || n.y < 0.45) {
+        if grounded && (d.roofed(g) || (g.dig_opts.climb && n.y < 0.45)) {
             // In a tunnel, off at once the way it faces, like a pinball off the plunger; hanging
             // on a wall on the gyro, off up it (its grip goes with the gyro: spun up the wall it
             // would only drop).
@@ -1035,6 +1041,8 @@ fn roll(
     let was_air = d.phase == Phase::Air;
     let tunnel = d.roofed(g) || d.drawn > 0.;
     let gyro = d.rev > 0.2;
+    // (on the gyro, clinging: its buckets bite into anything)
+    let cling = gyro && g.dig_opts.climb;
     let (push, drag) = if tunnel {
         (TUNNEL_PUSH_MAX, TUNNEL_DRAG)
     } else {
@@ -1062,7 +1070,7 @@ fn roll(
         if press <= 0. {
             return 0.;
         }
-        if gyro {
+        if cling {
             press + CLING * d.rev.min(1.) * (CLING_FROM - n.y).max(0.)
         } else {
             press * clamp((n.y + 0.45) / 0.3, 0., 1.)
@@ -1091,7 +1099,7 @@ fn roll(
             // The motor spins it to roll the way it's driven, up to the stick's speed (or back,
             // held back); it never holds it down to it: downhill, launched or landing quick it
             // goes faster still.
-            let md = drive_on(aim, n, gyro);
+            let md = drive_on(aim, n, cling);
             let u = d.rim(md, n);
             if driving && (target - u) * thr > 0. {
                 // (agile, more on gentle ground: it still climbs at a climb's pace)
@@ -1116,7 +1124,11 @@ fn roll(
                                                                   // The speed up the wall that brings it to its line (easing in as it gets there),
                                                                   // and its weight held up there.
                 let room = g.dig_opts.tunnel_r - ROLL_R;
-                let line = LEAN_LINE + (LEAN_LINE_GYRO - LEAN_LINE) * clamp(d.rev, 0., 1.);
+                let line = if cling {
+                    LEAN_LINE + (LEAN_LINE_GYRO - LEAN_LINE) * clamp(d.rev, 0., 1.)
+                } else {
+                    LEAN_LINE
+                };
                 let want = clamp((shove * line - b) * LEAN_K * room, -LEAN_D, LEAN_D);
                 let a = (want - d.vel.dot(side)) * LEAN_RATE + GRAV * b.sin();
                 // (rolled: its spin with it, so its spin doesn't carry it on past its line)
@@ -1279,7 +1291,7 @@ fn roll(
             None => slip * -share,
         };
         let mut f = f;
-        let on = if gyro { held(d, n) } else { press };
+        let on = if cling { held(d, n) } else { press };
         let most = GRIP_MU * (jn + (on + GRAV * n.y.max(0.)) * h);
         let fl = f.len();
         if fl > most {
@@ -1828,7 +1840,7 @@ fn camera(g: &Game, d: &mut Digger, i: &Input, dt: f32) {
 /// roll up, the wall it's on, a tunnel's end or a shaft): it rolls to it and climbs it rather
 /// than bracing.
 fn climbs(g: &Game, d: &Digger, i: &Input) -> bool {
-    if !d.ball || d.rev <= 0. {
+    if !g.dig_opts.climb || !d.ball || d.rev <= 0. {
         return false;
     }
     let Some((want, m)) = stick(d, i) else {

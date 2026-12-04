@@ -32,6 +32,7 @@ pub enum Screen {
     Pause,
     Debrief,
 }
+mod dev;
 mod menus;
 pub(crate) mod prefs;
 mod tools;
@@ -86,6 +87,8 @@ pub struct App {
     /// and its lines once done.
     ground_wait: u8,
     ground_lines: Vec<String>,
+    /// The DEVELOPER page open (an index into `dev::PAGES`), or the list of pages.
+    dev_page: Option<usize>,
     /// Craters the tools asked for: when, where, how big.
     crater_plan: Vec<(f32, V3, f32)>,
     /// The tools' camera over the first crater.
@@ -244,6 +247,7 @@ impl App {
         self.g.no_dash = p.dev && p.dev_no_dash;
         self.g.dig_opts.agile = !(p.dev && p.dev_old_ball);
         self.g.dig_opts.free = !(p.dev && p.dev_facing);
+        self.g.dig_opts.climb = !(p.dev && p.dev_no_climb);
         self.debug = on && p.dev_readout;
         self.demo = on && p.dev_demo;
         self.watch = if on {
@@ -277,6 +281,7 @@ impl App {
                 push: p.dev_push,
                 agile: !p.dev_old_ball,
                 free: !p.dev_facing,
+                climb: !p.dev_no_climb,
             }
         } else {
             Default::default()
@@ -467,6 +472,7 @@ impl App {
             quit: false,
             ground_wait: 0,
             ground_lines: crate::groundbench::last(),
+            dev_page: None,
             crater_plan: vec![],
             pit_cam: None,
             dig_cam: Default::default(),

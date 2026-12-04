@@ -484,7 +484,9 @@ now (assists, named):
   since without the gyro's grip, spinning up the wall would only drop it. It shoots up and over
   the top of an 8 m trench.
 
-Without the gyro nothing changes. Climbing keeps the climb's feel (a bucket's bite, a scrape and
+Without the gyro nothing changes. DEVELOPER's GYRO CLIMB turns all of this on (the default) or
+off (`DigOpts::climb`; the owner, 2026-12-04: "Make the gyro wall climbing a toggle switch"); off,
+the gyro is as it was before. Climbing keeps the climb's feel (a bucket's bite, a scrape and
 a clink, a tick in the hands). Tests: `on_the_gyro_it_climbs_a_wall_and_hangs_on_with_the_stick_let_go`
 and `on_the_gyro_leaning_in_a_tunnel_takes_it_up_round_toward_the_roof`. Ask after play: should
 it cling to a tunnel's roof with no lean at all, rolling along upside down? Does the 3 m reach

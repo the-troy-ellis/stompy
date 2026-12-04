@@ -2168,3 +2168,27 @@ fn on_the_gyro_pushed_freely_in_a_tunnel_sideways_rides_it_up_that_side_and_on()
     assert!(d.floor.is_some(), "held on the wall");
     assert!(d.vel.z > 20., "on along it: {}", d.vel.z);
 }
+
+#[test]
+fn with_gyro_climbing_off_the_gyro_braces_at_a_wall_and_doesnt_cling() {
+    // DEVELOPER's GYRO CLIMB: OFF, the gyro as it was before it climbed walls.
+    let mut g = dig_game(7);
+    assert!(g.dig_opts.climb, "on by default");
+    g.dig_opts.climb = false;
+    let (floor, _) = at_the_foot_of_a_wall(&mut g);
+    let lt = Input {
+        thr: 1.,
+        missile: true,
+        ..input()
+    };
+    let mut high = f32::MIN;
+    for _ in 0..60 * 3 {
+        update(&mut g, &lt, DT);
+        high = high.max(dg(&g).pos.y);
+    }
+    assert!(
+        high < floor + 1.5,
+        "braced at the foot of the wall: {} over the floor",
+        high - floor
+    );
+}

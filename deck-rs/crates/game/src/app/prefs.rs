@@ -80,6 +80,8 @@ pub struct Prefs {
     pub dev_old_ball: bool,
     /// The curled digger steered as it was, by the way it faces in its tunnels (`DigOpts::free`).
     pub dev_facing: bool,
+    /// The gyro as it was before it climbed walls (`DigOpts::climb`).
+    pub dev_no_climb: bool,
     /// The dither's pattern (`dither.rs`): 0 is the look, the rest are to compare against it.
     pub dev_pattern: usize,
 }
@@ -130,6 +132,7 @@ impl Default for Prefs {
             dev_no_dash: false,
             dev_old_ball: false,
             dev_facing: false,
+            dev_no_climb: false,
             dev_push: false,
             seen_changes: String::new(),
         }
@@ -278,6 +281,7 @@ impl Prefs {
                 "devNoDash" => p.dev_no_dash = v != 0.,
                 "devOldBall" => p.dev_old_ball = v != 0.,
                 "devFacing" => p.dev_facing = v != 0.,
+                "devNoClimb" => p.dev_no_climb = v != 0.,
                 "devPattern" => {
                     p.dev_pattern = clamp(v, 0., (crate::dither::N - 1) as f32) as usize
                 }
@@ -317,6 +321,7 @@ impl Prefs {
             + &format!("devNoDash={}\n", b(self.dev_no_dash))
             + &format!("devOldBall={}\n", b(self.dev_old_ball))
             + &format!("devFacing={}\n", b(self.dev_facing))
+            + &format!("devNoClimb={}\n", b(self.dev_no_climb))
             + &format!("seenChanges={}\n", self.seen_changes)
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
