@@ -53,17 +53,22 @@ a new one and repeat step 2.
 
 ## Installing on the Deck (once, in Desktop mode)
 
-1. Switch to Desktop mode and open Konsole. Save the key (above), then fetch
-   the launcher with it:
+1. Switch to Desktop mode and open Konsole, and fetch the launcher:
 
    ```
    mkdir -p ~/Games/stompy-rs
-   curl -fsSL -H "Authorization: Bearer $(cat ~/.config/stompy-rs/github-token)" \
-     -H "Accept: application/vnd.github.raw" \
-     https://api.github.com/repos/the-troy-ellis/stompy/contents/deck-rs/tools/stompy-launch.sh \
-     -o ~/Games/stompy-rs/stompy-launch.sh
+   curl -fsSL -o ~/Games/stompy-rs/stompy-launch.sh \
+     https://raw.githubusercontent.com/the-troy-ellis/stompy/main/deck-rs/tools/stompy-launch.sh
    chmod +x ~/Games/stompy-rs/stompy-launch.sh
    ```
+
+   (If the repository has gone private again, save the key first, above, and
+   fetch it with the key as in "If you're an agent on the Deck" below.)
+
+   This is the only time: from then on the launcher keeps itself up to date.
+   Each new build carries the newest launcher, and the launcher swaps it in
+   for the next start (one fetched before 2026-12-04 can't yet, so fetch it
+   once more, as here).
 2. In Steam: Games, "Add a Non-Steam Game to My Library", Browse, set the file
    type to All Files, and pick `~/Games/stompy-rs/stompy-launch.sh`. Rename the
    shortcut "Stompy (Rust)" in its Properties, so it isn't confused with the

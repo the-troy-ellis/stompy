@@ -1,7 +1,7 @@
 #!/bin/sh
 # Stompy's launcher for the Steam Deck: add this file to Steam as a non-Steam game.
 # Each start it asks GitHub whether a newer build exists, downloads it if so, checks it,
-# and runs the game. Offline, or if anything fails, it runs the copy it already has.
+# and runs the game. A new build brings the launcher's own newest copy, which it swaps in. Offline, or if anything fails, it runs the copy it already has.
 # Nothing here needs Desktop mode after the first install (docs/deck-setup.md).
 #
 # The repository is public, so with no token the build is fetched from the release's public
@@ -42,6 +42,22 @@ fetch() {
   fi
 }
 
+# The launcher itself, from a package that carries one (from 2026-12-04 on; $1 the folder it was
+# unpacked to): checked for syntax and swapped in whole, so the copy running now reads on from the
+# old file undisturbed and the next start runs the new one. Not in a checkout of the repository
+# (tools/ next to Cargo.toml): there git owns it.
+self_update() {
+  new="$1/stompy-launch.sh"
+  [ -f "$new" ] || return 0
+  me=$(readlink -f "$0" 2>/dev/null) || return 0
+  [ -f "$(dirname "$me")/../Cargo.toml" ] && return 0
+  [ -w "$(dirname "$me")" ] || return 0
+  [ "$(sha256sum < "$new")" = "$(sha256sum < "$me")" ] && return 0
+  sh -n "$new" 2>/dev/null || { log "the new launcher doesn't parse; keeping this one"; return 0; }
+  cp "$new" "$me.new" && chmod +x "$me.new" && mv -f "$me.new" "$me" &&
+    log "the launcher updated itself"
+}
+
 # One try at updating, the way TOKEN says (with it through the API, or without at the public
 # address): 0 if it's up to date now (or was), 1 if it couldn't check or the download failed.
 try_update() {
@@ -66,6 +82,7 @@ try_update() {
     mv "$tmp/stompy" "$DIR/stompy.new" && mv -f "$DIR/stompy.new" "$DIR/stompy" &&
       cp "$tmp/VERSION" "$DIR/VERSION" && echo "$want" > "$DIR/installed.sha256" &&
       log "updated to $(cat "$DIR/VERSION")" && ok=0
+    tar -xzf "$tmp/$PKG" -C "$tmp" stompy-launch.sh 2>/dev/null && self_update "$tmp"
   fi
   rm -rf "$tmp"
   return $ok
