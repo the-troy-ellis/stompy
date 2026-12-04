@@ -37,6 +37,7 @@
 //!                        the first; --city-look with homes placed and printing, in BUILD;
 //!                        --city-in stepped into the demigod nearest the gaze;
 //!                        --surgeon-close a close look at the furnace and the surgeon from the side;
+//!                        --wheel K the wheel held open on slice K; --city-full X held (the city's menus);
 //!                        --build auto|place how the cities' buildings come (DEVELOPER's BUILDING)
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
@@ -60,6 +61,7 @@ mod app;
 mod audio;
 mod changes;
 mod citygfx;
+mod cityhud;
 mod cockpit;
 mod controls;
 mod digcam;
@@ -136,6 +138,8 @@ fn main() {
         city_look: false,
         city_in: false,
         surgeon_close: false,
+        wheel: None,
+        city_full: false,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut it = args.iter();
@@ -219,6 +223,8 @@ fn main() {
             "--city" => a.city = true,
             "--city-look" => (a.city, a.city_look) = (true, true),
             "--city-in" => (a.city, a.city_in) = (true, true),
+            "--wheel" => (a.city, a.wheel) = (true, Some(num(it.next()) as usize)),
+            "--city-full" => (a.city, a.city_full) = (true, true),
             "--surgeon-close" => (a.city, a.city_look, a.surgeon_close) = (true, true, true),
             "--detail" => a.detail = Some(num(it.next()) as u8),
             "--seed" => a.seed = num(it.next()) as u32,

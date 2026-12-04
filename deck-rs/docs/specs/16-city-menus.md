@@ -143,9 +143,44 @@ hand; placing keeps BUILD's place thunk. No rumble but the place.
 
 ## Not yet
 
-- ORDERS, EMBER and STEP IN on the wheel: dim slices until those exist.
+- ORDERS and EMBER on the wheel: dim slices until those exist.
 - The mood (devoted, afraid, apathetic): pips appear when it does.
 - Picking a row in the full panel to send the gaze there (Ask 4).
+
+## As built (first draft, 2026-12-04)
+
+The owner: "Go ahead and implement a first draft so i can try it out and give
+feedback". The Asks below are open; the draft takes these defaults, each
+easy to change after a play:
+
+1. Letting go of Y puts the pick in hand; A places it (again and again: it
+   stays in hand), B drops it. A temple leaves your hand once placed.
+2. The wheel places on AUTO too; AUTO still queues what the city needs, after
+   what you placed (it waits while anything is waiting). AUTO and PLACE are
+   still two settings.
+3. X is held for the city. X's "pick the next demigod" is gone; STEP IN is
+   live on the wheel (the demigod nearest the gaze), and D-pad up still
+   steps in too.
+4. No row picking yet.
+5. The robots' jobs are in the full panel, a pip each.
+
+What's where:
+
+- The sim: `crates/sim/src/wheel.rs` (the slices, the pick from the stick or
+  the mouse, in hand, place, drop), `crates/sim/src/report.rs` (what each
+  building is doing or why it's stuck; the robots by job), the furnace's
+  metal a minute (`Furnace::rate`, over about 30 s). Tests:
+  `crates/sim/tests/sim/city_menus.rs`.
+- The game: `crates/game/src/cityhud.rs` (the wheel, the city small and all
+  of it, the plates over buildings), `godcam.rs` (the city on the right
+  third), `scene/cities.rs` (the plan stands at the gaze while the wheel
+  points at a building).
+- Tools: `--wheel K` holds the wheel open on slice K, `--city-full` holds X
+  (with `--city`).
+- The stuck reason so far is only NEEDS METAL (a print whose arm is dry, a
+  home or the temple short of what the next one costs).
+- On keys: E held is the wheel (the mouse or the arrows point), R held the
+  city, Space places, Tab drops.
 
 ## Ask
 

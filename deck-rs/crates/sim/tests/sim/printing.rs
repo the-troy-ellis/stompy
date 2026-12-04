@@ -4,6 +4,7 @@ use super::*;
 use crate::cities::{city_game, press, surgeon};
 use stompy_sim::factory::{self, DEMIGODS};
 use stompy_sim::print::{self, Build, Kind, Plan, MOST, STOREY_METAL, STOREY_T};
+use stompy_sim::wheel;
 
 /// A city game with BUILDING PLACE: nothing is built unless you place it.
 fn place_game(seed: u32) -> Game {
@@ -22,10 +23,21 @@ fn cap_temple(g: &mut Game, c: usize) {
     }
 }
 
-/// BUILD on, the gaze at `at`, A pressed.
+/// Y held, the right stick at slice `k` of the wheel, then let go: what it points at is in hand.
+pub(crate) fn take(g: &mut Game, k: usize) {
+    let a = k as f32 * std::f32::consts::TAU / wheel::SLICES.len() as f32;
+    update(
+        g,
+        &press(|i| (i.wheel, i.px, i.py) = (true, a.sin(), a.cos())),
+        DT,
+    );
+    update(g, &input(), DT);
+}
+
+/// HOME in hand from the wheel, the gaze at `at`, A pressed.
 fn place_at(g: &mut Game, at: V3) {
     if !surgeon(g).build {
-        update(g, &press(|i| i.build = true), DT);
+        take(g, 0);
     }
     let c = g.surgeon().unwrap();
     g.cities[c].surgeon.gaze = at;
@@ -68,7 +80,7 @@ fn placing_snaps_to_the_nearest_free_plot_or_a_storey_on_a_home() {
     place_at(&mut g, first);
     assert_eq!(g.cities[0].buildings[home].storeys, MOST[0]);
     assert_eq!(storeys(&g), before + 1, "it went elsewhere");
-    // B leaves BUILD rather than going to the next city.
+    // B drops what's in hand rather than going to the next city.
     update(&mut g, &press(|i| i.next_city = true), DT);
     assert_eq!((g.seat, surgeon(&g).build), (Seat::Surgeon(0), false));
 }
@@ -246,7 +258,7 @@ fn on_auto_the_city_builds_what_it_needs_one_job_at_a_time() {
 }
 
 #[test]
-fn on_auto_a_city_with_no_temple_prints_one_first_and_build_is_off() {
+fn on_auto_a_city_with_no_temple_prints_one_first_and_the_wheel_still_places() {
     let mut g = city_game(55);
     let t = print::temple(&g, 0).unwrap();
     g.cities[0].buildings.remove(t);
@@ -254,12 +266,12 @@ fn on_auto_a_city_with_no_temple_prints_one_first_and_build_is_off() {
     update(&mut g, &input(), DT);
     let t = print::temple(&g, 0).expect("the temple queued");
     assert!(g.cities[0].buildings[t].waiting());
-    // Y does nothing: no BUILD, nothing placed.
+    // The wheel places on AUTO too: yours go in the queue after it.
     let n = g.cities[0].buildings.len();
-    update(&mut g, &press(|i| i.build = true), DT);
+    take(&mut g, 0);
     update(&mut g, &press(|i| i.place = true), DT);
-    assert!(!surgeon(&g).build);
-    assert_eq!(g.cities[0].buildings.len(), n);
+    assert!(surgeon(&g).build, "still in hand");
+    assert_eq!(g.cities[0].buildings.len(), n + 1);
 }
 
 #[test]

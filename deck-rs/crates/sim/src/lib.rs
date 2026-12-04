@@ -37,11 +37,13 @@ pub mod mech;
 pub mod melee;
 pub mod missiles;
 pub mod print;
+pub mod report;
 pub mod state;
 pub mod sticks;
 pub mod terrain;
 pub mod tube;
 pub mod update;
 pub mod voice;
+pub mod wheel;
 
 pub use game::*;

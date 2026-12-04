@@ -109,6 +109,10 @@ pub struct App {
     crowd_cam: Option<Cam>,
     /// No HUD at all (`--no-hud`).
     no_hud: bool,
+    /// X held up at a surgeon (the city, all of it); and the tools' `--wheel K`, `--city-full`.
+    city_held: bool,
+    tool_wheel: Option<usize>,
+    tool_city: bool,
     /// The tools' dive (`--dig-dive`): it keeps boring, full ahead, through the shot; and
     /// `--dig-walk` and `--dig-rev`, held through it too.
     dig_hold: bool,
@@ -483,6 +487,9 @@ impl App {
             tool_view: None,
             crowd_cam: None,
             no_hud: false,
+            city_held: false,
+            tool_wheel: None,
+            tool_city: false,
             dig_hold: false,
             dig_walk: false,
             hold: None,
@@ -533,6 +540,13 @@ impl App {
                 } else if self.demo {
                     demo_pilot(&mut self.g, &mut i);
                 }
+                if let Some(k) = self.tool_wheel {
+                    let a =
+                        k as f32 * std::f32::consts::TAU / stompy_sim::wheel::SLICES.len() as f32;
+                    (i.wheel, i.px, i.py) = (true, a.sin(), a.cos());
+                }
+                i.city |= self.tool_city;
+                self.city_held = i.city;
                 if self.dig_hold {
                     (i.energy, i.thr) = (true, 1.);
                 }
@@ -666,6 +680,7 @@ impl App {
                     sim_ms: self.sim_ms,
                     draw_ms: self.draw_ms,
                     pad: self.plat.has_pad(),
+                    city: self.city_held,
                 };
                 if !self.no_hud {
                     draw_hud(&mut self.hud, &mut self.gl, &self.g, &vp, &o);

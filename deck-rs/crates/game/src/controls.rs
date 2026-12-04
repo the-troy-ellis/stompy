@@ -177,12 +177,19 @@ pub fn to_input(r: &Raw, p: &ControlPrefs, dt: f32) -> Input {
         missile_tap: false,
         up: r.p(Pb::Up) || r.kp(Key::Q),
         next_city: r.p(Pb::B) || r.kp(Key::Tab),
-        build: r.p(Pb::Y) || r.kp(Key::E),
-        prev: r.p(Pb::Left) || r.kp(Key::Z),
-        next: r.p(Pb::Right) || r.kp(Key::C),
         place: r.p(Pb::A) || r.kp(Key::Space),
         dash: r.p(Pb::Ls) || r.p(Pb::P2) || r.kp(Key::Shift) || r.mb_press[Mb::X2 as usize],
+        wheel: r.h(Pb::Y) || r.k(Key::E),
+        px: 0.,
+        py: 0.,
+        city: r.h(Pb::X) || r.k(Key::R),
     };
+    // What the wheel points at: the right stick as it leans (up is up; its dead zone is the
+    // platform's), or the arrows.
+    (i.px, i.py) = (
+        clamp(r.rx + b(r.k(Key::Right)) - b(r.k(Key::Left)), -1., 1.),
+        clamp(-r.ry + b(r.k(Key::Up)) - b(r.k(Key::Down)), -1., 1.),
+    );
     // The gyro: rad/s about the pad's axes. Held flat, the vertical axis (y) turns, the sideways one (x) pitches.
     if let Some(gy) = r.gyro {
         if p.gyro == GyroMode::Always || (p.gyro == GyroMode::RightPad && r.touch[1]) {

@@ -519,6 +519,8 @@ pub struct HudOpts {
     pub sim_ms: f32,
     pub draw_ms: f32,
     pub pad: bool,
+    /// X held up at a surgeon: the city, all of it (docs/specs/16-city-menus.md).
+    pub city: bool,
 }
 /// The instruments for a match in play.
 pub fn draw_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
@@ -850,37 +852,25 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
     h.flush(gl, 1.);
 }
 /// Watching a battle: no cockpit, only the two sides, the clock, the controls and the readout.
-/// Up at a surgeon (docs/specs/13-furnace-and-surgeon.md): the city, its metal, its robots and
-/// their room, what's printing; the demigod you'd step into (named over it, with how whole it
-/// is); in BUILD, what A would place; the controls.
+/// Up at a surgeon (docs/specs/13-furnace-and-surgeon.md, 16-city-menus.md): the city's menus on
+/// the left (`cityhud.rs`); the demigod you'd step into, named over it; what's in hand, at the
+/// top; the controls.
 fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpts) {
-    use stompy_sim::{city, factory, print};
+    use stompy_sim::{city, print};
     let s = (o.scale * h.h / 800.).max(0.5);
     let city = &g.cities[c];
-    let title = format!("{}  {}", SURGEON_NAME, city_name(city.kind));
-    h.text(16. * s, 14. * s, 2. * s, &title, DIM);
-    let t = format!(
-        "{} {}   ROBOTS {} OF {}",
-        METAL_NAME,
-        city.furnace.metal.floor() as i32,
-        factory::people(g, c),
-        factory::room(g, c)
-    );
-    h.text(16. * s, 34. * s, 2. * s, &t, GREEN);
-    let waiting = city.buildings.iter().filter(|b| b.waiting()).count();
-    let dry = city.surgeon.arms.iter().any(|a| a.job.is_some() && a.dry);
-    if waiting > 0 {
-        let t = format!("PRINTING {waiting}");
-        h.text(16. * s, 54. * s, 2. * s, &t, GREEN);
-    }
-    if dry {
-        h.text(16. * s, 74. * s, 2. * s, &format!("NO {METAL_NAME}"), AMBER);
-    }
-    if let Some(b) = print::temple(g, c).filter(|&b| city.buildings[b].making > 0.) {
-        let (_, time) = factory::demigod_cost(city.kind);
-        let k = city.buildings[b].making / time;
-        let t = format!("MAKING {}  {}%", chassis_name(city.kind), (k * 100.) as i32);
-        h.text(16. * s, 94. * s, 2. * s, &t, GREEN);
+    crate::cityhud::draw(h, gl, g, vp, c, o.city, o.pad, s);
+    let wheel = city.surgeon.wheel;
+    if wheel {
+        let keys = if o.pad {
+            "RIGHT STICK POINT   LET GO OF Y TO TAKE IT"
+        } else {
+            "MOUSE OR ARROWS POINT   LET GO OF E TO TAKE IT"
+        };
+        h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
+        readout(h, g, o, s);
+        h.flush(gl, 1.);
+        return;
     }
     if city.surgeon.build {
         let kind = city.surgeon.choice;
@@ -893,12 +883,12 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
             print::Kind::Home => print::STOREY_METAL,
             print::Kind::Temple => print::TEMPLE_METAL,
         };
-        let t = format!("{}  {}  {} {}", BUILD_NAME, what, cost as i32, METAL_NAME);
-        h.text_c(h.w / 2., 64. * s, 2.4 * s, &t, GREEN);
+        let t = format!("{}  {} {}", what, cost as i32, METAL_NAME);
+        h.text_c(h.w * 0.62, 24. * s, 2.4 * s, &t, AMBER);
         let keys = if o.pad {
-            "LEFT STICK MOVE   A PLACE   D-PAD WHAT   Y OR B DONE"
+            "LEFT STICK MOVE   A PLACE   B DROP   HOLD Y WHEEL   HOLD X CITY"
         } else {
-            "WASD MOVE   SPACE PLACE   Z C WHAT   E OR TAB DONE"
+            "WASD MOVE   SPACE PLACE   TAB DROP   HOLD E WHEEL   HOLD R CITY"
         };
         h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
         readout(h, g, o, s);
@@ -925,16 +915,11 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
             };
             h.text_c(x, y - 8. * s, 1.6 * s, k, DIM);
         }
-    } else {
-        h.text_c(h.w / 2., 64. * s, 2. * s, "NO DEMIGOD IN RANGE", AMBER);
     }
-    // On AUTO the city builds itself: no BUILD to offer.
-    let place = g.build == print::Build::Place;
-    let keys = match (o.pad, place) {
-        (true, true) => "LEFT STICK MOVE   Y BUILD   RIGHT STICK LOOK   X PICK   B NEXT CITY",
-        (true, false) => "LEFT STICK MOVE   RIGHT STICK LOOK   X PICK   B NEXT CITY",
-        (false, true) => "WASD MOVE   E BUILD   ARROWS LOOK   R PICK   TAB NEXT CITY",
-        (false, false) => "WASD MOVE   ARROWS LOOK   R PICK   TAB NEXT CITY",
+    let keys = if o.pad {
+        "LEFT STICK MOVE   HOLD Y WHEEL   HOLD X CITY   RIGHT STICK LOOK   B NEXT CITY"
+    } else {
+        "WASD MOVE   HOLD E WHEEL   HOLD R CITY   ARROWS LOOK   TAB NEXT CITY"
     };
     h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
     readout(h, g, o, s);

@@ -97,6 +97,10 @@ pub struct Args {
     pub city_in: bool,
     /// A close look at the furnace and the surgeon from the side (tools).
     pub surgeon_close: bool,
+    /// Up at the surgeon, the wheel held open on this slice; and X held, the city all of it
+    /// (tools: docs/specs/16-city-menus.md).
+    pub wheel: Option<usize>,
+    pub city_full: bool,
 }
 /// An aware foe of chassis `k` (selector order), `d` metres in front of the player, coming for
 /// them.
@@ -281,6 +285,7 @@ pub(super) fn apply(app: &mut App, a: Args) {
             app.crowd_cam = Some(ore_look(&mut app.g));
         }
         app.no_hud = a.no_hud;
+        (app.tool_wheel, app.tool_city) = (a.wheel, a.city_full);
         if a.punch_look {
             app.crowd_cam = Some(punch_look(&mut app.g));
         }

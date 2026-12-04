@@ -83,7 +83,13 @@ pub struct Furnace {
     pub flare_k: f32,
     /// All that has gone in, all told.
     pub fed: f32,
+    /// How fast it's coming in, metal a minute, over about the last minute (`RATE_T`); and `fed`
+    /// as it was last frame.
+    pub rate: f32,
+    pub fed_was: f32,
 }
+/// The time over which the furnace's rate is taken (s).
+const RATE_T: f32 = 30.;
 #[derive(Clone, Debug)]
 pub struct Surgeon {
     /// The column's foot (the furnace's middle, on the ground).
@@ -94,13 +100,17 @@ pub struct Surgeon {
     /// The view: which way round you look (rad) and how far out (0 near .. 1 far).
     pub look: f32,
     pub zoom: f32,
-    /// The demigod picked to step into (X cycles), if any.
+    /// The demigod picked to step into, if any.
     pub pick: Option<MechId>,
-    /// BUILD (`print.rs`): on, and what it would place.
+    /// Something in hand from the wheel (`wheel.rs`), and what it is: the plan stands at the gaze.
     pub build: bool,
     pub choice: crate::print::Kind,
     /// Its arms (`print.rs`).
     pub arms: [crate::print::Arm; ARMS],
+    /// The wheel (`wheel.rs`): open, the slice picked, and the mouse's pointer (x right, y up).
+    pub wheel: bool,
+    pub slice: usize,
+    pub point: (f32, f32),
 }
 impl Surgeon {
     pub fn new(base: V3) -> Surgeon {
@@ -116,6 +126,9 @@ impl Surgeon {
             build: false,
             choice: crate::print::Kind::Home,
             arms,
+            wheel: false,
+            slice: 0,
+            point: (0., 0.),
         }
     }
     pub fn top(&self) -> V3 {
@@ -296,9 +309,9 @@ pub fn go_up(g: &mut Game) {
 }
 
 /// The surgeon's controls, while you're up at one: the left stick moves the gaze (as the view
-/// faces), the right stick turns and zooms the view, X picks the next demigod in range, D-pad up
-/// steps into it (or the nearest the gaze), B goes over to your next city's surgeon; Y, the
-/// D-pad's sides and A are BUILD's (`print::control`), and B leaves BUILD.
+/// faces), the right stick turns and zooms the view, D-pad up steps into the demigod nearest the
+/// gaze, B goes over to your next city's surgeon; Y held is the wheel, and A and B place and drop
+/// what it put in hand (`wheel::control`). X held is the HUD's (the city, all of it).
 pub fn control(g: &mut Game, i: &Input, dt: f32) {
     let Some(c) = g.surgeon() else {
         return;
@@ -310,8 +323,8 @@ pub fn control(g: &mut Game, i: &Input, dt: f32) {
             return;
         }
     }
-    if crate::print::control(g, c, i) {
-        // BUILD took the press.
+    if crate::wheel::control(g, c, i) {
+        // The wheel took it.
     } else if i.next_city {
         let team = g.cities[c].team;
         let mine: Vec<usize> = (0..g.cities.len())
@@ -326,17 +339,13 @@ pub fn control(g: &mut Game, i: &Input, dt: f32) {
                 return;
             }
         }
-    } else if i.target {
-        let list = in_range(g);
-        let s = &mut g.cities[c].surgeon;
-        s.pick = match s.pick.and_then(|p| list.iter().position(|&m| m == p)) {
-            Some(k) => list.get(k + 1).copied(),
-            None => list.first().copied(),
-        };
     }
     let s = &mut g.cities[c].surgeon;
-    s.look += i.twist * LOOK_RATE * dt + i.twist_by;
-    s.zoom = clamp(s.zoom - i.pitch * ZOOM_RATE * dt, 0., 1.);
+    if !s.wheel {
+        // (While the wheel is open the right stick points at it instead.)
+        s.look += i.twist * LOOK_RATE * dt + i.twist_by;
+        s.zoom = clamp(s.zoom - i.pitch * ZOOM_RATE * dt, 0., 1.);
+    }
     // The gaze: toward where the stick points, as the view faces.
     let (f, l) = (
         v3(s.look.sin(), 0., s.look.cos()),
@@ -370,6 +379,9 @@ pub fn step(g: &mut Game, dt: f32) {
         gaze(g, c, dt);
         let f = &mut g.cities[c].furnace;
         f.flare = (f.flare - dt / FLARE_T).max(0.);
+        let now = (f.fed - f.fed_was) / dt * 60.;
+        f.fed_was = f.fed;
+        f.rate += (now - f.rate) * (dt / RATE_T).min(1.);
         if f.flare == 0. {
             f.flare_k = 0.;
         }
