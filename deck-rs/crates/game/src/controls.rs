@@ -2,12 +2,11 @@
 //! presses. Pure: no SDL here, so the mapping is tested.
 //!
 //! Steam Deck layout (docs/controls.md):
-//!   Left stick    where to walk, as the view faces (MECH STICKS OLD: the legs, sideways turns,
-//!                 up and down is the throttle, zero when let go)
-//!   Right stick   turn and aim (OLD: the torso's twist and pitch); steers a guided volley
+//!   Left stick    where to walk, as the view faces
+//!   Right stick   turn and aim; steers a guided volley
 //!   Gyro          fine aim, while a finger rests on the right trackpad
 //!   RT energy, RB ballistic, LT missiles (tap fires, hold flies them), LB the OOPS BUTTON
-//!   A jump (hold to charge, let go to blast off), B the legs under the aim (OLD: centre the torso), X next target, Y zoom
+//!   A jump (hold to charge, let go to blast off), B the legs under the aim, X next target, Y zoom
 //!   Left stick click or L4 dash (docs/specs/15-dash.md); R4 punches, and the right stick's
 //!   click; R5 as B, L5 full stop
 //!   D-pad down full stop, Start or View pause

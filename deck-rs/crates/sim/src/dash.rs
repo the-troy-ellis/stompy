@@ -62,8 +62,7 @@ pub fn can_dash(g: &Game, id: MechId) -> bool {
 }
 
 /// The way a dash goes (world yaw) from the left stick (`across` left positive, `along` ahead)
-/// round `face` (the aim, or on the old sticks the legs): the way it points, or with it let
-/// go, straight back.
+/// round `face` (the aim): the way it points, or with it let go, straight back.
 pub fn way_of(face: f32, across: f32, along: f32) -> f32 {
     if hypot2(across, along) < crate::sticks::STILL {
         wrap(face + PI)

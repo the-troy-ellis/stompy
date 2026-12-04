@@ -58,28 +58,21 @@ pub struct Prefs {
     /// The diggable ground at 2 m (the default since the Deck held it as well as 4 m), or 4.
     pub dev_fine_ground: bool,
     /// The digger's tunnels, to compare (`stompy_sim::digger::DigOpts`): their size (an index
-    /// into `TUNNEL_SIZES`), gentle boring, and the tunnel push.
+    /// into `TUNNEL_SIZES`) and gentle boring.
     pub dev_tunnel: usize,
     pub dev_gentle: bool,
-    pub dev_push: bool,
     /// The newest change shown on WHAT'S NEW (its commit's hash; `changes`), so it shows only
     /// what came since.
     pub seen_changes: String,
-    /// The demigods' old drive, the smooth ramp, instead of the steps pushing
-    /// (`stompy_sim::drive::Drive`; docs/specs/12-mech-drive.md).
-    pub dev_old_drive: bool,
     /// The cities' buildings placed by you in BUILD, instead of the city building what it needs
     /// (`stompy_sim::print::Build`; docs/specs/13-furnace-and-surgeon.md).
     pub dev_place: bool,
-    /// The old sticks, the legs and the torso apart, instead of aim and walk
-    /// (`stompy_sim::sticks::Sticks`; docs/specs/14-aim-and-walk.md).
-    pub dev_old_sticks: bool,
     /// No dashing (`stompy_sim::Game::no_dash`; docs/specs/15-dash.md).
     pub dev_no_dash: bool,
-    /// The digger's ball as it was before it was made agile (`DigOpts::agile`).
-    pub dev_old_ball: bool,
     /// The curled digger steered as it was, by the way it faces in its tunnels (`DigOpts::free`).
     pub dev_facing: bool,
+    /// The gyro as it was before it climbed walls (`DigOpts::climb`).
+    pub dev_no_climb: bool,
     /// The dither's pattern (`dither.rs`): 0 is the look, the rest are to compare against it.
     pub dev_pattern: usize,
 }
@@ -124,13 +117,10 @@ impl Default for Prefs {
             dev_pattern: 0,
             dev_tunnel: 1,
             dev_gentle: true,
-            dev_old_drive: false,
             dev_place: false,
-            dev_old_sticks: false,
             dev_no_dash: false,
-            dev_old_ball: false,
             dev_facing: false,
-            dev_push: false,
+            dev_no_climb: false,
             seen_changes: String::new(),
         }
     }
@@ -271,13 +261,10 @@ impl Prefs {
                     p.dev_tunnel = clamp(v, 0., (TUNNEL_SIZES.len() - 1) as f32) as usize
                 }
                 "devGentle" => p.dev_gentle = v != 0.,
-                "devPush" => p.dev_push = v != 0.,
-                "devOldDrive" => p.dev_old_drive = v != 0.,
                 "devPlace" => p.dev_place = v != 0.,
-                "devOldSticks" => p.dev_old_sticks = v != 0.,
                 "devNoDash" => p.dev_no_dash = v != 0.,
-                "devOldBall" => p.dev_old_ball = v != 0.,
                 "devFacing" => p.dev_facing = v != 0.,
+                "devNoClimb" => p.dev_no_climb = v != 0.,
                 "devPattern" => {
                     p.dev_pattern = clamp(v, 0., (crate::dither::N - 1) as f32) as usize
                 }
@@ -310,13 +297,10 @@ impl Prefs {
             + &format!("devPattern={}\n", self.dev_pattern)
             + &format!("devTunnel={}\n", self.dev_tunnel)
             + &format!("devGentle={}\n", b(self.dev_gentle))
-            + &format!("devPush={}\n", b(self.dev_push))
-            + &format!("devOldDrive={}\n", b(self.dev_old_drive))
             + &format!("devPlace={}\n", b(self.dev_place))
-            + &format!("devOldSticks={}\n", b(self.dev_old_sticks))
             + &format!("devNoDash={}\n", b(self.dev_no_dash))
-            + &format!("devOldBall={}\n", b(self.dev_old_ball))
             + &format!("devFacing={}\n", b(self.dev_facing))
+            + &format!("devNoClimb={}\n", b(self.dev_no_climb))
             + &format!("seenChanges={}\n", self.seen_changes)
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",

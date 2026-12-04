@@ -521,17 +521,16 @@ mod tests {
         }
     }
 
-    /// Bug 8: walking backward, or stopping and reversing straight after walking, on the old
-    /// sticks (the AI's way) and either drive, no demigod's legs reach past their length from
-    /// their hips as drawn, or further than walking ahead (a little past it, at speed) does.
+    /// Bug 8: walking backward, or stopping and reversing straight after walking, no demigod's
+    /// legs reach past their length from their hips as drawn, or further than walking ahead (a
+    /// little past it, at speed) does.
     #[test]
     fn legs_reach_no_further_walking_backward_than_ahead() {
         use stompy_sim::data::*;
-        use stompy_sim::drive::Drive;
         use stompy_sim::update::update;
         use stompy_sim::{Game, Input};
         // The legs' worst reach as drawn, over 8 s on throttle `thr(second)`.
-        let reach = |ch: Ch, drive: Drive, thr: fn(usize) -> f32| {
+        let reach = |ch: Ch, thr: fn(usize) -> f32| {
             let mut g = Game::new(3);
             stompy_sim::state::start_free_play(
                 &mut g,
@@ -544,7 +543,6 @@ mod tests {
                 Diff::Normal,
                 true,
             );
-            g.drive = drive;
             let mut worst = 0f32;
             for f in 0..60 * 8 {
                 let i = Input {
@@ -572,20 +570,20 @@ mod tests {
             }
             worst
         };
-        for drive in [Drive::New, Drive::Old] {
+        {
             for &ch in Ch::ALL {
-                let ahead = reach(ch, drive, |_| 1.);
-                let back = reach(ch, drive, |_| -1.);
-                let stop_go = reach(ch, drive, |s| match s {
+                let ahead = reach(ch, |_| 1.);
+                let back = reach(ch, |_| -1.);
+                let stop_go = reach(ch, |s| match s {
                     0..=2 => 1.,
                     3 => 0.,
                     _ => -1.,
                 });
-                assert!(ahead < 1.08, "{drive:?} {ch:?}: ahead {ahead}");
+                assert!(ahead < 1.08, "{ch:?}: ahead {ahead}");
                 for (name, r) in [("backward", back), ("stopping and reversing", stop_go)] {
                     assert!(
                         r <= ahead.max(1.) + 0.02,
-                        "{drive:?} {ch:?}: {name} reaches {r}, ahead {ahead}"
+                        "{ch:?}: {name} reaches {r}, ahead {ahead}"
                     );
                 }
             }

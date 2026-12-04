@@ -16,7 +16,7 @@ here is in `crates/game/src/controls.rs` (pure, with unit tests) and
 | LT | Missiles. Tap to fire a volley; hold to fly it from the nose camera; let go to detonate. |
 | LB | OOPS BUTTON (the fusion cannon): hold the scan on one mech for three seconds. |
 | A | Jump jets: hold to charge, let go to blast off. Steer the flight with the left stick. Knocked down: mash A to get up. |
-| B | The legs round under the aim (MECH STICKS OLD: the torso back over the legs). |
+| B | The legs round under the aim. |
 | X | Next target (nearest first). |
 | Y | Zoom (toggle). |
 | Left stick click, L4 | Dash: a hop on the jets the way the left stick points, as the view faces; let go, straight back. Half the jets' fuel, no heat; not in the air (`specs/15-dash.md`). |
@@ -31,56 +31,72 @@ change a value.
 
 **Developer mode** is on by default while the game is being made (the
 owner, 2026-11-29): every mech and mission is open whatever has been
-cleared, and the main menu has DEVELOPER, the tools' options on the pad:
+cleared, and the main menu has DEVELOPER, the tools' options on the pad.
+DEVELOPER lists its pages, each with how many of its switches differ from
+how the game ships (AS IT SHIPS, or 2 CHANGED); A (or right) opens one, B
+goes back. On a page, left and right change the picked switch, changed
+values show in amber, and the bottom says what it does and when it takes:
+right away, or at the next start (2026-12-04, the owner: "developer options
+needs to be organized and cleaned up").
+
+**VIEW**
 
 - READOUT: the debug readout from the start (View + Y or F3 still toggle it).
-- DETAIL: the models' detail (boxes, medium, full).
-- AUTOPILOT: the mech flies itself (the demo pilot).
+  Right away.
+- DETAIL: the models' detail (boxes, medium, full). Right away.
 - CAMERA: the cockpit, or outside following your mech (outside, behind,
-  in front).
+  in front). Right away.
 - COCKPIT FACE: force what the head shows: the heat states, the faces, a
-  blink, or zoomed in.
-- TEST FOE and TEST FOE AT: an aware foe of that kind, that far in front
-  of you at the start.
-- SEED: a fixed seed for Free Play and battles, or a new one each time.
-- GROUND: NEW (diggable, the default) or OLD (the height map, nothing
-  digs), for the next match.
-- GROUND DETAIL: 2 M (the default) or 4 M, the diggable ground's cells,
-  for the next match.
+  blink, or zoomed in. Right away.
 - DITHER PATTERN: the dither's pattern, BAYER 4X4 (the look) or one of six
   others to compare it against (`specs/02-look.md`). Right away.
+
+**TESTING**
+
+- AUTOPILOT: the mech flies itself (the demo pilot). Right away.
+- TEST FOE and TEST FOE AT: an aware foe of that kind, that far in front
+  of you at the start. Next start.
+- SEED: a fixed seed for Free Play and battles, or a new one each time.
+  Next start.
+
+**MECHS**
+
+- DASH: ON (the default) or OFF, the dash on the left stick's click
+  (`specs/15-dash.md`). Right away.
+
+**DIGGER** (`specs/11-digger-engine.md`)
+
+- BALL STEER: FREE (the default) or FACING, the curled digger in its
+  tunnels. Free, the stick pushes it the way it points, from the camera, as
+  on open ground. Facing, as it was: up drives it on the way it faces,
+  sideways leans it up a wall. Right away.
+- GYRO CLIMB: ON (the default) or OFF. On, the gyro (LT) climbs walls: its
+  buckets cling to anything, pushed at a wall it climbs from still, it hangs
+  on with the stick let go, leans further round a tunnel, and let go of LT
+  on a wall it's off up it. Off, the gyro as it was before. Right away.
 - TUNNEL SIZE: the digger's tunnels 6 M, 8 M (the default, the owner's pick)
-  or 10 M across, for the next match (`specs/11-digger-engine.md`).
+  or 10 M across. Next start.
 - GENTLE BORE: boring at speed, the digger turns and pitches no tighter than
   a ball can ride, so its tunnels come out as gentle curves; slow, it
   turns quicker, nearly on the spot from a stop. On by default (the
-  owner's pick); off to bore sharply. Next match.
-- TUNNEL PUSH: in its tunnels the curled digger is pushed on along the
-  tunnel, the way it went in (held back, the push lets go). Next match.
-- MECH DRIVE: NEW (THE STEPS PUSH, the default, the owner's pick) or OLD
-  (SMOOTH), how every demigod answers the left stick, yours and the AI's
-  (`specs/12-mech-drive.md`). Right away.
-- MECH STICKS: NEW (AIM AND WALK, the default) or OLD (LEGS AND TORSO):
-  the old sticks, the left stick turning the legs and the throttle (back to
-  zero when let go; walking forward, a torso left alone swings back over the
-  legs), the right stick twisting the torso over them, B centring it
-  (`specs/14-aim-and-walk.md`). Right away. AUTOPILOT drives the old way.
+  owner's pick); off to bore sharply. Next start.
+
+**GROUND** (`specs/09-ground.md`)
+
+- GROUND: NEW (diggable, the default) or OLD (the height map, nothing
+  digs). Next start.
+- GROUND DETAIL: 2 M (the default) or 4 M, the diggable ground's cells.
+  Next start.
+- GROUND TEST: press A to measure the diggable ground (part 1); the lines
+  show under the switches while it's picked and are saved as
+  `~/.config/stompy-rs/ground-test.txt`. It takes a few seconds.
+
+**CITY**
+
 - BUILDING: AUTO (IT BUILDS ITSELF, the default) or PLACE (YOU PICK), how
   the cities' buildings come (`specs/13-furnace-and-surgeon.md`). On AUTO
   every city queues what it needs and there is no BUILD; on PLACE you place
   them with Y, the D-pad and A. Right away.
-- DASH: ON (the default) or OFF, the dash on the left stick's click
-  (`specs/15-dash.md`). Right away.
-- BALL: AGILE (the default) or AS IT WAS, the curled digger on the surface
-  (`specs/11-digger-engine.md`). Agile, it gets going quicker and carves
-  round toward where it's pushed, keeping its speed. Right away.
-- BALL STEER: FREE (the default) or FACING, the curled digger in its
-  tunnels (`specs/11-digger-engine.md`). Free, the stick pushes it the way it
-  points, from the camera, as on open ground. Facing, as it was: up drives it
-  on the way it faces, sideways leans it up a wall. Right away.
-- GROUND TEST: press A to measure the diggable ground (`specs/09-ground.md`,
-  part 1); the lines show on the screen while it's picked and are saved as
-  `~/.config/stompy-rs/ground-test.txt`. It takes a few seconds.
 
 In developer mode, FREE PLAY also has **PUNCHERS ONLY** (the owner,
 2026-11-29, for testing): you and everyone else are PURPLE PUNCHERs with
@@ -134,9 +150,9 @@ up into a ball to roll, dig and ride its tunnels.
 | Pad | Keys and mouse | On the surface | Underground |
 |---|---|---|---|
 | X | R | Curl up into a ball, or stand up (rolling fast, it brakes first, then stands). Standing, it walks; curled, it rolls. Curling from standing it leaps, the way the left stick points (or the way it faces), about 7 m, and lands rolling. | |
-| LT held | F, or the middle button | The gyro: it curls and spins up the wheel in its middle (the SPIN bar, full in 0.8 s). Still, it braces and spins in place (the left stick aims it); moving, it rolls on as a wheel, upright (a free ball rolls any way, and knocked hard bounces and tumbles; on the gyro it doesn't), leaning into curves, glancing off tunnel walls without losing speed, steering stiffer, and it climbs walls: its buckets hold it to anything, overhangs and a tunnel's roof too. Pushed at a wall (within 3 m, even from still) it rolls up it; the stick let go, it hangs there. Leaning in a tunnel takes it up round toward the roof. Let go and the spin dumps: from still a launch up to 108 km/h, moving a burst of 50 km/h more on top, in a tube off along it at once, hanging on a wall off up it, in the air held till it lands and then off it goes. A blip does nothing. | |
+| LT held | F, or the middle button | The gyro: it curls and spins up the wheel in its middle (the SPIN bar, full in 0.8 s). Still, it braces and spins in place (the left stick aims it); moving, it rolls on as a wheel, upright (a free ball rolls any way, and knocked hard bounces and tumbles; on the gyro it doesn't), leaning into curves, glancing off tunnel walls without losing speed, steering stiffer, and it climbs walls (DEVELOPER's GYRO CLIMB, on by default): its buckets hold it to anything, overhangs and a tunnel's roof too. Pushed at a wall (within 3 m, even from still) it rolls up it; the stick let go, it hangs there. Leaning in a tunnel takes it up round toward the roof. Let go and the spin dumps: from still a launch up to 108 km/h, moving a burst of 50 km/h more on top, in a tube off along it at once, hanging on a wall off up it, in the air held till it lands and then off it goes. A blip does nothing. | |
 | RT held | Left button held | The buckets out: digging engaged (it curls up if it's standing). Pushing into a wall or bank, it bores into it at the right stick's angle; the right stick tilted down digs it in where it is. | Bores the way it faces, at the right stick's angle. Let go and the buckets go in: it gets on its tunnel's path and rides it (below). Pressed again in a tunnel, it bores on from where it is. |
-| Left stick | W A S D | Points where to go, relative to the camera: it turns that way and goes (pulled back, it turns round and comes toward the camera; rolling fast, it brakes first). Standing, it walks and stops where it's let go, even on a slope. Curled, it's a ball: pushed the way the stick points, it rolls any way at all, faster downhill, and slows when let go; turning is pushing against the way it's going, so at speed it swings round wide. On the gyro it's a wheel instead: it turns to face where the stick points and grips across its way. Curled and held into a wall, it climbs it (at the angle it's held), over the top, and drops off when let go. | Boring: up pushes; sideways steers and creeps it on as it turns (slow, it turns quicker: stopped in a tunnel, buckets out, pushed toward a branch, it comes round in about a second and a half and bores off). Rolling in a tunnel (freely, against its walls: there's no track): as on open ground, pushed the way the stick points, from the camera, which follows it firmly round the bends: up rolls it on, back slows it and rolls it back, sideways rolls it up that side of the wall, and let go it swings back down (up a bend's outside wall it carves it and gains speed). On the gyro, the push along the tunnel drives it on or brakes it, across leans it up that side and holds it there, round toward the roof. (DEVELOPER's BALL STEER: FACING, as it was: up drives it on the way it faces, sideways is the line it rides, full over about 70°, held back it brakes and stays facing on, stopped, let go and pulled back again, it turns round.) At a fork, the line it rides picks the way on: up a side wall, that side's branch; in the middle, the straightest; hopped at speed, a branch rising out of the roof. A fork coming is told with a chime and a tick in the hands, FORK and its distance on the screen with an arrow the way it would take, and the view looking a little that way. A tunnel's mouth funnels it in when it rolls at it. |
+| Left stick | W A S D | Points where to go, relative to the camera: it turns that way and goes (pulled back, it turns round and comes toward the camera; rolling fast, it brakes first). Standing, it walks and stops where it's let go, even on a slope. Curled, it's a ball: pushed the way the stick points, it rolls any way at all, faster downhill, and slows when let go; turning is pushing against the way it's going, so at speed it swings round wide. On the gyro it's a wheel instead: it turns to face where the stick points and grips across its way. Curled and held into a wall, it climbs it (at the angle it's held), over the top, and drops off when let go. | Boring: up pushes; sideways steers and creeps it on as it turns (slow, it turns quicker: stopped in a tunnel, buckets out, pushed toward a branch, it comes round in about a second and a half and bores off). Rolling in a tunnel (freely, against its walls: there's no track): as on open ground, pushed the way the stick points, from the camera, which looks along the tunnel (not the way the ball rocks across it) and round the bends ahead: up rolls it on, back slows it and rolls it back toward the camera (let go rolling back, the camera comes round behind it), sideways rolls it up that side of the wall, and let go it swings back down (up a bend's outside wall it carves it and gains speed). On the gyro, the push along the tunnel drives it on or brakes it, across leans it up that side and holds it there, round toward the roof. (DEVELOPER's BALL STEER: FACING, as it was: up drives it on the way it faces, sideways is the line it rides, full over about 70°, held back it brakes and stays facing on, stopped, let go and pulled back again, it turns round.) At a fork, the line it rides picks the way on: up a side wall, that side's branch; in the middle, the straightest; hopped at speed, a branch rising out of the roof. A fork coming is told with a chime and a tick in the hands, FORK and its distance on the screen with an arrow the way it would take, and the view looking a little that way. A tunnel's mouth funnels it in when it rolls at it. |
 | Right stick up and down, or the gyro | The mouse up and down, or Up and Down | With the buckets out, tilted down, dig in at that angle. | Boring: the digging angle, up or down, as steep as 66° at full tilt; centred, level, so it holds its depth. Dug up through the surface, it comes out. |
 | A | Space | Hop, off whatever it's on (standing, a jump; it lands on its feet; on a wall, away from it). | Boring: burst straight up and out, from any depth. In a tunnel: hop. |
 | B | C | With the buckets out, dive in: steeply, down under a roof, then at the right stick's angle. | |
@@ -174,28 +190,16 @@ titanfall is the feel im aiming for", and of side-stepping, "wouldn't mechs
 that were able to, twist their legs instead". So the right stick turns the
 aim, the same speed for all, and the left walks it any way, a biped's legs
 swinging round to walk there under a torso holding the aim; the weight is in
-the steps, not slow turning (`specs/14-aim-and-walk.md`). The two below are how the old sticks (MECH
-STICKS OLD) behave.
-
-### The throttle is the stick
-
-The owner (2026-11-28): the throttle drops back to zero when the stick isn't
-pushed forward. So the stick's position is the throttle, like a pedal (the
-legs' own inertia still eases the speed in and out), and W and S do the same.
-The first build held a setting instead; this was the open question for the
-first Deck playtest.
-
-### The torso recentres as you walk
-
-The owner (2026-11-28): walking forward without twisting, the torso comes
-back over the legs. After 0.6 s with the twist left alone (a light touch on
-the gyro doesn't count; aiming does), it swings back, gently (a share of 1.8
-a second, softer than B's snap). Standing still, it stays where you put it.
+the steps, not slow turning (`specs/14-aim-and-walk.md`). Let go of the left
+stick and it stops. The old sticks (the left stick turning the legs and
+working the throttle, the right twisting the torso over them) were removed
+on 2026-12-04, the owner's call, as were the old smooth drive, the ball as it
+was, and the tunnel push.
 
 ### The gyro
 
 SDL reads the Deck's gyro directly (rad/s on three axes). Held flat, the
-vertical axis turns the aim (OLD: the torso) and the sideways axis pitches it. It is on only
+vertical axis turns the aim and the sideways axis pitches it. It is on only
 while a finger rests on the right trackpad, which SDL also reports, so the
 Deck can be set down or shifted in the hands without the aim wandering. If
 Steam Input is set to turn the gyro into mouse motion instead (see
@@ -205,11 +209,11 @@ Steam Input is set to turn the gyro into mouse motion instead (see
 
 | Key | Does |
 |---|---|
-| W, A, S, D | Walk ahead, strafe left, backpedal, strafe right, as the view faces (MECH STICKS OLD: A and D turn the legs, W and S the throttle). |
-| Mouse | Turn and aim, and pitch (relative mouse, captured while playing; OLD: the torso's twist and pitch). |
+| W, A, S, D | Walk ahead, strafe left, backpedal, strafe right, as the view faces. |
+| Mouse | Turn and aim, and pitch (relative mouse, captured while playing). |
 | Left button | Energy. Right button: ballistic. Middle button or F: missiles. G: OOPS BUTTON. |
 | Space | Jump jets (hold, let go). Knocked down: mash Space to get up. |
 | Shift, mouse button 5 | Dash, the way W A S D point (none held: back). |
 | E, mouse button 4 | Punch (PURPLE PUNCHER only). |
-| C | The legs under the aim (OLD: centre the torso). R: next target. Z: zoom. X: full stop. |
+| C | The legs under the aim. R: next target. Z: zoom. X: full stop. |
 | Escape | Pause; back in menus. Enter: pick. |

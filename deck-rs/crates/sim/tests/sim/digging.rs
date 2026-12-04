@@ -1500,46 +1500,6 @@ fn bored_gently_it_turns_and_pitches_no_tighter_than_a_ball_can_ride() {
     );
 }
 
-#[test]
-fn the_tunnel_push_carries_it_on_the_way_it_went_in_and_lets_go_held_back() {
-    // The owner, 2026-12-02: "what about an additional force like a pneumatic tube that goes in
-    // the direction the ball entered in to help push the ball through the tunnel?"
-    let coast = |push: bool, back: bool| {
-        let mut g = tunnel_game(14);
-        g.dig_opts.push = push;
-        wide_tube(&mut g, 3., 10.);
-        let i = if back {
-            Input {
-                thr: -1.,
-                ..input()
-            }
-        } else {
-            input()
-        };
-        g.events.clear();
-        steps(&mut g, &i, 90);
-        (dg(&g).vel.z, sfx_count(&g, "boost"))
-    };
-    let (free, _) = coast(false, false);
-    let (pushed, whoosh) = coast(true, false);
-    let (held_back, _) = coast(true, true);
-    assert!(free < 10., "let go, it slows: {free}");
-    assert!(pushed > 18., "pushed on: {pushed}");
-    assert!(whoosh > 0, "caught by it with a whoosh");
-    assert!(held_back < free, "held back, the push lets go: {held_back}");
-    // Sent back the other way (knocked back, say), it turns with it rather than fighting it.
-    let mut g = tunnel_game(14);
-    g.dig_opts.push = true;
-    wide_tube(&mut g, 3., 10.);
-    steps(&mut g, &input(), 30);
-    let dd = g.digger.as_mut().unwrap();
-    dd.vel = v3(0., 0., -8.);
-    let f = dd.fwd() * -1.;
-    dd.spin_to(v3(0., 1., 0.), f, 8.);
-    steps(&mut g, &input(), 30);
-    assert!(dg(&g).vel.z < -9., "pushed on back: {}", dg(&g).vel.z);
-}
-
 /// A stem 40 m ahead (+z), 14 m down, then on straight, and a branch from its end going `branch`
 /// (a way, eased in over 20 m); tunnels at the size in force. The digger curled at the stem's
 /// start going 14 m/s. The stem's start.
@@ -1679,6 +1639,8 @@ fn in_its_tunnel_the_camera_only_swings_round_when_it_turns_round() {
     // Bug 10, the owner, 2026-12-03: "The camera frequently swings around".
     let mut g = rolled_to_a_stop_in_its_tunnel();
     g.dig_opts.free = false; // (as it was: facing)
+    let h = dg(&g).heading;
+    g.digger.as_mut().unwrap().cam_yaw = h; // (the camera behind it, as facing has it)
     let back = Input {
         thr: -1.,
         ..input()
@@ -1706,8 +1668,10 @@ fn in_its_tunnel_the_camera_only_swings_round_when_it_turns_round() {
     assert!(wrap(dg(&g).heading - h0).abs() > 3., "turned round");
     let mut g = rolled_to_a_stop_in_its_tunnel();
     g.dig_opts.free = false; // (as it was: facing)
-                             // Stopped, spinning the gyro up (LT) with the stick to a side: it turns on the spot as the
-                             // stick points from the camera, and the camera doesn't chase it round and round.
+    let h = dg(&g).heading;
+    g.digger.as_mut().unwrap().cam_yaw = h; // (the camera behind it, as facing has it)
+                                            // Stopped, spinning the gyro up (LT) with the stick to a side: it turns on the spot as the
+                                            // stick points from the camera, and the camera doesn't chase it round and round.
     let c0 = dg(&g).cam_yaw;
     let spin = Input {
         missile: true,
@@ -1725,11 +1689,10 @@ fn in_its_tunnel_the_camera_only_swings_round_when_it_turns_round() {
 #[test]
 fn agile_the_ball_gets_going_quicker_and_carves_round_keeping_its_speed() {
     // The owner, 2026-12-03: "Can we make the ball feel more agile? Rolling on the surface feels
-    // tedious". (As it was: 18 m/s never reached in 5 s; held sideways at speed, 2 s to come
-    // round 90°; a slalom of half seconds swung it 2 m.)
-    let run = |agile: bool| {
+    // tedious". (As it was, before: 18 m/s never reached in 5 s; held sideways at speed, 2 s to
+    // come round 90°.)
+    let run = || {
         let mut g = dig_game(20);
-        g.dig_opts.agile = agile;
         curled(&mut g);
         let go = Input { thr: 1., ..input() };
         let mut to18 = None;
@@ -1756,7 +1719,6 @@ fn agile_the_ball_gets_going_quicker_and_carves_round_keeping_its_speed() {
         }
         // Pulled back at speed: still a brake, then round.
         let mut g = dig_game(20);
-        g.dig_opts.agile = agile;
         curled(&mut g);
         steps(&mut g, &go, 300);
         let mut stopped = None;
@@ -1775,19 +1737,12 @@ fn agile_the_ball_gets_going_quicker_and_carves_round_keeping_its_speed() {
         }
         (to18, round.unwrap(), stopped.unwrap())
     };
-    let (was18, (was_round, _), was_stop) = run(false);
-    let (to18, (round, kept), stop) = run(true);
-    assert!(was18.is_none(), "as it was, slow to get going: {was18:?}");
+    let (to18, (round, kept), stop) = run();
     assert!(to18.unwrap() < 150, "18 m/s in {to18:?} frames");
-    assert!(
-        round < 50 && round * 3 < was_round,
-        "round in {round}, was {was_round}"
-    );
+    assert!(round < 50, "round in {round} frames");
     assert!(kept > 0.85, "kept {kept} of its speed");
-    assert!(
-        stop <= was_stop + 6,
-        "brakes as it did: {stop} against {was_stop}"
-    );
+    // (pulled back at speed it still brakes to a stop first, in under two seconds)
+    assert!(stop < 110, "stopped in {stop} frames");
 }
 
 #[test]
@@ -2167,4 +2122,112 @@ fn on_the_gyro_pushed_freely_in_a_tunnel_sideways_rides_it_up_that_side_and_on()
     assert!(d.pos.x - o.x > 2., "up the right side: {}", d.pos.x - o.x);
     assert!(d.floor.is_some(), "held on the wall");
     assert!(d.vel.z > 20., "on along it: {}", d.vel.z);
+}
+
+#[test]
+fn with_gyro_climbing_off_the_gyro_braces_at_a_wall_and_doesnt_cling() {
+    // DEVELOPER's GYRO CLIMB: OFF, the gyro as it was before it climbed walls.
+    let mut g = dig_game(7);
+    assert!(g.dig_opts.climb, "on by default");
+    g.dig_opts.climb = false;
+    let (floor, _) = at_the_foot_of_a_wall(&mut g);
+    let lt = Input {
+        thr: 1.,
+        missile: true,
+        ..input()
+    };
+    let mut high = f32::MIN;
+    for _ in 0..60 * 3 {
+        update(&mut g, &lt, DT);
+        high = high.max(dg(&g).pos.y);
+    }
+    assert!(
+        high < floor + 1.5,
+        "braced at the foot of the wall: {} over the floor",
+        high - floor
+    );
+}
+
+/// Bug 13 (the owner, 2026-12-04: "Why does the camera swing around so much in the tunnels?"):
+/// in its tunnel the camera looks along the tunnel, not the way the ball rolls across and up its
+/// walls, and turns round only when the ball has rolled back along it a moment.
+#[test]
+fn in_its_tunnel_the_camera_looks_along_it_not_the_way_the_ball_rocks() {
+    // The camera against the tunnel's line (either way along it): its worst, and how much it
+    // turned in all.
+    fn off_line(g: &Game) -> f32 {
+        let c = dg(g).cam_yaw;
+        // (these tunnels run along +z)
+        wrap(c).abs().min(wrap(c - PI).abs())
+    }
+    let run = |speed: f32, frames: usize, i: &dyn Fn(usize) -> Input| {
+        let mut g = tunnel_game(14);
+        wide_tube(&mut g, 4., speed);
+        let (mut worst, mut turned, mut c0) = (0f32, 0f32, dg(&g).cam_yaw);
+        for f in 0..frames {
+            update(&mut g, &i(f), DT);
+            worst = worst.max(off_line(&g));
+            turned += wrap(dg(&g).cam_yaw - c0).abs();
+            c0 = dg(&g).cam_yaw;
+        }
+        (worst, turned, g)
+    };
+    let deg = |r: f32| r.to_degrees();
+    // (as it was: 40° off for over 2 s and 163° turned in all; 26° and 76°; 5° and 16°)
+    let nudged = run(8., 300, &|f| {
+        if (20..40).contains(&f) {
+            Input {
+                turn: 1.,
+                ..input()
+            }
+        } else {
+            input()
+        }
+    });
+    let slow = run(5., 240, &|f| {
+        if f < 60 {
+            Input {
+                thr: 0.3,
+                turn: 1.,
+                ..input()
+            }
+        } else {
+            input()
+        }
+    });
+    let thumb = run(12., 180, &|_| Input {
+        thr: 1.,
+        turn: 0.27,
+        ..input()
+    });
+    for (name, (worst, turned, _)) in [
+        ("coasting to a stop after a nudge", &nudged),
+        ("slow, up a side wall and let go", &slow),
+        ("held a little off straight ahead", &thumb),
+    ] {
+        assert!(
+            *worst < 0.05 && *turned < 0.1,
+            "{name}: {:.0}° off the line, {:.0}° turned",
+            deg(*worst),
+            deg(*turned)
+        );
+    }
+    // Pulled back, it rolls back toward the camera, which stays put; let go, rolling back, it
+    // comes round behind it.
+    let mut g = tunnel_game(14);
+    wide_tube(&mut g, 4., 10.);
+    steps(&mut g, &Input { thr: 1., ..input() }, 60);
+    let back = Input {
+        thr: -1.,
+        ..input()
+    };
+    steps(&mut g, &back, 120);
+    assert!(dg(&g).vel.z < -5., "rolling back: {}", dg(&g).vel.z);
+    assert!(wrap(dg(&g).cam_yaw).abs() < 0.05, "the camera stayed put");
+    steps(&mut g, &input(), 90);
+    assert!(
+        wrap(dg(&g).cam_yaw - PI).abs() < 0.2,
+        "let go, it came round: {}",
+        dg(&g).cam_yaw
+    );
 }

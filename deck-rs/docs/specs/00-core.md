@@ -25,8 +25,9 @@ right stick (and the gyro, and the mouse) twists and pitches the torso
 within ±1.9 and -0.4..0.45 rad; walking forward with the twist left alone
 for 0.6 s, the torso swings back over the legs (`docs/controls.md`). Speed follows the
 throttle at the feet: each footfall pushes toward it, and a step starts as
-soon as the stick asks (the new drive, `12-mech-drive.md`; the old drive,
-DEVELOPER's MECH DRIVE OLD, eases it at 7 m/s² up and 11 down), a climb slows a walker (a 20% grade
+soon as the stick asks (the drive, `12-mech-drive.md`; the old smooth ramp, 7 m/s² up and 11
+down, was removed on 2026-12-04, and is what's left as its ease for the last
+bit of a gap), a climb slows a walker (a 20% grade
 halves it; quads keep their grip), heat over 85 slows everything to 65%.
 
 A planted foot never moves. One gait clock per mech advances by distance

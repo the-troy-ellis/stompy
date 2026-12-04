@@ -10,9 +10,7 @@
 //! Of step 1's side-stepping: "wouldn't mechs that were able to, twist their legs instead of side
 //! stepping?", then "Build it, same leg speed for all".
 //!
-//! `Sticks::Tank`, the old way: the left stick turns the legs and is the throttle, the right
-//! stick twists the torso over them. `Sticks::Aim`: the right stick turns the aim, as fast for
-//! every demigod, as far round as you like (past the torso's twist it drags the legs round); the
+//! The right stick turns the aim, as fast for every demigod, as far round as you like (past the torso's twist it drags the legs round); the
 //! left stick is where to walk, as the view faces. A biped's legs swing round, as fast for every
 //! one, to walk that way, its torso twisting over them to hold the aim; pointed back, they face
 //! the aim and it backpedals. While they swing, it side-steps the difference (`Mech::walk`, the
@@ -25,17 +23,6 @@
 use crate::game::*;
 use crate::math::*;
 use std::f32::consts::FRAC_PI_2;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum Sticks {
-    /// The legs and the torso, apart: the throttle and turning on the left stick, the torso's
-    /// twist on the right.
-    #[default]
-    Tank,
-    /// Aim and walk: the right stick turns and aims, the left stick walks that way, as the view
-    /// faces.
-    Aim,
-}
 
 /// How fast the right stick turns the aim at full tilt, every demigod (rad/s; the old torso
 /// twist's 1.6, the legs' 0.6 to 1.9).

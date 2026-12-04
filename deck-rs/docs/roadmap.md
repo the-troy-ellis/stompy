@@ -30,8 +30,8 @@ Alongside, whenever the owner wants them: the weapons without ammo
 
 From the Deck (M1):
 
-1. Does the new drive feel responsive and heavy? (DEVELOPER's MECH DRIVE
-   compares it with the old.)
+1. Does the new drive feel responsive and heavy? (The old one was removed
+   on 2026-12-04.)
 2. Do BIG SCOOPER's tunnels feel good at 8 m, riding your line at the forks?
 3. Is the gyro on the right pad's touch right, or always on, or off? How
    strong (GYRO SENS)?

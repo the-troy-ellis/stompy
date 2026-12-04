@@ -56,19 +56,14 @@ pub struct Args {
     pub dig_air: bool,
     /// Curled at the foot of a trench's wall, climbing it, the stick held (tools).
     pub dig_climb: bool,
-    /// The digger's tunnels this wide (radius, m), bored gently, pushed along (tools; DEVELOPER's
-    /// TUNNEL SIZE, GENTLE BORE, TUNNEL PUSH).
+    /// The digger's tunnels this wide (radius, m), bored gently (tools; DEVELOPER's TUNNEL SIZE,
+    /// GENTLE BORE).
     pub tunnel_r: Option<f32>,
     /// A tunnel that forks, a branch off to the left, ridden leaning left (tools).
     pub dig_fork: bool,
     pub gentle: bool,
-    pub push: bool,
-    /// The demigods walk with this drive (tools; DEVELOPER's MECH DRIVE).
-    pub drive: Option<stompy_sim::drive::Drive>,
     /// The cities' buildings come this way (tools; DEVELOPER's BUILDING).
     pub build: Option<stompy_sim::print::Build>,
-    /// Your sticks drive your demigod this way (tools; DEVELOPER's MECH STICKS).
-    pub sticks: Option<stompy_sim::sticks::Sticks>,
     /// The left stick held this way, left and ahead, through the skip and after (tools).
     pub hold: Option<(f32, f32)>,
     /// A dash pressed this many seconds into the skip (tools; docs/specs/15-dash.md).
@@ -138,7 +133,7 @@ pub(super) fn demo_pilot(g: &mut Game, i: &mut Input) {
         (c.y - e.y).atan2(hypot2(c.x - e.x, c.z - e.z)),
     );
     let p = g.p();
-    i.turn = clamp(wrap(want - p.yaw) * 2., -1., 1.);
+    // (aim and walk: the right stick turns the aim at it, the left walks on ahead)
     i.thr = if d > 150. { 0.6 } else { 0. };
     i.twist_by = wrap(want - p.view_yaw()) * 0.2;
     i.pitch_by = (wp - p.pitch) * 0.2;
@@ -182,14 +177,8 @@ pub(super) fn apply(app: &mut App, a: Args) {
     if let Some(k) = a.place {
         app.prefs.biome = Biome::ALL[k % Biome::N];
     }
-    if let Some(d) = a.drive {
-        app.g.drive = d;
-    }
     if let Some(b) = a.build {
         app.g.build = b;
-    }
-    if let Some(s) = a.sticks {
-        app.g.sticks = s;
     }
     app.hold = a.hold;
     if a.free || a.battle.is_some() {
@@ -231,7 +220,6 @@ pub(super) fn apply(app: &mut App, a: Args) {
                 app.g.dig_opts.tunnel_r = r;
             }
             app.g.dig_opts.gentle |= a.gentle;
-            app.g.dig_opts.push |= a.push;
             dig_mode(&mut app.g);
             app.dig_orbit = a.dig_view;
             app.dig_hold = a.dig_dive;

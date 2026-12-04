@@ -2,7 +2,6 @@
 //! landing, heat and the 100/45 shutdown, cooldowns, the springs, the legs.
 use crate::data::names::{Vo, WARN_HEAT};
 use crate::data::*;
-use crate::drive::{Drive, OLD_DOWN, OLD_UP};
 use crate::effects::{dust_col, particle};
 use crate::feel::{feel, step_feel};
 use crate::game::*;
@@ -85,7 +84,7 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
     } else {
         slope_factor(g, &g.mechs[id])
     };
-    let (bx, bz, drive) = (g.ter.bx, g.ter.bz, g.drive);
+    let (bx, bz) = (g.ter.bx, g.ter.bz);
     let m = &mut g.mechs[id];
     let legs = (if m.hp[Sec::LL.i()] > 0. { 0.5 } else { 0. })
         + (if m.hp[Sec::RL.i()] > 0. { 0.5 } else { 0. });
@@ -115,11 +114,8 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
     };
     if m.dash.is_some() {
         m.speed = 0.; // dashing: the jets carry it (dash.rs), not its legs
-    } else if drive == Drive::New {
-        crate::drive::speed(m, target, dt); // the steps push it
     } else {
-        m.ask = target;
-        m.speed += clamp(target - m.speed, -OLD_DOWN * dt, OLD_UP * dt); // mechs speed up slowly
+        crate::drive::speed(m, target, dt); // the steps push it
     }
     let fly = if m.air && m.jet.blasted {
         m.jet.fly

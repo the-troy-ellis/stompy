@@ -14,10 +14,8 @@
 //!   --record N K dir     save frames N to N+K-1 as dir/0000.ppm and on, then exit (clips)
 //!   --old-ground         play on the old height map, not the diggable ground; --ground-4m at 4 m;
 //!                        --craters N blasts N craters ahead of you during the first seconds
-//!   --sticks aim|old     your demigod on aim and walk, or the old sticks (DEVELOPER's MECH STICKS;
-//!                        a tools run is on the old ones unless asked); --hold X Y the left
-//!                        stick held X left and Y ahead (-1 to 1) throughout; --dash S a dash
-//!                        pressed S seconds into the --skip (docs/specs/15-dash.md)
+//!   --hold X Y           the left stick held X left and Y ahead (-1 to 1) throughout; --dash S a
+//!                        dash pressed S seconds into the --skip (docs/specs/15-dash.md)
 //!   --place N            free play in place N (0 the desert, 1 the glacier, 2 volcanic, 3 forest);
 //!                        --pit-cam watches the first of the --craters from above it
 //!   --digger             free play as the digger (part 4 of docs/specs/09-ground.md);
@@ -29,8 +27,8 @@
 //!                        --dig-air throws it 25 m up;
 //!                        --dig-climb puts it at the foot of a trench's wall, climbing it;
 //!                        --dig-fork puts it in a tunnel that forks left, riding up its left wall;
-//!                        --tunnel R its tunnels R m in radius; --gentle bored gently; --push
-//!                        the tunnel push (DEVELOPER's TUNNEL SIZE, GENTLE BORE, TUNNEL PUSH);
+//!                        --tunnel R its tunnels R m in radius; --gentle bored gently
+//!                        (DEVELOPER's TUNNEL SIZE, GENTLE BORE);
 //!   --crowd-look A       a line-up of the tiny robots by a demigod's feet, looked at from A radians round;
 //!   --ore-look           as the digger, an ore pit dug 20 m from its camp, the camp watched from above;
 //!                        --dig-view A looks at it from A radians round from its nose, 13 m off
@@ -120,10 +118,7 @@ fn main() {
         tunnel_r: None,
         dig_fork: false,
         gentle: false,
-        push: false,
-        drive: None,
         build: None,
-        sticks: None,
         hold: None,
         dash_at: None,
         curl_at: None,
@@ -177,21 +172,6 @@ fn main() {
             "--tunnel" => a.tunnel_r = it.next().and_then(|v| v.parse().ok()),
             "--gentle" => a.gentle = true,
             "--dig-fork" => (a.digger, a.dig_fork) = (true, true),
-            "--push" => a.push = true,
-            "--drive" => {
-                use stompy_sim::drive::Drive;
-                a.drive = match it.next().map(|s| s.as_str()) {
-                    Some("old") => Some(Drive::Old),
-                    _ => Some(Drive::New),
-                }
-            }
-            "--sticks" => {
-                use stompy_sim::sticks::Sticks;
-                a.sticks = match it.next().map(|s| s.as_str()) {
-                    Some("old") => Some(Sticks::Tank),
-                    _ => Some(Sticks::Aim),
-                }
-            }
             "--hold" => a.hold = Some((num(it.next()) as f32, num(it.next()) as f32)),
             "--dash" => a.dash_at = Some(num(it.next()) as f32),
             "--dig-curl" => (a.digger, a.curl_at) = (true, Some(num(it.next()) as f32)),
@@ -204,7 +184,7 @@ fn main() {
                 }
             }
             "--drive-measure" => {
-                // How every demigod answers the stick, old drive and new (docs/specs/12), then exit.
+                // How every demigod answers the stick (docs/specs/12), then exit.
                 for line in stompy_sim::drive::table() {
                     println!("{line}");
                 }
