@@ -1500,46 +1500,6 @@ fn bored_gently_it_turns_and_pitches_no_tighter_than_a_ball_can_ride() {
     );
 }
 
-#[test]
-fn the_tunnel_push_carries_it_on_the_way_it_went_in_and_lets_go_held_back() {
-    // The owner, 2026-12-02: "what about an additional force like a pneumatic tube that goes in
-    // the direction the ball entered in to help push the ball through the tunnel?"
-    let coast = |push: bool, back: bool| {
-        let mut g = tunnel_game(14);
-        g.dig_opts.push = push;
-        wide_tube(&mut g, 3., 10.);
-        let i = if back {
-            Input {
-                thr: -1.,
-                ..input()
-            }
-        } else {
-            input()
-        };
-        g.events.clear();
-        steps(&mut g, &i, 90);
-        (dg(&g).vel.z, sfx_count(&g, "boost"))
-    };
-    let (free, _) = coast(false, false);
-    let (pushed, whoosh) = coast(true, false);
-    let (held_back, _) = coast(true, true);
-    assert!(free < 10., "let go, it slows: {free}");
-    assert!(pushed > 18., "pushed on: {pushed}");
-    assert!(whoosh > 0, "caught by it with a whoosh");
-    assert!(held_back < free, "held back, the push lets go: {held_back}");
-    // Sent back the other way (knocked back, say), it turns with it rather than fighting it.
-    let mut g = tunnel_game(14);
-    g.dig_opts.push = true;
-    wide_tube(&mut g, 3., 10.);
-    steps(&mut g, &input(), 30);
-    let dd = g.digger.as_mut().unwrap();
-    dd.vel = v3(0., 0., -8.);
-    let f = dd.fwd() * -1.;
-    dd.spin_to(v3(0., 1., 0.), f, 8.);
-    steps(&mut g, &input(), 30);
-    assert!(dg(&g).vel.z < -9., "pushed on back: {}", dg(&g).vel.z);
-}
-
 /// A stem 40 m ahead (+z), 14 m down, then on straight, and a branch from its end going `branch`
 /// (a way, eased in over 20 m); tunnels at the size in force. The digger curled at the stem's
 /// start going 14 m/s. The stem's start.
@@ -1725,11 +1685,10 @@ fn in_its_tunnel_the_camera_only_swings_round_when_it_turns_round() {
 #[test]
 fn agile_the_ball_gets_going_quicker_and_carves_round_keeping_its_speed() {
     // The owner, 2026-12-03: "Can we make the ball feel more agile? Rolling on the surface feels
-    // tedious". (As it was: 18 m/s never reached in 5 s; held sideways at speed, 2 s to come
-    // round 90°; a slalom of half seconds swung it 2 m.)
-    let run = |agile: bool| {
+    // tedious". (As it was, before: 18 m/s never reached in 5 s; held sideways at speed, 2 s to
+    // come round 90°.)
+    let run = || {
         let mut g = dig_game(20);
-        g.dig_opts.agile = agile;
         curled(&mut g);
         let go = Input { thr: 1., ..input() };
         let mut to18 = None;
@@ -1756,7 +1715,6 @@ fn agile_the_ball_gets_going_quicker_and_carves_round_keeping_its_speed() {
         }
         // Pulled back at speed: still a brake, then round.
         let mut g = dig_game(20);
-        g.dig_opts.agile = agile;
         curled(&mut g);
         steps(&mut g, &go, 300);
         let mut stopped = None;
@@ -1775,19 +1733,12 @@ fn agile_the_ball_gets_going_quicker_and_carves_round_keeping_its_speed() {
         }
         (to18, round.unwrap(), stopped.unwrap())
     };
-    let (was18, (was_round, _), was_stop) = run(false);
-    let (to18, (round, kept), stop) = run(true);
-    assert!(was18.is_none(), "as it was, slow to get going: {was18:?}");
+    let (to18, (round, kept), stop) = run();
     assert!(to18.unwrap() < 150, "18 m/s in {to18:?} frames");
-    assert!(
-        round < 50 && round * 3 < was_round,
-        "round in {round}, was {was_round}"
-    );
+    assert!(round < 50, "round in {round} frames");
     assert!(kept > 0.85, "kept {kept} of its speed");
-    assert!(
-        stop <= was_stop + 6,
-        "brakes as it did: {stop} against {was_stop}"
-    );
+    // (pulled back at speed it still brakes to a stop first, in under two seconds)
+    assert!(stop < 110, "stopped in {stop} frames");
 }
 
 #[test]

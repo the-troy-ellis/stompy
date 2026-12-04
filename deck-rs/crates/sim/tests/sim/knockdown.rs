@@ -66,14 +66,14 @@ fn a_staggered_mech_cannot_walk_and_its_legs_buckle() {
     g.pm().stagger = FIST_CHAIN.stagger;
     let mut i = input();
     i.thr = 1.;
-    i.turn = 1.;
-    let yaw0 = g.p().yaw;
+    i.twist = 1.;
+    let aim0 = g.p().view_yaw();
     steps(&mut g, &i, 30);
     assert!(g.p().speed.abs() < 0.01, "no walking");
     assert!(g.p().sag.x > 0.2, "the legs buckle: {}", g.p().sag.x);
-    let turned = (g.p().yaw - yaw0).abs();
+    let turned = wrap(g.p().view_yaw() - aim0).abs();
     assert!(
-        turned < g.p().ch.turn * 0.5 * STAGGER_TURN * 1.5,
+        turned < stompy_sim::sticks::AIM_RATE * 0.5 * STAGGER_TURN * 1.1,
         "a slow turn: {turned}"
     );
     steps(&mut g, &i, 60);

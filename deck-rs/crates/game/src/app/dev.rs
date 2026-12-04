@@ -17,15 +17,11 @@ pub(super) enum Dev {
     Foe,
     FoeAt,
     Seed,
-    Drive,
-    Sticks,
     Dash,
-    Ball,
     BallSteer,
     GyroClimb,
     TunnelSize,
     GentleBore,
-    TunnelPush,
     Ground,
     GroundDetail,
     GroundTest,
@@ -37,13 +33,8 @@ use Dev::*;
 pub(super) const PAGES: [(&str, &[Dev]); 6] = [
     ("VIEW", &[Readout, Detail, Camera, Face, Dither]),
     ("TESTING", &[Autopilot, Foe, FoeAt, Seed]),
-    ("MECHS", &[Drive, Sticks, Dash]),
-    (
-        "DIGGER",
-        &[
-            Ball, BallSteer, GyroClimb, TunnelSize, GentleBore, TunnelPush,
-        ],
-    ),
+    ("MECHS", &[Dash]),
+    ("DIGGER", &[BallSteer, GyroClimb, TunnelSize, GentleBore]),
     ("GROUND", &[Ground, GroundDetail, GroundTest]),
     ("CITY", &[Building]),
 ];
@@ -69,15 +60,11 @@ impl Dev {
             Foe => "TEST FOE",
             FoeAt => "TEST FOE AT",
             Seed => "SEED",
-            Drive => "MECH DRIVE",
-            Sticks => "MECH STICKS",
             Dash => "DASH",
-            Ball => "BALL",
             BallSteer => "BALL STEER",
             GyroClimb => "GYRO CLIMB",
             TunnelSize => "TUNNEL SIZE",
             GentleBore => "GENTLE BORE",
-            TunnelPush => "TUNNEL PUSH",
             Ground => "GROUND",
             GroundDetail => "GROUND DETAIL",
             GroundTest => "GROUND TEST",
@@ -106,20 +93,11 @@ impl Dev {
                 0 => "NEW EACH TIME".into(),
                 n => n.to_string(),
             },
-            Drive => pick(p.dev_old_drive, "OLD (SMOOTH)", "NEW (THE STEPS PUSH)").into(),
-            Sticks => pick(
-                p.dev_old_sticks,
-                "OLD (LEGS AND TORSO)",
-                "NEW (AIM AND WALK)",
-            )
-            .into(),
             Dash => on(!p.dev_no_dash).into(),
-            Ball => pick(p.dev_old_ball, "AS IT WAS", "AGILE").into(),
             BallSteer => pick(p.dev_facing, "FACING", "FREE").into(),
             GyroClimb => on(!p.dev_no_climb).into(),
             TunnelSize => format!("{} M", TUNNEL_SIZES[p.dev_tunnel] as i32 * 2),
             GentleBore => on(p.dev_gentle).into(),
-            TunnelPush => on(p.dev_push).into(),
             Ground => pick(p.dev_old_ground, "OLD (NOTHING DIGS)", "NEW (DIGGABLE)").into(),
             GroundDetail => pick(p.dev_fine_ground, "2 M", "4 M").into(),
             GroundTest => "PRESS A".into(),
@@ -146,15 +124,11 @@ impl Dev {
             }
             FoeAt => p.dev_foe_dist = clamp(p.dev_foe_dist + di as f32 * 10., 20., 300.),
             Seed => p.dev_seed = (p.dev_seed as i32 + di).clamp(0, 999) as u32,
-            Drive => p.dev_old_drive = !p.dev_old_drive,
-            Sticks => p.dev_old_sticks = !p.dev_old_sticks,
             Dash => p.dev_no_dash = !p.dev_no_dash,
-            Ball => p.dev_old_ball = !p.dev_old_ball,
             BallSteer => p.dev_facing = !p.dev_facing,
             GyroClimb => p.dev_no_climb = !p.dev_no_climb,
             TunnelSize => p.dev_tunnel = wrap(p.dev_tunnel as i32 + di, TUNNEL_SIZES.len()),
             GentleBore => p.dev_gentle = !p.dev_gentle,
-            TunnelPush => p.dev_push = !p.dev_push,
             Ground => p.dev_old_ground = !p.dev_old_ground,
             GroundDetail => p.dev_fine_ground = !p.dev_fine_ground,
             GroundTest => {}
@@ -173,15 +147,11 @@ impl Dev {
             Foe => "A FOE STANDS IN FRONT OF YOU.",
             FoeAt => "HOW FAR AWAY THE TEST FOE STANDS.",
             Seed => "THE SAME WORLD EACH TIME, OR A NEW ONE.",
-            Drive => "NEW, EACH STEP PUSHES THE MECH ON. OLD, IT GLIDES.",
-            Sticks => "NEW, LEFT WALKS AND RIGHT AIMS. OLD, LEGS AND TORSO APART.",
             Dash => "A HOP ON THE JETS, ON THE LEFT STICK'S CLICK.",
-            Ball => "AGILE, THE BALL GETS GOING QUICK AND CARVES ROUND.",
             BallSteer => "FREE, THE STICK PUSHES THE BALL. FACING, IT DRIVES WHERE IT FACES.",
             GyroClimb => "ON THE GYRO, THE BALL CLIMBS WALLS AND HANGS ON.",
             TunnelSize => "HOW WIDE THE DIGGER BORES ITS TUNNELS.",
             GentleBore => "THE BORE EASES ROUND BENDS AND SLOPES.",
-            TunnelPush => "A PUSH ALONG A TUNNEL, THE WAY THE BALL WENT IN.",
             Ground => "NEW GROUND DIGS. OLD GROUND DOES NOT.",
             GroundDetail => "HOW FINE THE DIGGABLE GROUND IS.",
             GroundTest => "MEASURES THE DIGGABLE GROUND. THE LINES SHOW BELOW.",
@@ -190,9 +160,9 @@ impl Dev {
     }
     pub(super) fn takes(self) -> Takes {
         match self {
-            Readout | Detail | Camera | Face | Dither | Autopilot | Drive | Sticks | Dash
-            | Ball | BallSteer | GyroClimb | Building => Takes::Now,
-            Foe | FoeAt | Seed | TunnelSize | GentleBore | TunnelPush | Ground | GroundDetail => {
+            Readout | Detail | Camera | Face | Dither | Autopilot | Dash | BallSteer
+            | GyroClimb | Building => Takes::Now,
+            Foe | FoeAt | Seed | TunnelSize | GentleBore | Ground | GroundDetail => {
                 Takes::NextStart
             }
             GroundTest => Takes::Press,
@@ -332,7 +302,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: [Dev; 22] = [
+    const ALL: [Dev; 18] = [
         Readout,
         Detail,
         Camera,
@@ -342,15 +312,11 @@ mod tests {
         Foe,
         FoeAt,
         Seed,
-        Drive,
-        Sticks,
         Dash,
-        Ball,
         BallSteer,
         GyroClimb,
         TunnelSize,
         GentleBore,
-        TunnelPush,
         Ground,
         GroundDetail,
         GroundTest,

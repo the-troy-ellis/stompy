@@ -65,15 +65,10 @@ fn tick_objectives(g: &mut Game) {
     g.end_t = 3.2;
     voice(g, Vo::Complete, None, true, 400.);
 }
-/// How far back the stick drives the throttle (reverse is slow).
-pub const REVERSE: f32 = 0.35;
-/// Walking forward with the torso left alone this long, it swings back over the legs.
-pub const RECENTRE_AFTER: f32 = 0.6;
-/// How fast it swings back, a share of the twist a second (gentler than the centre button's 6).
-pub const RECENTRE_RATE: f32 = 1.8;
-/// The player's controls into the mech.
+/// The player's controls into the mech: aim and walk (docs/specs/14-aim-and-walk.md). The right
+/// stick turns it, as fast for every demigod; the left walks it any way, as the view faces.
 fn drive(g: &mut Game, i: &Input, dt: f32) {
-    let (guiding, sticks) = (g.guide.is_some(), g.sticks);
+    let guiding = g.guide.is_some();
     let p = g.pm();
     if !p.alive || p.shutdown {
         p.jetting = false;
@@ -85,94 +80,34 @@ fn drive(g: &mut Game, i: &Input, dt: f32) {
         crate::down::mash_input(g, i.jets);
         return;
     }
-    // A dash (docs/specs/15-dash.md): the way the left stick points, as the view faces (on the
-    // old sticks, as the legs face); let go, straight back.
+    // A dash (docs/specs/15-dash.md): the way the left stick points, as the view faces; let go,
+    // straight back.
     if i.dash {
-        let face = if sticks == crate::sticks::Sticks::Aim {
-            p.yaw + p.twist
-        } else {
-            p.yaw
-        };
+        let face = p.yaw + p.twist;
         let way = crate::dash::way_of(face, clamp(i.turn, -1., 1.), clamp(i.thr, -1., 1.));
         crate::dash::dash(g, g.player, way);
     }
     let p = g.pm();
-    // Half the turn rate on one leg, and mid-swing.
+    // Half the turn rate on one leg, punching and staggered.
     let both = p.hp[Sec::LL.i()] > 0. && p.hp[Sec::RL.i()] > 0.;
-    let leg_rate = p.ch.turn
-        * dt
-        * if both { 1. } else { 0.5 }
+    let slow = if both { 1. } else { 0.5 }
         * if p.melee.is_some() { 0.5 } else { 1. }
         * if p.stagger > 0. { STAGGER_TURN } else { 1. };
-    if sticks == crate::sticks::Sticks::Aim {
-        // Aim and walk (docs/specs/14-aim-and-walk.md): the right stick turns it, as fast for
-        // every demigod; the left walks it any way, as the view faces.
-        let slow = leg_rate / (p.ch.turn * dt);
-        let (along, across) = if p.dash.is_some() {
-            crate::sticks::aim_only(p, i, guiding, slow, dt);
-            (0., 0.)
-        } else {
-            crate::sticks::aim_walk(p, i, guiding, slow, dt)
-        };
-        if guiding {
-            let gd = g.guide.as_mut().unwrap();
-            gd.yaw += i.twist * 1.4 * dt + i.twist_by;
-            gd.pitch = clamp(gd.pitch + i.pitch * dt + i.pitch_by, -1.3, 1.3);
-        }
-        let p = g.pm();
-        p.jetting = i.jets;
-        if p.air && p.jet.blasted {
-            air_steer(g, g.player, along, across, dt);
-        }
-        return;
-    }
-    // The stick is the throttle: let go and it drops to zero (the owner, 2026-11-28); the legs'
-    // own inertia still eases the speed in and out.
-    let thr = clamp(i.thr, -1., 1.);
-    p.throttle = if thr >= 0. { thr } else { thr * REVERSE };
-    if i.stop {
-        p.throttle = 0.;
-    }
-    p.yaw += clamp(i.turn, -1., 1.) * leg_rate;
+    let (along, across) = if p.dash.is_some() {
+        crate::sticks::aim_only(p, i, guiding, slow, dt);
+        (0., 0.)
+    } else {
+        crate::sticks::aim_walk(p, i, guiding, slow, dt)
+    };
     if guiding {
         let gd = g.guide.as_mut().unwrap();
         gd.yaw += i.twist * 1.4 * dt + i.twist_by;
         gd.pitch = clamp(gd.pitch + i.pitch * dt + i.pitch_by, -1.3, 1.3);
-    } else {
-        let max = crate::sticks::TWIST_MAX;
-        p.twist = clamp(p.twist + i.twist * 1.6 * dt + i.twist_by, -max, max);
-        p.pitch = clamp(p.pitch + i.pitch * 0.9 * dt + i.pitch_by, -0.4, 0.45);
     }
     let p = g.pm();
-    if i.twist != 0. || i.twist_by != 0. {
-        p.centring = false;
-    }
-    // Walking forward with the torso left alone, it swings back over the legs. A light touch
-    // (the gyro's tremor) doesn't count as twisting; aiming does, and holds it off a moment.
-    if i.twist.abs() > 0.05 || i.twist_by.abs() > 0.0015 {
-        p.twist_quiet = 0.;
-    } else {
-        p.twist_quiet += dt;
-    }
-    if !guiding && p.throttle > 0.05 && p.twist_quiet > RECENTRE_AFTER {
-        p.twist *= (1. - RECENTRE_RATE * dt).max(0.);
-    }
-    if i.centre || p.centring {
-        p.twist *= (1. - 6. * dt).max(0.);
-        if p.centring && p.twist.abs() < 0.01 {
-            p.twist = 0.;
-            p.centring = false;
-        }
-    }
     p.jetting = i.jets;
     if p.air && p.jet.blasted {
-        air_steer(
-            g,
-            g.player,
-            clamp(i.thr, -1., 1.),
-            clamp(i.turn, -1., 1.),
-            dt,
-        );
+        air_steer(g, g.player, along, across, dt);
     }
 }
 pub fn update(g: &mut Game, i: &Input, dt: f32) {
@@ -196,10 +131,9 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
             drive(g, i, dt);
         }
     }
-    // Only the demigod you drive on aim and walk walks off its heading; every other one (the AI,
-    // the old sticks, the one you just left) swings back to walking ahead.
-    let aiming =
-        (g.sticks == crate::sticks::Sticks::Aim && g.seat == Seat::Mech).then_some(g.player);
+    // Only the demigod you drive walks off its heading; every other one (the AI, the one you just
+    // left) swings back to walking ahead.
+    let aiming = (g.seat == Seat::Mech).then_some(g.player);
     for (id, m) in g.mechs.iter_mut().enumerate() {
         if Some(id) != aiming && m.walk != 0. && m.dash.is_none() {
             let k = crate::sticks::WALK_TURN * dt;

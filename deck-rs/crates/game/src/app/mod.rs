@@ -241,11 +241,8 @@ impl App {
             return;
         }
         let (p, on) = (&self.prefs, self.prefs.dev);
-        self.g.drive = drive_of(p);
         self.g.build = build_of(p);
-        self.g.sticks = sticks_of(p);
         self.g.no_dash = p.dev && p.dev_no_dash;
-        self.g.dig_opts.agile = !(p.dev && p.dev_old_ball);
         self.g.dig_opts.free = !(p.dev && p.dev_facing);
         self.g.dig_opts.climb = !(p.dev && p.dev_no_climb);
         self.debug = on && p.dev_readout;
@@ -264,12 +261,8 @@ impl App {
         self.g.grid_ground = !(self.prefs.dev && self.prefs.dev_old_ground);
         // 2 m unless developer mode asks for 4.
         self.g.grid_fine = !self.prefs.dev || self.prefs.dev_fine_ground;
-        // The demigods' drive: the new one, unless developer mode asks for the old.
-        self.g.drive = drive_of(&self.prefs);
         // The cities build themselves, unless developer mode asks for placing.
         self.g.build = build_of(&self.prefs);
-        // Aim and walk, unless developer mode asks for the old sticks (or flies it itself).
-        self.g.sticks = sticks_of(&self.prefs);
         // The dash, unless developer mode turns it off.
         self.g.no_dash = self.prefs.dev && self.prefs.dev_no_dash;
         // The digger's tunnels as they are, unless developer mode asks to try others.
@@ -278,8 +271,6 @@ impl App {
             stompy_sim::digger::DigOpts {
                 tunnel_r: stompy_sim::digger::TUNNEL_SIZES[p.dev_tunnel],
                 gentle: p.dev_gentle,
-                push: p.dev_push,
-                agile: !p.dev_old_ball,
                 free: !p.dev_facing,
                 climb: !p.dev_no_climb,
             }
@@ -733,27 +724,6 @@ impl App {
         if !self.tool_run {
             self.prefs.save();
         }
-    }
-}
-
-/// The demigods' drive (docs/specs/12-mech-drive.md): the new one, unless developer mode asks for
-/// the old (DEVELOPER's MECH DRIVE).
-fn drive_of(p: &Prefs) -> stompy_sim::drive::Drive {
-    if p.dev && p.dev_old_drive {
-        stompy_sim::drive::Drive::Old
-    } else {
-        stompy_sim::drive::Drive::New
-    }
-}
-
-/// How your sticks drive your demigod (docs/specs/14-aim-and-walk.md): aim and walk, unless
-/// developer mode asks for the old way (DEVELOPER's MECH STICKS), or AUTOPILOT flies it (the demo
-/// pilot drives the old way).
-fn sticks_of(p: &Prefs) -> stompy_sim::sticks::Sticks {
-    if p.dev && (p.dev_old_sticks || p.dev_demo) {
-        stompy_sim::sticks::Sticks::Tank
-    } else {
-        stompy_sim::sticks::Sticks::Aim
     }
 }
 

@@ -27,15 +27,11 @@ pub const R: f32 = 3.;
 /// 2026-12-02, of the tunnels feeling unsatisfying: "Lets try those options"): the tunnel's
 /// radius (4 m: "8m tunnels have a good balance feel"; it was `R`, 3 m, which left the 2.2 m
 /// ball only 0.8 m of room), whether the bore turns and pitches gently at speed (`BEND_R`,
-/// `CREST_R`; on: "Gentle bore yes"), and the tunnel push (`tube_push`; off: "tunnel push not
-/// yet").
+/// `CREST_R`; on: "Gentle bore yes").
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DigOpts {
     pub tunnel_r: f32,
     pub gentle: bool,
-    pub push: bool,
-    /// The free ball on the surface, agile (`AGILE_POWER`, `STEER_ACC`): or as it was.
-    pub agile: bool,
     /// Curled, the stick pushes it the way it points, from the camera, in its tunnels too (the
     /// owner, 2026-12-04: "there is a 'direction' the ball is supposed to face to move instead
     /// of just rolling freely"); or, as it was, in a tunnel the stick drives it on the way it
@@ -52,8 +48,6 @@ impl Default for DigOpts {
         DigOpts {
             tunnel_r: TUNNEL_SIZES[1],
             gentle: true,
-            push: false,
-            agile: true,
             free: true,
             climb: true,
         }
@@ -125,7 +119,7 @@ const MOTOR_ACC: f32 = 50.;
 const MOTOR_POWER: f32 = 260.;
 const GYRO_POWER: f32 = 0.8;
 /// Agile (the owner, 2026-12-03: "Can we make the ball feel more agile? Rolling on the surface
-/// feels tedious"; DEVELOPER's BALL): out in the open its motor has this much power, and a free
+/// feels tedious"): out in the open its motor has this much power, and a free
 /// ball pushed off the way it's rolling carves round toward it, its speed and spin with it (the
 /// buckets bite and turn it, rather than it grinding round on the ground's grip alone), up to
 /// `STEER_TURN` radians a second, and no harder than `STEER_LAT` m/s² across its way; pushed
@@ -331,8 +325,6 @@ pub struct Digger {
     pub drawn: f32,
     /// The next fork along its tunnel, and the way on it would take riding as it is (`ride_fork`).
     pub fork: Option<Fork>,
-    /// The tunnel push (`tube_push`): the tube it's pushed along and which way along it.
-    pub push: Option<(usize, f32)>,
     /// Ore it senses in the ground near it (the nearest piece, within `SENSE` m), worked out
     /// every `SENSE_T` s, and the time to its next ping.
     pub ore_near: Option<V3>,
@@ -471,7 +463,6 @@ impl Digger {
             climb_t: 0.,
             grip_off: 0.,
             drawn: 0.,
-            push: None,
             fork: None,
             ore_near: None,
             sense_t: 0.,
@@ -924,17 +915,13 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     if ps && !d.roofed(g) && d.pos.y - ROLL_R - g.ter.height(d.pos.x, d.pos.z) < 2.5 {
         scoop(g, d, i);
     }
-    // A tunnel's mouth draws it in, and at a fork the line it rides picks the branch (assists);
-    // in a tunnel the tunnel push (DEVELOPER's) pushes it on.
+    // A tunnel's mouth draws it in, and at a fork the line it rides picks the branch (assists).
     if d.ball && !walking {
         funnel(g, d, dt);
         if d.roofed(g) {
             ride_fork(g, d, dt);
         } else {
             d.fork = None;
-        }
-        if g.dig_opts.push {
-            tube_push(g, d, f, dt);
         }
     }
     // Speed is capped, softly (an assist): faster than its top (a dumped gyro, downhill) it eases
@@ -1057,7 +1044,7 @@ fn roll(
     } else {
         GRIP * driving as u8 as f32 + GYRO_GRIP * d.rev
     };
-    let agile = g.dig_opts.agile && !tunnel;
+    let agile = !tunnel;
     let power = MOTOR_POWER * (1. + GYRO_POWER * d.rev) * if tunnel { TUNNEL_POWER } else { 1. };
     let target = if thr >= 0. {
         thr * push
@@ -1139,7 +1126,7 @@ fn roll(
             // (Let go, it slows quicker; but not while it skids away from a launch.)
             let vt = d.vel - n * d.vel.dot(n);
             let slip = (vt - d.w.cross(n) * ROLL_R).len();
-            let settle = thr == 0. && shove == 0. && slip < 2. && d.push.is_none();
+            let settle = thr == 0. && shove == 0. && slip < 2.;
             let k = (1. - drag * h * if settle { 2.5 } else { 1. }).max(0.);
             d.vel = d.vel - vt * (1. - k);
             d.w = d.w * k;
@@ -1693,61 +1680,6 @@ fn ride_fork(g: &mut Game, d: &mut Digger, dt: f32) {
     if dist < zone && sp > 3. {
         let k = (rate * dt).min(1.);
         d.vel = (go + (way - go) * k).norm() * sp;
-    }
-}
-
-/// The tunnel push (DEVELOPER's TUBE PUSH; the owner, 2026-12-02: "what about an additional
-/// force like a pneumatic tube that goes in the direction the ball entered in to help push the
-/// ball through the tunnel?"): in its tunnels it's pushed along the tunnel's line the way it went
-/// in, `PUSH` m/s² up to `PUSH_TOP` m/s. Only along it: across it's free, so it's no track. Held
-/// back, the push lets go (to brake, or turn round), and takes it up again the way it's going;
-/// sent back the other way some other way, it turns with it.
-const PUSH: f32 = 8.;
-const PUSH_TOP: f32 = 28.;
-
-fn tube_push(g: &mut Game, d: &mut Digger, thr: f32, dt: f32) {
-    let tr = g.dig_opts.tunnel_r;
-    if !d.roofed(g) || thr < -0.3 {
-        d.push = None;
-        return;
-    }
-    let centre = d.pos + v3(0., drop(g), 0.);
-    let Some((at, _)) = g
-        .tubes
-        .near(centre, tr + 1.)
-        .into_iter()
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-    else {
-        d.push = None;
-        return;
-    };
-    let t = g.tubes.along(at);
-    let s = match d.push {
-        // (kept while it goes that way; going back the other way, it's taken up afresh)
-        Some((tube, s)) if tube == at.tube && d.vel.dot(t * s) > -2. => s,
-        _ => {
-            // Taken up the way it's going along this tube (not while it's barely moving).
-            let a = d.vel.dot(t);
-            if a.abs() < 2. {
-                return;
-            }
-            a.signum()
-        }
-    };
-    let fresh = d.push.is_none();
-    d.push = Some((at.tube, s));
-    let way = t * s;
-    if d.vel.dot(way) < PUSH_TOP {
-        // (rolled on: its spin pushed along with it, so none of the push goes into spinning it up)
-        let n = d.touched;
-        let along = way - n * way.dot(n);
-        d.vel += way * (PUSH * dt);
-        d.w += n.cross(along) * (PUSH * dt / ROLL_R);
-    }
-    if fresh {
-        // Caught by it: a soft whoosh and a nudge in the hands.
-        g.sfx(Sfx::Boost(0.2), None);
-        me(g, Feel::Boost, 0.2);
     }
 }
 

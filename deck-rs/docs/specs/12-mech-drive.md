@@ -182,6 +182,9 @@ moving.
 
 ## Developer switch
 
+> The switch and the old drive are gone (removed 2026-12-04, the owner: "Remove mech drive old, mech sticks old, ball as it was and tunnel push. Lets remove the code"). The new drive is the only one; `--drive-measure`
+> lists it alone. What follows is how it was.
+
 - **DEVELOPER: MECH DRIVE, OLD / NEW.** The words are developer-only
   placeholders.
   - It's stored like the digger's tunnel switches: a pref `dev_drive` and

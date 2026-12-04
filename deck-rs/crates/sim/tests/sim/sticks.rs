@@ -1,13 +1,11 @@
 //! Aim and walk (14-aim-and-walk.md): the right stick turns the whole demigod, as fast for every
-//! one; the left stick walks it any way, as the view faces, still facing the aim. The old way, the
-//! legs and the torso apart, is kept beside it behind DEVELOPER's MECH STICKS.
+//! one; the left stick walks it any way, as the view faces, still facing the aim.
 use super::*;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
-use stompy_sim::sticks::{walk_speed, Sticks, AIM_RATE, BACK, LEG_RATE, STRAFE, TWIST_MAX};
+use stompy_sim::sticks::{walk_speed, AIM_RATE, BACK, LEG_RATE, STRAFE, TWIST_MAX};
 
 pub(crate) fn aim_game(ch: Ch) -> Game {
     let mut g = flat_game(ch, 3);
-    g.sticks = Sticks::Aim;
     steps(&mut g, &input(), 30);
     g
 }
@@ -52,15 +50,6 @@ pub(crate) fn feet(g: &mut Game, frames: usize, f: impl Fn(usize) -> Input) -> (
         }
     }
     (slide, stretch)
-}
-
-#[test]
-fn the_old_way_is_the_sims_and_both_are_kept_through_a_reset() {
-    assert_eq!(Game::new(1).sticks, Sticks::Tank);
-    let mut g = flat_game(Ch::Kestrel, 1);
-    g.sticks = Sticks::Aim;
-    city_mode(&mut g);
-    assert_eq!(g.sticks, Sticks::Aim);
 }
 
 #[test]
@@ -251,38 +240,14 @@ fn feet_never_slide_and_legs_stretch_no_more_than_walking_ahead() {
 }
 
 #[test]
-fn the_old_way_is_unchanged() {
-    let mut g = flat_game(Ch::Kestrel, 3);
-    assert_eq!(g.sticks, Sticks::Tank);
-    let (yaw, pos) = (g.p().yaw, at(&g));
-    let mut i = input();
-    i.turn = 1.;
-    steps(&mut g, &i, 60);
-    assert!(
-        (g.p().yaw - yaw - g.p().ch.turn).abs() < 0.05,
-        "the legs turned"
-    );
-    assert!(
-        hypot2(g.p().x - pos.0, g.p().z - pos.1) < 0.01,
-        "and it stayed put"
-    );
-    let mut i = input();
-    i.twist = 1.;
-    let yaw = g.p().yaw;
-    steps(&mut g, &i, 30);
-    assert_eq!(g.p().yaw, yaw);
-    assert!(g.p().twist > 0.5);
-}
-
-#[test]
 fn only_the_demigod_you_drive_walks_off_its_heading() {
     let mut g = aim_game(Ch::Warden); // SLOWPOKE side-steps
     let mut i = input();
     i.turn = 1.;
     steps(&mut g, &i, 60 * 2);
     assert!(g.p().walk > 1.);
-    // On the old sticks (or left to itself) it swings back to walking ahead.
-    g.sticks = Sticks::Tank;
+    // Left to itself (watching), it swings back to walking ahead.
+    g.seat = Seat::Watch;
     steps(&mut g, &input(), 60 * 2);
     assert_eq!(g.p().walk, 0.);
     assert!(g.mechs.iter().all(|m| m.walk == 0.));

@@ -5,7 +5,7 @@
 //! steps: the gait clock is distance travelled, not time (and, with the new drive, the speed
 //! asked: a step starts as soon as the stick asks for one, docs/specs/12-mech-drive.md).
 use crate::data::*;
-use crate::drive::{Drive, DIG_IN, START_CAD};
+use crate::drive::{DIG_IN, START_CAD};
 use crate::effects::{dust_col, particle};
 use crate::feel::feel;
 use crate::game::*;
@@ -18,7 +18,7 @@ use crate::terrain::Terrain;
 pub const SIDE_GAP: f32 = 1.7;
 pub const SIDE_SHORT: f32 = 0.2;
 /// Walking backward the way it faces (`Mech::walk` round to pi, aim and walk's backpedal), the
-/// stride is this much shorter. (The old sticks' reverse, a negative speed, is as it was.)
+/// stride is this much shorter. (A negative speed, walking in reverse, is as it was.)
 pub const BACK_SHORT: f32 = 0.15;
 /// The longest stride a mech takes walking the way it's walking (`Mech::walk`): no limit ahead or
 /// back; sideways, short enough that its feet never cross.
@@ -253,7 +253,7 @@ fn pendulum_body(m: &mut Mech, pace: f32, v: f32, dt: f32, lame: f32) {
 }
 
 /// One mech's legs, one frame. Returns the feet that came down (index, pace) for `foot_down`.
-fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32, drive: Drive) -> Vec<(usize, f32)> {
+fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32) -> Vec<(usize, f32)> {
     let mut down = vec![];
     let v = if m.walled() { m.slide } else { m.speed };
     let (gp, g, s) = (gait_of(m), m.geo, m.ch.scale);
@@ -339,9 +339,9 @@ fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32, drive: Drive) -> V
         }
     };
     let any_swing = (0..g.n_legs).any(|i| swing_of(m.cyc, i).is_some());
-    // The new drive (docs/specs/12-mech-drive.md): with a gap to the asked speed, the legs step
-    // for it, not only for the distance gone.
-    let asked = drive == Drive::New && crate::drive::asking(m);
+    // The drive (docs/specs/12-mech-drive.md): with a gap to the asked speed, the legs step for it,
+    // not only for the distance gone.
+    let asked = crate::drive::asking(m);
     if asked && !any_swing && v.abs() <= 0.3 {
         // From standing, the next leg lifts at once.
         let ahead = |i: usize| (g.legs()[i].ph - m.cyc).rem_euclid(1.);
@@ -475,15 +475,11 @@ impl Mech {
     }
 }
 pub fn gait(g: &mut Game, id: MechId, dt: f32) {
-    let (time, drive) = (g.time, g.drive);
-    let down = step_legs(&g.ter, &mut g.mechs[id], dt, time, drive);
+    let time = g.time;
+    let down = step_legs(&g.ter, &mut g.mechs[id], dt, time);
     for (i, pace) in down {
-        // The new drive: the footfall pushes, and a push thumps harder.
-        let push = if drive == Drive::New {
-            crate::drive::footfall(&mut g.mechs[id])
-        } else {
-            0.
-        };
+        // The footfall pushes, and a push thumps harder.
+        let push = crate::drive::footfall(&mut g.mechs[id]);
         foot_down(g, id, i, pace, 1. + DIG_IN * push);
     }
 }

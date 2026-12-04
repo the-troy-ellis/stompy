@@ -45,7 +45,6 @@ flat tick says so.
 | R4, right stick click | E, the mouse's button 4 | Punch (PURPLE PUNCHER). L4 punched too; it dashes now (the owner: "move its punch to r4") |
 
 The digger still scoops with L4 (and Shift). The surgeon doesn't dash.
-On the old sticks (DEVELOPER's MECH STICKS OLD) it dashes as the legs face.
 
 ## How it moves
 

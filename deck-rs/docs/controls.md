@@ -16,7 +16,7 @@ here is in `crates/game/src/controls.rs` (pure, with unit tests) and
 | LT | Missiles. Tap to fire a volley; hold to fly it from the nose camera; let go to detonate. |
 | LB | OOPS BUTTON (the fusion cannon): hold the scan on one mech for three seconds. |
 | A | Jump jets: hold to charge, let go to blast off. Steer the flight with the left stick. Knocked down: mash A to get up. |
-| B | The legs round under the aim (MECH STICKS OLD: the torso back over the legs). |
+| B | The legs round under the aim. |
 | X | Next target (nearest first). |
 | Y | Zoom (toggle). |
 | Left stick click, L4 | Dash: a hop on the jets the way the left stick points, as the view faces; let go, straight back. Half the jets' fuel, no heat; not in the air (`specs/15-dash.md`). |
@@ -61,22 +61,11 @@ needs to be organized and cleaned up").
 
 **MECHS**
 
-- MECH DRIVE: NEW (THE STEPS PUSH, the default, the owner's pick) or OLD
-  (SMOOTH), how every demigod answers the left stick, yours and the AI's
-  (`specs/12-mech-drive.md`). Right away.
-- MECH STICKS: NEW (AIM AND WALK, the default) or OLD (LEGS AND TORSO):
-  the old sticks, the left stick turning the legs and the throttle (back to
-  zero when let go; walking forward, a torso left alone swings back over the
-  legs), the right stick twisting the torso over them, B centring it
-  (`specs/14-aim-and-walk.md`). Right away. AUTOPILOT drives the old way.
 - DASH: ON (the default) or OFF, the dash on the left stick's click
   (`specs/15-dash.md`). Right away.
 
 **DIGGER** (`specs/11-digger-engine.md`)
 
-- BALL: AGILE (the default) or AS IT WAS, the curled digger on the surface.
-  Agile, it gets going quicker and carves round toward where it's pushed,
-  keeping its speed. Right away.
 - BALL STEER: FREE (the default) or FACING, the curled digger in its
   tunnels. Free, the stick pushes it the way it points, from the camera, as
   on open ground. Facing, as it was: up drives it on the way it faces,
@@ -91,8 +80,6 @@ needs to be organized and cleaned up").
   a ball can ride, so its tunnels come out as gentle curves; slow, it
   turns quicker, nearly on the spot from a stop. On by default (the
   owner's pick); off to bore sharply. Next start.
-- TUNNEL PUSH: in its tunnels the curled digger is pushed on along the
-  tunnel, the way it went in (held back, the push lets go). Next start.
 
 **GROUND** (`specs/09-ground.md`)
 
@@ -203,28 +190,16 @@ titanfall is the feel im aiming for", and of side-stepping, "wouldn't mechs
 that were able to, twist their legs instead". So the right stick turns the
 aim, the same speed for all, and the left walks it any way, a biped's legs
 swinging round to walk there under a torso holding the aim; the weight is in
-the steps, not slow turning (`specs/14-aim-and-walk.md`). The two below are how the old sticks (MECH
-STICKS OLD) behave.
-
-### The throttle is the stick
-
-The owner (2026-11-28): the throttle drops back to zero when the stick isn't
-pushed forward. So the stick's position is the throttle, like a pedal (the
-legs' own inertia still eases the speed in and out), and W and S do the same.
-The first build held a setting instead; this was the open question for the
-first Deck playtest.
-
-### The torso recentres as you walk
-
-The owner (2026-11-28): walking forward without twisting, the torso comes
-back over the legs. After 0.6 s with the twist left alone (a light touch on
-the gyro doesn't count; aiming does), it swings back, gently (a share of 1.8
-a second, softer than B's snap). Standing still, it stays where you put it.
+the steps, not slow turning (`specs/14-aim-and-walk.md`). Let go of the left
+stick and it stops. The old sticks (the left stick turning the legs and
+working the throttle, the right twisting the torso over them) were removed
+on 2026-12-04, the owner's call, as were the old smooth drive, the ball as it
+was, and the tunnel push.
 
 ### The gyro
 
 SDL reads the Deck's gyro directly (rad/s on three axes). Held flat, the
-vertical axis turns the aim (OLD: the torso) and the sideways axis pitches it. It is on only
+vertical axis turns the aim and the sideways axis pitches it. It is on only
 while a finger rests on the right trackpad, which SDL also reports, so the
 Deck can be set down or shifted in the hands without the aim wandering. If
 Steam Input is set to turn the gyro into mouse motion instead (see
@@ -234,11 +209,11 @@ Steam Input is set to turn the gyro into mouse motion instead (see
 
 | Key | Does |
 |---|---|
-| W, A, S, D | Walk ahead, strafe left, backpedal, strafe right, as the view faces (MECH STICKS OLD: A and D turn the legs, W and S the throttle). |
-| Mouse | Turn and aim, and pitch (relative mouse, captured while playing; OLD: the torso's twist and pitch). |
+| W, A, S, D | Walk ahead, strafe left, backpedal, strafe right, as the view faces. |
+| Mouse | Turn and aim, and pitch (relative mouse, captured while playing). |
 | Left button | Energy. Right button: ballistic. Middle button or F: missiles. G: OOPS BUTTON. |
 | Space | Jump jets (hold, let go). Knocked down: mash Space to get up. |
 | Shift, mouse button 5 | Dash, the way W A S D point (none held: back). |
 | E, mouse button 4 | Punch (PURPLE PUNCHER only). |
-| C | The legs under the aim (OLD: centre the torso). R: next target. Z: zoom. X: full stop. |
+| C | The legs under the aim. R: next target. Z: zoom. X: full stop. |
 | Escape | Pause; back in menus. Enter: pick. |

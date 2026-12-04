@@ -350,7 +350,7 @@ Three DEVELOPER switches, all off by default (`DigOpts`; `--tunnel`, `--gentle`,
   default, it gained a floor, 0.5 and 0.4 rad/s, so a slow bore through rock doesn't steer
   sluggishly; there its curves are a little tighter. Boring, the arms show where it's being
   steered, the stick's angle, ahead of the bore turning there.)
-- **TUNNEL PUSH** (`tube_push`): in a tunnel it's pushed along the tunnel's line, 8 m/s² up to
+- **TUNNEL PUSH** (`tube_push`; gone (removed 2026-12-04, the owner: "Remove mech drive old, mech sticks old, ball as it was and tunnel push. Lets remove the code")): in a tunnel it's pushed along the tunnel's line, 8 m/s² up to
   28 m/s (`PUSH`, `PUSH_TOP`), the way it went in; rolled on (its spin with it), so none of the
   push goes into spinning it up. Only along: across it's free, so it's no track. Held back it
   lets go; sent back the other way it turns with it. Caught by it: a soft whoosh (boost's sound
@@ -456,7 +456,8 @@ banks and walls climb as before) and out of its tunnels:
 | Pulled back at speed, stopped | 0.95 s | 0.97 s |
 
 DEVELOPER's BALL: AGILE (the default) or AS IT WAS, right away (pref
-`devOldBall`). Test: `agile_the_ball_gets_going_quicker_and_carves_round_keeping_its_speed`.
+`devOldBall`). The switch and the ball as it was are gone (2026-12-04, the owner's call): agile is
+the only ball. Test: `agile_the_ball_gets_going_quicker_and_carves_round_keeping_its_speed`.
 Ask after play: quick enough, or more? Too twitchy? Should a hard carve
 throw dust and scrape?
 

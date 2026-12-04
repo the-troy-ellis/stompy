@@ -3,21 +3,10 @@
 //! given over a moment (`PUSH_TAU`); between footfalls the body keeps what it has. The gait's
 //! clock runs on the ask as well as the distance (`gait.rs`), so a step starts as soon as the
 //! stick moves. The legs still face the way it goes (the owner, 2026-12-02: "lets try
-//! snapping"). DEVELOPER's MECH DRIVE switches back to the old smooth ramp (`Drive::Old`).
+//! snapping"). (The old smooth ramp it replaced was removed on 2026-12-04, the owner's call.)
 use crate::data::*;
 use crate::game::*;
 use crate::math::*;
-
-/// Which drive the demigods walk with (DEVELOPER's MECH DRIVE). NEW is the default (the owner,
-/// 2026-12-02: "1 yes"), for every demigod, the AI's too ("4 yes").
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Drive {
-    /// Speed eased toward the ask at a flat `OLD_UP` / `OLD_DOWN` m/s², the feet following.
-    Old,
-    /// The steps push it.
-    #[default]
-    New,
-}
 
 /// A footfall's push in progress: the speed it gives in all, what it has given, and how long
 /// since the foot came down.
@@ -28,8 +17,8 @@ pub struct Push {
     pub t: f32,
 }
 
-/// The old drive's ease, m/s² up and down (the browser version's numbers). NEW falls back on it
-/// when no foot can come down, and for the last little bit of a gap (`EASE_GAP`).
+/// The ease it falls back on, m/s² up and down (the browser version's numbers): when no foot can
+/// come down, and for the last little bit of a gap (`EASE_GAP`).
 pub const OLD_UP: f32 = 7.;
 pub const OLD_DOWN: f32 = 11.;
 /// The share of the gap to the asked speed a footfall closes, speeding up and slowing down,
@@ -169,12 +158,11 @@ pub struct Measured {
 }
 
 /// Measure a chassis's drive (see `Measured`).
-pub fn measure(ch: Ch, drive: Drive) -> Measured {
+pub fn measure(ch: Ch) -> Measured {
     use crate::state::start_free_play;
     use crate::update::update;
     const DT: f32 = 1. / 60.;
     let mut g = Game::new(3);
-    g.drive = drive;
     start_free_play(
         &mut g,
         Biome::Dusk,
@@ -247,18 +235,14 @@ pub fn measure(ch: Ch, drive: Drive) -> Measured {
     m
 }
 
-/// The measurements as lines of text, every chassis, the old drive and the new (the tools'
-/// `--drive-measure`).
+/// The measurements as lines of text, every chassis (the tools' `--drive-measure`).
 pub fn table() -> Vec<String> {
     let f = |o: Option<f32>| o.map_or("-".into(), |t| format!("{t:.2} S"));
-    let mut out = vec![];
-    for d in [Drive::Old, Drive::New] {
-        out.push(format!(
-            "{} DRIVE: LIFTS, FIRST FOOTFALL, 50%, 90%, STOP, PULSED, STEPS/S AT TOP",
-            if d == Drive::Old { "OLD" } else { "NEW" }
-        ));
+    let mut out =
+        vec!["DRIVE: LIFTS, FIRST FOOTFALL, 50%, 90%, STOP, PULSED, STEPS/S AT TOP".to_string()];
+    {
         for &ch in Ch::ALL {
-            let m = measure(ch, d);
+            let m = measure(ch);
             out.push(format!(
                 "  {:15} {:4.1} M/S  {:7} {:7} {:7} {:7} {:7} {:3.0}% {:.1}",
                 crate::data::names::chassis_name(ch),

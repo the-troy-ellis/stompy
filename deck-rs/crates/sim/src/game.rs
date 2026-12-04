@@ -433,8 +433,6 @@ pub struct Mech {
     pub shutdown: bool,
     pub was_air: bool,
     pub centring: bool,
-    /// Seconds since the torso was last twisted by hand (the player's walking recentre).
-    pub twist_quiet: f32,
     pub air_t: f32,
     pub hp: [f32; Sec::N],
     pub max: [f32; Sec::N],
@@ -749,15 +747,9 @@ pub struct Game {
     pub grid_fine: bool,
     /// How the digger's tunnels are bored and ridden (DEVELOPER's). Kept the same way.
     pub dig_opts: crate::digger::DigOpts,
-    /// How the demigods' legs drive them (docs/specs/12-mech-drive.md; DEVELOPER's MECH DRIVE).
-    /// Kept the same way.
-    pub drive: crate::drive::Drive,
     /// How the cities' buildings come (docs/specs/13-furnace-and-surgeon.md; DEVELOPER's
     /// BUILDING): by themselves, or placed by you. Kept the same way.
     pub build: crate::print::Build,
-    /// How your sticks drive your demigod (docs/specs/14-aim-and-walk.md; DEVELOPER's MECH
-    /// STICKS). Kept the same way.
-    pub sticks: crate::sticks::Sticks,
     /// No dashing (docs/specs/15-dash.md; DEVELOPER's DASH OFF). Kept the same way.
     pub no_dash: bool,
     /// What you're controlling (`Seat`): the controls, the camera and the HUD follow it.

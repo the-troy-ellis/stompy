@@ -64,6 +64,10 @@ walking ahead.
 
 ## DEVELOPER: MECH STICKS
 
+> The switch and the old sticks are gone (removed 2026-12-04, the owner: "Remove mech drive old, mech sticks old, ball as it was and tunnel push. Lets remove the code"). Aim and walk is the only way, for the sim's
+> tests, the tools and AUTOPILOT too (it aims with the right stick and walks ahead); `--hold X Y`
+> still holds the left stick for screenshots. What follows is how it was.
+
 NEW (AIM AND WALK), the default, or OLD (LEGS AND TORSO). Right away.
 Pref `devOldSticks`; tools `--sticks aim|old`, and `--hold X Y` holds the
 left stick (X left, Y ahead) for screenshots. A tools run and AUTOPILOT (the
@@ -105,8 +109,7 @@ Measured (headless, full stick, after 3 s), footfalls a second and speed:
 
 ### Tests
 
-`crates/sim/tests/sim/sticks.rs`: the old sticks are the sim's and both are
-kept through a reset; every demigod turns at the same aim speed, never past
+`crates/sim/tests/sim/sticks.rs`: every demigod turns at the same aim speed, never past
 its twist, and its legs come under the aim when let go; a biped's legs
 swing a quarter turn at the same speed on every one, the aim held; ahead, a
 strafe either way, a diagonal ahead and back and a backpedal each go the way
@@ -117,7 +120,7 @@ never slide on any demigod through every move and all of them in a row, and
 no move stretches the legs more than a hair beyond walking ahead; the feet
 never cross side-stepping; side-steps at most about twice as often as
 walking ahead, at half the top speed or more; only the demigod you drive
-walks off its legs; the old sticks unchanged; a jump steers the stick's way.
+walks off its legs; a jump steers the stick's way.
 
 ## Not yet
 
