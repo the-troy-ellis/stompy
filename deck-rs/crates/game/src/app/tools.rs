@@ -390,6 +390,7 @@ fn surf_tube(g: &mut stompy_sim::Game) {
         g.ter.dig(w[0], w[1], r);
     }
     g.tubes.list.push(path);
+    g.tubes.rebound();
     let d = g.digger.as_mut().unwrap();
     d.pos = o + f * 2. - v3(0., r - stompy_sim::digger::ROLL_R, 0.);
     (d.ball, d.vel, d.cam_yaw) = (true, f * 26., h);
@@ -421,6 +422,7 @@ fn fork_tube(g: &mut stompy_sim::Game) {
         }
         g.tubes.list.push(path);
     }
+    g.tubes.rebound();
     let d = g.digger.as_mut().unwrap();
     d.pos = o + f * 2. - v3(0., r - stompy_sim::digger::ROLL_R, 0.);
     (d.ball, d.vel, d.cam_yaw) = (true, f * 16., h);

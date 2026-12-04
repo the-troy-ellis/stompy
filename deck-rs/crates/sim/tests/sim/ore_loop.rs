@@ -430,13 +430,16 @@ fn without_the_gyro_it_rolls_like_a_ball_and_on_it_like_a_wheel() {
         dd.vel = f * 22.;
         dd.spin_to(v3(0., 1., 0.), f, 22.);
         dd.rev = if gyro { 1. } else { 0. };
-        let (mut bounce, mut low) = (0f32, f32::MAX);
+        let (mut bounce, mut low, mut down) = (0f32, f32::MAX, 0);
         let y0 = dg(&g).pos.y;
         for _ in 0..150 {
             update(&mut g, &gyro_in(gyro), DT);
             let d = dg(&g);
             low = low.min(d.pos.y);
-            if low < y0 - 4. {
+            // (half a second from when it's down in it: later, rolling on, it reaches the
+            // trench's far wall, and on the gyro climbs it)
+            if low < y0 - 4. && down < 30 {
+                down += 1;
                 bounce = bounce.max(d.vel.y);
             }
         }

@@ -506,6 +506,7 @@ Now (`DigOpts::free`, the default):
   too: up rolls it on ahead, pulled back it slows, stops and rolls back (in about half a
   second from 12 m/s, back at 13 m/s a second later); sideways it rolls up that side of the
   wall, its weight bringing it back down when let go. There's no facing to keep track of.
+  (Sideways now leans it to a line it holds: *The tunnels' review*, below.)
 - **In a tunnel the camera looks along the tunnel** (bug 13, `line_camera`): along the
   tunnel's recorded line, toward a point a little way on (0.4 s of its speed, 3 to 12 m), so
   it's already turning into a bend as the ball gets there, and held ahead the ball rides round
@@ -529,6 +530,63 @@ back the tunnels as they were. Tests: `pushed_freely_it_rides_its_tubes_round_ev
 `on_the_gyro_pushed_freely_in_a_tunnel_sideways_rides_it_up_that_side_and_on`. Ask after play:
 pulled back in a tunnel, should the camera swing round to face the way it now goes, or stay
 looking the way it was (as it does now, until the stick is let go)?
+
+### The tunnels' review (2026-12-04)
+
+The owner, of the camera fix: "This is an improvement. Do a deep analysis of the tunnel motion
+code and recommend improvements"; then, of the six recommendations, "Do all of them". Measured
+headless before anything changed (the old numbers in the tests' comments):
+
+1. **A brake hid in every touch of the ground.** A hit glancing off the ground keeps its speed
+   less 15% of how hard it met it. But a ball resting on the ground meets it a little every
+   step (its weight, its buckets' grip, a bend pressing it on, each facet of the 2 m grid), and
+   each counted: a steady 3 to 6 m/s² that held it to 30.5 m/s (of 34) in a straight tunnel
+   and stopped it from 30 in 10 s. Now slower than `REST` (1 m/s) into the ground is resting,
+   and what went in is only taken out. 30 m/s in 2.7 s (was 4.7), and it holds 34. On open
+   ground too: a coast from 15 m/s goes a little further.
+2. **Let go in a tunnel, it coasts on**: its rolling resistance there is `TUNNEL_DRAG` and a
+   steady `COAST` (1 m/s²), not two and a half times the drag: from 30 m/s it still has 18
+   after 3 s and about 9 after 10; from 5 it stops in about 2. (The extra settling at a crawl
+   is only at the tunnel's bottom, else it stopped part way up its wall and stayed there.)
+3. **Pushed freely across its tunnel, it leans** (the free ball as the gyro already did):
+   the push splits, along the tunnel driving it on, across leaning it up that side to a line
+   it holds (as the stick's sideways did before). It was pushed straight at the wall, drove
+   up it and over the top: off the ground 110 frames of 300 and spinning round. The stick is
+   taken along the tunnel where the ball is (the camera looks a little across round a bend, at
+   a point ahead), and a thumb a little off straight (`LEAN_DEAD`) doesn't lean it. Leaning
+   carves again (it never did, freely).
+4. **Round a bend, its line is where it would ride by itself** (`tube_frame`, `BEND_LEAN`): up
+   the outside wall as far as the bend's pull outweighs its weight, judged 4 m either way along
+   the tunnel. Held on, it rides that line (leaning moves it from there); let go, it swings as
+   a half-pipe, but its climb up a wall dies away (`SWING_DAMP`, 3 a second, climbing only:
+   falling back it swings freely, past the bottom and up the other side). At 30 m/s round an
+   18 m bend it had swung up the outside wall to the roof (2.3 radians round, 3 m up) and off
+   it, 4 to 7 times a bend; now 1.4 radians held on, 1.6 let go, under 2 m up.
+5. **The grid shows through less**: the ground's normal turned less than 15° from one step to
+   the next is eased half way from the last (`SOFT`: the biggest jolt between frames in a bend
+   12° to 6 to 9°), and off the ground for less than 0.12 s (`COYOTE`) it still steers: along a
+   tunnel at 45° to the grid it skips a hand's width 30 times in 5 s, and each skip was a frame
+   the stick did nothing (flat out there 33.9 m/s, was 29.4).
+6. **Smaller things.** Where two tunnels meet, the camera keeps to the one it was looking along
+   (if about as near: `LINE_NEAR`), and through the gap in its walls keeps looking along it for
+   up to `CAM_GAP` (0.4 s). Each tunnel keeps a box (`tube.rs`), so looking for tunnels near the
+   ball skips the far ones: 6 km of tunnels cost 0.55 ms a frame, now 0.18. Hopped at a branch
+   rising out of the roof, the lift up into it is as strong as the ball is quick (`FORK_LIFT_V`):
+   quicker now, it flew too flat and hit the lip.
+
+These are feel numbers (how it rolls), not balance. Tests: `in_its_tunnel_it_gets_to_its_top_speed_and_coasts_on`,
+`pushed_freely_across_its_tunnel_it_leans_up_that_side_and_holds_there`,
+`round_a_bend_it_rides_up_the_outside_and_down_again_never_off_the_roof`,
+`a_tunnel_across_the_grounds_grid_doesnt_hold_it_back`,
+`through_a_crossing_the_camera_keeps_to_its_tunnel`, and `tube.rs`'s own. Ask after play:
+
+1. **Quicker everywhere**: it climbs walls up to about 8 m/s now (the brake held it nearer 6),
+   and coasts further on open ground. Too lively?
+2. **Let go in a tunnel**, is the coast (30 m/s down to 18 in 3 s) about right?
+3. **Round a bend held on**, it rides its own line up the outside wall: does it feel like
+   riding a bobsleigh run, or like it's held?
+
+Deck check: open.
 
 ## Risks
 

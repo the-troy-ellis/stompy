@@ -338,8 +338,8 @@ fn with_the_buckets_in_it_rolls_along_its_tunnel_without_digging() {
         (dg(&g).pos - end).dot(fwd)
     );
     // And sits on the floor, not bouncing between floor and roof. (Held on at the dead end, it
-    // had climbed the end wall a little; let go, it drops back down onto the floor first.)
-    steps(&mut g, &input(), 30);
+    // had climbed the end wall a little; let go, it rolls back down onto the floor first.)
+    steps(&mut g, &input(), 60);
     let y0 = dg(&g).pos.y;
     for _ in 0..30 {
         update(&mut g, &input(), DT);
@@ -461,8 +461,9 @@ fn it_rides_its_tubes_round_every_bend_at_speed_and_out_of_the_mouth() {
     assert!(g.tubes.list[0].len() > 20);
     // Buckets in: it rolls on along its tunnel, against its walls, and comes to rest at the
     // dead end (rocking a moment from the bump; in an 8 m tunnel it drops further onto the floor
-    // from the middle where it bored, and rolls back down it a little first).
-    steps(&mut g, &input(), 160);
+    // from the middle where it bored, and rolls back down it a little first: about 5 m/s,
+    // stopped in under 3 s).
+    steps(&mut g, &input(), 200);
     assert!(dg(&g).in_tube > 0., "in its tube");
     assert!(dg(&g).speed() < 0.5, "stopped at the dead end");
     g.events.clear();
@@ -1392,11 +1393,12 @@ fn curled_it_climbs_a_wall_held_into_it() {
 fn let_go_on_a_wall_it_drops_off() {
     let mut g = dig_game(7);
     let (floor, _) = at_the_foot_of_a_wall(&mut g);
-    // Up the wall a way (well short of its top: let go near it, it coasts up over the lip)...
+    // Up the wall a way (well short of its top: let go near it, it coasts up over the lip; it
+    // climbs at up to 8 m/s, which coasts it on up about 3 m)...
     let mut on = 0;
     for _ in 0..60 * 4 {
         update(&mut g, &Input { thr: 1., ..input() }, DT);
-        if dg(&g).wall.is_some() && dg(&g).pos.y > floor + 3. {
+        if dg(&g).wall.is_some() && dg(&g).pos.y > floor + 1.5 {
             on += 1;
             if on > 4 {
                 break;
@@ -2230,4 +2232,188 @@ fn in_its_tunnel_the_camera_looks_along_it_not_the_way_the_ball_rocks() {
         "let go, it came round: {}",
         dg(&g).cam_yaw
     );
+}
+
+/// The tunnels' review (2026-12-04): a tube 14 m down, from where the digger is, `len` points 2 m
+/// apart along `yaw` (and `pitch` up), the digger curled on its floor at its start going `speed`.
+fn line_tube(g: &mut Game, yaw: f32, pitch: f32, len: usize, speed: f32) {
+    let d = dg(g);
+    let o = v3(d.pos.x, g.ter.undug(d.pos.x, d.pos.z) - 14., d.pos.z);
+    let t = v3(
+        yaw.sin() * pitch.cos(),
+        pitch.sin(),
+        yaw.cos() * pitch.cos(),
+    );
+    on_tube(
+        g,
+        (0..=len).map(|k| o + t * (k as f32 * 2.)).collect(),
+        speed,
+    );
+}
+
+/// A tube 28 m straight ahead (+z), a quarter turn right round a circle `rb` across, and 40 m on;
+/// the digger on its floor at its start going `speed`. Returns the floor's height at the start.
+fn quarter_bend(g: &mut Game, rb: f32, speed: f32) -> f32 {
+    let d = dg(g);
+    let o = v3(d.pos.x, g.ter.undug(d.pos.x, d.pos.z) - 14., d.pos.z);
+    let mut path: Vec<V3> = (0..15).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
+    let n = (rb * std::f32::consts::FRAC_PI_2 / 2.).ceil() as usize;
+    path.extend((1..=n).map(|k| {
+        let a = k as f32 / n as f32 * std::f32::consts::FRAC_PI_2;
+        o + v3(-(1. - a.cos()) * rb, 0., 28. + a.sin() * rb)
+    }));
+    let e = *path.last().unwrap();
+    path.extend((1..=20).map(|k| e + v3(-2. * k as f32, 0., 0.)));
+    on_tube(g, path, speed);
+    o.y - (g.dig_opts.tunnel_r - stompy_sim::digger::ROLL_R)
+}
+
+/// Its run along a tunnel: how often it was off the ground (frames), the furthest it rode up the
+/// walls (radians from the bottom), and the highest its middle went over its floor (m).
+fn ride(g: &mut Game, frames: usize, i: Input, floor: f32) -> (usize, f32, f32) {
+    let (mut air, mut bank, mut up) = (0, 0f32, 0f32);
+    for _ in 0..frames {
+        update(g, &i, DT);
+        let d = dg(g);
+        air += (d.phase == Phase::Air) as usize;
+        bank = bank.max(d.bank.abs());
+        up = up.max(d.pos.y - floor);
+    }
+    (air, bank, up)
+}
+
+#[test]
+fn in_its_tunnel_it_gets_to_its_top_speed_and_coasts_on() {
+    // The tunnels' review, 2026-12-04: every touch of the ground took 15% of how hard it met it
+    // off its speed, its weight and its buckets' grip too, a steady brake: flat out it got to
+    // 30.5 m/s (of 34) in 5 s, and let go from 30 it stopped in 10.
+    let mut g = tunnel_game(14);
+    line_tube(&mut g, 0., 0., 150, 0.);
+    let mut t30 = None;
+    for f in 0..240 {
+        update(&mut g, &Input { thr: 1., ..input() }, DT);
+        if t30.is_none() && dg(&g).vel.len() >= 30. {
+            t30 = Some(f as f32 * DT);
+        }
+    }
+    let t30 = t30.expect("30 m/s");
+    assert!(t30 < 3., "30 m/s in {t30} s");
+    assert!(dg(&g).vel.len() > 33.5, "its top: {}", dg(&g).vel.len());
+    // Let go: it coasts on, slowing steadily (`COAST`), and still settles from a crawl.
+    let mut g = tunnel_game(14);
+    line_tube(&mut g, 0., 0., 200, 30.);
+    steps(&mut g, &input(), 180);
+    let after_3 = dg(&g).vel.len();
+    assert!(after_3 > 18., "3 s on: {after_3}");
+    let mut g = tunnel_game(14);
+    line_tube(&mut g, 0., 0., 100, 5.);
+    steps(&mut g, &input(), 180);
+    assert!(
+        dg(&g).speed() < 0.1,
+        "from 5 m/s, stopped: {}",
+        dg(&g).speed()
+    );
+}
+
+#[test]
+fn pushed_freely_across_its_tunnel_it_leans_up_that_side_and_holds_there() {
+    // The tunnels' review: pushed straight at its wall, the free ball drove up it and over the
+    // top, off the ground a third of the time and spinning round. The push across now leans it up
+    // to a line it holds, as the stick's sideways did before.
+    let mut g = tunnel_game(14);
+    line_tube(&mut g, 0., 0., 100, 0.);
+    let floor = dg(&g).pos.y;
+    let (air, bank, up) = ride(
+        &mut g,
+        300,
+        Input {
+            turn: 1.,
+            ..input()
+        },
+        floor,
+    );
+    assert!(air <= 2, "off the ground {air} frames");
+    assert!(bank > 1.1 && bank < 1.5, "up the wall to its line: {bank}");
+    assert!(up < 1.6, "not up over the roof: {up} m");
+    assert!(
+        (dg(&g).bank - bank).abs() < 0.1,
+        "and held there: {}",
+        dg(&g).bank
+    );
+}
+
+#[test]
+fn round_a_bend_it_rides_up_the_outside_and_down_again_never_off_the_roof() {
+    // The tunnels' review: at 30 m/s round an 18 m bend (the gentle bore's tightest) it swung
+    // up the outside wall to its roof (2.3 radians round, 3 m up) and fell off it, 4 to 7 times
+    // a bend, both pushed on and let go. Pushed on, it rides the line where the bend's pull and
+    // its weight balance (`BEND_LEAN`); let go, it swings up, and its climb dies away.
+    for (rb, sp) in [(18., 30.), (12., 20.), (30., 30.)] {
+        for push in [true, false] {
+            let mut g = tunnel_game(14);
+            let floor = quarter_bend(&mut g, rb, sp);
+            let i = Input {
+                thr: if push { 1. } else { 0. },
+                ..input()
+            };
+            let (_, bank, up) = ride(&mut g, 150, i, floor);
+            let most = if push { 1.5 } else { 1.7 };
+            assert!(
+                bank < most && up < 2.1,
+                "{rb} m bend at {sp} m/s, pushed {push}: {bank} radians round, {up} m up"
+            );
+            if push {
+                assert!(
+                    dg(&g).vel.len() > 28.,
+                    "and on at speed: {}",
+                    dg(&g).vel.len()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_tunnel_across_the_grounds_grid_doesnt_hold_it_back() {
+    // The tunnels' review: along a tunnel at 45° to the ground's 2 m grid it skips a hand's
+    // width off each facet; each skip was a frame the stick did nothing (`COYOTE`), and each
+    // facet jolted its grip (`SOFT`). Flat out it got to 29.4 m/s.
+    let mut g = tunnel_game(14);
+    line_tube(&mut g, std::f32::consts::FRAC_PI_4, 0., 80, 0.);
+    steps(&mut g, &Input { thr: 1., ..input() }, 300);
+    assert!(dg(&g).vel.len() > 33., "flat out: {}", dg(&g).vel.len());
+}
+
+#[test]
+fn through_a_crossing_the_camera_keeps_to_its_tunnel() {
+    // Where another tunnel crosses its own, the camera keeps looking along its own (the one it
+    // was looking along, of those about as near), through the gap in its walls too.
+    for sp in [8., 20., 32.] {
+        let mut g = tunnel_game(14);
+        line_tube(&mut g, 0., 0., 50, sp);
+        let o = g.tubes.list[0][0];
+        let c = o + v3(-40., 0., 40.);
+        let across: Vec<V3> = (0..=40).map(|k| c + v3(k as f32 * 2., 0., 0.)).collect();
+        for w in across.windows(2) {
+            g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
+        }
+        g.tubes.list.push(across);
+        g.tubes.rebound();
+        let mut worst = 0f32;
+        for _ in 0..240 {
+            update(&mut g, &Input { thr: 1., ..input() }, DT);
+            let d = dg(&g);
+            if d.pos.z > o.z + 90. {
+                break;
+            }
+            assert!(
+                d.cam_line.is_some(),
+                "{sp} m/s: lost its line at {:?}",
+                d.pos - o
+            );
+            worst = worst.max(wrap(d.cam_yaw).abs());
+        }
+        assert!(dg(&g).pos.z > o.z + 50., "{sp} m/s: through the crossing");
+        assert!(worst < 0.05, "{sp} m/s: the camera turned {worst}");
+    }
 }
