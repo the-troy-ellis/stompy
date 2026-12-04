@@ -1,17 +1,31 @@
-//! The cities' furnaces, surgeons and buildings (docs/specs/13-furnace-and-surgeon.md).
+//! The cities' furnaces, surgeons and buildings (docs/specs/13-furnace-and-surgeon.md), built
+//! like the demigods (`models/`): bevelled plate, capped joints, pistons, vents, rivets, and eyes
+//! in raised rings.
 //!
-//! - **The furnace**: a squat drum of riveted plate with a ramp round half of it up to the mouth
-//!   on top, which glows (`mouth`, drawn lit by the metal in it) with a flame in the city's colour.
-//! - **The surgeon**: a column out of the furnace, the crane's NECK head on top looking at the
-//!   gaze, and three ARM arms (the crane's limb, two bones each) ending in a print nozzle, bent by
-//!   two-bone IK to the tips the sim moves (`print::Arm`).
-//! - **The temple**: a stepped hall of three tiers, its door on the front.
+//! - **The furnace**: a squat drum of riveted plate on a plinth, seamed, banded in the city's
+//!   paint, buttressed on the side away from its ramp, with a firebox hatch whose grate glows
+//!   with the metal in it (`mouth`), two short stacks, flanged outlets for the tubes, and the
+//!   ramp round half of it (treads, a handrail, brackets) up to the mouth on top, which glows
+//!   with a flame in the city's colour.
+//! - **The surgeon**: a tapered column out of the furnace (gussets at its foot, collars, a ladder,
+//!   cable runs, the shoulder hub), the crane's NECK head on top looking at the gaze (two eyes in
+//!   rings, a brow, a vented jaw, ears, aerials), and three ARM arms (the crane's limb, two bones
+//!   each: armoured beams with a piston and a hose) ending in a print head (a wrist with one eye,
+//!   cooling rings, the nozzle's cone), bent by two-bone IK to the tips the sim moves
+//!   (`print::Arm`).
+//! - **The temple**: a stepped hall of three tiers with ribs and vents, its mouth on the front
+//!   (a lintel with teeth), stairs up either side of it, banners, and the patron's head on top at
+//!   demigod scale: one great eye with a six-blade iris round a teal pupil, the brow, coil fins,
+//!   teal capacitors on its shoulders, ringed stacks for ears, an aerial with a pennant, a tag.
 //! - **A home** of one to three storeys, in its patron's image (`docs/specs/08-buildings.md`):
-//!   the bottom storey on stubby legs, the top one its head with a teal eye.
+//!   stubby jointed legs with toes, riveted storeys narrowing as they rise, two portholes a storey
+//!   (`window`, lit when someone's in), a door with a canopy, a pipe down the back, and the head
+//!   on the roof: one eye with a teal pupil, a brow, coil fins, an aerial, a tag.
 //!
-//! In the city's paint, the joints darker. Built once a side.
+//! In the city's paint as trim, the joints darker. Built once a side.
 use crate::gl::{Gl, Mesh};
 use crate::mesh::Builder;
+use crate::models::{drum, vent};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use stompy_sim::city::{FURNACE_H, FURNACE_R, MOUTH_R, RAMP_R};
 use stompy_sim::math::*;
@@ -32,15 +46,18 @@ pub struct CityMeshes {
     pub lower: [Mesh; 2],
     pub nozzle: [Mesh; 2],
     pub temple: [Mesh; 2],
-    /// A home of 1, 2 and 3 storeys.
+    /// A home of 1, 2 and 3 storeys, and the same seen from past `HOME_NEAR` (plain boxes).
     pub home: [[Mesh; 2]; 3],
-    /// The mouth's molten pool (drawn glowing), a flame's tongue (a cone), a lit window, a
-    /// stake with its flag, and a unit cylinder for the tubes.
+    pub home_far: [[Mesh; 2]; 3],
+    /// The mouth's molten pool and the firebox's grate (drawn glowing), a flame's tongue (a
+    /// cone), a storey's two lit portholes, a stake with its flag, a unit cylinder for the tubes
+    /// and one for their flanges.
     pub mouth: Mesh,
     pub flame: Mesh,
     pub window: Mesh,
     pub stake: [Mesh; 2],
     pub pipe: Mesh,
+    pub flange: Mesh,
 }
 
 fn shade(c: [f32; 3], k: f32) -> [f32; 3] {
@@ -49,137 +66,601 @@ fn shade(c: [f32; 3], k: f32) -> [f32; 3] {
 const DARK: [f32; 3] = [0.1, 0.1, 0.12];
 const STEEL: [f32; 3] = [0.34, 0.34, 0.37];
 const PLATE: [f32; 3] = [0.42, 0.38, 0.34];
-/// A joint: a short drum across x at `at`.
-fn drum(b: &mut Builder, at: V3, r: f32, w: f32, col: [f32; 3]) {
+/// Light steel (an iris's blades, a piston's rod), BARRY's teal (capacitors), an old patch.
+const BRIGHT: [f32; 3] = [0.55, 0.57, 0.62];
+const TEAL: [f32; 3] = [0.3, 0.75, 0.66];
+const RUST: [f32; 3] = [0.42, 0.26, 0.17];
+/// The flanges on the tubes.
+pub const FLANGE: [f32; 3] = [0.24, 0.23, 0.25];
+
+fn t(x: f32, y: f32, z: f32) -> M4 {
+    M4::t(x, y, z)
+}
+/// Outward from the middle at angle `a` (0 is +z), and across it.
+fn out(a: f32) -> V3 {
+    v3(a.sin(), 0., a.cos())
+}
+/// A ring facing +z in `f`'s frame (no scale in it), `r0` to `r1` across and `d` proud of the
+/// face it sits on: its face and both walls. An eye's or a porthole's frame.
+fn rim(b: &mut Builder, f: M4, r0: f32, r1: f32, d: f32, n: usize, col: [f32; 3]) {
+    let p = |a: f32, r: f32, z: f32| f.apply(v3(a.sin() * r, a.cos() * r, z));
+    for i in 0..n {
+        let (a0, a1) = (i as f32 / n as f32 * TAU, (i + 1) as f32 / n as f32 * TAU);
+        let mid = p((a0 + a1) * 0.5, (r0 + r1) * 0.5, d * 0.5);
+        b.quad(
+            p(a0, r0, d),
+            p(a1, r0, d),
+            p(a1, r1, d),
+            p(a0, r1, d),
+            col,
+            mid,
+        );
+        b.quad(
+            p(a0, r1, 0.),
+            p(a1, r1, 0.),
+            p(a1, r1, d),
+            p(a0, r1, d),
+            col,
+            mid,
+        );
+        b.quad(
+            p(a0, r0, 0.),
+            p(a1, r0, 0.),
+            p(a1, r0, d),
+            p(a0, r0, d),
+            col,
+            mid,
+        );
+    }
+}
+/// A disc facing +z in `f`'s frame, `r` across, from `z0` to `z1` along its face's normal.
+fn disc(b: &mut Builder, f: M4, r: f32, z0: f32, z1: f32, n: usize, col: [f32; 3]) {
     b.cyl(
-        M4::t(at.x, at.y, at.z) * M4::rz(FRAC_PI_2) * M4::s(r * 2., w, r * 2.),
+        f * t(0., 0., (z0 + z1) * 0.5) * M4::rx(FRAC_PI_2) * M4::s(r * 2., z1 - z0, r * 2.),
         col,
-        8,
+        n,
         1.,
     );
 }
-/// An eye socket on a face at `at`, `r` across.
-fn socket(b: &mut Builder, at: V3, rot: M4, r: f32) {
-    b.cyl(
-        M4::t(at.x, at.y, at.z) * rot * M4::s(r * 2., 0.3, r * 2.),
-        DARK,
-        8,
+/// An eye on a face (`f`, facing +z): a dark lens in a raised ring, `r` the lens across.
+fn eye(b: &mut Builder, f: M4, r: f32, ring: f32, n: usize, col: [f32; 3]) {
+    disc(b, f, r * 1.02, -0.1, 0.03, n, DARK);
+    rim(b, f, r, r + ring, ring * 0.7, n, col);
+}
+/// Six iris blades over an eye's lens (as BARRY's): between the ring's inner edge `r` and a
+/// hexagonal opening `open` across its flats, at `z`.
+fn iris(b: &mut Builder, f: M4, r: f32, open: f32, z: f32) {
+    let behind = f.apply(v3(0., 0., z - 5.));
+    let m = 3;
+    for k in 0..6 {
+        let a = (90. + 60. * k as f32).to_radians();
+        let corner = |da: f32| {
+            let c = a + da.to_radians();
+            v3(c.cos(), c.sin(), 0.) * (open / 30f32.to_radians().cos())
+        };
+        let (h0, h1) = (corner(-30.), corner(30.));
+        let col = if k % 2 == 0 {
+            BRIGHT
+        } else {
+            shade(BRIGHT, 0.82)
+        };
+        for i in 0..m {
+            let (u0, u1) = (i as f32 / m as f32, (i + 1) as f32 / m as f32);
+            let e = |u: f32| {
+                let c = a + (-30. + 60. * u).to_radians();
+                v3(c.cos() * r, c.sin() * r, z)
+            };
+            let i0 = h0 + (h1 - h0) * u0 + v3(0., 0., z);
+            let i1 = h0 + (h1 - h0) * u1 + v3(0., 0., z);
+            b.quad(
+                f.apply(i0),
+                f.apply(i1),
+                f.apply(e(u1)),
+                f.apply(e(u0)),
+                col,
+                behind,
+            );
+        }
+    }
+}
+/// Coil fins: `k` thin upright fins on a bar, `w` wide in all, centred at `at` in `f`'s frame.
+fn fins(b: &mut Builder, f: M4, w: f32, h: f32, k: usize) {
+    b.bbox(
+        f * t(0., -h * 0.55, 0.),
+        v3(w * 1.1, h * 0.25, h * 0.6),
+        h * 0.05,
         1.,
+        DARK,
     );
+    for i in 0..k {
+        let x = -w * 0.5 + w * (i as f32 + 0.5) / k as f32;
+        b.cube1(
+            f * t(x, 0., 0.05) * M4::s(w / k as f32 * 0.35, h, h * 0.55),
+            STEEL,
+        );
+    }
+}
+/// A tag tied on with two links, hanging from `at` in `f`'s frame, `s` its size.
+fn tag(b: &mut Builder, f: M4, s: f32, col: [f32; 3]) {
+    for k in 0..2 {
+        b.cube1(
+            f * t(0., -s * (0.25 + 0.45 * k as f32), 0.) * M4::s(s * 0.13, s * 0.38, s * 0.2),
+            STEEL,
+        );
+    }
+    b.bbox(
+        f * t(0., -s * 1.5, 0.),
+        v3(s * 0.8, s, s * 0.12),
+        s * 0.06,
+        1.,
+        col,
+    );
+}
+/// A box of eight corners, each `c[x | y << 1 | z << 2]` (a wedge, a fin).
+fn hexa(b: &mut Builder, c: [V3; 8], col: [f32; 3]) {
+    let ctr = c.iter().fold(V3::ZERO, |s, &p| s + p) * 0.125;
+    for f in [
+        [0, 2, 6, 4],
+        [1, 3, 7, 5],
+        [0, 1, 5, 4],
+        [2, 3, 7, 6],
+        [0, 1, 3, 2],
+        [4, 5, 7, 6],
+    ] {
+        b.quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], col, ctr);
+    }
+}
+/// A fin standing out from a round wall at angle `a`: `th` thick, from `r0` out to `r1` at its
+/// foot (`y0`) and `r2` at its top (`y1`).
+#[allow(clippy::too_many_arguments)]
+fn fin(
+    b: &mut Builder,
+    a: f32,
+    r0: f32,
+    r1: f32,
+    r2: f32,
+    y0: f32,
+    y1: f32,
+    th: f32,
+    col: [f32; 3],
+) {
+    let (u, v) = (out(a), out(a + FRAC_PI_2) * (th * 0.5));
+    let c = std::array::from_fn(|i| {
+        let side = if i & 1 == 0 { -1. } else { 1. };
+        let top = i & 2 != 0;
+        let r = if i & 4 == 0 {
+            r0
+        } else if top {
+            r2
+        } else {
+            r1
+        };
+        u * r + v * side + v3(0., if top { y1 } else { y0 }, 0.)
+    });
+    hexa(b, c, col);
 }
 
-/// The furnace, its foot at 0 (and a skirt below, for slopes): the drum, bands in the city's
-/// paint, rivets, the rim, and the ramp round half of it from the yard's side (-z) to the top.
+/// The furnace, its foot at 0 (and a skirt below, for slopes).
 pub fn furnace(paint: [f32; 3]) -> Builder {
     let mut b = Builder::default();
-    let h = FURNACE_H + 3.;
+    let (r, hh, n) = (FURNACE_R, FURNACE_H, 24);
+    let dark = shade(PLATE, 0.7);
     b.cyl(
-        M4::t(0., FURNACE_H - h * 0.5, 0.) * M4::s(FURNACE_R * 2., h, FURNACE_R * 2.),
+        t(0., (hh - 3.) * 0.5, 0.) * M4::s(r * 2., hh + 3., r * 2.),
         PLATE,
+        n,
+        1.,
+    );
+    // The plinth it stands on.
+    b.cyl(
+        t(0., -1.35, 0.) * M4::s(r * 2.25, 3.3, r * 2.25),
+        shade(STEEL, 0.75),
+        n,
+        1.,
+    );
+    // Seams between the plates, and the bands in the paint with a bead either side and rivets.
+    for k in 0..12 {
+        let a = (k as f32 + 0.5) / 12. * TAU;
+        let at = out(a) * (r + 0.03);
+        b.bbox(
+            t(at.x, hh * 0.5, at.z) * M4::ry(a),
+            v3(0.24, hh - 0.6, 0.14),
+            0.05,
+            1.,
+            shade(PLATE, 0.78),
+        );
+    }
+    for y in [2.5, 6.5] {
+        b.cyl(t(0., y, 0.) * M4::s(r * 2.1, 0.9, r * 2.1), paint, n, 1.);
+        for dy in [-0.52, 0.52] {
+            b.cyl(
+                t(0., y + dy, 0.) * M4::s(r * 2.06, 0.14, r * 2.06),
+                DARK,
+                n,
+                1.,
+            );
+        }
+        for k in 0..32 {
+            let a = k as f32 / 32. * TAU;
+            let at = out(a) * (r * 1.05);
+            b.cube1(
+                t(at.x, y, at.z) * M4::ry(a) * M4::s1(0.3),
+                shade(paint, 0.6),
+            );
+        }
+    }
+    // Buttresses on the side away from the ramp (+x), between the tubes' spokes.
+    for k in 0..4 {
+        let a = (1. + 2. * k as f32) * PI / 8.;
+        fin(
+            &mut b,
+            a,
+            r - 0.3,
+            r + 2.4,
+            r + 0.4,
+            -0.5,
+            6.,
+            0.9,
+            shade(STEEL, 0.85),
+        );
+        let f = out(a) * (r + 2.2);
+        b.bbox(
+            t(f.x, 0.2, f.z) * M4::ry(a),
+            v3(1.6, 0.4, 1.),
+            0.08,
+            1.,
+            DARK,
+        );
+    }
+    // The firebox hatch on that side: a dark door in a frame, its grate glowing (`mouth`),
+    // hinges on one side and dogs on the other.
+    let ha = FRAC_PI_2;
+    let hf = {
+        let at = out(ha) * (r + 0.15);
+        t(at.x, 3.1, at.z) * M4::ry(ha)
+    };
+    b.bbox(hf, v3(3.4, 2.8, 0.9), 0.08, 1., DARK);
+    for (x, y, w, h) in [
+        (0., 1.5, 3.9, 0.3),
+        (0., -1.5, 3.9, 0.3),
+        (-1.85, 0., 0.3, 3.3),
+        (1.85, 0., 0.3, 3.3),
+    ] {
+        b.bbox(hf * t(x, y, 0.35), v3(w, h, 0.4), 0.06, 1., STEEL);
+    }
+    for y in [-0.8, 0.8] {
+        b.rod(
+            hf.apply(v3(-2.1, y - 0.35, 0.55)),
+            hf.apply(v3(-2.1, y + 0.35, 0.55)),
+            0.32,
+            8,
+            STEEL,
+        );
+        b.bbox(
+            hf * t(1.75, y, 0.62),
+            v3(0.5, 0.25, 0.2),
+            0.04,
+            1.,
+            shade(STEEL, 1.4),
+        );
+    }
+    // Two short stacks on top, that side.
+    for a in [0.35 * PI, 0.65 * PI] {
+        let at = out(a) * 6.6;
+        let (lo, hi) = (hh + 0.5, hh + 4.6);
+        b.rod(
+            v3(at.x, lo, at.z),
+            v3(at.x, hi, at.z),
+            1.3,
+            10,
+            shade(STEEL, 0.7),
+        );
+        for y in [lo + 0.8, hi - 1.2] {
+            b.rod(v3(at.x, y, at.z), v3(at.x, y + 0.3, at.z), 1.6, 10, DARK);
+        }
+        b.cyl(
+            t(at.x, hi + 0.3, at.z) * M4::s(1.7, 0.6, 1.7),
+            DARK,
+            10,
+            0.7,
+        );
+    }
+    // A flanged outlet on each spoke, where the tubes leave (`scene/cities.rs`).
+    for s in 0..8 {
+        let a = PI + s as f32 * PI / 4.;
+        let u = out(a);
+        b.rod(
+            u * (r - 0.1) + v3(0., 0.8, 0.),
+            u * (r + 0.45) + v3(0., 0.8, 0.),
+            1.1,
+            8,
+            DARK,
+        );
+        b.rod(
+            u * (r + 0.4) + v3(0., 0.8, 0.),
+            u * (r + 0.6) + v3(0., 0.8, 0.),
+            1.5,
+            8,
+            STEEL,
+        );
+    }
+    // The top: the plate, a raised lip round the mouth (the pool sits down in it), and a chute
+    // where the ramp comes in.
+    rim(
+        &mut b,
+        t(0., hh, 0.) * M4::rx(-FRAC_PI_2),
+        MOUTH_R * 1.1,
+        r + 0.35,
+        0.9,
+        n,
+        dark,
+    );
+    b.cyl(
+        t(0., hh + 0.35, 0.) * M4::s(MOUTH_R * 2.2, 0.7, MOUTH_R * 2.2),
+        DARK,
+        n,
+        1.,
+    );
+    b.bbox(
+        t(0., hh + 1.05, r - 1.6) * M4::rx(0.35),
+        v3(3.2, 0.25, 2.6),
+        0.06,
+        1.,
+        STEEL,
+    );
+    for x in [-1.7, 1.7] {
+        b.bbox(
+            t(x, hh + 1.3, r - 1.6) * M4::rx(0.35),
+            v3(0.25, 0.7, 2.6),
+            0.05,
+            1.,
+            DARK,
+        );
+    }
+    // The ramp: half a turn from the yard's side (-z) up to the top, a deck with treads, a
+    // handrail on its outer edge, legs down to the ground low and brackets to the wall higher up.
+    let k_n = 18;
+    let a0 = PI;
+    let at = |t: f32, r: f32| {
+        let a = a0 + t * PI;
+        v3(a.sin() * r, t * hh, a.cos() * r)
+    };
+    let (ri, ro) = (RAMP_R - 1.3, RAMP_R + 1.3);
+    let deck = shade(STEEL, 1.15);
+    let up = v3(0., 1.15, 0.);
+    for k in 0..k_n {
+        let (t0, t1) = (k as f32 / k_n as f32, (k + 1) as f32 / k_n as f32);
+        let (i0, o0, i1, o1) = (at(t0, ri), at(t0, ro), at(t1, ri), at(t1, ro));
+        let down = v3(0., -0.5, 0.);
+        let mid = (i0 + o1) * 0.5 + down * 0.5;
+        b.quad(i0, o0, o1, i1, deck, mid);
+        b.quad(o0 + down, o1 + down, i1 + down, i0 + down, deck, mid);
+        b.quad(o0, o0 + down, o1 + down, o1, shade(STEEL, 0.75), mid);
+        b.quad(i0, i0 + down, i1 + down, i1, shade(STEEL, 0.75), mid);
+        // Treads across it, two a segment.
+        for u in [0.25, 0.75] {
+            let tt = t0 + (t1 - t0) * u;
+            b.rod(
+                at(tt, ri + 0.1) + v3(0., 0.05, 0.),
+                at(tt, ro - 0.1) + v3(0., 0.05, 0.),
+                0.14,
+                4,
+                DARK,
+            );
+        }
+        // The handrail: a post, the rail and a mid-rail on to the next.
+        b.rod(o0 - v3(0., 0.2, 0.), o0 + up, 0.16, 4, DARK);
+        b.rod(o0 + up, o1 + up, 0.13, 4, shade(paint, 0.8));
+        b.rod(o0 + up * 0.5, o1 + up * 0.5, 0.09, 4, DARK);
+        // Underneath: a leg to the ground while it's low, a bracket to the wall once it's up.
+        if k % 2 == 1 {
+            if o0.y < 3.5 {
+                b.rod(o0 + down, v3(o0.x, -1., o0.z), 0.35, 6, shade(STEEL, 0.7));
+            } else {
+                let wall = at(t0, r - 0.1) - v3(0., 2.6, 0.);
+                b.rod(o0 + down, wall, 0.3, 6, shade(STEEL, 0.7));
+            }
+        }
+    }
+    let last = at(1., ro);
+    b.rod(last - v3(0., 0.2, 0.), last + up, 0.16, 4, DARK);
+    b
+}
+/// The mouth's pool, and the firebox's grate: drawn glowing, with the metal in it.
+pub fn mouth() -> Builder {
+    let mut b = Builder::default();
+    b.cyl(
+        t(0., FURNACE_H + 0.75, 0.) * M4::s(MOUTH_R * 2., 0.1, MOUTH_R * 2.),
+        [1., 1., 1.],
         16,
         1.,
     );
-    for y in [2.5, 6.5] {
+    let at = out(FRAC_PI_2) * (FURNACE_R + 0.15);
+    let hf = t(at.x, 3.1, at.z) * M4::ry(FRAC_PI_2);
+    for y in [-0.9, -0.3, 0.3, 0.9] {
+        b.cube1(hf * t(0., y, 0.48) * M4::s(2.7, 0.26, 0.06), [1., 1., 1.]);
+    }
+    b
+}
+/// The column from the furnace's top to the head: gussets at its foot, collars, a ladder up the
+/// yard's side, two cable runs, the shoulder hub where the arms hang, the head's bearing on top.
+pub fn column(paint: [f32; 3], mast: f32, shoulder: f32) -> Builder {
+    use stompy_sim::print::shoulder_a;
+    let mut b = Builder::default();
+    let base = FURNACE_H + 0.7;
+    let h = mast - base;
+    let rad = |y: f32| 1.6 * (1. - 0.15 * (y - base) / h);
+    b.cyl(
+        t(0., base + h * 0.5, 0.) * M4::s(3.2, h, 3.2),
+        STEEL,
+        12,
+        0.85,
+    );
+    // The foot: a flange and six gussets.
+    b.cyl(t(0., base + 0.25, 0.) * M4::s(5.6, 0.5, 5.6), DARK, 12, 1.);
+    for k in 0..6 {
+        let a = k as f32 / 6. * TAU + 0.26;
+        fin(
+            &mut b,
+            a,
+            1.4,
+            2.7,
+            1.65,
+            base + 0.4,
+            base + 3.2,
+            0.35,
+            shade(STEEL, 0.8),
+        );
+    }
+    // Collars: the paint low and at the top, dark ones between with their bolts.
+    for y in [FURNACE_H + 4., mast - 1.] {
         b.cyl(
-            M4::t(0., y, 0.) * M4::s(FURNACE_R * 2.1, 0.9, FURNACE_R * 2.1),
+            t(0., y, 0.) * M4::s(rad(y) * 2. + 1.6, 1.4, rad(y) * 2. + 1.6),
             paint,
+            12,
+            1.,
+        );
+        b.cyl(
+            t(0., y, 0.) * M4::s(rad(y) * 2. + 1.75, 0.3, rad(y) * 2. + 1.75),
+            DARK,
+            12,
+            1.,
+        );
+    }
+    for y in [FURNACE_H + 10., FURNACE_H + 16.] {
+        let d = rad(y) * 2. + 0.5;
+        b.cyl(t(0., y, 0.) * M4::s(d, 0.6, d), DARK, 12, 1.);
+        for k in 0..8 {
+            let a = k as f32 / 8. * TAU;
+            let at = out(a) * (d * 0.5 + 0.05);
+            b.cube1(t(at.x, y, at.z) * M4::ry(a) * M4::s1(0.22), STEEL);
+        }
+    }
+    // The shoulder hub: a turret drum in the paint, dark rings, bolts round its top, a skirt.
+    b.cyl(t(0., shoulder, 0.) * M4::s(5.2, 2.4, 5.2), paint, 16, 1.);
+    for dy in [-1.3, 1.3] {
+        b.cyl(
+            t(0., shoulder + dy, 0.) * M4::s(5.5, 0.35, 5.5),
+            DARK,
             16,
             1.,
         );
     }
-    // Rivets round the bands.
-    for k in 0..24 {
-        let a = k as f32 / 24. * TAU;
-        for y in [3.4, 7.4] {
-            let at = v3(a.sin(), 0., a.cos()) * (FURNACE_R + 0.05);
-            b.cube1(
-                M4::t(at.x, y, at.z) * M4::ry(a) * M4::s1(0.35),
-                shade(PLATE, 0.6),
+    for k in 0..16 {
+        let a = (k as f32 + 0.5) / 16. * TAU;
+        let at = out(a) * 2.62;
+        b.cube1(
+            t(at.x, shoulder + 0.85, at.z) * M4::ry(a) * M4::s1(0.26),
+            shade(paint, 0.6),
+        );
+    }
+    b.cyl(
+        t(0., shoulder - 2.4, 0.) * M4::s(4.4, 2.2, 4.4),
+        shade(paint, 0.55),
+        12,
+        1.25,
+    );
+    // Two cable runs, between the arms, on stand-offs.
+    for k in 0..2 {
+        let a = shoulder_a(k) + PI / 3.;
+        let r = 2.0;
+        let (lo, hi) = (base + 4.5, shoulder - 3.6);
+        b.rod(
+            out(a) * r + v3(0., lo, 0.),
+            out(a) * r + v3(0., hi, 0.),
+            0.32,
+            6,
+            DARK,
+        );
+        let mut y = lo + 1.;
+        while y < hi {
+            b.rod(
+                out(a) * rad(y) + v3(0., y, 0.),
+                out(a) * (r + 0.2) + v3(0., y, 0.),
+                0.22,
+                4,
+                STEEL,
+            );
+            y += 4.;
+        }
+    }
+    // A ladder up the yard's side (-z), from the furnace's top to under the hub.
+    let a = PI;
+    let (lo, hi) = (base + 0.6, shoulder - 3.8);
+    let side = out(a + FRAC_PI_2) * 0.38;
+    let r = 2.6;
+    for s in [-1., 1.] {
+        b.rod(
+            out(a) * r + side * s + v3(0., lo, 0.),
+            out(a) * r + side * s + v3(0., hi, 0.),
+            0.1,
+            4,
+            DARK,
+        );
+    }
+    let mut y = lo + 0.4;
+    let mut k = 0;
+    while y < hi {
+        b.rod(
+            out(a) * r - side + v3(0., y, 0.),
+            out(a) * r + side + v3(0., y, 0.),
+            0.07,
+            4,
+            STEEL,
+        );
+        if k % 5 == 0 {
+            b.rod(
+                out(a) * rad(y) + v3(0., y, 0.),
+                out(a) * r + v3(0., y, 0.),
+                0.12,
+                4,
+                DARK,
             );
         }
+        y += 0.7;
+        k += 1;
     }
-    // The rim, a dark lip round the mouth.
-    b.cyl(
-        M4::t(0., FURNACE_H + 0.3, 0.) * M4::s(FURNACE_R * 2.1, 0.6, FURNACE_R * 2.1),
-        shade(PLATE, 0.7),
-        16,
-        1.,
-    );
-    b.cyl(
-        M4::t(0., FURNACE_H + 0.35, 0.) * M4::s(MOUTH_R * 2.2, 0.7, MOUTH_R * 2.2),
-        DARK,
-        12,
-        1.,
-    );
-    // The ramp: half a turn from the yard's side (-z) up to the top, a deck on posts.
-    let n = 12;
-    let a0 = PI;
-    let at = |t: f32, r: f32| {
-        let a = a0 + t * PI;
-        v3(a.sin() * r, t * FURNACE_H, a.cos() * r)
-    };
-    let (ri, ro) = (RAMP_R - 1.3, RAMP_R + 1.3);
-    for k in 0..n {
-        let (t0, t1) = (k as f32 / n as f32, (k + 1) as f32 / n as f32);
-        let (i0, o0, i1, o1) = (at(t0, ri), at(t0, ro), at(t1, ri), at(t1, ro));
-        let down = v3(0., -0.5, 0.);
-        let mid = (i0 + o1) * 0.5 + down * 0.5;
-        let deck = shade(STEEL, 1.15);
-        b.quad(i0, o0, o1, i1, deck, mid);
-        b.quad(o0 + down, o1 + down, i1 + down, i0 + down, deck, mid);
-        b.quad(o0, o0 + down, o1 + down, o1, shade(STEEL, 0.8), mid);
-        // A rail post on the outer edge, and a strut down to the ground.
-        b.rod(o0, o0 + v3(0., 1.2, 0.), 0.18, 4, DARK);
-        if k % 3 == 1 {
-            b.rod(o0 + down, v3(o0.x, -1., o0.z), 0.35, 4, shade(STEEL, 0.7));
-        }
-    }
+    // The head's bearing.
+    b.cyl(t(0., mast + 0.35, 0.) * M4::s(2.8, 0.7, 2.8), DARK, 12, 0.9);
     b
 }
-/// The mouth's pool: a disc to be drawn glowing.
-pub fn mouth() -> Builder {
-    let mut b = Builder::default();
-    b.cyl(
-        M4::t(0., FURNACE_H + 0.75, 0.) * M4::s(MOUTH_R * 2., 0.1, MOUTH_R * 2.),
-        [1., 1., 1.],
-        12,
-        1.,
-    );
-    b
-}
-/// The column from the furnace's top to the head, collared where the arms' shoulders are.
-pub fn column(paint: [f32; 3], mast: f32, shoulder: f32) -> Builder {
-    let mut b = Builder::default();
-    let h = mast - FURNACE_H;
-    b.cyl(
-        M4::t(0., FURNACE_H + h * 0.5, 0.) * M4::s(3.2, h, 3.2),
-        STEEL,
-        10,
-        0.85,
-    );
-    for y in [FURNACE_H + 3., shoulder, mast - 1.] {
-        b.cyl(M4::t(0., y, 0.) * M4::s(5.2, 1.6, 5.2), paint, 10, 1.);
-    }
-    b.cyl(
-        M4::t(0., shoulder - 2., 0.) * M4::s(4.4, 2., 4.4),
-        shade(paint, 0.55),
-        10,
-        1.,
-    );
-    b
-}
-/// The head (the crane's NECK head): a broad box, a brow over two eyes looking out along +z and
-/// down, a jaw; its middle at 0.
+/// The head (the crane's NECK head): a bevelled box, two eyes in rings looking out along +z and
+/// down, a brow, cheek plates, a vented jaw, ears, two aerials, a vent behind; its middle at 0.
 pub fn head(paint: [f32; 3]) -> Builder {
     let mut b = Builder::default();
     let dark = shade(paint, 0.55);
-    b.cube(M4::t(0., 0.6, 0.8) * M4::s(6., 3.6, 5.2), paint, 0.85, 0.9);
-    b.cube1(M4::t(0., 2.1, 3.1) * M4::s(6.2, 0.7, 1.0), dark);
-    b.cube(M4::t(0., -1.2, 0.6) * M4::s(4., 1.2, 4.), dark, 0.8, 0.8);
-    b.rod(v3(1.8, 2.4, -0.6), v3(2.6, 5.2, -1.2), 0.25, 4, STEEL);
+    b.bbox(t(0., 0.6, 0.8), v3(6., 3.6, 5.2), 0.4, 1., paint);
+    // The eyes (their teal pupils, `head_pupils`, are drawn on the lens).
     for x in [-1.4, 1.4] {
-        socket(&mut b, v3(x, 0.7, 3.4), M4::rx(FRAC_PI_2 + 0.35), 0.9);
+        eye(&mut b, t(x, 0.7, 3.4) * M4::rx(0.35), 0.9, 0.36, 14, STEEL);
     }
+    b.bbox(
+        t(0., 2.35, 3.25) * M4::rx(-0.25),
+        v3(6.3, 0.55, 1.3),
+        0.12,
+        1.,
+        dark,
+    );
+    // Cheek plates, a little proud and angled back.
+    for s in [-1., 1.] {
+        b.bbox(
+            t(s * 3.1, 0.3, 1.6) * M4::ry(s * 0.12),
+            v3(0.35, 2.6, 3.2),
+            0.08,
+            1.,
+            shade(paint, 0.85),
+        );
+        drum(&mut b, v3(s * 3.45, 0.9, -0.6), 1.7, 0.5, 12, DARK, STEEL);
+    }
+    // The jaw, vented.
+    b.bbox(t(0., -1.35, 0.9), v3(4.4, 1.3, 4.6), 0.2, 1., dark);
+    vent(&mut b, t(0., -1.35, 3.24), 3.4, 0.9, 4, dark);
+    // Behind: a vent block; on top, two aerials.
+    b.bbox(t(0., 0.5, -1.95), v3(4., 2.4, 0.6), 0.12, 1., dark);
+    vent(&mut b, t(0., 0.5, -2.3) * M4::ry(PI), 3., 1.6, 4, dark);
+    b.rod(v3(1.8, 2.3, -0.6), v3(2.6, 5.2, -1.2), 0.25, 6, STEEL);
+    b.sphere(t(2.6, 5.2, -1.2) * M4::s1(0.45), DARK, 8, 4);
+    b.rod(v3(-1.9, 2.3, -1.), v3(-2.2, 3.8, -1.2), 0.18, 6, STEEL);
     b
 }
 /// Where the head's teal pupils are, in its frame.
@@ -195,199 +676,609 @@ pub fn head_pupils() -> Vec<M4> {
         disc(1.4, 0.7, 3.4, 0.35, 0.42),
     ]
 }
-/// A bone along +y, 0 to `len` (the crane's ARM shape): a beam with a piston along its back.
+/// A bone along +y, 0 to `len` (the crane's ARM shape): an armoured beam, a spine plate, side
+/// plates with bolts, a piston along its back on lugs, a hose in clamps, the joints capped.
 pub fn bone(len: f32, paint: [f32; 3], first: bool) -> Builder {
     let mut b = Builder::default();
     let dark = shade(paint, 0.55);
     let w = if first { 1.8 } else { 1.4 };
-    b.cube(
-        M4::t(0., len * 0.5, 0.) * M4::s(w, len - 1.5, w * 0.85),
+    b.bbox(
+        t(0., len * 0.5, 0.),
+        v3(w, len - 1.5, w * 0.85),
+        w * 0.14,
+        0.82,
         paint,
-        0.8,
-        0.8,
     );
-    b.cube1(
-        M4::t(0., len * 0.5, w * 0.45) * M4::s(w * 0.5, len * 0.7, 0.2),
+    b.bbox(
+        t(0., len * 0.5, w * 0.43),
+        v3(w * 0.5, len * 0.7, 0.22),
+        0.06,
+        1.,
         dark,
     );
+    // Side plates, each with a row of bolts.
+    for s in [-1., 1.] {
+        b.bbox(
+            t(s * (w * 0.5 + 0.06), len * 0.45, 0.),
+            v3(0.14, len * 0.55, w * 0.62),
+            0.04,
+            1.,
+            shade(paint, 0.82),
+        );
+        for k in 0..5 {
+            let y = len * 0.45 + len * 0.5 * (k as f32 / 4. - 0.5);
+            b.rod(
+                v3(s * (w * 0.5 + 0.1), y, 0.),
+                v3(s * (w * 0.5 + 0.22), y, 0.),
+                0.22,
+                6,
+                STEEL,
+            );
+        }
+    }
+    // The piston: lugs, the fat cylinder with a band, the bright rod.
+    let z = -w * 0.72;
+    b.bbox(t(0., 2., z * 0.75), v3(0.7, 0.9, w * 0.45), 0.08, 1., DARK);
+    b.bbox(
+        t(0., len - 2., z * 0.72),
+        v3(0.55, 0.8, w * 0.4),
+        0.08,
+        1.,
+        DARK,
+    );
+    b.rod(v3(0., 2., z), v3(0., len * 0.62, z), 0.64, 10, STEEL);
     b.rod(
-        v3(0., 2., -w * 0.7),
-        v3(0., len * 0.62, -w * 0.7),
-        0.6,
-        6,
-        STEEL,
+        v3(0., len * 0.6, z),
+        v3(0., len * 0.62 + 0.4, z),
+        0.8,
+        10,
+        DARK,
     );
     b.rod(
-        v3(0., len * 0.6, -w * 0.7),
-        v3(0., len - 2., -w * 0.55),
+        v3(0., len * 0.62, z),
+        v3(0., len - 2., z * 0.78),
         0.3,
-        6,
-        [0.7, 0.7, 0.72],
+        8,
+        BRIGHT,
     );
-    drum(&mut b, v3(0., len, 0.), w * 0.55, w + 0.5, DARK);
+    // A hose along one side in its clamps.
+    let hx = w * 0.5 + 0.3;
+    b.rod(
+        v3(hx, 1.5, z * 0.4),
+        v3(hx, len - 1.5, z * 0.4),
+        0.22,
+        6,
+        DARK,
+    );
+    for k in 1..4 {
+        let y = len * k as f32 / 4.;
+        b.bbox(t(hx - 0.1, y, z * 0.4), v3(0.5, 0.3, 0.42), 0.05, 1., STEEL);
+    }
+    drum(&mut b, v3(0., len, 0.), w * 1.1, w + 0.5, 12, DARK, STEEL);
     if first {
-        drum(&mut b, V3::ZERO, w * 0.6, w + 0.6, DARK);
+        drum(&mut b, V3::ZERO, w * 1.2, w + 0.6, 12, DARK, STEEL);
     }
     b
 }
-/// The print head at an arm's end: a wrist block with one eye, and the nozzle under it, its
-/// point at 0 (the wrist `NOZZLE` above).
+/// The print head at an arm's end: a wrist block with one eye and a hose, cooling rings round the
+/// barrel, and the nozzle's cone under it, its point at 0 (the wrist `NOZZLE` above).
 pub fn nozzle(paint: [f32; 3]) -> Builder {
     let mut b = Builder::default();
-    b.cube(
-        M4::t(0., NOZZLE + 0.6, 0.) * M4::s(2.2, 1.6, 2.2),
-        paint,
-        0.8,
-        0.8,
-    );
-    b.cyl(
-        M4::t(0., NOZZLE * 0.5, 0.) * M4::s(1.2, NOZZLE, 1.2),
-        STEEL,
-        6,
+    let wy = NOZZLE + 0.6;
+    b.bbox(t(0., wy, 0.), v3(2.2, 1.6, 2.2), 0.2, 0.85, paint);
+    eye(&mut b, t(0., wy, 1.05), 0.45, 0.2, 10, STEEL);
+    b.bbox(t(0., wy + 0.95, 0.), v3(1.4, 0.3, 1.4), 0.06, 1., DARK);
+    b.rod(
+        v3(-0.9, wy + 0.4, -0.9),
+        v3(-1.3, wy + 1.8, -1.2),
         0.3,
+        6,
+        DARK,
     );
-    socket(&mut b, v3(0., NOZZLE + 0.6, 1.15), M4::rx(FRAC_PI_2), 0.6);
+    // The barrel and its rings, then the cone to the point.
+    b.cyl(
+        t(0., NOZZLE - 0.05, 0.) * M4::s(1.5, 0.5, 1.5),
+        DARK,
+        10,
+        1.,
+    );
+    b.rod(v3(0., 0.8, 0.), v3(0., NOZZLE - 0.2, 0.), 0.85, 10, STEEL);
+    for k in 0..3 {
+        let y = 1.1 + k as f32 * 0.32;
+        b.rod(
+            v3(0., y, 0.),
+            v3(0., y + 0.12, 0.),
+            1.2,
+            10,
+            shade(STEEL, 0.75),
+        );
+    }
+    b.cyl(
+        t(0., 0.45, 0.) * M4::rx(PI) * M4::s(0.9, 0.9, 0.9),
+        BRIGHT,
+        10,
+        0.,
+    );
     b
 }
-/// The temple: three stepped tiers, its door on the front (+z), banners in the paint, and a
-/// gantry over the door; its foot at 0.
+
+/// The temple's tiers: width, height and depth, from the bottom.
+fn temple_tiers() -> [(f32, f32, f32); 3] {
+    let r = TEMPLE_R;
+    [
+        (r * 2., 7., r * 1.8),
+        (r * 1.45, 4., r * 1.3),
+        (r * 0.9, 3., r * 0.8),
+    ]
+}
+/// The temple's great eye: where it is, facing +z.
+fn temple_eye() -> M4 {
+    t(0., 14.15, 3.1)
+}
+/// The temple's teal pupil, in its frame.
+pub fn temple_pupil() -> M4 {
+    temple_eye() * t(0., 0., 0.06) * M4::rx(FRAC_PI_2) * M4::s(0.62, 1., 0.62)
+}
+/// The temple: three stepped tiers with ribs, vents and bands in the paint; its mouth on the
+/// front (+z) under a lintel with teeth, stairs up either side, banners on the second tier; the
+/// patron's head on top; its foot at 0.
 pub fn temple(paint: [f32; 3]) -> Builder {
     let mut b = Builder::default();
     let dark = shade(paint, 0.55);
-    let r = TEMPLE_R;
-    // Tiers: 5, 4 and 3 m high (12 in all).
-    let tiers = [
-        (r * 2., 5., r * 1.8),
-        (r * 1.45, 4., r * 1.3),
-        (r * 0.9, 3., r * 0.8),
-    ];
+    let tiers = temple_tiers();
     let mut y = -2.;
     for (k, &(w, h, d)) in tiers.iter().enumerate() {
-        let hh = if k == 0 { h + 2. } else { h };
-        b.cube(
-            M4::t(0., y + hh * 0.5, 0.) * M4::s(w, hh, d),
-            PLATE,
-            0.96,
-            0.96,
-        );
-        b.cube1(
-            M4::t(0., y + hh - 0.3, 0.) * M4::s(w + 0.3, 0.6, d + 0.3),
+        let col = if k == 1 { shade(PLATE, 0.92) } else { PLATE };
+        b.bbox(t(0., y + h * 0.5, 0.), v3(w, h, d), 0.3, 1., col);
+        b.bbox(
+            t(0., y + h - 0.3, 0.),
+            v3(w + 0.3, 0.6, d + 0.3),
+            0.1,
+            1.,
             paint,
         );
-        y += hh;
+        b.bbox(
+            t(0., y + h - 0.7, 0.),
+            v3(w + 0.1, 0.2, d + 0.1),
+            0.04,
+            1.,
+            DARK,
+        );
+        y += h;
     }
-    // The door: a dark hole in the front of the first tier, the gantry over it.
-    b.cube1(
-        M4::t(0., 2.4, r * 0.9 + 0.02) * M4::s(r * 0.9, 4.8, 0.2),
-        DARK,
-    );
-    b.cube1(
-        M4::t(0., 5.4, r * 0.9 + 0.8) * M4::s(r * 1.1, 0.7, 1.6),
-        dark,
-    );
-    for x in [-r * 0.55, r * 0.55] {
-        b.cube1(M4::t(x, 2.7, r * 0.9 + 0.8) * M4::s(0.7, 5.4, 0.7), dark);
-        // A banner either side of the door.
-        b.cube1(
-            M4::t(x * 1.45, 6.5, r * 0.65 * 1.0 + 0.1) * M4::s(1.6, 5., 0.15),
-            paint,
+    // Ribs down the first tier's sides and back.
+    let (w1, h1, d1) = tiers[0];
+    for z in [-6., -2., 2., 6.] {
+        for s in [-1., 1.] {
+            b.bbox(
+                t(s * (w1 * 0.5 + 0.15), -2. + h1 * 0.5 - 0.3, z),
+                v3(0.5, h1 - 0.6, 0.7),
+                0.08,
+                1.,
+                shade(STEEL, 0.8),
+            );
+        }
+        b.bbox(
+            t(z, -2. + h1 * 0.5 - 0.3, -(d1 * 0.5 + 0.15)),
+            v3(0.7, h1 - 0.6, 0.5),
+            0.08,
+            1.,
+            shade(STEEL, 0.8),
         );
     }
-    // On top, a squat eye: the city's demigod's head, slightly wrong.
-    b.cube(
-        M4::t(0.4, 12.9, 0.) * M4::ry(0.2) * M4::s(4., 1.8, 3.),
+    // Vents on the second tier's sides.
+    let (w2, _, d2) = tiers[1];
+    for s in [-1., 1.] {
+        for z in [-2.5, 2.5] {
+            vent(
+                &mut b,
+                t(s * (w2 * 0.5 + 0.02), 7., z) * M4::ry(s * FRAC_PI_2),
+                2.4,
+                1.6,
+                4,
+                dark,
+            );
+        }
+    }
+    // The mouth: a dark door, posts either side, the lintel over it with its teeth.
+    let fz = d1 * 0.5;
+    b.bbox(t(0., 1.9, fz + 0.02), v3(6.4, 3.8, 0.3), 0.05, 1., DARK);
+    for s in [-1., 1.] {
+        b.bbox(t(s * 3.5, 2.2, fz + 0.3), v3(0.7, 4.6, 0.8), 0.1, 1., dark);
+    }
+    b.bbox(t(0., 4.4, fz + 0.4), v3(8., 0.9, 1.2), 0.12, 1., dark);
+    for k in 0..6 {
+        let x = -2.5 + k as f32;
+        b.bbox(t(x, 3.55, fz + 0.3), v3(0.38, 1.0, 0.4), 0.06, 0.7, STEEL);
+    }
+    // Stairs up either side of the mouth to the first tier's top, with a rail.
+    let steps = 9;
+    let (x_in, x_out) = (4.3, 8.7);
+    for s in [-1., 1.] {
+        for k in 0..steps {
+            let u = (k as f32 + 0.5) / steps as f32;
+            let top = (k + 1) as f32 / steps as f32 * 5.;
+            let x = x_out + (x_in - x_out) * u;
+            b.bbox(
+                t(s * x, (top - 0.5) * 0.5, fz + 0.9),
+                v3((x_out - x_in) / steps as f32 + 0.02, top + 0.5, 1.8),
+                0.04,
+                1.,
+                if k % 2 == 0 { shade(STEEL, 0.9) } else { STEEL },
+            );
+        }
+        let (bot, topp) = (v3(s * x_out, 1.4, fz + 1.75), v3(s * x_in, 6.1, fz + 1.75));
+        b.rod(bot, topp, 0.14, 4, shade(paint, 0.8));
+        for u in [0., 0.5, 1.] {
+            let p = bot + (topp - bot) * u;
+            b.rod(p - v3(0., 1.1, 0.), p, 0.12, 4, DARK);
+        }
+    }
+    // Banners on the second tier's front, each on a bar.
+    for s in [-1., 1.] {
+        let z = d2 * 0.5 + 0.15;
+        b.rod(v3(s * 3.4, 8.6, z), v3(s * 5.4, 8.6, z), 0.16, 4, DARK);
+        b.bbox(t(s * 4.4, 7.0, z), v3(1.7, 3.0, 0.1), 0.03, 1., paint);
+        b.bbox(t(s * 4.4, 5.6, z), v3(1.7, 0.3, 0.14), 0.03, 1., dark);
+    }
+    // The patron's head on the top tier: the shell, the great eye with its iris, the brow, coil
+    // fins under it, teal capacitors on its shoulders, ringed stacks for ears, an aerial with a
+    // pennant, and the tag.
+    b.bbox(t(0., 13.9, 0.4), v3(6.4, 3.8, 5.4), 0.35, 1., paint);
+    let e = temple_eye();
+    disc(&mut b, e, 1.12, -0.1, 0.03, 20, DARK);
+    rim(&mut b, e, 1.1, 1.45, 0.3, 20, STEEL);
+    rim(&mut b, e, 1.45, 1.58, 0.18, 20, shade(STEEL, 0.75));
+    iris(&mut b, e, 1.1, 0.42, 0.1);
+    b.bbox(
+        t(0., 15.95, 3.25) * M4::rx(-0.3),
+        v3(5.4, 0.42, 1.3),
+        0.08,
+        1.,
         dark,
-        0.8,
-        0.9,
     );
-    socket(
-        &mut b,
-        v3(0.6, 13.1, 1.6),
-        M4::rx(FRAC_PI_2) * M4::rz(0.2),
-        0.8,
-    );
+    fins(&mut b, t(0., 12.38, 3.2), 2.6, 0.35, 9);
+    for s in [-1., 1.] {
+        let (x, z) = (s * 3.65, 1.5);
+        b.rod(v3(x, 12., z), v3(x, 14.2, z), 0.8, 10, TEAL);
+        for y in [12.4, 13.8] {
+            b.rod(v3(x, y, z), v3(x, y + 0.2, z), 0.95, 10, STEEL);
+        }
+        b.cyl(t(x, 14.3, z) * M4::s(0.6, 0.25, 0.6), STEEL, 10, 0.6);
+        // An ear: a stack with rings.
+        let (ex, ez) = (s * 3.55, -1.3);
+        b.rod(
+            v3(ex, 12., ez),
+            v3(ex, 17.6, ez),
+            0.95,
+            10,
+            shade(STEEL, 0.75),
+        );
+        for y in [14., 15.5, 17.] {
+            b.rod(v3(ex, y, ez), v3(ex, y + 0.25, ez), 1.25, 10, DARK);
+        }
+    }
+    b.rod(v3(1.6, 15.7, -1.5), v3(2.1, 21.5, -1.8), 0.18, 6, STEEL);
+    b.bbox(t(2.95, 20.7, -1.75), v3(1.6, 0.9, 0.06), 0.02, 1., paint);
+    tag(&mut b, t(1.1, 15.75, 3.75), 0.55, paint);
     b
 }
-/// A home of `n` storeys (1 to 3): the bottom one on stubby legs, the middle ones its body, the
-/// top one its head with a teal eye; storeys `STOREY_H` each, its foot at 0.
+
+/// A home's storey `k`: its width, height, depth and the height of its floor.
+fn storey(k: usize) -> (f32, f32, f32, f32) {
+    let w = HOME_W;
+    let y0 = k as f32 * STOREY_H;
+    match k {
+        0 => (w, STOREY_H - 0.8, w * 0.9, 0.8),
+        1 => (w * 0.92, STOREY_H, w * 0.84, y0),
+        _ => (w * 0.86, STOREY_H, w * 0.8, y0),
+    }
+}
+/// Where storey `k`'s portholes are (the middle between the two), on its front face.
+pub fn window_at(k: usize) -> V3 {
+    let (_, h, d, y0) = storey(k);
+    v3(0., y0 + h * 0.55, d * 0.5)
+}
+/// The portholes: this far either side of the middle, this big across (the lens).
+const PORT_X: f32 = 1.45;
+const PORT_R: f32 = 0.42;
+/// The head on top of a home of `n` storeys: its middle, and its size.
+fn home_head(n: usize) -> (V3, V3) {
+    let top = n as f32 * STOREY_H;
+    (
+        v3(0., top + 0.25 + 0.85, 0.2),
+        v3(HOME_W * 0.55, 1.7, HOME_W * 0.5),
+    )
+}
+/// Where the head's eye is on a home of `n` storeys, facing +z.
+fn home_eye(n: usize) -> M4 {
+    let (c, s) = home_head(n);
+    t(0., c.y + 0.08, c.z + s.z * 0.5)
+}
+/// The teal pupil of a home of `n` storeys, in its frame.
+pub fn home_pupil(n: usize) -> M4 {
+    home_eye(n) * t(0., 0., 0.06) * M4::rx(FRAC_PI_2) * M4::s(0.26, 1., 0.26)
+}
+/// A home of `n` storeys (1 to 3): the bottom one on stubby jointed legs, the middle ones its
+/// body, narrowing as they rise, and its head on the roof; storeys `STOREY_H` each, its foot at 0.
 pub fn home(n: usize, paint: [f32; 3]) -> Builder {
     let mut b = Builder::default();
     let dark = shade(paint, 0.55);
     let w = HOME_W;
-    for k in 0..n {
-        let y0 = k as f32 * STOREY_H;
-        let top = k + 1 == n;
-        let col = if k % 2 == 0 {
-            PLATE
-        } else {
-            shade(PLATE, 0.85)
-        };
-        if k == 0 {
-            // Legs: stubby posts with feet, the storey on them.
-            for (x, z) in [(-1., -1.), (1., -1.), (-1., 1.), (1., 1.)] {
-                let at = v3(x * w * 0.36, 0., z * w * 0.36);
-                b.cube1(M4::t(at.x, 0.35, at.z) * M4::s(1.2, 0.9, 1.2), dark);
+    // Legs: a post, a knee drum, a foot with toes at the front.
+    for (x, z) in [(-1., -1.), (1., -1.), (-1., 1.), (1., 1.)] {
+        let at = v3(x * w * 0.36, 0., z * w * 0.33);
+        b.bbox(t(at.x, 0.62, at.z), v3(0.75, 0.6, 0.75), 0.08, 1., dark);
+        drum(&mut b, at + v3(0., 0.5, 0.), 0.72, 0.95, 6, DARK, STEEL);
+        b.bbox(
+            t(at.x, 0.13, at.z + 0.12),
+            v3(1.2, 0.26, 1.35),
+            0.07,
+            0.85,
+            DARK,
+        );
+        if z > 0. {
+            for s in [-1., 0., 1.] {
+                b.cube1(
+                    t(at.x + s * 0.38, 0.09, at.z + 0.9) * M4::ry(s * 0.3) * M4::s(0.24, 0.18, 0.5),
+                    STEEL,
+                );
             }
-            b.cube(
-                M4::t(0., y0 + 0.8 + (STOREY_H - 0.8) * 0.5, 0.)
-                    * M4::s(w, STOREY_H - 0.8, w * 0.9),
-                col,
+        }
+    }
+    for k in 0..n {
+        let (sw, sh, sd, y0) = storey(k);
+        let top = k + 1 == n;
+        // Scavenged: plate, a shade darker, or pale steel, storey by storey; a rusty patch.
+        let col = [PLATE, shade(PLATE, 0.86), shade(STEEL, 1.2)][k % 3];
+        b.bbox(t(0., y0 + sh * 0.5, 0.), v3(sw, sh, sd), 0.2, 1., col);
+        if k == 1 {
+            b.bbox(
+                t(sw * 0.5 + 0.03, y0 + sh * 0.45, -sd * 0.15),
+                v3(0.1, sh * 0.6, sd * 0.4),
+                0.03,
                 1.,
-                1.,
-            );
-        } else {
-            b.cube(
-                M4::t(0., y0 + STOREY_H * 0.5, 0.) * M4::s(w * 0.92, STOREY_H, w * 0.85),
-                col,
-                1.,
-                1.,
+                RUST,
             );
         }
-        // A band of the paint under each storey's top.
-        b.cube1(
-            M4::t(0., y0 + STOREY_H - 0.25, 0.) * M4::s(w * 0.95, 0.3, w * 0.9),
+        // A band of the paint under its top, riveted front and back.
+        b.bbox(
+            t(0., y0 + sh - 0.22, 0.),
+            v3(sw + 0.16, 0.3, sd + 0.16),
+            0.06,
+            1.,
             paint,
         );
-        // A dark window on the front (lit when there's someone in: `window`).
-        b.cube1(
-            M4::t(0., y0 + STOREY_H * 0.55, w * 0.45) * M4::s(w * 0.3, 0.8, 0.15),
+        for s in [-1., 1.] {
+            for i in 0..4 {
+                let x = sw * (i as f32 / 3. - 0.5) * 0.8;
+                b.cube1(
+                    t(x, y0 + sh - 0.22, s * (sd * 0.5 + 0.1)) * M4::s1(0.14),
+                    shade(paint, 0.6),
+                );
+            }
+        }
+        // Two portholes on the front (lit when someone's in: `window`).
+        let wa = window_at(k);
+        for s in [-1., 1.] {
+            eye(&mut b, t(s * PORT_X, wa.y, wa.z), PORT_R, 0.2, 8, STEEL);
+        }
+        // The pipe down the back, clamped to each storey.
+        let px = w * 0.3;
+        let pz = -(w * 0.45 + 0.3);
+        b.bbox(
+            t(px, y0 + sh * 0.5, (pz - sd * 0.5) * 0.5),
+            v3(0.3, 0.2, -pz - sd * 0.5 + 0.1),
+            0.04,
+            1.,
             DARK,
         );
         if top {
-            // The head: a sloped roof and an eye on the front.
-            b.cube(
-                M4::t(0., y0 + STOREY_H + 0.5, 0.) * M4::s(w * 0.9, 1., w * 0.8),
-                paint,
-                0.7,
-                0.6,
+            let hi = y0 + sh;
+            b.rod(
+                v3(px, 0.25, pz),
+                v3(px, hi + 0.5, pz),
+                0.34,
+                6,
+                shade(STEEL, 0.8),
             );
-            socket(
-                &mut b,
-                v3(0., y0 + STOREY_H + 0.4, w * 0.38),
-                M4::rx(FRAC_PI_2 + 0.3),
-                0.5,
+            b.rod(
+                v3(px, 0.25, pz),
+                v3(px, 0.25, pz - 0.6),
+                0.34,
+                6,
+                shade(STEEL, 0.8),
+            );
+            b.rod(
+                v3(px, hi + 0.5, pz),
+                v3(px, hi + 0.5, -sd * 0.3),
+                0.3,
+                6,
+                shade(STEEL, 0.8),
             );
         }
+        if k == 0 {
+            // The door, between the portholes, under a canopy in the paint, a step up to it.
+            let fz = sd * 0.5;
+            b.bbox(
+                t(0., y0 + 0.62, fz + 0.02),
+                v3(1.3, 1.25, 0.12),
+                0.03,
+                1.,
+                DARK,
+            );
+            b.bbox(
+                t(0., y0 + 1.35, fz + 0.4),
+                v3(1.9, 0.14, 0.85),
+                0.04,
+                1.,
+                paint,
+            );
+            for (y, z, d) in [(0.3, 0.3, 0.6), (0.58, 0.12, 0.3)] {
+                b.bbox(
+                    t(0., y, fz + z),
+                    v3(1.3, 0.25, d),
+                    0.04,
+                    1.,
+                    shade(STEEL, 0.9),
+                );
+            }
+        }
+    }
+    // The roof: a slab overhanging the top storey, a rail round it, and the head.
+    let (tw, th, td, ty) = storey(n - 1);
+    let roof = ty + th;
+    b.bbox(
+        t(0., roof + 0.12, 0.),
+        v3(tw + 0.5, 0.25, td + 0.5),
+        0.05,
+        1.,
+        shade(STEEL, 0.75),
+    );
+    let (rx, rz) = (tw * 0.5 + 0.1, td * 0.5 + 0.1);
+    let corners = [
+        v3(-rx, 0., -rz),
+        v3(rx, 0., -rz),
+        v3(rx, 0., rz),
+        v3(-rx, 0., rz),
+    ];
+    for i in 0..4 {
+        let (a, c) = (corners[i], corners[(i + 1) % 4]);
+        let y = v3(0., roof + 0.25, 0.);
+        b.rod(a + y, a + y + v3(0., 0.55, 0.), 0.08, 4, DARK);
+        b.rod(
+            a + y + v3(0., 0.55, 0.),
+            c + y + v3(0., 0.55, 0.),
+            0.07,
+            4,
+            shade(paint, 0.8),
+        );
+    }
+    let (hc, hs) = home_head(n);
+    b.bbox(t(hc.x, hc.y, hc.z), hs, 0.2, 1., paint);
+    let e = home_eye(n);
+    eye(&mut b, e, 0.42, 0.18, 12, STEEL);
+    b.bbox(
+        e * t(0., 0.72, 0.12) * M4::rx(-0.3),
+        v3(2.3, 0.18, 0.55),
+        0.04,
+        1.,
+        dark,
+    );
+    fins(&mut b, e * t(0., -0.72, 0.02), 1.1, 0.22, 5);
+    for s in [-1., 1.] {
+        drum(
+            &mut b,
+            hc + v3(s * (hs.x * 0.5 + 0.05), 0.1, -0.2),
+            0.6,
+            0.3,
+            8,
+            DARK,
+            STEEL,
+        );
+    }
+    let base = hc + v3(1.1, hs.y * 0.5 - 0.05, -0.9);
+    let tip = base + v3(0.35, 1.9, -0.2);
+    b.rod(base, tip, 0.08, 4, STEEL);
+    b.bbox(
+        t(tip.x + 0.32, tip.y - 0.25, tip.z),
+        v3(0.6, 0.35, 0.04),
+        0.01,
+        1.,
+        paint,
+    );
+    tag(&mut b, e * t(0.55, 0.65, 0.3), 0.22, paint);
+    b
+}
+/// Past this far (m) a home is drawn plain (`home_far`): its rivets and portholes would be a
+/// pixel or two, and a city has up to 24 of them.
+pub const HOME_NEAR: f32 = 110.;
+/// A home as seen from afar: the same storeys, legs, roof and head as plain boxes, the portholes
+/// dark squares.
+pub fn home_far(n: usize, paint: [f32; 3]) -> Builder {
+    let mut b = Builder::default();
+    let dark = shade(paint, 0.55);
+    let w = HOME_W;
+    for (x, z) in [(-1., -1.), (1., -1.), (-1., 1.), (1., 1.)] {
+        b.cube1(
+            t(x * w * 0.36, 0.45, z * w * 0.33) * M4::s(1.1, 0.9, 1.2),
+            dark,
+        );
+    }
+    for k in 0..n {
+        let (sw, sh, sd, y0) = storey(k);
+        let col = [PLATE, shade(PLATE, 0.86), shade(STEEL, 1.2)][k % 3];
+        b.cube1(t(0., y0 + sh * 0.5, 0.) * M4::s(sw, sh, sd), col);
+        b.cube1(
+            t(0., y0 + sh - 0.22, 0.) * M4::s(sw + 0.16, 0.3, sd + 0.16),
+            paint,
+        );
+        let wa = window_at(k);
+        b.cube1(
+            t(0., wa.y, wa.z) * M4::s(PORT_X * 2. + PORT_R * 2., PORT_R * 2., 0.1),
+            DARK,
+        );
+    }
+    let (tw, th, td, ty) = storey(n - 1);
+    b.cube1(
+        t(0., ty + th + 0.12, 0.) * M4::s(tw + 0.5, 0.25, td + 0.5),
+        shade(STEEL, 0.75),
+    );
+    let (hc, hs) = home_head(n);
+    b.cube1(t(hc.x, hc.y, hc.z) * M4::s(hs.x, hs.y, hs.z), paint);
+    let e = home_eye(n);
+    b.cube1(e * M4::s(1.1, 1.1, 0.2), DARK);
+    b
+}
+/// A storey's two lit portholes, to sit in the frames on its front (at `window_at`).
+pub fn window() -> Builder {
+    let mut b = Builder::default();
+    for s in [-1., 1.] {
+        disc(
+            &mut b,
+            t(s * PORT_X, 0., 0.),
+            PORT_R,
+            0.02,
+            0.08,
+            8,
+            [1., 1., 1.],
+        );
     }
     b
 }
-/// A lit window, for the front of a storey.
-pub fn window() -> Builder {
-    let mut b = Builder::default();
-    b.cube1(M4::s(HOME_W * 0.3, 0.8, 0.2), [1., 1., 1.]);
-    b
-}
-/// A stake with a little flag: a plot waiting for its first storey.
+/// A stake with a little flag, and pegs at the plot's corners with a line between them: a plot
+/// waiting for its first storey.
 pub fn stake(paint: [f32; 3]) -> Builder {
     let mut b = Builder::default();
-    b.rod(v3(0., 0., 0.), v3(0., 2.4, 0.), 0.15, 4, [0.5, 0.42, 0.3]);
-    b.cube1(M4::t(0.45, 2.1, 0.) * M4::s(0.8, 0.5, 0.06), paint);
+    let wood = [0.5, 0.42, 0.3];
+    b.rod(v3(0., 0., 0.), v3(0., 2.4, 0.), 0.15, 4, wood);
+    b.bbox(t(0.45, 2.1, 0.), v3(0.8, 0.5, 0.06), 0.02, 1., paint);
+    let (x, z) = (HOME_W * 0.45, HOME_W * 0.42);
+    let c = [v3(-x, 0., -z), v3(x, 0., -z), v3(x, 0., z), v3(-x, 0., z)];
+    for i in 0..4 {
+        b.rod(
+            c[i] - v3(0., 0.3, 0.),
+            c[i] + v3(0., 0.6, 0.),
+            0.12,
+            4,
+            wood,
+        );
+        b.cube1(t(c[i].x, 0.62, c[i].z) * M4::s1(0.18), paint);
+        let j = (i + 1) % 4;
+        b.rod(
+            c[i] + v3(0., 0.4, 0.),
+            c[j] + v3(0., 0.4, 0.),
+            0.03,
+            3,
+            shade(paint, 0.8),
+        );
+    }
     b
 }
 /// A flame's tongue: a cone.
 pub fn flame() -> Builder {
     let mut b = Builder::default();
-    b.cyl(M4::t(0., 0.5, 0.), [1., 1., 1.], 5, 0.);
+    b.cyl(t(0., 0.5, 0.), [1., 1., 1.], 5, 0.);
     b
 }
 pub fn build(gl: &Gl) -> CityMeshes {
@@ -395,7 +1286,9 @@ pub fn build(gl: &Gl) -> CityMeshes {
     use stompy_sim::print::SHOULDER_DOWN;
     let p = [0, 1].map(|t| crate::look::paint(t as u8));
     let mut pipe = Builder::default();
-    pipe.cyl(M4::ID, [0.36, 0.3, 0.26], 6, 1.);
+    pipe.cyl(M4::ID, [0.36, 0.3, 0.26], 8, 1.);
+    let mut flange = Builder::default();
+    flange.cyl(M4::ID, [1., 1., 1.], 8, 1.);
     let per = |f: &dyn Fn([f32; 3]) -> Builder| p.map(|c| f(c).upload(gl));
     CityMeshes {
         furnace: per(&furnace),
@@ -406,11 +1299,13 @@ pub fn build(gl: &Gl) -> CityMeshes {
         nozzle: per(&nozzle),
         temple: per(&temple),
         home: [1, 2, 3].map(|n| per(&|c| home(n, c))),
+        home_far: [1, 2, 3].map(|n| per(&|c| home_far(n, c))),
         mouth: mouth().upload(gl),
         flame: flame().upload(gl),
         window: window().upload(gl),
         stake: per(&stake),
         pipe: pipe.upload(gl),
+        flange: flange.upload(gl),
     }
 }
 
@@ -486,12 +1381,17 @@ mod tests {
             + head(p).tris()
             + 3 * (bone(L1, p, true).tris() + bone(L2, p, false).tris() + nozzle(p).tris());
         assert!(
-            surgeon < 4000,
+            surgeon < 18000,
             "the furnace and surgeon: {surgeon} triangles"
         );
-        assert!(temple(p).tris() < 1200, "the temple: {}", temple(p).tris());
-        // Up to 24 homes a city.
-        assert!(home(3, p).tris() < 400, "a home: {}", home(3, p).tris());
+        assert!(temple(p).tris() < 5500, "the temple: {}", temple(p).tris());
+        // Up to 24 homes a city: detailed near, plain past `HOME_NEAR`.
+        assert!(home(3, p).tris() < 3200, "a home: {}", home(3, p).tris());
+        assert!(
+            home_far(3, p).tris() < 200,
+            "a far home: {}",
+            home_far(3, p).tris()
+        );
     }
     #[test]
     fn an_arm_reaches_every_plot_with_its_elbow_up() {

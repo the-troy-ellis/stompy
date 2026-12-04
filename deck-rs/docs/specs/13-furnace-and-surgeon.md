@@ -476,6 +476,39 @@ temple first where there's none and BUILD off, the rivals build too).
 `citygfx.rs`: the furnace and surgeon, the temple and a home in their
 budgets; an arm reaches every plot with its elbow bending up.
 
+**The look, to the demigods' level** (the owner, 2026-12-04: "refine the
+models for the city so they are more in line with the quality of the
+mechs"). The same sizes and joints; built from the mechs' parts (bevelled
+plate, capped joints, pistons, vents, rivets, eyes in raised rings):
+
+- **The furnace**: on a plinth, seamed plates, beaded and riveted bands, four
+  buttresses on the side away from the ramp, a firebox hatch whose grate
+  glows with the metal (drawn with the pool), two short stacks, a flanged
+  outlet on each spoke, a raised lip round the mouth and a chute where the
+  ramp comes in. The ramp has treads, a handrail in the paint, legs low and
+  brackets to the wall higher up.
+- **The surgeon**: the column tapers, with gussets at its foot, collars, a
+  ladder up the yard's side, two cable runs and a turret hub at the
+  shoulders. The head's eyes sit in rings under a brow, with cheek plates,
+  ears, a vented jaw and two aerials. Each bone is an armoured beam with side
+  plates, bolts, a piston on lugs and a hose; the print head has an eye,
+  cooling rings and a cone to its point.
+- **The temple**: ribs and vents on the tiers; the mouth under a lintel with
+  teeth; stairs up either side with a rail; banners on bars; on top the
+  patron's head with one great eye, a six-blade iris round a teal pupil,
+  coil fins, teal capacitors, ringed stacks for ears, an aerial with a
+  pennant and the tag.
+- **A home**: jointed legs with toes, riveted storeys narrowing as they rise
+  (one pale, one with a rusty patch), two portholes a storey (lit as
+  before), a door under a canopy with steps, a pipe down the back, a roof
+  slab with a rail, and the head on the roof: one eye with a teal pupil once
+  it's finished, a brow, coil fins, an aerial, a tag.
+- **The tubes**: eight sides, flanged where they start, branch and end.
+- **Cost**: the furnace and surgeon about 15,000 triangles, the temple about
+  4,700, a home 2,100 to 3,000. Past 110 m a home is drawn plain (about 150), as
+  mechs are past 120 m. The busy city view went from about 200,000 triangles
+  a frame to about 280,000. Deck check: open.
+
 ## Names (the owner's)
 
 Placeholders in `crates/sim/src/data/names.rs`: SURGEON, FURNACE, METAL,

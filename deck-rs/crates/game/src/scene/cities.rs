@@ -3,7 +3,7 @@
 //! (docs/specs/13-furnace-and-surgeon.md).
 use super::*;
 use stompy_sim::city::{City, FURNACE_R};
-use stompy_sim::print::{self, Building, Kind, STOREY_H};
+use stompy_sim::print::{self, Building, Kind};
 
 /// The molten colours: the furnace's pool and the tubes, dim to bright.
 const MOLTEN: [f32; 3] = [1., 0.42, 0.08];
@@ -29,7 +29,7 @@ impl Scene {
             if hypot2(city.pos.x - eye.x, city.pos.z - eye.z) > fog_far + 120. {
                 continue;
             }
-            self.draw_city(gl, g, &cm, c, city);
+            self.draw_city(gl, g, &cm, c, city, eye);
         }
         // Ore boulders.
         let rock = PALS[g.biome.i()].rock;
@@ -59,6 +59,7 @@ impl Scene {
         cm: &crate::citygfx::CityMeshes,
         c: usize,
         city: &City,
+        eye: V3,
     ) {
         use crate::citygfx::{along, elbow, head_pupils, NOZZLE};
         let t = city.team.min(1) as usize;
@@ -123,7 +124,7 @@ impl Scene {
         // The buildings.
         let drawing = self.draw_tubes(gl, g, cm, city);
         for (b, bd) in city.buildings.iter().enumerate() {
-            self.draw_building(gl, g, cm, t, bd, drawing.contains(&b));
+            self.draw_building(gl, cm, t, bd, drawing.contains(&b), eye);
         }
     }
 
@@ -137,7 +138,7 @@ impl Scene {
         cm: &crate::citygfx::CityMeshes,
         city: &City,
     ) -> Vec<usize> {
-        use crate::citygfx::rod_m;
+        use crate::citygfx::{rod_m, FLANGE};
         let o = city.pos;
         let lift = 0.8;
         let full = (city.furnace.metal / 80.).clamp(0., 1.);
@@ -179,12 +180,20 @@ impl Scene {
             let from = ground(o + dir * (FURNACE_R + 0.3));
             let to = ground(o + dir * far);
             gl.draw(&cm.pipe, &rod_m(from, to, 0.7), glow, 0.25);
+            // A flange where a pipe starts, branches or ends.
+            let flange = |gl: &mut Gl, p: V3, along: V3, d: f32| {
+                let k = along.norm() * 0.18;
+                gl.draw(&cm.flange, &rod_m(p - k, p + k, d), FLANGE, 0.);
+            };
+            flange(gl, to, to - from, 1.15);
             for &b in &fed {
                 let bd = &city.buildings[b];
                 let r = hypot2(bd.pos.x - o.x, bd.pos.z - o.z);
                 let at = ground(o + dir * r);
                 let end = ground(bd.pos + (at - bd.pos).norm() * 3.);
                 gl.draw(&cm.pipe, &rod_m(at, end, 0.5), glow, 0.25);
+                flange(gl, at, to - from, 1.15);
+                flange(gl, end, end - at, 0.9);
                 // A pulse running out to it while it draws.
                 if drawing.contains(&b) {
                     let len = (at - from).len() + (end - at).len();
@@ -212,11 +221,11 @@ impl Scene {
     fn draw_building(
         &mut self,
         gl: &mut Gl,
-        _g: &Game,
         cm: &crate::citygfx::CityMeshes,
         t: usize,
         bd: &Building,
         drawing: bool,
+        eye: V3,
     ) {
         let one = [1., 1., 1.];
         let p = bd.pos;
@@ -242,25 +251,37 @@ impl Scene {
         if printing {
             gl.print_top(Some((p.y + bd.height(), 0.9)));
         }
+        let near = (p - eye).len() < crate::citygfx::HOME_NEAR;
         let mesh = match bd.kind {
             Kind::Temple => &cm.temple[t],
             Kind::Home => {
                 let n = (bd.printed.ceil() as usize).clamp(1, 3);
-                &cm.home[n - 1][t]
+                if near {
+                    &cm.home[n - 1][t]
+                } else {
+                    &cm.home_far[n - 1][t]
+                }
             }
         };
         gl.draw(mesh, &base, one, 0.);
         if printing {
             gl.print_top(None);
         }
-        // Lit windows on the storeys finished: someone's in.
+        // Lit portholes on the storeys finished: someone's in.
         if bd.kind == Kind::Home {
             let lit = [1., 0.8, 0.45];
             for k in 0..bd.printed.floor() as usize {
-                let y = k as f32 * STOREY_H + STOREY_H * 0.55;
-                let m = base * M4::t(0., y, print::HOME_W * 0.46);
-                gl.draw(&cm.window, &m, lit, 1.);
+                let w = crate::citygfx::window_at(k);
+                gl.draw(&cm.window, &(base * M4::t(w.x, w.y, w.z)), lit, 1.);
             }
+        }
+        // Finished, its eye opens: the patron's teal pupil.
+        if !printing && (near || bd.kind == Kind::Temple) {
+            let pupil = match bd.kind {
+                Kind::Temple => crate::citygfx::temple_pupil(),
+                Kind::Home => crate::citygfx::home_pupil((bd.printed.ceil() as usize).clamp(1, 3)),
+            };
+            self.batch.fx(Fx::Disc, true, &(base * pupil), PUPIL, 1.);
         }
         let _ = drawing;
     }
