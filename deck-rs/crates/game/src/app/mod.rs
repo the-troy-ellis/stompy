@@ -18,6 +18,8 @@ use stompy_sim::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
+    /// What's new since the last build you played, before the title (`changes`).
+    Changes,
     Title,
     Main,
     Missions,
@@ -60,6 +62,9 @@ pub struct App {
     raw_was: Raw,
     screen: Screen,
     sel: usize,
+    /// WHAT'S NEW: what came since you last played, and how far down it's scrolled.
+    news: Vec<crate::changes::Change>,
+    news_at: usize,
     t: f32,
     spin: f32,
     said: Vec<(String, f64)>,
@@ -408,6 +413,18 @@ impl App {
         if let Some(f) = a.fullscreen {
             prefs.fullscreen = f;
         }
+        // What's new since the last build played (all of it when the tools ask for the screen).
+        let all = crate::changes::baked();
+        let news = if a.screen == Some(Screen::Changes) {
+            all.clone()
+        } else {
+            crate::changes::unseen(&all, &prefs.seen_changes).to_vec()
+        };
+        let screen = a.screen.unwrap_or(if prefs.dev && !news.is_empty() {
+            Screen::Changes
+        } else {
+            Screen::Title
+        });
         let plat = Platform::new(a.w, a.h, prefs.fullscreen)?;
         let gl = Gl::new(plat.gl())?;
         let audio = Audio::new(&plat.sdl, prefs.volume);
@@ -426,8 +443,10 @@ impl App {
             prefs,
             raw: Raw::default(),
             raw_was: Raw::default(),
-            screen: a.screen.unwrap_or(Screen::Title),
+            screen,
             sel: 0,
+            news,
+            news_at: 0,
             t: 0.,
             spin: 0.,
             said: vec![],
@@ -802,5 +821,19 @@ mod tests {
         assert!(none.dev && none.dev_pose.is_none() && none.dev_foe.is_none());
         // An old settings file without the developer lines: developer mode on.
         assert!(Prefs::parse("fov=70\n").dev);
+    }
+    #[test]
+    fn the_last_change_seen_is_kept_with_the_settings() {
+        let hash = "14badbd6ab320a23ef513e7108c73c892fe8c6e4";
+        let p = Prefs {
+            seen_changes: hash.into(),
+            ..Prefs::default()
+        };
+        assert_eq!(Prefs::parse(&p.text()).seen_changes, hash);
+        assert_eq!(
+            Prefs::parse("fov=70\n").seen_changes,
+            "",
+            "nothing seen yet"
+        );
     }
 }

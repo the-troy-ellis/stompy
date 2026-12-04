@@ -36,6 +36,8 @@ jobs:
     concurrency: deck-rs-release
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the history, for the build's WHAT'S NEW (changes.rs)
       # Valve's Steam Runtime 3 (sniper) SDK has glibc 2.31, so the binary runs on every SteamOS 3.
       - name: Build in the Steam Runtime
         run: |
@@ -69,6 +71,8 @@ jobs:
       SDL2_SHA256: "af347939395a58b365846aaea27391e69f9ec9d4dd650d6ac40802159b418a6e"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the history, for the build's WHAT'S NEW (changes.rs)
       - name: SDL2 for Windows
         run: |
           $v = $env:SDL2_VERSION
@@ -87,6 +91,8 @@ jobs:
           STOMPY_RUN: ${{ github.run_number }}
         run: |
           $env:STOMPY_BUILD = (git rev-parse --short HEAD)
+          # What's new, as tools/build-release.sh bakes it in for the Deck.
+          $env:STOMPY_CHANGES = (git log --no-merges -n 40 --format='%H %as %s' -- . ../.github/workflows/deck-rs.yml) -join "`n"
           cargo build --release --locked -p stompy
       # The folder the tester keeps: Play Stompy.bat (the launcher, which updates the game each
       # start), HOW TO PLAY.txt, game\ and launcher\. Next to the zip, Stompy-windows.txt names

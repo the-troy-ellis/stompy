@@ -38,7 +38,9 @@ In it, one folder, `Stompy`:
   it in step with `controls.md` when the controls change.
 
 Developer mode is on by default, so the tester sees the build in the title
-screen's corner and can try the digger and the cities.
+screen's corner and can try the digger and the cities. After each update the
+game opens on WHAT'S NEW: the commits since the build they last played
+(`controls.md`).
 
 The Deck's `deck-rs-latest` release is built and published on its own, so a
 Windows build that fails never holds back the Deck's.

@@ -62,6 +62,9 @@ pub struct Prefs {
     pub dev_tunnel: usize,
     pub dev_gentle: bool,
     pub dev_push: bool,
+    /// The newest change shown on WHAT'S NEW (its commit's hash; `changes`), so it shows only
+    /// what came since.
+    pub seen_changes: String,
     /// The demigods' old drive, the smooth ramp, instead of the steps pushing
     /// (`stompy_sim::drive::Drive`; docs/specs/12-mech-drive.md).
     pub dev_old_drive: bool,
@@ -125,6 +128,7 @@ impl Default for Prefs {
             dev_no_dash: false,
             dev_old_ball: false,
             dev_push: false,
+            seen_changes: String::new(),
         }
     }
 }
@@ -209,6 +213,10 @@ impl Prefs {
             let Some((k, v)) = line.split_once('=') else {
                 continue;
             };
+            if k.trim() == "seenChanges" {
+                p.seen_changes = v.trim().into();
+                continue;
+            }
             let Ok(v) = v.trim().parse::<f32>() else {
                 continue;
             };
@@ -304,6 +312,7 @@ impl Prefs {
             + &format!("devOldSticks={}\n", b(self.dev_old_sticks))
             + &format!("devNoDash={}\n", b(self.dev_no_dash))
             + &format!("devOldBall={}\n", b(self.dev_old_ball))
+            + &format!("seenChanges={}\n", self.seen_changes)
             + &format!(
             "dev={}\ndevReadout={}\ndevDetail={}\ndevDemo={}\ndevCamera={}\ndevPose={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
             b(self.dev),

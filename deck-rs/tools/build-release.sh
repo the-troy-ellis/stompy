@@ -15,6 +15,11 @@ if command -v rustup >/dev/null 2>&1; then rustup toolchain install; fi
 # number when CI passes it in (STOMPY_RUN).
 STOMPY_BUILD="${STOMPY_BUILD:-$(git rev-parse --short HEAD 2>/dev/null || true)}"
 export STOMPY_BUILD
+# What's new: the last 40 commits that touched the game, newest first (full hash, date, subject),
+# baked in for its WHAT'S NEW screen (crates/game/src/changes.rs). Needs the history: CI checks
+# out all of it.
+STOMPY_CHANGES="${STOMPY_CHANGES:-$(git log --no-merges -n 40 --format='%H %as %s' -- . ../.github/workflows/deck-rs.yml 2>/dev/null || true)}"
+export STOMPY_CHANGES
 cargo build --release --locked -p stompy
 rm -rf dist && mkdir -p dist/pkg
 cp target/release/stompy tools/stompy-launch.sh dist/pkg/
