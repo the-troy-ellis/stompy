@@ -506,9 +506,17 @@ Now (`DigOpts::free`, the default):
   too: up rolls it on ahead, pulled back it slows, stops and rolls back (in about half a
   second from 12 m/s, back at 13 m/s a second later); sideways it rolls up that side of the
   wall, its weight bringing it back down when let go. There's no facing to keep track of.
-- **In a tunnel the camera follows its way firmly** (`CAM_TUNNEL`, four times the open
-  ground's), so held ahead it rides round every bend without the stick moving; let go, the
-  camera swings in behind it as before.
+- **In a tunnel the camera looks along the tunnel** (bug 13, `line_camera`): along the
+  tunnel's recorded line, toward a point a little way on (0.4 s of its speed, 3 to 12 m), so
+  it's already turning into a bend as the ball gets there, and held ahead the ball rides round
+  every bend without the stick moving. It ignores the ball rolling across and up the walls. It
+  turns round only once the ball has rolled back along the tunnel faster than 2 m/s for half a
+  second with the stick not pulling it back: pulled back, the camera stays put and the ball
+  comes toward it; let go, it comes round behind. (At first it followed the way the ball
+  rolled, four times as firmly as on open ground; in a round tunnel that swung it about: 163°
+  in all, coasting to a stop after a nudge in a straight tunnel. Now under 6°, and through
+  bends within 6° of the tunnel, where it lagged 16°.) Where there's no recorded line (an
+  open cavern), it follows as on open ground.
 - **On the gyro in a tunnel** a wheel rolls the way it goes and slides across, so turning its
   heading would do nothing there: the push splits along the tunnel (driving it on, or braking
   it, and stopped, turning it round) and across it (leaning it up that side, round toward the

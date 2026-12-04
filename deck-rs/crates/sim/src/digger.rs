@@ -184,7 +184,16 @@ const BURST_UP: f32 = 15.;
 const CAM_SWING: f32 = 2.4;
 const CAM_HOLD: f32 = 1.;
 const CAM_FOLLOW: f32 = 1.;
-const CAM_TUNNEL: f32 = 4.;
+/// In its tunnel, steered freely (bug 13, the owner, 2026-12-04: "Why does the camera swing
+/// around so much in the tunnels?"): the camera looks along the tunnel's line, not the way the
+/// ball rolls (which in a round tunnel is as much across and up its walls), toward a point
+/// `CAM_AHEAD` seconds of its speed on (3 to 12 m), turning there at `CAM_LINE` a second. It
+/// turns round only once the ball has rolled back along the tunnel faster than `CAM_BACK_V` for
+/// `CAM_BACK_T` s, the stick not pulling it back (rocking at the bottom doesn't).
+const CAM_LINE: f32 = 5.;
+const CAM_AHEAD: f32 = 0.4;
+const CAM_BACK_V: f32 = 2.;
+const CAM_BACK_T: f32 = 0.5;
 /// A hop on A, on the surface.
 const HOP: f32 = 8.;
 /// Curling up from standing on the ground (X), it leaps (the owner, 2026-12-03: "I think he
@@ -400,6 +409,11 @@ pub struct Digger {
     /// wheel, walking), not along its tunnel or its bore: then the camera mustn't chase its
     /// heading, which chases the camera (bug 10).
     pub cam_steer: bool,
+    /// In its tunnel, steered freely (bug 13): the way along the tunnel the camera looks (flat,
+    /// kept from frame to frame round the bends), and how long it's been rolling back the other
+    /// way along it (seconds) with the stick not pulling it back.
+    pub cam_line: Option<V3>,
+    pub cam_back: f32,
     /// What it did this frame, for the tests and the HUD: dived in, burst out, came out the top.
     pub last: Option<Did>,
 }
@@ -499,6 +513,8 @@ impl Digger {
             dig_cool: 0.,
             turned: false,
             cam_steer: false,
+            cam_line: None,
+            cam_back: 0.,
             last: None,
         }
     }
@@ -1612,6 +1628,11 @@ fn fork_ahead(g: &Game, d: &Digger, look: f32) -> Option<(f32, V3, Vec<V3>)> {
 /// one the digger bored: walled close on both sides, not out in a dug-out hall where an old
 /// tunnel's line runs (nothing pulls it along that).
 fn tube_way(g: &Game, d: &Digger) -> Option<V3> {
+    line_at(g, d).map(|at| g.tubes.along(at))
+}
+/// Where on its tunnel's recorded line it is, if it's in one: walled both sides (not an open
+/// trench or a cavern), and not a shaft going straight up or down.
+fn line_at(g: &Game, d: &Digger) -> Option<At> {
     let tr = g.dig_opts.tunnel_r;
     let centre = d.pos + v3(0., drop(g), 0.);
     let (at, _) = g
@@ -1628,7 +1649,39 @@ fn tube_way(g: &Game, d: &Digger) -> Option<V3> {
     let walled = [1f32, -1.]
         .iter()
         .all(|s| g.ter.solid(p + across * (s * (tr + 0.8))));
-    walled.then_some(t)
+    walled.then_some(at)
+}
+/// In its tunnel, steered freely: the camera along the tunnel's line (bug 13; `CAM_LINE`).
+fn line_camera(g: &Game, d: &mut Digger, i: &Input, at: At, dt: f32) {
+    let t = g.tubes.along(at);
+    let t = v3(t.x, 0., t.z).norm();
+    // Which way along it: as it looked last frame (round a bend, the way that's nearest it);
+    // coming into it, the way it's rolling, or slow, the way the camera faces.
+    let look = v3(d.cam_yaw.sin(), 0., d.cam_yaw.cos());
+    let mut s = match d.cam_line {
+        Some(c) => c.dot(t).signum(),
+        None if d.vel.dot(t).abs() > 1. => d.vel.dot(t).signum(),
+        None => look.dot(t).signum(),
+    };
+    // Rolling back along it a moment, the stick not pulling it back: it comes round behind.
+    let pulling = clamp(i.thr, -1., 1.) < -0.3;
+    if d.vel.dot(t * s) < -CAM_BACK_V && !pulling {
+        d.cam_back += dt;
+    } else {
+        d.cam_back = 0.;
+    }
+    if d.cam_back > CAM_BACK_T {
+        (s, d.cam_back) = (-s, 0.);
+    }
+    d.cam_line = Some(t * s);
+    // A little way on along the line, so it's already turning into a bend as it gets there.
+    let ahead = clamp(d.speed() * CAM_AHEAD, 3., 12.);
+    let (to, _) = g.tubes.advance(at, ahead * s);
+    let dir = g.tubes.point(to) - g.tubes.point(at);
+    let dir = v3(dir.x, 0., dir.z);
+    let dir = if dir.len() > 0.5 { dir } else { t * s };
+    let want = dir.x.atan2(dir.z);
+    d.cam_yaw = wrap(d.cam_yaw + wrap(want - d.cam_yaw) * (CAM_LINE * dt).min(1.));
 }
 
 /// Which way on it takes, riding as it is (`LINE`).
@@ -1745,6 +1798,13 @@ fn camera(g: &Game, d: &mut Digger, i: &Input, dt: f32) {
     }
     let tunnel = d.phase == Phase::Under || d.in_tube > 0. || d.roofed(g);
     let sp = d.speed();
+    if g.dig_opts.free && tunnel && d.ball && d.phase != Phase::Under {
+        if let Some(at) = line_at(g, d) {
+            line_camera(g, d, i, at, dt);
+            return;
+        }
+    }
+    (d.cam_line, d.cam_back) = (None, 0.);
     if tunnel && (d.phase == Phase::Under || !d.cam_steer) {
         // In a tunnel, close behind it: it faces along its tunnel or its bore, whatever the
         // camera does.
@@ -1762,9 +1822,7 @@ fn camera(g: &Game, d: &mut Digger, i: &Input, dt: f32) {
     // round with it and it would go in circles).
     let off = wrap(d.vel.x.atan2(d.vel.z) - d.cam_yaw);
     if off.abs() < 1.75 {
-        // (in a tunnel, pushed freely, firmly: held ahead, it rides round its bends)
-        let follow = if tunnel { CAM_TUNNEL } else { CAM_FOLLOW };
-        let k = follow * clamp(sp / 10., 0.35, 1.);
+        let k = CAM_FOLLOW * clamp(sp / 10., 0.35, 1.);
         d.cam_yaw = wrap(d.cam_yaw + off.sin() * (k * dt).min(1.));
     }
 }

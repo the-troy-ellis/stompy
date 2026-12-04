@@ -1639,6 +1639,8 @@ fn in_its_tunnel_the_camera_only_swings_round_when_it_turns_round() {
     // Bug 10, the owner, 2026-12-03: "The camera frequently swings around".
     let mut g = rolled_to_a_stop_in_its_tunnel();
     g.dig_opts.free = false; // (as it was: facing)
+    let h = dg(&g).heading;
+    g.digger.as_mut().unwrap().cam_yaw = h; // (the camera behind it, as facing has it)
     let back = Input {
         thr: -1.,
         ..input()
@@ -1666,8 +1668,10 @@ fn in_its_tunnel_the_camera_only_swings_round_when_it_turns_round() {
     assert!(wrap(dg(&g).heading - h0).abs() > 3., "turned round");
     let mut g = rolled_to_a_stop_in_its_tunnel();
     g.dig_opts.free = false; // (as it was: facing)
-                             // Stopped, spinning the gyro up (LT) with the stick to a side: it turns on the spot as the
-                             // stick points from the camera, and the camera doesn't chase it round and round.
+    let h = dg(&g).heading;
+    g.digger.as_mut().unwrap().cam_yaw = h; // (the camera behind it, as facing has it)
+                                            // Stopped, spinning the gyro up (LT) with the stick to a side: it turns on the spot as the
+                                            // stick points from the camera, and the camera doesn't chase it round and round.
     let c0 = dg(&g).cam_yaw;
     let spin = Input {
         missile: true,
@@ -2141,5 +2145,89 @@ fn with_gyro_climbing_off_the_gyro_braces_at_a_wall_and_doesnt_cling() {
         high < floor + 1.5,
         "braced at the foot of the wall: {} over the floor",
         high - floor
+    );
+}
+
+/// Bug 13 (the owner, 2026-12-04: "Why does the camera swing around so much in the tunnels?"):
+/// in its tunnel the camera looks along the tunnel, not the way the ball rolls across and up its
+/// walls, and turns round only when the ball has rolled back along it a moment.
+#[test]
+fn in_its_tunnel_the_camera_looks_along_it_not_the_way_the_ball_rocks() {
+    // The camera against the tunnel's line (either way along it): its worst, and how much it
+    // turned in all.
+    fn off_line(g: &Game) -> f32 {
+        let c = dg(g).cam_yaw;
+        // (these tunnels run along +z)
+        wrap(c).abs().min(wrap(c - PI).abs())
+    }
+    let run = |speed: f32, frames: usize, i: &dyn Fn(usize) -> Input| {
+        let mut g = tunnel_game(14);
+        wide_tube(&mut g, 4., speed);
+        let (mut worst, mut turned, mut c0) = (0f32, 0f32, dg(&g).cam_yaw);
+        for f in 0..frames {
+            update(&mut g, &i(f), DT);
+            worst = worst.max(off_line(&g));
+            turned += wrap(dg(&g).cam_yaw - c0).abs();
+            c0 = dg(&g).cam_yaw;
+        }
+        (worst, turned, g)
+    };
+    let deg = |r: f32| r.to_degrees();
+    // (as it was: 40° off for over 2 s and 163° turned in all; 26° and 76°; 5° and 16°)
+    let nudged = run(8., 300, &|f| {
+        if (20..40).contains(&f) {
+            Input {
+                turn: 1.,
+                ..input()
+            }
+        } else {
+            input()
+        }
+    });
+    let slow = run(5., 240, &|f| {
+        if f < 60 {
+            Input {
+                thr: 0.3,
+                turn: 1.,
+                ..input()
+            }
+        } else {
+            input()
+        }
+    });
+    let thumb = run(12., 180, &|_| Input {
+        thr: 1.,
+        turn: 0.27,
+        ..input()
+    });
+    for (name, (worst, turned, _)) in [
+        ("coasting to a stop after a nudge", &nudged),
+        ("slow, up a side wall and let go", &slow),
+        ("held a little off straight ahead", &thumb),
+    ] {
+        assert!(
+            *worst < 0.05 && *turned < 0.1,
+            "{name}: {:.0}° off the line, {:.0}° turned",
+            deg(*worst),
+            deg(*turned)
+        );
+    }
+    // Pulled back, it rolls back toward the camera, which stays put; let go, rolling back, it
+    // comes round behind it.
+    let mut g = tunnel_game(14);
+    wide_tube(&mut g, 4., 10.);
+    steps(&mut g, &Input { thr: 1., ..input() }, 60);
+    let back = Input {
+        thr: -1.,
+        ..input()
+    };
+    steps(&mut g, &back, 120);
+    assert!(dg(&g).vel.z < -5., "rolling back: {}", dg(&g).vel.z);
+    assert!(wrap(dg(&g).cam_yaw).abs() < 0.05, "the camera stayed put");
+    steps(&mut g, &input(), 90);
+    assert!(
+        wrap(dg(&g).cam_yaw - PI).abs() < 0.2,
+        "let go, it came round: {}",
+        dg(&g).cam_yaw
     );
 }
