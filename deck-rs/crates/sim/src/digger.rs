@@ -130,6 +130,8 @@ const STEER_BACK: f32 = 2.;
 /// m/s². Let go, it swings back down freely, a half-pipe.
 const TUNNEL_POWER: f32 = 2.;
 const LEAN_LINE: f32 = 1.2;
+/// On the gyro, full lean takes it this far round (up past the tube's side, toward its roof).
+const LEAN_LINE_GYRO: f32 = 2.4;
 const LEAN_K: f32 = 3.;
 const LEAN_D: f32 = 6.;
 const LEAN_RATE: f32 = 15.;
@@ -148,6 +150,13 @@ const TREAD_LO: f32 = 0.5;
 const TREAD_HI: f32 = 0.85;
 const GRIP: f32 = 1.2 * GRAV;
 const GYRO_GRIP: f32 = 0.6 * GRAV;
+/// On the gyro (an assist: the owner, 2026-12-04, "if the gyro is engaged it should be able to
+/// climb walls") its buckets bite into anything it touches, overhangs and a tunnel's roof too,
+/// and hold its weight on: `CLING` of its weight, pressing it on more the further the ground
+/// faces down past `CLING_FROM` (a wall 0.6 g, a roof 1.6 g), at full spin. With `GYRO_GRIP`
+/// that's enough to hang on a wall and roll round a roof with the stick let go.
+const CLING: f32 = GRAV;
+const CLING_FROM: f32 = 0.6;
 const REACH: f32 = 0.3;
 const GRIP_OFF: f32 = 0.25;
 /// A hit going into the ground at less than this share of its speed is a glance: it's turned,
@@ -597,7 +606,8 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
         if !d.ball {
             curl(g, &mut d);
         }
-        rev(g, &mut d, dt);
+        let climb = climbs(g, &d, i);
+        rev(g, &mut d, climb, dt);
     } else if d.rev > 0. {
         if i.missile || d.rev < REV_MIN || d.dig {
             d.rev = 0.; // too short, or digging: nothing
@@ -725,7 +735,9 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     // Spinning the gyro up from still: braced where it is.
     // (on the ground or just off it: a free ball resting in a tube's round floor can lift a
     // hand's width off it for a frame, and its stored spin mustn't grip and go)
-    let braced = d.rev > 0. && d.speed() < BRACE && (grounded || near_ground(g, d));
+    // (not pushed at a wall right in front of it: on the gyro, that climbs it)
+    let braced =
+        d.rev > 0. && d.speed() < BRACE && (grounded || near_ground(g, d)) && !climbs(g, d, i);
     // In the air, curled: the stick does nothing; it goes where it was thrown.
     let flying = !grounded && d.ball && !walking;
     // Steering: the stick points where to go, relative to the camera (the owner, 2026-12-01, of
@@ -835,8 +847,10 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     if let Some(sp) = d.launch.take() {
         let n = d.floor.unwrap_or(v3(0., 1., 0.));
         let way = drive_dir(fwd, n);
-        if d.roofed(g) && grounded {
-            // In a tunnel, off at once the way it faces, like a pinball off the plunger.
+        if grounded && (d.roofed(g) || n.y < 0.45) {
+            // In a tunnel, off at once the way it faces, like a pinball off the plunger; hanging
+            // on a wall on the gyro, off up it (its grip goes with the gyro: spun up the wall it
+            // would only drop).
             d.vel = d.vel - way * d.vel.dot(way) + way * sp;
             d.spin_to(n, way, sp);
         } else {
@@ -935,9 +949,19 @@ fn near_ground(g: &Game, d: &Digger) -> bool {
 /// it faces; facing into a bank or a wall, up it (and along it as far as it faces along it). Not
 /// under an overhang, where up is off it: there, along it the way it faces.
 fn drive_dir(fwd: V3, n: V3) -> V3 {
+    drive_on(fwd, n, false)
+}
+/// `drive_dir`, or on the gyro (`cling`), where its buckets hold it on under an overhang too: up
+/// that as well.
+fn drive_on(fwd: V3, n: V3, cling: bool) -> V3 {
     let along = fwd - n * fwd.dot(n);
     let up = v3(0., 1., 0.) - n * n.y;
-    let into = (-fwd.dot(n)).max(0.) * clamp((n.y + 0.2) / 0.3, 0., 1.);
+    let over = if cling {
+        1.
+    } else {
+        clamp((n.y + 0.2) / 0.3, 0., 1.)
+    };
+    let into = (-fwd.dot(n)).max(0.) * over;
     let dir = along
         + if up.len() > 1e-3 {
             up.norm() * into
@@ -997,6 +1021,18 @@ fn roll(
     } else {
         thr * push * 0.4
     };
+    // How hard it's pressed onto ground with normal `n` (m/s²): the buckets' grip where they
+    // bite, and on the gyro its cling.
+    let held = |d: &Digger, n: V3| {
+        if press <= 0. {
+            return 0.;
+        }
+        if gyro {
+            press + CLING * d.rev.min(1.) * (CLING_FROM - n.y).max(0.)
+        } else {
+            press * clamp((n.y + 0.45) / 0.3, 0., 1.)
+        }
+    };
     // (how near the ground counts as on it: further when it's held to it, or riding a line)
     let reach = if press > 0. || (tunnel && shove != 0.) {
         REACH
@@ -1015,13 +1051,12 @@ fn roll(
         let near = g.ter.nearest(d.pos, ROLL_R, reach);
         if let Some((_, n)) = near {
             // The buckets bite into floors, banks and walls; under an overhang the ball's weight
-            // pulls it off the bite.
-            let bite = clamp((n.y + 0.45) / 0.3, 0., 1.);
-            d.vel = d.vel - n * (press * bite * h);
+            // pulls it off the bite. On the gyro they bite into anything, and cling.
+            d.vel = d.vel - n * (held(d, n) * h);
             // The motor spins it to roll the way it's driven, up to the stick's speed (or back,
             // held back); it never holds it down to it: downhill, launched or landing quick it
             // goes faster still.
-            let md = drive_dir(aim, n);
+            let md = drive_on(aim, n, gyro);
             let u = d.rim(md, n);
             if driving && (target - u) * thr > 0. {
                 // (agile, more on gentle ground: it still climbs at a climb's pace)
@@ -1046,7 +1081,8 @@ fn roll(
                                                                   // The speed up the wall that brings it to its line (easing in as it gets there),
                                                                   // and its weight held up there.
                 let room = g.dig_opts.tunnel_r - ROLL_R;
-                let want = clamp((shove * LEAN_LINE - b) * LEAN_K * room, -LEAN_D, LEAN_D);
+                let line = LEAN_LINE + (LEAN_LINE_GYRO - LEAN_LINE) * clamp(d.rev, 0., 1.);
+                let want = clamp((shove * line - b) * LEAN_K * room, -LEAN_D, LEAN_D);
                 let a = (want - d.vel.dot(side)) * LEAN_RATE + GRAV * b.sin();
                 // (rolled: its spin with it, so its spin doesn't carry it on past its line)
                 let dv = clamp(a, -LEAN_PUSH, LEAN_PUSH) * h;
@@ -1208,7 +1244,8 @@ fn roll(
             None => slip * -share,
         };
         let mut f = f;
-        let most = GRIP_MU * (jn + (press + GRAV * n.y.max(0.)) * h);
+        let on = if gyro { held(d, n) } else { press };
+        let most = GRIP_MU * (jn + (on + GRAV * n.y.max(0.)) * h);
         let fl = f.len();
         if fl > most {
             f = f * (most / fl);
@@ -1750,6 +1787,34 @@ fn camera(g: &Game, d: &mut Digger, i: &Input, dt: f32) {
         d.cam_yaw = wrap(d.cam_yaw + off.sin() * (k * dt).min(1.));
     }
 }
+/// On the gyro, the stick pushed at a wall just in front of it (within 3 m: a bank too steep to
+/// roll up, the wall it's on, a tunnel's end or a shaft): it rolls to it and climbs it rather
+/// than bracing.
+fn climbs(g: &Game, d: &Digger, i: &Input) -> bool {
+    if !d.ball || d.rev <= 0. {
+        return false;
+    }
+    let Some((want, m)) = stick(d, i) else {
+        return false;
+    };
+    let fwd = d.fwd();
+    // (in a tunnel, not its sides: facing across it, it's turning on the spot, and leaning is how
+    // it goes up them; its end, a bend or a shaft, yes)
+    if let Some(t) = tube_way(g, d) {
+        let flat = v3(t.x, 0., t.z);
+        if flat.len() > 1e-3 && flat.norm().dot(fwd).abs() < 0.7 {
+            return false;
+        }
+    }
+    m > 0.3
+        && wrap(want - d.heading).cos() > 0.5
+        && (d.wall.is_some_and(|n| n.dot(fwd) < -0.3)
+            || [0.8, 1.6, 2.4, 3.2].iter().any(|&k| {
+                g.ter.solid(d.pos + fwd * (ROLL_R + k))
+                    || g.ter
+                        .solid(d.pos + fwd * (ROLL_R + k) - v3(0., ROLL_R * 0.45, 0.))
+            }))
+}
 /// The left stick on the surface, relative to the camera: the way it points (a yaw) and how far
 /// it's pushed (0 to 1), or None let go.
 fn stick(d: &Digger, i: &Input) -> Option<(f32, f32)> {
@@ -1911,12 +1976,12 @@ fn uncurl(g: &mut Game, d: &mut Digger) {
 /// Spinning up: braced, its spin building, grinding louder and rumbling harder as it goes.
 /// The gyro spinning up: a rising grind and hum, and a harder buzz in the hands. Still on the
 /// ground, it braces and the whole ball spins in place, grit spraying; moving, it rolls on.
-fn rev(g: &mut Game, d: &mut Digger, dt: f32) {
+fn rev(g: &mut Game, d: &mut Digger, climb: bool, dt: f32) {
     if d.rev <= 0. {
         d.grain = 0.;
     }
     d.rev = (d.rev + dt / REV_T).min(1.);
-    let braced = (d.phase == Phase::Rolling || near_ground(g, d)) && d.speed() < BRACE;
+    let braced = !climb && (d.phase == Phase::Rolling || near_ground(g, d)) && d.speed() < BRACE;
     if braced {
         let fwd = d.fwd();
         d.spin_to(

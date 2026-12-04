@@ -1966,3 +1966,74 @@ fn a_particle_keeps_its_own_turn_whatever_goes_before_it() {
     let after: Vec<f32> = g.parts.iter().map(|p| p.turn).collect();
     assert_eq!(after, before);
 }
+
+#[test]
+fn on_the_gyro_it_climbs_a_wall_and_hangs_on_with_the_stick_let_go() {
+    // The owner, 2026-12-04: "if the gyro is engaged it should be able to climb walls".
+    let mut g = dig_game(7);
+    let (floor, top) = at_the_foot_of_a_wall(&mut g);
+    let lt = |thr: f32| Input {
+        thr,
+        missile: true,
+        ..input()
+    };
+    // LT held and the stick into the wall: up it.
+    let mut on = 0;
+    for _ in 0..60 * 4 {
+        update(&mut g, &lt(1.), DT);
+        if dg(&g).wall.is_some() && dg(&g).pos.y > floor + 1.5 {
+            on += 1;
+            if on > 2 {
+                break;
+            }
+        }
+    }
+    assert!(on > 2, "up on the wall on the gyro");
+    // The stick let go, LT still held: it coasts on up a little and stays up there, on the wall
+    // (without the gyro it drops: `let_go_on_a_wall_it_drops_off`).
+    let y = dg(&g).pos.y;
+    steps(&mut g, &lt(0.), 120);
+    let d = dg(&g);
+    assert!(d.wall.is_some(), "still on the wall");
+    assert!(d.pos.y > y - 1., "it hung on: {} from {y}", d.pos.y);
+    // Let go of LT too: the spin dumps and it's off up the wall and over the top.
+    steps(&mut g, &input(), 90);
+    assert!(
+        dg(&g).pos.y > top - 1.,
+        "launched up and over: {}",
+        dg(&g).pos.y
+    );
+}
+
+#[test]
+fn on_the_gyro_leaning_in_a_tunnel_takes_it_up_round_toward_the_roof() {
+    let lean = |gyro: bool| {
+        let mut g = tunnel_game(14);
+        let o = wide_tube(&mut g, 5., 16.);
+        if gyro {
+            g.digger.as_mut().unwrap().rev = 1.;
+        }
+        let mut high = f32::MIN;
+        for _ in 0..150 {
+            let i = Input {
+                thr: 1.,
+                turn: 1.,
+                missile: gyro,
+                ..input()
+            };
+            update(&mut g, &i, DT);
+            high = high.max(dg(&g).pos.y - o.y);
+        }
+        high
+    };
+    let (free, gyro) = (lean(false), lean(true));
+    // (the ball's middle starts 2.8 m under the tube's; level with it is halfway up the wall)
+    assert!(
+        gyro > 0.5,
+        "on the gyro, past halfway up: {gyro} m over the middle"
+    );
+    assert!(
+        gyro > free + 1.5,
+        "higher than without: {gyro} against {free}"
+    );
+}

@@ -460,6 +460,36 @@ DEVELOPER's BALL: AGILE (the default) or AS IT WAS, right away (pref
 Ask after play: quick enough, or more? Too twitchy? Should a hard carve
 throw dust and scrape?
 
+### Climbing on the gyro (2026-12-04)
+
+The owner, after playing: "digger controls are improved, not yet 100% but better. Navigating
+the tunnels is still the sticky point. I think if the gyro is engaged it should be able to
+climb walls". Without the gyro it climbed only with the stick held into a wall, its buckets
+let go under an overhang, and leaning in a tunnel held it about 47° up the side. On the gyro
+now (assists, named):
+
+- **It clings** (`CLING`): its buckets bite into anything it touches, overhangs and a
+  tunnel's roof too, and press it on harder the more the ground faces down (a wall 0.6 g
+  more, a roof 1.6 g, at full spin). That's enough to hang on a wall with the stick let go.
+- **Pushed at a wall, it climbs**, even from still. Within 3 m ahead (a bank too steep to
+  roll up, the wall it's on, a tunnel's end, a shaft), the stick pushed at it rolls it there
+  and up, instead of bracing. It climbs at up to 11 m/s, 6 m up in a second. Facing across a
+  tunnel it still braces, because its sides are always that close.
+- **Under an overhang the motor still drives it up** (`drive_on`); without the gyro that
+  fades out, as before.
+- **Leaning in a tunnel goes further**: full lean takes it 2.4 radians round (`LEAN_LINE_GYRO`),
+  about 136°, up past the side toward the roof. In a 10 m tunnel its middle rises to 2.0 m
+  over the tube's middle; without the gyro it reaches 0.9 m under it.
+- **Let go of LT hanging on a wall**: the spin dumps straight up it, as it does along a tube,
+  since without the gyro's grip, spinning up the wall would only drop it. It shoots up and over
+  the top of an 8 m trench.
+
+Without the gyro nothing changes. Climbing keeps the climb's feel (a bucket's bite, a scrape and
+a clink, a tick in the hands). Tests: `on_the_gyro_it_climbs_a_wall_and_hangs_on_with_the_stick_let_go`
+and `on_the_gyro_leaning_in_a_tunnel_takes_it_up_round_toward_the_roof`. Ask after play: should
+it cling to a tunnel's roof with no lean at all, rolling along upside down? Does the 3 m reach
+feel right, or does it snatch at walls you only meant to aim the launch past?
+
 ## Risks
 
 - **Feel moves.** Physics brings its own feel; what's tuned now will feel
