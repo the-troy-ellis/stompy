@@ -490,6 +490,35 @@ and `on_the_gyro_leaning_in_a_tunnel_takes_it_up_round_toward_the_roof`. Ask aft
 it cling to a tunnel's roof with no lean at all, rolling along upside down? Does the 3 m reach
 feel right, or does it snatch at walls you only meant to aim the launch past?
 
+### Steered freely (2026-12-04)
+
+The owner, after playing: "I think the main issue is that there is a 'direction' the ball is
+supposed to face to move instead of just rolling freely. It becomes confusing which way to
+point the joystick to get the ball to move in the direction you want". On open ground the
+curled ball was already pushed the way the stick points; in a tunnel it wasn't: up drove it
+on the way it faced, sideways leaned it up a wall, back braked it and then turned it round.
+Now (`DigOpts::free`, the default):
+
+- **Curled, the stick pushes it the way it points, from the camera, everywhere.** In a tunnel
+  too: up rolls it on ahead, pulled back it slows, stops and rolls back (in about half a
+  second from 12 m/s, back at 13 m/s a second later); sideways it rolls up that side of the
+  wall, its weight bringing it back down when let go. There's no facing to keep track of.
+- **In a tunnel the camera follows its way firmly** (`CAM_TUNNEL`, four times the open
+  ground's), so held ahead it rides round every bend without the stick moving; let go, the
+  camera swings in behind it as before.
+- **On the gyro in a tunnel** a wheel rolls the way it goes and slides across, so turning its
+  heading would do nothing there: the push splits along the tunnel (driving it on, or braking
+  it, and stopped, turning it round) and across it (leaning it up that side, round toward the
+  roof as far as before, `LEAN_LINE_GYRO`). On open ground the gyro is still a wheel that
+  turns toward where the stick points.
+
+Forks pick as before, by the line it rides: rolled up a side wall, that side's branch. DEVELOPER's BALL STEER: FACING brings
+back the tunnels as they were. Tests: `pushed_freely_it_rides_its_tubes_round_every_bend_and_back_out`,
+`pushed_freely_in_a_tunnel_sideways_takes_it_up_that_side_and_back_brings_it_back`,
+`on_the_gyro_pushed_freely_in_a_tunnel_sideways_rides_it_up_that_side_and_on`. Ask after play:
+pulled back in a tunnel, should the camera swing round to face the way it now goes, or stay
+looking the way it was (as it does now, until the stick is let go)?
+
 ## Risks
 
 - **Feel moves.** Physics brings its own feel; what's tuned now will feel

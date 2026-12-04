@@ -36,6 +36,11 @@ pub struct DigOpts {
     pub push: bool,
     /// The free ball on the surface, agile (`AGILE_POWER`, `STEER_ACC`): or as it was.
     pub agile: bool,
+    /// Curled, the stick pushes it the way it points, from the camera, in its tunnels too (the
+    /// owner, 2026-12-04: "there is a 'direction' the ball is supposed to face to move instead
+    /// of just rolling freely"); or, as it was, in a tunnel the stick drives it on the way it
+    /// faces and leans it up the sides.
+    pub free: bool,
 }
 impl Default for DigOpts {
     fn default() -> Self {
@@ -44,6 +49,7 @@ impl Default for DigOpts {
             gentle: true,
             push: false,
             agile: true,
+            free: true,
         }
     }
 }
@@ -178,6 +184,7 @@ const BURST_UP: f32 = 15.;
 const CAM_SWING: f32 = 2.4;
 const CAM_HOLD: f32 = 1.;
 const CAM_FOLLOW: f32 = 1.;
+const CAM_TUNNEL: f32 = 4.;
 /// A hop on A, on the surface.
 const HOP: f32 = 8.;
 /// Curling up from standing on the ground (X), it leaps (the owner, 2026-12-03: "I think he
@@ -754,7 +761,8 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     // In its tunnels (an assist: the half-pipe, the owner, 2026-12-01): it faces the way it's
     // going, the stick up drives it on, sideways pushes it up that side of the wall (a steady
     // push: full lean holds it about 35° up), held back brakes it and then turns it round.
-    let tunnel = grounded && d.ball && !braced && (d.roofed(g) || d.drawn > 0.);
+    // (pushed freely, as on open ground, unless DEVELOPER asks for this as it was)
+    let tunnel = !g.dig_opts.free && grounded && d.ball && !braced && (d.roofed(g) || d.drawn > 0.);
     let (f, l) = (clamp(i.thr, -1., 1.), clamp(i.turn, -1., 1.));
     if d.daze > 0. {
         // Dazed from a ram: no steering, no push.
@@ -787,6 +795,33 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
             thr = f.max(0.);
             shove = l;
         }
+    } else if let (Some((want, m)), true) = (
+        stick(d, i),
+        g.dig_opts.free && gyro && d.ball && !braced && grounded && (d.roofed(g) || d.drawn > 0.),
+    ) {
+        // On the gyro in a tunnel, pushed freely: a wheel there rolls the way it goes and slides
+        // across, so the push (from the camera) splits: along the tunnel drives it on (or brakes
+        // it, and stopped, turns it round to go), across leans it up that side, round toward
+        // the roof (as it was, the stick's sideways).
+        d.cam_steer = true;
+        let push = v3(want.sin(), 0., want.cos()) * m;
+        let flat = v3(d.vel.x, 0., d.vel.z);
+        let t = match tube_way(g, d) {
+            Some(t) if v3(t.x, 0., t.z).len() > 0.1 => v3(t.x, 0., t.z).norm(),
+            _ if flat.len() > 0.5 => flat.norm(),
+            _ => d.fwd(),
+        };
+        let s = if flat.len() > 2. {
+            flat.dot(t)
+        } else if push.dot(t).abs() > 0.3 {
+            push.dot(t)
+        } else {
+            d.fwd().dot(t)
+        };
+        let way = if s >= 0. { t } else { t * -1. };
+        d.heading += wrap(way.x.atan2(way.z) - d.heading) * (10. * dt).min(1.);
+        thr = push.dot(way);
+        shove = push.dot(v3(0., 1., 0.).cross(way).norm());
     } else if let (Some((want, m)), true) = (stick(d, i), d.ball && !gyro && !braced && grounded) {
         // A free ball: pushed the way the stick points. Its heading (where it digs, where the
         // camera looks) is the way it goes; slow, the way it's pushed.
@@ -1783,7 +1818,9 @@ fn camera(g: &Game, d: &mut Digger, i: &Input, dt: f32) {
     // round with it and it would go in circles).
     let off = wrap(d.vel.x.atan2(d.vel.z) - d.cam_yaw);
     if off.abs() < 1.75 {
-        let k = CAM_FOLLOW * clamp(sp / 10., 0.35, 1.);
+        // (in a tunnel, pushed freely, firmly: held ahead, it rides round its bends)
+        let follow = if tunnel { CAM_TUNNEL } else { CAM_FOLLOW };
+        let k = follow * clamp(sp / 10., 0.35, 1.);
         d.cam_yaw = wrap(d.cam_yaw + off.sin() * (k * dt).min(1.));
     }
 }
