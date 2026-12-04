@@ -21,6 +21,9 @@ mod mechs;
 /// How far round the line of sight to the digger the ground is dithered away, at the digger's
 /// end (half that at the camera's).
 const CUT_R: f32 = 3.2;
+/// With the camera above (`digcam`'s `HIGH_BACK`), this wide: its tunnel round it and the ones
+/// near it show through the ground.
+const CUT_WIDE: f32 = 9.;
 pub struct Scene {
     parts: Vec<Option<MechParts>>,
     /// The plain models, drawn far off (`LOD_FAR`).
@@ -32,6 +35,8 @@ pub struct Scene {
     /// How much the ground between the camera and the digger is dithered away (0 none, 1 all
     /// it will): eased in while ground blocks the line of sight underground, out when it doesn't.
     cut_k: f32,
+    /// The digger's camera back along its tunnel, as it was (the narrow cut, `CUT_R`).
+    pub tunnel_low: bool,
     /// The cockpit's own guns this frame: where the real muzzle is (the sim fires from it) and
     /// where the drawn barrel's tip is, so your beams leave the barrels you see (bug 2).
     cockpit_guns: Vec<(V3, V3)>,
@@ -385,6 +390,7 @@ impl Scene {
             right: v3(1., 0., 0.),
             look: v3(0., 0., 1.),
             cut_k: 0.,
+            tunnel_low: false,
             up: v3(0., 1., 0.),
             jitter: 0.,
             cell: 2,
@@ -508,7 +514,8 @@ impl Scene {
             self.cut_k = 0.;
         }
         if let Some(at) = cut {
-            gl.cut(at, CUT_R, self.cut_k);
+            let r = if self.tunnel_low { CUT_R } else { CUT_WIDE };
+            gl.cut(at, r, self.cut_k);
         }
         gl.world(true);
         if let Some(gfx) = &self.grid_gfx {

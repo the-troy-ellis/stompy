@@ -20,6 +20,7 @@ pub(super) enum Dev {
     Dash,
     BallSteer,
     GyroClimb,
+    TunnelView,
     TunnelSize,
     GentleBore,
     Ground,
@@ -34,7 +35,10 @@ pub(super) const PAGES: [(&str, &[Dev]); 6] = [
     ("VIEW", &[Readout, Detail, Camera, Face, Dither]),
     ("TESTING", &[Autopilot, Foe, FoeAt, Seed]),
     ("MECHS", &[Dash]),
-    ("DIGGER", &[BallSteer, GyroClimb, TunnelSize, GentleBore]),
+    (
+        "DIGGER",
+        &[BallSteer, GyroClimb, TunnelView, TunnelSize, GentleBore],
+    ),
     ("GROUND", &[Ground, GroundDetail, GroundTest]),
     ("CITY", &[Building]),
 ];
@@ -63,6 +67,7 @@ impl Dev {
             Dash => "DASH",
             BallSteer => "BALL STEER",
             GyroClimb => "GYRO CLIMB",
+            TunnelView => "TUNNEL VIEW",
             TunnelSize => "TUNNEL SIZE",
             GentleBore => "GENTLE BORE",
             Ground => "GROUND",
@@ -96,6 +101,7 @@ impl Dev {
             Dash => on(!p.dev_no_dash).into(),
             BallSteer => pick(p.dev_facing, "FACING", "FREE").into(),
             GyroClimb => on(!p.dev_no_climb).into(),
+            TunnelView => pick(p.dev_low_view, "BEHIND", "ABOVE").into(),
             TunnelSize => format!("{} M", TUNNEL_SIZES[p.dev_tunnel] as i32 * 2),
             GentleBore => on(p.dev_gentle).into(),
             Ground => pick(p.dev_old_ground, "OLD (NOTHING DIGS)", "NEW (DIGGABLE)").into(),
@@ -127,6 +133,7 @@ impl Dev {
             Dash => p.dev_no_dash = !p.dev_no_dash,
             BallSteer => p.dev_facing = !p.dev_facing,
             GyroClimb => p.dev_no_climb = !p.dev_no_climb,
+            TunnelView => p.dev_low_view = !p.dev_low_view,
             TunnelSize => p.dev_tunnel = wrap(p.dev_tunnel as i32 + di, TUNNEL_SIZES.len()),
             GentleBore => p.dev_gentle = !p.dev_gentle,
             Ground => p.dev_old_ground = !p.dev_old_ground,
@@ -150,6 +157,7 @@ impl Dev {
             Dash => "A HOP ON THE JETS, ON THE LEFT STICK'S CLICK.",
             BallSteer => "FREE, THE STICK PUSHES THE BALL. FACING, IT DRIVES WHERE IT FACES.",
             GyroClimb => "ON THE GYRO, THE BALL CLIMBS WALLS AND HANGS ON.",
+            TunnelView => "ABOVE, YOU SEE ITS TUNNELS FROM OVER THE GROUND. BEHIND, FROM IN THEM.",
             TunnelSize => "HOW WIDE THE DIGGER BORES ITS TUNNELS.",
             GentleBore => "THE BORE EASES ROUND BENDS AND SLOPES.",
             Ground => "NEW GROUND DIGS. OLD GROUND DOES NOT.",
@@ -161,7 +169,7 @@ impl Dev {
     pub(super) fn takes(self) -> Takes {
         match self {
             Readout | Detail | Camera | Face | Dither | Autopilot | Dash | BallSteer
-            | GyroClimb | Building => Takes::Now,
+            | GyroClimb | TunnelView | Building => Takes::Now,
             Foe | FoeAt | Seed | TunnelSize | GentleBore | Ground | GroundDetail => {
                 Takes::NextStart
             }
@@ -302,7 +310,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: [Dev; 18] = [
+    const ALL: [Dev; 19] = [
         Readout,
         Detail,
         Camera,
@@ -315,6 +323,7 @@ mod tests {
         Dash,
         BallSteer,
         GyroClimb,
+        TunnelView,
         TunnelSize,
         GentleBore,
         Ground,
