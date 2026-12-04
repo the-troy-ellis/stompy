@@ -492,6 +492,10 @@ impl App {
                         if p.dev_old_ball { "AS IT WAS" } else { "AGILE" }.into(),
                     ),
                     (
+                        "BALL STEER",
+                        if p.dev_facing { "FACING" } else { "FREE" }.into(),
+                    ),
+                    (
                         "GROUND TEST",
                         if self.ground_wait > 0 {
                             "RUNNING".into()
@@ -573,6 +577,7 @@ impl App {
                         16 => p.dev_place = !p.dev_place,
                         17 => p.dev_no_dash = !p.dev_no_dash,
                         18 => p.dev_old_ball = !p.dev_old_ball,
+                        19 => p.dev_facing = !p.dev_facing,
                         _ => {}
                     }
                     self.apply_dev();

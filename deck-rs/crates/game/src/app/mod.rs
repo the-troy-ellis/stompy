@@ -243,6 +243,7 @@ impl App {
         self.g.sticks = sticks_of(p);
         self.g.no_dash = p.dev && p.dev_no_dash;
         self.g.dig_opts.agile = !(p.dev && p.dev_old_ball);
+        self.g.dig_opts.free = !(p.dev && p.dev_facing);
         self.debug = on && p.dev_readout;
         self.demo = on && p.dev_demo;
         self.watch = if on {
@@ -275,6 +276,7 @@ impl App {
                 gentle: p.dev_gentle,
                 push: p.dev_push,
                 agile: !p.dev_old_ball,
+                free: !p.dev_facing,
             }
         } else {
             Default::default()

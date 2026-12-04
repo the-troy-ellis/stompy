@@ -309,6 +309,7 @@ fn the_bucket_wheel_spins_as_it_digs_and_the_arms_lower_it_to_dig_down_and_raise
 #[test]
 fn with_the_buckets_in_it_rolls_along_its_tunnel_without_digging() {
     let mut g = tunnel_game(10);
+    g.dig_opts.free = false; // (as it was: facing)
     let dig = Input {
         thr: 1.,
         energy: true,
@@ -443,6 +444,7 @@ fn the_digger_is_slowest_digging_quicker_rolling_and_quickest_in_its_tunnels() {
 #[test]
 fn it_rides_its_tubes_round_every_bend_at_speed_and_out_of_the_mouth() {
     let mut g = tunnel_game(13);
+    g.dig_opts.free = false; // (as it was: facing)
     let dig = Input {
         thr: 1.,
         energy: true,
@@ -1019,6 +1021,7 @@ pub(crate) fn bend_path(g: &Game, r: f32, turn: f32) -> Vec<V3> {
 fn in_a_tube_it_swings_on_the_wall_like_a_half_pipe() {
     // The owner, 2026-12-01, picked the half-pipe for the tunnels.
     let mut g = tunnel_game(21);
+    g.dig_opts.free = false; // (as it was: facing)
     let path = bend_path(&g, 40., 0.1);
     on_tube(&mut g, path, 0.);
     steps(&mut g, &input(), 20);
@@ -1050,6 +1053,7 @@ fn a_bend_at_speed_flings_it_up_the_outside_wall_and_carving_it_gains() {
     // Through a bend to the right at speed, it rides up the outside (left) wall.
     let ride = |lean: f32| {
         let mut g = tunnel_game(22);
+        g.dig_opts.free = false; // (as it was: facing)
         let path = bend_path(&g, 30., 1.4);
         let n = path.len();
         on_tube(&mut g, path, 26.);
@@ -1434,6 +1438,7 @@ fn in_a_wider_tunnel_it_rides_higher_up_the_walls() {
     // it barely rises. A 10 m one is a half-pipe.
     let lean = |r: f32| {
         let mut g = tunnel_game(14);
+        g.dig_opts.free = false; // (as it was: facing)
         wide_tube(&mut g, r, 16.);
         let y0 = dg(&g).pos.y;
         let mut high = 0f32;
@@ -1673,6 +1678,7 @@ fn stopped_in_its_tunnel_it_turns_toward_a_branch_and_bores_off() {
 fn in_its_tunnel_the_camera_only_swings_round_when_it_turns_round() {
     // Bug 10, the owner, 2026-12-03: "The camera frequently swings around".
     let mut g = rolled_to_a_stop_in_its_tunnel();
+    g.dig_opts.free = false; // (as it was: facing)
     let back = Input {
         thr: -1.,
         ..input()
@@ -1699,8 +1705,9 @@ fn in_its_tunnel_the_camera_only_swings_round_when_it_turns_round() {
     steps(&mut g, &back, 30);
     assert!(wrap(dg(&g).heading - h0).abs() > 3., "turned round");
     let mut g = rolled_to_a_stop_in_its_tunnel();
-    // Stopped, spinning the gyro up (LT) with the stick to a side: it turns on the spot as the
-    // stick points from the camera, and the camera doesn't chase it round and round.
+    g.dig_opts.free = false; // (as it was: facing)
+                             // Stopped, spinning the gyro up (LT) with the stick to a side: it turns on the spot as the
+                             // stick points from the camera, and the camera doesn't chase it round and round.
     let c0 = dg(&g).cam_yaw;
     let spin = Input {
         missile: true,
@@ -1965,4 +1972,199 @@ fn a_particle_keeps_its_own_turn_whatever_goes_before_it() {
     stompy_sim::effects::step_particles(&mut g, 0.1);
     let after: Vec<f32> = g.parts.iter().map(|p| p.turn).collect();
     assert_eq!(after, before);
+}
+
+#[test]
+fn on_the_gyro_it_climbs_a_wall_and_hangs_on_with_the_stick_let_go() {
+    // The owner, 2026-12-04: "if the gyro is engaged it should be able to climb walls".
+    let mut g = dig_game(7);
+    let (floor, top) = at_the_foot_of_a_wall(&mut g);
+    let lt = |thr: f32| Input {
+        thr,
+        missile: true,
+        ..input()
+    };
+    // LT held and the stick into the wall: up it.
+    let mut on = 0;
+    for _ in 0..60 * 4 {
+        update(&mut g, &lt(1.), DT);
+        if dg(&g).wall.is_some() && dg(&g).pos.y > floor + 1.5 {
+            on += 1;
+            if on > 2 {
+                break;
+            }
+        }
+    }
+    assert!(on > 2, "up on the wall on the gyro");
+    // The stick let go, LT still held: it coasts on up a little and stays up there, on the wall
+    // (without the gyro it drops: `let_go_on_a_wall_it_drops_off`).
+    let y = dg(&g).pos.y;
+    steps(&mut g, &lt(0.), 120);
+    let d = dg(&g);
+    assert!(d.wall.is_some(), "still on the wall");
+    assert!(d.pos.y > y - 1., "it hung on: {} from {y}", d.pos.y);
+    // Let go of LT too: the spin dumps and it's off up the wall and over the top.
+    steps(&mut g, &input(), 90);
+    assert!(
+        dg(&g).pos.y > top - 1.,
+        "launched up and over: {}",
+        dg(&g).pos.y
+    );
+}
+
+#[test]
+fn on_the_gyro_leaning_in_a_tunnel_takes_it_up_round_toward_the_roof() {
+    let lean = |gyro: bool| {
+        let mut g = tunnel_game(14);
+        g.dig_opts.free = false; // (as it was: facing)
+        let o = wide_tube(&mut g, 5., 16.);
+        if gyro {
+            g.digger.as_mut().unwrap().rev = 1.;
+        }
+        let mut high = f32::MIN;
+        for _ in 0..150 {
+            let i = Input {
+                thr: 1.,
+                turn: 1.,
+                missile: gyro,
+                ..input()
+            };
+            update(&mut g, &i, DT);
+            high = high.max(dg(&g).pos.y - o.y);
+        }
+        high
+    };
+    let (free, gyro) = (lean(false), lean(true));
+    // (the ball's middle starts 2.8 m under the tube's; level with it is halfway up the wall)
+    assert!(
+        gyro > 0.5,
+        "on the gyro, past halfway up: {gyro} m over the middle"
+    );
+    assert!(
+        gyro > free + 1.5,
+        "higher than without: {gyro} against {free}"
+    );
+}
+
+#[test]
+fn pushed_freely_it_rides_its_tubes_round_every_bend_and_back_out() {
+    // The owner, 2026-12-04: "there is a 'direction' the ball is supposed to face to move instead
+    // of just rolling freely. It becomes confusing which way to point the joystick".
+    let mut g = tunnel_game(13);
+    assert!(g.dig_opts.free, "free by default");
+    let dig = Input {
+        thr: 1.,
+        energy: true,
+        ..input()
+    };
+    tap(&mut g, b, &dig, 30);
+    steps(&mut g, &bore(-0.5), 30);
+    for k in 0..6 {
+        let turn = if k % 2 == 0 { 0.6 } else { -0.6 };
+        steps(&mut g, &Input { turn, ..dig }, 60);
+    }
+    steps(&mut g, &input(), 160);
+    assert!(dg(&g).in_tube > 0., "in its tube");
+    // Pulled back: it simply rolls back, toward the camera (no turning round first).
+    let x0 = dg(&g).pos;
+    let back = Input {
+        thr: -1.,
+        ..input()
+    };
+    steps(&mut g, &back, 40);
+    let moved = dg(&g).pos - x0;
+    assert!(moved.len() > 2., "rolled back: {}", moved.len());
+    // Let go a moment: the camera comes round behind it. Then held ahead, round every bend.
+    steps(&mut g, &input(), 40);
+    let go = Input { thr: 1., ..input() };
+    let (mut top, mut out) = (0f32, false);
+    for _ in 0..500 {
+        update(&mut g, &go, DT);
+        let d = dg(&g);
+        if d.roofed(&g) {
+            top = top.max(d.vel.len());
+        }
+        if d.in_tube <= 0. && !d.roofed(&g) {
+            out = true;
+            break;
+        }
+    }
+    assert!(top > 15., "quick through the bends: {top}");
+    assert!(out, "out of the mouth it went in by");
+}
+
+#[test]
+fn pushed_freely_in_a_tunnel_sideways_takes_it_up_that_side_and_back_brings_it_back() {
+    let side = |turn: f32, gyro: bool| {
+        let mut g = tunnel_game(14);
+        let o = wide_tube(&mut g, 4., 12.);
+        if gyro {
+            g.digger.as_mut().unwrap().rev = 1.;
+        }
+        let (mut high, mut x) = (f32::MIN, 0f32);
+        for _ in 0..90 {
+            let i = Input {
+                thr: 0.4,
+                turn,
+                missile: gyro,
+                ..input()
+            };
+            update(&mut g, &i, DT);
+            if dg(&g).pos.y - o.y > high {
+                high = dg(&g).pos.y - o.y;
+                x = dg(&g).pos.x - o.x; // (where it was when highest)
+            }
+        }
+        (high, x)
+    };
+    let (high, x) = side(1., false);
+    let (high_l, x_l) = side(-1., false);
+    // (the camera behind it looking along +z: the stick's right is +x)
+    assert!(
+        x > 0.5 && x_l < -0.5,
+        "up the side it was pushed to: {x} and {x_l}"
+    );
+    assert!(
+        high > -1.5 && high_l > -1.5,
+        "up the wall: {high}, {high_l}"
+    );
+    // Pulled back, rolling ahead: it slows and comes back the way it came.
+    let mut g = tunnel_game(14);
+    wide_tube(&mut g, 4., 12.);
+    steps(
+        &mut g,
+        &Input {
+            thr: -1.,
+            ..input()
+        },
+        80,
+    );
+    // (stopped in half a second, back at 13 m/s a second later, short of the tube's start)
+    assert!(dg(&g).vel.z < -8., "coming back: {}", dg(&g).vel.z);
+}
+
+#[test]
+fn on_the_gyro_pushed_freely_in_a_tunnel_sideways_rides_it_up_that_side_and_on() {
+    // A wheel in a tunnel rolls the way it goes and slides across: pushed freely, the push across
+    // the tunnel leans it up that side (round toward the roof), the push along drives it on.
+    let mut g = tunnel_game(14);
+    let o = wide_tube(&mut g, 5., 16.);
+    g.digger.as_mut().unwrap().rev = 1.;
+    let i = Input {
+        thr: 1.,
+        turn: 1.,
+        missile: true,
+        ..input()
+    };
+    let mut high = f32::MIN;
+    for _ in 0..120 {
+        update(&mut g, &i, DT);
+        high = high.max(dg(&g).pos.y - o.y);
+    }
+    let d = dg(&g);
+    // (the ball's middle starts 2.8 m under the tube's; level with it is halfway up the wall)
+    assert!(high > 0.3, "past halfway up: {high} m over the middle");
+    assert!(d.pos.x - o.x > 2., "up the right side: {}", d.pos.x - o.x);
+    assert!(d.floor.is_some(), "held on the wall");
+    assert!(d.vel.z > 20., "on along it: {}", d.vel.z);
 }
