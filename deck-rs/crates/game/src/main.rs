@@ -30,6 +30,7 @@
 //!                        --tunnel R its tunnels R m in radius; --gentle bored gently
 //!                        (DEVELOPER's TUNNEL SIZE, GENTLE BORE);
 //!   --crowd-look A       a line-up of the tiny robots by a demigod's feet, looked at from A radians round;
+//!   --tunnel-behind      as the digger, its camera back along its tunnel (DEVELOPER's TUNNEL VIEW: BEHIND);
 //!   --ore-look           as the digger, an ore pit dug 20 m from its camp, the camp watched from above;
 //!                        --dig-view A looks at it from A radians round from its nose, 13 m off
 //!   --city               free play's CITY: your cities, their furnaces and surgeons, you up at
@@ -117,6 +118,7 @@ fn main() {
         dig_climb: false,
         tunnel_r: None,
         dig_fork: false,
+        tunnel_behind: false,
         gentle: false,
         build: None,
         hold: None,
@@ -172,6 +174,7 @@ fn main() {
             "--tunnel" => a.tunnel_r = it.next().and_then(|v| v.parse().ok()),
             "--gentle" => a.gentle = true,
             "--dig-fork" => (a.digger, a.dig_fork) = (true, true),
+            "--tunnel-behind" => a.tunnel_behind = true,
             "--hold" => a.hold = Some((num(it.next()) as f32, num(it.next()) as f32)),
             "--dash" => a.dash_at = Some(num(it.next()) as f32),
             "--dig-curl" => (a.digger, a.curl_at) = (true, Some(num(it.next()) as f32)),

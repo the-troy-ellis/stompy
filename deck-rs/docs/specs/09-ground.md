@@ -716,6 +716,20 @@ digger can't fight, so it never ends. The controls are in
     outline from a wall seen at a slant, and spread over those too. The owner
     chose no fray for now; doing it properly means drawing the frame
     offscreen and fraying along the outline in one more pass.)
+  - **From above (2026-12-04).** The owner, from the view over a tunnel's
+    mouth: "The camera angle helps because you can see where the tunnel is
+    going relative to the surface and other tunnels". So underground the
+    camera now looks down on it from above: 18 m back the way the camera
+    faces, at 45°, and never less than 3 m over the ground's top (deeper
+    down it looks down more steeply), aimed 6 m ahead of it (`digcam.rs`'s
+    `HIGH_BACK`). The cut through the ground is wider, 9 m round at the
+    digger's end (`CUT_WIDE`), so its tunnel and the ones near it show
+    through, hatched. Banking with its swing up a tube's wall, the view tilts
+    only a third as much, so the ground's top stays level. DEVELOPER's TUNNEL
+    VIEW: ABOVE (the default) or BEHIND, the view as it was, back along the
+    tunnel. Only the camera changes: the stick still steers from the way it
+    faces. Ask after play: high enough, or higher? Is the hatch over the ball
+    too much? Deck check: open.
 - **The HUD:** its name, its speed, a depth gauge down the right (the
   surface to bedrock, a tick every 10 m) with its depth in metres, and,
   boring, its digging angle (a line the way it's going and LEVEL, UP 30,

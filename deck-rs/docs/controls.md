@@ -74,6 +74,10 @@ needs to be organized and cleaned up").
   buckets cling to anything, pushed at a wall it climbs from still, it hangs
   on with the stick let go, leans further round a tunnel, and let go of LT
   on a wall it's off up it. Off, the gyro as it was before. Right away.
+- TUNNEL VIEW: ABOVE (the default) or BEHIND. Above, underground the camera
+  looks down on the digger from over the ground, so its tunnels show against
+  the surface and each other. Behind, as it was: back along its tunnel.
+  Right away.
 - TUNNEL SIZE: the digger's tunnels 6 M, 8 M (the default, the owner's pick)
   or 10 M across. Next start.
 - GENTLE BORE: boring at speed, the digger turns and pitches no tighter than
@@ -158,7 +162,7 @@ up into a ball to roll, dig and ride its tunnels.
 | B | C | With the buckets out, dive in: steeply, down under a roof, then at the right stick's angle. | |
 | (rolling into a demigod) | | Curled and fast, a ram: over 36 km/h an enemy is shoved and staggered, over 86 km/h knocked down. It bounces off, dazed a moment. Slower, it just stops. | |
 | R4, L4, right stick click | E, Shift | Scoop: a bite ahead and down, or straight down standing still. Pressed in rhythm they chain, bigger each time, up to four. | |
-| Right stick sideways, or the gyro | The mouse sideways | Swing the camera round; it stays there a moment, then lazily follows the way it's going (not when it's coming back toward it). | Underground and in a tube it sits close behind (but steered as the camera faces there, spinning the gyro up or standing, it stays put as it does on the surface). |
+| Right stick sideways, or the gyro | The mouse sideways | Swing the camera round; it stays there a moment, then lazily follows the way it's going (not when it's coming back toward it). | Underground and in a tube it looks down from above and behind, through the ground (but steered as the camera faces there, spinning the gyro up or standing, it stays put as it does on the surface). |
 
 A pit or a caved-in tunnel under a demigod knocks it down.
 
