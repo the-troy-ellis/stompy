@@ -23,6 +23,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo build --release
+      - run: sh tools/test-launch.sh   # the Deck's launcher, against a local copy of a release
 
   # Every push to main that passes the checks becomes the build the Deck's launcher installs
   # (deck-rs/tools/stompy-launch.sh): the release tagged deck-rs-latest, replaced each time.

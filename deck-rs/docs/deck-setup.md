@@ -15,10 +15,10 @@ the game from the release's public address and the Deck needs no key. From
 kept on the Deck and nowhere else, which the launcher sends when it asks for
 a new build. If the Deck has one (`~/.config/stompy-rs/github-token`), the
 launcher still uses it, so the Deck keeps updating if the repository goes
-private again. But while there is a key the launcher tries only with it: once
-it expires, the Deck stops updating, even with the repository public. Then
-make a new one, or, while it's public, delete the file and it fetches without
-one:
+private again. If the key fails (it expired, or is wrong), the launcher tries
+the public address too, so an old key never stops the updates while the
+repository is public. Nothing to do about an expired one, then, unless the
+repository goes private; it can also just be deleted:
 
 ```
 rm ~/.config/stompy-rs/github-token
@@ -46,9 +46,10 @@ If the repository goes private again, make the key once:
    chmod 600 ~/.config/stompy-rs/github-token
    ```
 
-When it expires, the launcher says `no update check (offline, or the token is
-wrong or expired)` (in a terminal; in Game mode it just plays the build it
-has). Make a new one and repeat step 2.
+When it expires, the launcher says `the token didn't work (expired or
+wrong?); trying the public address` (in a terminal; in Game mode it just
+plays). While the repository is public that still updates it; private, make
+a new one and repeat step 2.
 
 ## Installing on the Deck (once, in Desktop mode)
 

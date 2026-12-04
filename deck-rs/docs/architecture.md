@@ -143,11 +143,13 @@ since i only have one or two people testing it"), so the launcher can fetch
 from the release's public address with no token. With a read-only token kept
 on the Deck (`~/.config/stompy-rs/github-token`, from when the repository was
 private) it fetches through the GitHub API instead, and keeps working if the
-repository goes private again; the Windows launcher has no token and would
-not (docs/testers.md). CI runs the Rust checks on pull requests and on main,
-and the deprecated web version's workflows only when something outside
-`deck-rs/` changes: set up to stay within a private repository's Actions
-minutes, which a public one doesn't count.
+repository goes private again; if the token fails, it tries the public address
+too (`tools/test-launch.sh` checks it, in CI). The Windows launcher has no
+token and would stop updating if it went private (docs/testers.md). CI runs
+the Rust checks on pull requests and on main, and the deprecated web
+version's workflows only when something outside `deck-rs/` changes: set up to
+stay within a private repository's Actions minutes, which a public one
+doesn't count.
 
 A Windows build for testers is built and tested on Windows on pull requests
 and on main, with SDL's own `SDL2.dll` (pinned and checked), and on main
