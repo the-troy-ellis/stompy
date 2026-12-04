@@ -12,6 +12,7 @@ under the entry, marked as a note, but changes no code for it.
 
 | # | What happened | Where | Found |
 |---|---|---|---|
+| 13 | "Why does the camera swing around so much in the tunnels?" Note (measured, no code changed): the tunnel camera follows the way the ball is moving (held, at 4 times the open ground's rate; let go, through its heading, which also follows the way it's moving). In a round tunnel much of that is rolling across and up the walls, which isn't where the tunnel goes. In a straight tunnel: coasting to a stop after a nudge sideways, the camera turned 163° in all and sat 30° to 40° off the tunnel for over 2 s as the ball rocked; slow (5 m/s), up a side wall and let go, it turned 76°; held a little off straight ahead, it drifted 16°. Because the stick is read from the camera, a camera off the line turns "up" into a wall, which sends the ball across more. Pulled back and let go, it swings 180° to face the new way. Proposed: in a tunnel the camera looks along the tunnel's line, the way the ball is going along it, ignoring rolling across, and turns round only when the ball has rolled back along the tunnel for a moment, not when it rocks. | The digger, in its tunnels, curled (free steering) | 2026-12-04 |
 
 ## Fixed
 
