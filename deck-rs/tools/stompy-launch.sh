@@ -4,9 +4,11 @@
 # and runs the game. Offline, or if anything fails, it runs the copy it already has.
 # Nothing here needs Desktop mode after the first install (docs/deck-setup.md).
 #
-# The repository is private, so the build is fetched with a read-only GitHub token kept on the
-# Deck in ~/.config/stompy-rs/github-token (or STOMPY_GITHUB_TOKEN). Without one it tries the
-# public download address, which works only while the repository is public.
+# The repository is public, so with no token the build is fetched from the release's public
+# download address. With a read-only GitHub token kept on the Deck in
+# ~/.config/stompy-rs/github-token (or STOMPY_GITHUB_TOKEN; from when the repository was private)
+# it's fetched through the GitHub API instead, which also works if the repository is private.
+# With a token it tries only that way: an expired one stops updates (docs/deck-setup.md).
 REPO="the-troy-ellis/stompy"
 TAG="deck-rs-latest"
 URL="${STOMPY_UPDATE_URL:-https://github.com/$REPO/releases/download/$TAG}"
@@ -52,7 +54,7 @@ update() {
     [0-9a-f]*) ;;
     *)
       if [ -z "$TOKEN" ]; then
-        log "no update check (offline? or the repository is private and there's no token in $CONF/github-token)"
+        log "no update check (offline? or the repository has gone private and there's no token in $CONF/github-token)"
       else
         log "no update check (offline?)"
       fi
