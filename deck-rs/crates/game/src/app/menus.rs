@@ -31,6 +31,74 @@ impl App {
         self.t += dt;
         let d = (m.right as i32 - m.left as i32) as f32;
         match self.screen {
+            Screen::Changes => {
+                // WHAT'S NEW: the commits since the build you last played, newest first, once.
+                let px = 1.8 * s;
+                let width = ((w - 160. * s) / (6. * px)).max(20.) as usize;
+                let lines = crate::changes::lines(&self.news, width);
+                let (top, row) = (150. * s, 17. * s);
+                let fits = ((h - 130. * s - top) / row).max(1.) as usize;
+                let last = lines.len().saturating_sub(fits);
+                let page = fits.saturating_sub(2).max(1);
+                if m.down {
+                    self.news_at = (self.news_at + 1).min(last);
+                }
+                if m.up {
+                    self.news_at = self.news_at.saturating_sub(1);
+                }
+                if m.right {
+                    self.news_at = (self.news_at + page).min(last);
+                }
+                if m.left {
+                    self.news_at = self.news_at.saturating_sub(page);
+                }
+                self.hud.text(80. * s, 60. * s, 4. * s, "WHAT'S NEW", GREEN);
+                let n = self.news.len();
+                let what = format!(
+                    "{n} {} SINCE YOU LAST PLAYED",
+                    if n == 1 { "CHANGE" } else { "CHANGES" }
+                );
+                self.hud.text(80. * s, 106. * s, 2. * s, &what, DIM);
+                // A solid panel behind the list, so the turntable's demigod doesn't show
+                // through the words.
+                self.hud.rect(
+                    60. * s,
+                    top - 12. * s,
+                    w - 120. * s,
+                    fits as f32 * row + 16. * s,
+                    [0.07, 0.05, 0.09],
+                );
+                for (k, (first, l)) in lines.iter().skip(self.news_at).take(fits).enumerate() {
+                    let y = top + k as f32 * row;
+                    // The date dim, the words bright.
+                    let split = if *first { 7 } else { 0 };
+                    let head: String = l.chars().take(split).collect();
+                    let rest: String = l.chars().skip(split).collect();
+                    self.hud.text(80. * s, y, px, &head, DIM);
+                    let x = 80. * s + split as f32 * 6. * px;
+                    self.hud.text(x, y, px, &rest, WHITE);
+                }
+                if self.news_at < last {
+                    self.hud
+                        .text(80. * s, h - 112. * s, px, "MORE BELOW", AMBER);
+                }
+                let keys = if self.plat.has_pad() {
+                    "A  CONTINUE     UP AND DOWN  SCROLL"
+                } else {
+                    "ENTER  CONTINUE     UP AND DOWN  SCROLL"
+                };
+                self.hud.text(80. * s, h - 70. * s, 2. * s, keys, AMBER);
+                self.version_line(w, h, s);
+                if m.accept || m.back {
+                    if let Some(c) = self.news.first() {
+                        self.prefs.seen_changes = c.hash.clone();
+                        self.prefs.save();
+                    }
+                    self.screen = Screen::Title;
+                    self.t = 0.;
+                    self.click();
+                }
+            }
             Screen::Title => {
                 self.hud.text_c(cx, 120. * s, 9. * s, "STOMPY", GREEN);
                 self.hud

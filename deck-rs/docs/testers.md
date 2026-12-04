@@ -38,7 +38,9 @@ In it, one folder, `Stompy`:
   it in step with `controls.md` when the controls change.
 
 Developer mode is on by default, so the tester sees the build in the title
-screen's corner and can try the digger and the cities.
+screen's corner and can try the digger and the cities. After each update the
+game opens on WHAT'S NEW: the commits since the build they last played
+(`controls.md`).
 
 The Deck's `deck-rs-latest` release is built and published on its own, so a
 Windows build that fails never holds back the Deck's.
@@ -55,6 +57,10 @@ Windows build that fails never holds back the Deck's.
 - Nobody has played the Windows build on a real Windows machine yet: CI builds
   it and runs every test on Windows, but the first run on a tester's PC is its
   first real check.
+- The launcher downloads from the release's public address, with no token:
+  it works only while the repository is public. Gone private, the move is to
+  publish the Windows builds somewhere public (itch.io with a restricted page,
+  or a public repository of builds only) and point the launcher there.
 
 ## Their notes
 

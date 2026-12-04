@@ -20,6 +20,9 @@ first, so you always play the latest. A small black window
 says what it is doing, then the game starts.
 No internet? It plays the build you have.
 
+After an update, the game first lists what changed.
+Press A or Enter to go on.
+
 It starts fullscreen. To play in a window, go to SETTINGS,
 turn FULLSCREEN off, and start it again.
 

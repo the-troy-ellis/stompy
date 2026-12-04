@@ -23,7 +23,15 @@ fn mulc(c: [f32; 3], k: f32) -> [f32; 3] {
     [c[0] * k, c[1] * k, c[2] * k]
 }
 /// A joint across x: a drum with a cap on each end.
-fn drum(b: &mut Builder, at: V3, d: f32, len: f32, n: usize, col: [f32; 3], cap: [f32; 3]) {
+pub(crate) fn drum(
+    b: &mut Builder,
+    at: V3,
+    d: f32,
+    len: f32,
+    n: usize,
+    col: [f32; 3],
+    cap: [f32; 3],
+) {
     let x = v3(len * 0.5, 0., 0.);
     b.rod(at - x, at + x, d, n, col);
     for s in [1., -1.] {
@@ -32,7 +40,7 @@ fn drum(b: &mut Builder, at: V3, d: f32, len: f32, n: usize, col: [f32; 3], cap:
     }
 }
 /// Slats across a vent: `k` thin bars in a frame.
-fn vent(b: &mut Builder, m: M4, w: f32, h: f32, k: usize, col: [f32; 3]) {
+pub(crate) fn vent(b: &mut Builder, m: M4, w: f32, h: f32, k: usize, col: [f32; 3]) {
     b.bbox(m, v3(w, h, 0.08), 0.03, 1., mulc(col, 0.6));
     for i in 0..k {
         let y = -h * 0.5 + h * (i as f32 + 0.5) / k as f32;

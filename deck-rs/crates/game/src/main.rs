@@ -59,6 +59,7 @@
 mod anim;
 mod app;
 mod audio;
+mod changes;
 mod citygfx;
 mod cockpit;
 mod controls;
@@ -260,6 +261,7 @@ fn main() {
                     Some("mech") => Some(Screen::Mech),
                     Some("settings") => Some(Screen::Settings),
                     Some("dev") => Some(Screen::Dev),
+                    Some("changes") => Some(Screen::Changes),
                     _ => Some(Screen::Title),
                 }
             }

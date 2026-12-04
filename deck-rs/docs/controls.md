@@ -92,6 +92,17 @@ In developer mode the title screen and main menu also show the version and
 which build it is, bottom right: the CI run's number and its commit (`0.2.0  BUILD 57
 1A2B3C4`), or LOCAL for a build of your own.
 
+**WHAT'S NEW** (developer mode; the owner, 2026-12-04: "Since the game is only
+developer mode right now, commit messages with its own screen before the
+title"). After an update, the game opens on the commits since the build you
+last played, newest first, each with its date; the first time, the newest
+ten. Up and down scroll a line, left and right a page; A or Enter (or B,
+Escape) goes on to the title, and it isn't shown again until the next
+update. The release builds bake in the last 40 commits that touched the game
+(`STOMPY_CHANGES`, `tools/build-release.sh` and the Windows job;
+`crates/game/src/changes.rs`); a build of your own has none and goes straight
+to the title. `--screen changes` opens it with all of them, for screenshots.
+
 SETTINGS, DEVELOPER MODE turns it all off. A tools run's flags always win
 over these.
 
