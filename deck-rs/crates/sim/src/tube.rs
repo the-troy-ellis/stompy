@@ -14,6 +14,37 @@ pub struct Tubes {
     pub list: Vec<Vec<V3>>,
     /// The tube the digger is boring, if it is.
     pub open: Option<usize>,
+    /// Each tube's box (its lowest and highest corners), and the points it was worked out from
+    /// (how many, and the first), so `near` skips tubes nowhere near (the tunnels' review,
+    /// 2026-12-04: 6 km of tunnels cost 0.5 ms a frame, looked through point by point). Kept by
+    /// `bore` and `close`; a tube added any other way, or changed, has none that fits and is
+    /// looked through as before.
+    bounds: Vec<Bound>,
+}
+#[derive(Clone, Copy, Debug)]
+struct Bound {
+    lo: V3,
+    hi: V3,
+    n: usize,
+    first: V3,
+}
+impl Bound {
+    fn of(pts: &[V3]) -> Bound {
+        let (mut lo, mut hi) = (pts[0], pts[0]);
+        for p in pts {
+            lo = v3(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
+            hi = v3(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
+        }
+        Bound {
+            lo,
+            hi,
+            n: pts.len(),
+            first: pts[0],
+        }
+    }
+    fn fits(&self, pts: &[V3]) -> bool {
+        pts.len() == self.n && pts.first() == Some(&self.first)
+    }
 }
 
 /// Where on a tube: which, the segment from point `seg` to the next, and how far along it.
@@ -27,16 +58,34 @@ pub struct At {
 impl Tubes {
     /// Boring at `p`: starts a tube there if none is open, else adds a point every `STEP`.
     pub fn bore(&mut self, p: V3) {
+        self.rebound();
         match self.open {
             Some(t) => {
                 let pts = &mut self.list[t];
                 if pts.last().is_none_or(|l| (p - *l).len() >= STEP) {
                     pts.push(p);
+                    self.bounds[t] = Bound::of(pts);
                 }
             }
             None => {
                 self.list.push(vec![p]);
                 self.open = Some(self.list.len() - 1);
+                self.bounds.push(Bound::of(&[p]));
+            }
+        }
+    }
+    /// Every tube's box worked out afresh where it no longer fits (one added or changed some
+    /// other way: call it after pushing a tube onto `list`).
+    pub fn rebound(&mut self) {
+        self.bounds.truncate(self.list.len());
+        for (t, pts) in self.list.iter().enumerate() {
+            if pts.is_empty() {
+                continue;
+            }
+            match self.bounds.get(t) {
+                Some(b) if b.fits(pts) => {}
+                Some(_) => self.bounds[t] = Bound::of(pts),
+                None => self.bounds.push(Bound::of(pts)),
             }
         }
     }
@@ -50,6 +99,8 @@ impl Tubes {
             if pts.len() < 2 {
                 self.list.remove(t);
             }
+            self.bounds.clear();
+            self.rebound();
         }
     }
     pub fn point(&self, a: At) -> V3 {
@@ -70,6 +121,14 @@ impl Tubes {
     pub fn near(&self, p: V3, reach: f32) -> Vec<(At, f32)> {
         let mut out = vec![];
         for (t, pts) in self.list.iter().enumerate() {
+            if let Some(b) = self.bounds.get(t).filter(|b| b.fits(pts)) {
+                let r = v3(reach, reach, reach);
+                let (lo, hi) = (b.lo - r, b.hi + r);
+                if p.x < lo.x || p.y < lo.y || p.z < lo.z || p.x > hi.x || p.y > hi.y || p.z > hi.z
+                {
+                    continue;
+                }
+            }
             for s in 0..pts.len().saturating_sub(1) {
                 let (a, b) = (pts[s], pts[s + 1]);
                 let ab = b - a;
@@ -152,6 +211,21 @@ mod tests {
         assert!(off && (t.point(c) - v3(10.5, 0., 0.)).len() < 0.01);
         let (_, off) = t.advance(a, -50.);
         assert!(off);
+        // Its box skips it from far away, and finds the same places near it as looking through
+        // every segment does.
+        let mut far = t.clone();
+        far.bounds.clear();
+        for p in [
+            v3(5., 1., 0.),
+            v3(0., 0., 3.),
+            v3(40., 0., 0.),
+            v3(10.4, 2., 0.5),
+        ] {
+            for reach in [0.5, 3., 20.] {
+                assert_eq!(t.near(p, reach), far.near(p, reach), "{p:?} {reach}");
+            }
+        }
+        assert!(t.bounds.len() == 1 && t.near(v3(40., 0., 0.), 3.).is_empty());
         // A single point isn't a tube.
         t.bore(v3(40., 0., 0.));
         t.close(v3(40., 0., 0.));
