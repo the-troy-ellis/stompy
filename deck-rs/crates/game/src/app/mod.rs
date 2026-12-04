@@ -3,6 +3,7 @@
 //! effects the sim asks for (sound, the cockpit voice, rumble), and the settings.
 use crate::audio::Audio;
 use crate::controls::*;
+use crate::digcam::TunnelView;
 use crate::freecam::FreeCam;
 use crate::gl::Gl;
 use crate::hud::*;
@@ -102,8 +103,8 @@ pub struct App {
     view: Option<(Cam, f32)>,
     /// The tools' look at the digger from round it.
     dig_orbit: Option<f32>,
-    /// The tools' `--tunnel-behind`: the digger's camera as DEVELOPER's TUNNEL VIEW: BEHIND.
-    tool_behind: bool,
+    /// The tools' `--tunnel-view`: the digger's camera as DEVELOPER's TUNNEL VIEW says.
+    tool_view: Option<TunnelView>,
     /// The tools' look at the tiny robots (`--crowd-look`).
     crowd_cam: Option<Cam>,
     /// No HUD at all (`--no-hud`).
@@ -366,8 +367,13 @@ impl App {
         if !self.g.digging() {
             self.dig_cam = Default::default();
         }
-        let low = self.tool_behind || (self.prefs.dev && self.prefs.dev_low_view);
-        (self.dig_cam.low, self.scene.tunnel_low) = (low, low);
+        let view = self.tool_view.unwrap_or(if self.prefs.dev {
+            TunnelView::ALL[self.prefs.dev_tunnel_view]
+        } else {
+            TunnelView::Above
+        });
+        self.dig_cam.view = view;
+        self.scene.tunnel_low = view == TunnelView::Behind;
         if self.g.surgeon().is_none() {
             self.god_cam.reset();
         }
@@ -474,7 +480,7 @@ impl App {
             god_cam: Default::default(),
             view: None,
             dig_orbit: None,
-            tool_behind: false,
+            tool_view: None,
             crowd_cam: None,
             no_hud: false,
             dig_hold: false,

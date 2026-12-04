@@ -7,7 +7,8 @@
 //! `cam_yaw` says (the stick steers relative to it); the right stick swings it round; the
 //! ground's thunks shake it. Speed is felt: the faster, the wider the view and the further back
 //! it hangs, with a tremble flat out; in a tube it banks with the digger's swing up the wall.
-//! Underground it looks down from above (`HIGH_BACK`), unless DEVELOPER's TUNNEL VIEW says behind.
+//! Underground it looks down from above (`HIGH_BACK`), unless DEVELOPER's TUNNEL VIEW says
+//! otherwise (`TunnelView`).
 use crate::scene::Cam;
 use stompy_sim::digger::{Digger, Phase};
 use stompy_sim::math::*;
@@ -23,14 +24,30 @@ const SPEED_BACK: f32 = 5.;
 /// Underground, looking down from above (the owner, 2026-12-04, of the view over a tunnel's
 /// mouth: "The camera angle helps because you can see where the tunnel is going relative to the
 /// surface and other tunnels"): this far from it, this steeply down, and never less than
-/// `HIGH_CLEAR` over the ground's top, so it sees the surface too. DEVELOPER's TUNNEL VIEW:
-/// BEHIND is the view as it was, back along the tunnel.
+/// `HIGH_CLEAR` over the ground's top, so it sees the surface too (`TunnelView`).
 const HIGH_BACK: f32 = 18.;
 const HIGH_PITCH: f32 = std::f32::consts::FRAC_PI_4;
 const HIGH_CLEAR: f32 = 3.;
 const HIGH_AHEAD: f32 = 6.;
 const SPEED_FOV: f32 = 0.35;
 const BANK: f32 = 0.6;
+
+/// Where it looks from underground (DEVELOPER's TUNNEL VIEW).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum TunnelView {
+    /// Down at 45°, but never under `HIGH_CLEAR` over the ground's top: deeper down, from right
+    /// over the surface, more steeply (the default).
+    #[default]
+    Above,
+    /// Down at 45° at any depth (the owner, 2026-12-04: "Lets add the 45 always as a developer
+    /// mode"): deep down, it's in the ground, the ground between hatched.
+    At45,
+    /// Back along its tunnel, as it was.
+    Behind,
+}
+impl TunnelView {
+    pub const ALL: [TunnelView; 3] = [TunnelView::Above, TunnelView::At45, TunnelView::Behind];
+}
 
 #[derive(Default)]
 pub struct DigCam {
@@ -42,8 +59,8 @@ pub struct DigCam {
     /// two, so a mouth or a thin roof that comes and goes doesn't jump it (bug 10).
     under: f32,
     ready: bool,
-    /// Underground, back along the tunnel as it was (DEVELOPER's TUNNEL VIEW: BEHIND), not above.
-    pub low: bool,
+    /// Where it looks from underground.
+    pub view: TunnelView,
 }
 impl DigCam {
     /// Where it looks from and at this frame, eased after the digger.
@@ -67,13 +84,17 @@ impl DigCam {
             }
             None => back * -1.,
         };
-        let deep_eye = if self.low {
+        let low = self.view == TunnelView::Behind;
+        let deep_eye = if low {
             from + dir * TUNNEL_BACK
         } else {
-            // Above: back the way it looks and up, over the ground's top.
+            // Back the way it looks and up; above, over the ground's top.
             let e = d.pos - back * (HIGH_BACK * HIGH_PITCH.cos())
                 + v3(0., HIGH_BACK * HIGH_PITCH.sin(), 0.);
-            v3(e.x, e.y.max(g.ter.height(e.x, e.z) + HIGH_CLEAR), e.z)
+            match self.view {
+                TunnelView::Above => v3(e.x, e.y.max(g.ter.height(e.x, e.z) + HIGH_CLEAR), e.z),
+                _ => e,
+            }
         };
         // A fork ahead: it looks a little toward the way on its line takes it, more the nearer.
         let look = match d.fork {
@@ -83,7 +104,7 @@ impl DigCam {
             }
             _ => d.fwd(),
         };
-        let deep_at = d.pos + look * if self.low { 4. } else { HIGH_AHEAD };
+        let deep_at = d.pos + look * if low { 4. } else { HIGH_AHEAD };
         // Out in the open: behind and above.
         let want = d.pos - back * (BACK + SPEED_BACK * rush) + v3(0., UP - 1.5 * rush, 0.);
         let floor = g.ter.height(want.x, want.z) + 2.;
@@ -104,7 +125,7 @@ impl DigCam {
         let roll = if d.in_tube > 0. {
             // Up its left wall, its "up" leans right, toward the tube's middle: so does the view.
             // From above, only a little: the ground's top stays level.
-            clamp(-d.bank * BANK, -0.9, 0.9) * if self.low { 1. } else { 0.3 }
+            clamp(-d.bank * BANK, -0.9, 0.9) * if low { 1. } else { 0.3 }
         } else {
             // Leaning into a curve on the gyro, the view leans a little with it.
             d.lean * 0.35

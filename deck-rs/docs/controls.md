@@ -74,10 +74,11 @@ needs to be organized and cleaned up").
   buckets cling to anything, pushed at a wall it climbs from still, it hangs
   on with the stick let go, leans further round a tunnel, and let go of LT
   on a wall it's off up it. Off, the gyro as it was before. Right away.
-- TUNNEL VIEW: ABOVE (the default) or BEHIND. Above, underground the camera
-  looks down on the digger from over the ground, so its tunnels show against
-  the surface and each other. Behind, as it was: back along its tunnel.
-  Right away.
+- TUNNEL VIEW: ABOVE (the default), AT 45 or BEHIND. Above, underground the
+  camera looks down on the digger from over the ground, so its tunnels show
+  against the surface and each other; deep down, it looks down more steeply
+  from further off. At 45, it always looks down at 45° from 18 m off, in the
+  ground if it's deep. Behind, as it was: back along its tunnel. Right away.
 - TUNNEL SIZE: the digger's tunnels 6 M, 8 M (the default, the owner's pick)
   or 10 M across. Next start.
 - GENTLE BORE: boring at speed, the digger turns and pitches no tighter than

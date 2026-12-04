@@ -730,6 +730,14 @@ digger can't fight, so it never ends. The controls are in
     tunnel. Only the camera changes: the stick still steers from the way it
     faces. Ask after play: high enough, or higher? Is the hatch over the ball
     too much? Deck check: open.
+  - **At 45, always (2026-12-04).** Kept over the ground's top, most tunnels
+    (12 to 17 m down) put the camera right over the surface, looking down at
+    about 55° from 22 m off (at 30 m down, 69° from 35 m). The owner: "Lets
+    add the 45 always as a developer mode". DEVELOPER's TUNNEL VIEW: AT 45
+    keeps 45° and 18 m at any depth; deep down the camera's in the ground, so
+    the tunnels it sees into are drawn clean and the ball isn't under the
+    hatch, and the surface shows only when it's shallow (`TunnelView::At45`).
+    Deck check: open.
 - **The HUD:** its name, its speed, a depth gauge down the right (the
   surface to bedrock, a tick every 10 m) with its depth in metres, and,
   boring, its digging angle (a line the way it's going and LEVEL, UP 30,
