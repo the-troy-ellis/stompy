@@ -651,14 +651,13 @@ don't want the center section to raise and lower as you dig either".
   shark fin than a box", then "They should be the same width and still look like excavator scoops
   just with the new profile").
   - Each one is still an excavator's bucket, as wide as before (1.24 m).
-  - Its two side plates are the fin: the front edge rises steeply, then curves back to the tip, and
-    the back edge curves in under it.
-  - Between the side plates there's a curved back and a floor. The bucket is open to the front and
-    dark inside.
-  - The curved back is the blade. Its edge, out at the tip, has a steel lip and three teeth
-    pointing the way it cuts (the owner: "The scoop teeth are in the wrong spot they are on the
-    scooping blade no?"). It has a hinge behind (`models/digger.rs`).
-  - The fins lean back, the way a shark's does, away from the way the band turns.
+  - Its two side plates are the fin, hooked forward, the way the band turns.
+    - The concave edge leads and is the bucket's open mouth (the owner: "Why is the scoop and teeth
+      on the convex side? That makes no sense for scooping").
+    - The convex edge is the curved back. It rises steeply from the hinge and curves over to the tip.
+  - Between the side plates there's the curved back and a floor, dark inside.
+  - The tip is the blade: a steel lip and three teeth pointing the way it cuts (the owner: "The
+    scoop teeth are in the wrong spot they are on the scooping blade no?") (`models/digger.rs`).
 - Deck check: open.
 
 ## Risks

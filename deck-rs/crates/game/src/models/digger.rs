@@ -205,20 +205,22 @@ pub fn digger(level: u8, paint: [f32; 3]) -> DiggerParts {
 
     // A scoop: an excavator's bucket, as wide as the band's seat, with a shark fin's profile (the
     // owner, 2026-12-05: "more like a shark fin than a box", then "the same width and still look
-    // like excavator scoops just with the new profile"). Its cheeks are the fin: the front edge
-    // rises steep and curves back to the tip, the back edge curves in under it. Between them, a
-    // curved back and a floor; open to the front (-z, the way the band turns), dark inside. The
-    // curved back is the blade: its edge, out at the tip, has a steel lip and three teeth pointing
-    // the way it cuts. A hinge behind.
+    // like excavator scoops just with the new profile"). Its cheeks are the fin, hooked forward
+    // (-z, the way the band turns): the concave edge leads and is the mouth ("Why is the scoop
+    // and teeth on the convex side? That makes no sense for scooping"); the convex edge is the
+    // curved back, rising steep from the hinge and curving over to the tip. Between them, the
+    // curved back and a floor, dark inside. The tip is the blade: a steel lip and three teeth
+    // pointing the way it cuts.
     let mut scoop = Builder::default();
     let rungs = if hi { 7 } else { 4 };
     let (outer, inner) = (0.62f32, 0.54f32);
     let inside = mulc(acc, 0.35);
-    // Up the fin (t, 0 at the floor to 1 at the tip): its height, front and back edges.
+    // Up the fin (t, 0 at the floor to 1 at the tip): its height, its front edge (the mouth,
+    // curving in) and its back (curving over to the tip, ahead).
     let rung = |t: f32| {
         let y = -0.45 + 0.95 * t;
-        let lead = -0.6 + 1.0 * t * t;
-        let trail = 0.6 - 0.2 * t - 0.32 * (PI * t).sin() * (1. - 0.4 * t);
+        let lead = -0.6 + 0.2 * t + 0.32 * (PI * t).sin() * (1. - 0.4 * t);
+        let trail = 0.6 - 1.0 * t * t;
         (y, lead, trail)
     };
     for k in 0..rungs {
