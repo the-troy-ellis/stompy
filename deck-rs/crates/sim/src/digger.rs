@@ -263,6 +263,17 @@ const BOOST_MIN: f32 = 12.;
 const BRACE: f32 = 3.;
 const GYRO_STIFF: f32 = 0.55;
 const DUMP: f32 = 14.;
+/// Held on the move, the gyro builds speed (the owner, 2026-12-05: "if you hold down the gyro the
+/// speed will slowly accelerate as if the gyro is adding speed"): it spins the ball's rim on
+/// `GYRO_ACC` m/s² the way it's rolling (gripping, it goes about 3.5 m/s faster a second), stick or no
+/// stick, up to `GYRO_TOP` times its top where it is (59 m/s, 212 km/h, in a tunnel). Its top
+/// is that while it's held; let go, it eases back to the usual top.
+const GYRO_ACC: f32 = 18.;
+pub const GYRO_TOP: f32 = 1.4;
+/// Past its top, the rush of speed in the hands and the view is up to this many times harder
+/// (the owner, 2026-12-05: "Some speed vibration and tunnel vision would look good when it gets
+/// going fast enough").
+const RUSH_OVER: f32 = 3.;
 /// Climbing (the owner, 2026-12-02: "I think the digger should be able to roll climb up walls"):
 /// the engine's own (the buckets' grip and the motor), not a rule. Climbing, a bucket bites every
 /// `CLIMB_GRAIN` s: a scrape, a tick in the hands, grit falling.
@@ -1000,8 +1011,8 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
         }
     }
     // Speed is capped, softly (an assist): faster than its top (a dumped gyro, downhill) it eases
-    // back down to it over a second or so.
-    let top = if d.roofed(g) { TUNNEL_MAX } else { ROLL_MAX };
+    // back down to it over a second or so. The gyro held, its top is higher (`GYRO_TOP`).
+    let top = top_speed(g, d) * if d.rev > 0.2 { GYRO_TOP } else { 1. };
     let sp = d.speed();
     if sp > top {
         let k = (sp - (sp - top) * (2. * dt).min(1.)) / sp;
@@ -1009,6 +1020,20 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     }
 }
 
+/// Its top speed where it is (in a tunnel, or out in the open), without the gyro.
+pub fn top_speed(g: &Game, d: &Digger) -> f32 {
+    if d.roofed(g) || d.in_tube > 0. {
+        TUNNEL_MAX
+    } else {
+        ROLL_MAX
+    }
+}
+/// How far past its top speed it is, toward the gyro's (`GYRO_TOP`): 0 at its top or under, 1
+/// flat out on the gyro (the camera's tremble and the tunnel vision).
+pub fn overspeed(g: &Game, d: &Digger) -> f32 {
+    let top = top_speed(g, d);
+    clamp((d.vel.len() - top) / (top * (GYRO_TOP - 1.)), 0., 1.)
+}
 /// How much ground with normal `n` is gentle ground, 0 (a steep bank, a wall) to 1: where a
 /// wheel's tread holds (`TREAD_LO` to `TREAD_HI`).
 fn tread(n: V3) -> f32 {
@@ -1136,6 +1161,7 @@ fn roll(
         GRIP * driving as u8 as f32 + GYRO_GRIP * d.rev
     };
     let agile = !tunnel;
+    let gyro_top = GYRO_TOP * if tunnel { TUNNEL_MAX } else { ROLL_MAX };
     let power = MOTOR_POWER * (1. + GYRO_POWER * d.rev) * if tunnel { TUNNEL_POWER } else { 1. };
     let target = if thr >= 0. {
         thr * push
@@ -1190,6 +1216,17 @@ fn roll(
                 let a = MOTOR_ACC.min(power / u.abs().max(1.));
                 let du = clamp(target - u, -a * h, a * h);
                 d.w += n.cross(md).norm() * (du / ROLL_R);
+            }
+            // The gyro held on the move: its spin builds the way it's rolling.
+            if gyro && d.ball && !braced && d.grip_off <= 0. {
+                let vt = d.vel - n * d.vel.dot(n);
+                let sp = vt.len();
+                if sp > BRACE {
+                    let way = vt * (1. / sp);
+                    if d.rim(way, n) < gyro_top {
+                        d.w += n.cross(way).norm() * (GYRO_ACC * d.rev * h / ROLL_R);
+                    }
+                }
             }
             // Agile, a free ball steered: it carves round toward where it's pushed.
             if agile && driving && !gyro {
@@ -2088,12 +2125,15 @@ fn climb_grain(g: &mut Game, d: &mut Digger, dt: f32) {
     crate::effects::particle(g, at, v, life, 0.5, col, PKind::Dust, 9.);
 }
 fn rush(g: &mut Game, d: &mut Digger, dt: f32) {
-    if d.phase == Phase::Under || d.rev > 0. || d.open > 0.5 {
+    // (spinning up braced, the gyro's grind is what's felt)
+    if d.phase == Phase::Under || (d.rev > 0. && d.speed() < BRACE) || d.open > 0.5 {
         return;
     }
     let sp = d.vel.len();
     let tube = d.in_tube > 0.;
     let k = clamp(sp / if tube { TUNNEL_MAX } else { ROLL_MAX }, 0., 1.);
+    // Past its top on the gyro: harder, up to `RUSH_OVER` times.
+    let over = overspeed(g, d);
     if k < 0.15 || (d.phase == Phase::Air && !tube) {
         return;
     }
@@ -2105,8 +2145,12 @@ fn rush(g: &mut Game, d: &mut Digger, dt: f32) {
         return;
     }
     // (felt in the hands; heard as one smooth rumble, `roll_sound`, not a tick a grain)
-    d.rush = lerp(0.16, 0.06, k);
-    me(g, Feel::Roll, k * (0.6 + 0.6 * d.carve));
+    d.rush = lerp(0.16, 0.06, k) * (1. - 0.35 * over);
+    me(
+        g,
+        Feel::Roll,
+        k * (0.6 + 0.6 * d.carve) * (1. + (RUSH_OVER - 1.) * over),
+    );
 }
 /// Rolling on the ground, a stream of dust off either side where it touches (the owner,
 /// 2026-12-03: "More dust when its rolling so its a stream of dust instead of puffs"): small

@@ -7,10 +7,10 @@
 //! `cam_yaw` says (the stick steers relative to it); the right stick swings it round; the
 //! ground's thunks shake it. Speed is felt: the faster, the wider the view and the further back
 //! it hangs, with a tremble flat out; in a tube it banks with the digger's swing up the wall.
-//! Underground it looks down from above (`HIGH_BACK`), unless DEVELOPER's TUNNEL VIEW says
-//! otherwise (`TunnelView`).
+//! Underground it looks down at 45° (`HIGH_BACK`), unless DEVELOPER's TUNNEL VIEW says
+//! otherwise (`TunnelView`). Past its top speed on the gyro, it shakes harder and widens more.
 use crate::scene::Cam;
-use stompy_sim::digger::{Digger, Phase};
+use stompy_sim::digger::{overspeed, Digger, Phase};
 use stompy_sim::math::*;
 use stompy_sim::Game;
 
@@ -30,17 +30,22 @@ const HIGH_PITCH: f32 = std::f32::consts::FRAC_PI_4;
 const HIGH_CLEAR: f32 = 3.;
 const HIGH_AHEAD: f32 = 6.;
 const SPEED_FOV: f32 = 0.35;
+/// Past its top on the gyro, flat out (`overspeed`): this much more tremble (m) and this much
+/// wider again (radians).
+const OVER_SHAKE: f32 = 0.22;
+const OVER_FOV: f32 = 0.18;
 const BANK: f32 = 0.6;
 
 /// Where it looks from underground (DEVELOPER's TUNNEL VIEW).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum TunnelView {
     /// Down at 45°, but never under `HIGH_CLEAR` over the ground's top: deeper down, from right
-    /// over the surface, more steeply (the default).
-    #[default]
+    /// over the surface, more steeply.
     Above,
     /// Down at 45° at any depth (the owner, 2026-12-04: "Lets add the 45 always as a developer
-    /// mode"): deep down, it's in the ground, the ground between hatched.
+    /// mode"): deep down, it's in the ground, the ground between hatched. The default (the
+    /// owner, 2026-12-05: "Oh yeah 45 is definitely the way to go").
+    #[default]
     At45,
     /// Back along its tunnel, as it was.
     Behind,
@@ -68,6 +73,7 @@ impl DigCam {
         let yaw = d.cam_yaw;
         // How fast, as a share of its top speed where it is.
         let rush = clamp(d.vel.len() / if d.in_tube > 0. { 42. } else { 32. }, 0., 1.);
+        let over = overspeed(g, d);
         let back = v3(yaw.sin(), 0., yaw.cos());
         // Underground (boring, or rolling along a tunnel): the sim's camera says the same.
         let tunnel = d.phase == Phase::Under || d.in_tube > 0. || d.roofed(g);
@@ -121,7 +127,7 @@ impl DigCam {
             open_at + (deep_at - open_at) * u,
             5. + 3. * u,
         );
-        let fov = 1.15 + SPEED_FOV * rush * rush;
+        let fov = 1.15 + SPEED_FOV * rush * rush + OVER_FOV * over;
         let roll = if d.in_tube > 0. {
             // Up its left wall, its "up" leans right, toward the tube's middle: so does the view.
             // From above, only a little: the ground's top stays level.
@@ -138,8 +144,8 @@ impl DigCam {
         self.at = self.at + (at - self.at) * (t * 1.5).min(1.);
         self.fov += (fov - self.fov) * (3. * dt).min(1.);
         self.roll += (roll - self.roll) * (6. * dt).min(1.);
-        // The thunks: a drop and a shake; flat out, a tremble.
-        let s = g.shake * 0.35 + rush.powi(3) * 0.06;
+        // The thunks: a drop and a shake; flat out, a tremble; past it on the gyro, a shudder.
+        let s = g.shake * 0.35 + rush.powi(3) * 0.06 + over * over * OVER_SHAKE;
         let j = |f: f32| (g.time * f).sin() * s;
         let eye = self.eye + v3(j(71.), j(83.) - g.kick * 0.6, j(67.));
         Cam {

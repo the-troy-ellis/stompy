@@ -52,6 +52,9 @@ pub struct Args {
     pub dig_rev: bool,
     /// A bending tube dug underground, and the digger in it at speed, pushing on (tools).
     pub dig_surf: bool,
+    /// A long straight tunnel, and the digger in it on the gyro, near its top (tools: the
+    /// tremble and the tunnel vision past its top speed).
+    pub dig_fast: bool,
     /// Thrown 25 m up, curled (tools).
     pub dig_air: bool,
     /// Curled at the foot of a trench's wall, climbing it, the stick held (tools).
@@ -233,6 +236,10 @@ pub(super) fn apply(app: &mut App, a: Args) {
                 .tunnel_view
                 .map(|v| crate::digcam::TunnelView::ALL[v.min(2)]);
             app.dig_hold = a.dig_dive;
+            if a.dig_fast {
+                fast_tube(&mut app.g);
+                app.dig_rev = true;
+            }
             if a.dig_surf {
                 surf_tube(&mut app.g);
                 app.dig_walk = true;
@@ -340,7 +347,7 @@ pub(super) fn apply(app: &mut App, a: Args) {
             }
             i.dash = a.dash_at.is_some_and(|d| (d..d + 1. / 60.).contains(&t));
             i.target |= a.curl_at.is_some_and(|d| (d..d + 1. / 60.).contains(&t));
-            i.missile |= a.dig_rev;
+            i.missile |= a.dig_rev || a.dig_fast;
             if a.dig_dive {
                 // B once it's down on the ground dives it in; then full ahead, curving gently,
                 // angled down a while (out of the sand), then level.
@@ -384,6 +391,27 @@ fn climb_wall(g: &mut stompy_sim::Game) -> Option<Cam> {
 
 /// The tools' `--dig-surf`: a tube 12 m down, straight 30 m and then bending right round a
 /// circle 30 m across, dug out, and the digger curled in it at 26 m/s.
+/// The tools' `--dig-fast`: a straight tunnel 12 m down, 1 km long, the digger at its start on
+/// the gyro, spun up, at 52 m/s (past its top in a tunnel, toward the gyro's).
+fn fast_tube(g: &mut stompy_sim::Game) {
+    let Some(d) = g.digger.as_ref() else {
+        return;
+    };
+    let (h, p) = (d.heading, d.pos);
+    let f = v3(h.sin(), 0., h.cos());
+    let o = v3(p.x, g.ter.undug(p.x, p.z) - 12., p.z);
+    let path: Vec<V3> = (0..500).map(|k| o + f * (k as f32 * 2.)).collect();
+    let r = g.dig_opts.tunnel_r;
+    for w in path.windows(2) {
+        g.ter.dig(w[0], w[1], r);
+    }
+    g.tubes.list.push(path);
+    g.tubes.rebound();
+    let d = g.digger.as_mut().unwrap();
+    d.pos = o + f * 2. - v3(0., r - stompy_sim::digger::ROLL_R, 0.);
+    (d.ball, d.vel, d.cam_yaw, d.rev) = (true, f * 52., h, 1.);
+    d.spin_to(v3(0., 1., 0.), f, 52.);
+}
 fn surf_tube(g: &mut stompy_sim::Game) {
     let Some(d) = g.digger.as_ref() else {
         return;

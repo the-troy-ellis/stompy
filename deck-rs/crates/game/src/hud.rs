@@ -730,12 +730,45 @@ fn flashes(h: &mut Hud, gl: &mut Gl, g: &Game, shutdown: bool) {
         h.flush(gl, 0.3);
     }
 }
+/// Past its top speed on the gyro (`v`, 0 to 1 flat out), tunnel vision (the owner, 2026-12-05:
+/// "Some speed vibration and tunnel vision would look good when it gets going fast enough"):
+/// the view's edges close in, dark, in dithered bands denser toward the edge (no blending: the
+/// 1996 see-through). Its inside edge is an oval through the screen's corners at `v` 0, and
+/// `TUNNEL_IN` of that flat out.
+const TUNNEL_IN: f32 = 0.5;
+const TUNNEL_BANDS: [f32; 3] = [0.3, 0.55, 0.85];
+fn tunnel_vision(h: &mut Hud, gl: &mut Gl, v: f32) {
+    if v < 0.02 {
+        return;
+    }
+    let (cx, cy) = (h.w / 2., h.h / 2.);
+    // (an oval through the corners)
+    let (ax, ay) = (
+        h.w / 2. * std::f32::consts::SQRT_2,
+        h.h / 2. * std::f32::consts::SQRT_2,
+    );
+    let e_in = 1. - (1. - TUNNEL_IN) * v;
+    let e_out = 1.05;
+    let n = 64;
+    let at = |e: f32, a: f32| [cx + a.cos() * ax * e, cy + a.sin() * ay * e];
+    for (b, &dither) in TUNNEL_BANDS.iter().enumerate() {
+        let e0 = e_in + (e_out - e_in) * b as f32 / TUNNEL_BANDS.len() as f32;
+        let e1 = e_in + (e_out - e_in) * (b + 1) as f32 / TUNNEL_BANDS.len() as f32;
+        for k in 0..n {
+            let (a0, a1) = (k as f32 / n as f32 * TAU, (k + 1) as f32 / n as f32 * TAU);
+            let q = [at(e0, a0), at(e1, a0), at(e1, a1), at(e0, a1)].concat();
+            h.poly(&q, BLACK);
+        }
+        h.flush(gl, dither);
+    }
+}
 /// The digger's instruments: what it is, its speed, and a depth gauge down the right side with
 /// where it is on it and, boring, its digging angle; a scoop chain's count while it lasts.
 fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o: &HudOpts) {
     use stompy_sim::digger::{depth_at, Phase, PITCH_MAX};
     use stompy_sim::ground::DIG_DEPTH;
     let s = (o.scale * h.h / 800.).max(0.5);
+    tunnel_vision(h, gl, stompy_sim::digger::overspeed(g, d));
     h.text(16. * s, 14. * s, 2. * s, DIGGER_NAME, DIM);
     let kph = format!("{} KPH", (d.vel.len() * 3.6).round() as i32);
     h.text(16. * s, h.h - 40. * s, 2.5 * s, &kph, GREEN);
