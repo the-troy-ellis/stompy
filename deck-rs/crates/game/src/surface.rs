@@ -75,7 +75,7 @@ impl Mesher {
         let n = CH + 3; // corners gathered a side, from one before the chunk
         let nc = CH + 1; // cells with a vertex a side: the chunk's and one before it
         let at = |x: usize, y: usize, z: usize| (y * n + z) * n + x;
-        let (base, cell, dens) = (job.base, job.cell, &job.d);
+        let (cell, dens) = (job.cell, &job.d);
         self.vert.clear();
         self.vert.resize(nc * nc * nc, -1);
         self.pos.clear();
@@ -118,7 +118,16 @@ impl Mesher {
                             k += 1.;
                         }
                     }
-                    let p = base + (v3(x as f32, y as f32, z as f32) + sum * (1. / k)) * cell;
+                    // (from the grid's own first corner and this cell's index in the grid, not
+                    // the chunk's: the same vertex drawn by the chunk next door lands on the
+                    // same point exactly, no hairline crack between them)
+                    let [fx, fy, fz] = job.first;
+                    let gi = v3(
+                        (fx + x as i32) as f32,
+                        (fy + y as i32) as f32,
+                        (fz + z as i32) as f32,
+                    );
+                    let p = job.origin + (gi + sum * (1. / k)) * cell;
                     self.vert[(y * nc + z) * nc + x] = self.pos.len() as i32;
                     self.pos.push(p);
                 }
@@ -128,6 +137,9 @@ impl Mesher {
         let vid = |x: usize, y: usize, z: usize| self.vert[(y * nc + z) * nc + x];
         let quad =
             |q: [i32; 4], solid_first: bool, axis: V3, laid: Option<Mat>, surf: &mut Surface| {
+                // Round an x or a z edge the cells' order turns about +axis; round a y edge,
+                // about -y. Facing out means turning about `out`.
+                let wound_out = solid_first == (axis.y == 0.);
                 if q.iter().any(|&v| v < 0) {
                     return;
                 }
@@ -152,15 +164,26 @@ impl Mesher {
                     let g = centre + fnorm * 0.08;
                     surf.glints.push([g.x, g.y, g.z, fnorm.x, fnorm.y, fnorm.z]);
                 }
+                // Wound from the four cells' order round the edge, so it faces out the same
+                // way as its neighbours (bug 14: each triangle was turned to face `out` on its
+                // own, so where the surface folds inside a quad one of its two turned to face
+                // in, and with backs culled it was a see-through hole). Split on the diagonal
+                // that folds it least.
+                let p = if wound_out {
+                    p
+                } else {
+                    [p[0], p[3], p[2], p[1]]
+                };
+                let tn = |a: V3, b: V3, c: V3| (b - a).cross(c - a).norm();
+                let fold = |t: [[V3; 3]; 2]| {
+                    tn(t[0][0], t[0][1], t[0][2]).dot(tn(t[1][0], t[1][1], t[1][2]))
+                };
+                let a = [[p[0], p[1], p[2]], [p[0], p[2], p[3]]];
+                let b = [[p[1], p[2], p[3]], [p[1], p[3], p[0]]];
+                let tris = if fold(b) > fold(a) { b } else { a };
                 let data = &mut surf.data;
-                for tri in [[p[0], p[1], p[2]], [p[0], p[2], p[3]]] {
-                    let nrm = (tri[1] - tri[0]).cross(tri[2] - tri[0]);
-                    let (a, b, c) = if nrm.dot(out) >= 0. {
-                        (tri[0], tri[1], tri[2])
-                    } else {
-                        (tri[0], tri[2], tri[1])
-                    };
-                    let nn = (b - a).cross(c - a).norm();
+                for [a, b, c] in tris {
+                    let nn = tn(a, b, c);
                     for v in [a, b, c] {
                         data.extend_from_slice(&[
                             v.x, v.y, v.z, nn.x, nn.y, nn.z, col[0], col[1], col[2],
@@ -431,5 +454,74 @@ mod stale {
             stale.len(),
             &stale[..stale.len().min(8)]
         );
+    }
+    /// Bug 14 (the owner, 2026-12-05: "The missing triangle bug in the tunnels / terrain is
+    /// still there"): the ground is drawn with its backs culled, so a triangle wound the wrong
+    /// way is a see-through hole. Every edge two triangles share must run one way in one and the
+    /// other way in the other (one surface, all facing out), through tunnels, craters and the
+    /// natural ground, at both cell sizes.
+    #[test]
+    fn every_triangle_faces_out_the_same_way_as_its_neighbours() {
+        use std::collections::HashMap;
+        // (exactly, to the bit: a vertex two chunks draw is one point, no hairline between them)
+        type Corner = (u32, u32, u32);
+        let key = |v: &[f32]| -> Corner { (v[0].to_bits(), v[1].to_bits(), v[2].to_bits()) };
+        for cell in [2., 4.] {
+            let mut g = Grid::from_terrain(&Terrain::new(3, false), cell, 192., 30.);
+            let top = g.height(0., 0.);
+            // Tunnels that cross, bend, climb and dive; craters; a bore just under the surface.
+            let mut prev = v3(-80., top - 12., -20.);
+            for k in 0..120 {
+                let t = k as f32 * 1.4;
+                let p = v3(
+                    -80. + t,
+                    top - 12. + (t * 0.11).sin() * 7.,
+                    -20. + (t * 0.07).sin() * 30.,
+                );
+                g.carve(prev, p, 3. + (k % 3) as f32 * 0.7);
+                prev = p;
+            }
+            g.carve(v3(0., top - 30., -60.), v3(0., top - 6., 60.), 4.);
+            g.carve(v3(-60., top - 3., 30.), v3(60., top - 2., 35.), 3.);
+            for k in 0..6 {
+                let c = v3(-50. + k as f32 * 20., 0., 10. - k as f32 * 6.);
+                let c = v3(c.x, g.height(c.x, c.z), c.z);
+                g.carve(c, c, 4. + k as f32);
+            }
+            let (mut m, mut s) = (Mesher::default(), Surface::default());
+            let mut way: HashMap<(Corner, Corner), i32> = HashMap::new();
+            for id in 0..g.chunks() {
+                if !g.is_mixed(id) {
+                    continue;
+                }
+                m.mesh(&g, id, &mut s);
+                for tri in s.data.chunks(27) {
+                    let p = [key(&tri[0..3]), key(&tri[9..12]), key(&tri[18..21])];
+                    for (a, b) in [(p[0], p[1]), (p[1], p[2]), (p[2], p[0])] {
+                        // +1 one way, -1 the other: a matched pair sums to 0. (A triangle with
+                        // two corners at one point is no hole.)
+                        if a == b {
+                            continue;
+                        }
+                        let (e, d) = if a < b { ((a, b), 1) } else { ((b, a), -1) };
+                        *way.entry(e).or_default() += d;
+                    }
+                }
+            }
+            let inside = |v: Corner| {
+                let (x, z) = (f32::from_bits(v.0), f32::from_bits(v.2));
+                x.abs() < 192. / 2. - 8. && z.abs() < 192. / 2. - 8.
+            };
+            let bad: Vec<_> = way
+                .iter()
+                .filter(|(e, n)| **n != 0 && inside(e.0) && inside(e.1))
+                .collect();
+            assert!(
+                bad.is_empty(),
+                "cell {cell}: {} edges whose triangles face different ways, e.g. {:?}",
+                bad.len(),
+                bad.first()
+            );
+        }
     }
 }

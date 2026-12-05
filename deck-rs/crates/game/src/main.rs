@@ -24,6 +24,7 @@
 //!                        --dig-curl S presses X (curl up, or stand up) S seconds into the --skip;
 //!                        --dig-open X shows it X of the way stood up (0 a ball), standing still;
 //!                        --dig-surf puts it in a bending tube underground at speed;
+//!                        --dig-fast in a long straight one on the gyro, past its top speed;
 //!                        --dig-air throws it 25 m up;
 //!                        --dig-climb puts it at the foot of a trench's wall, climbing it;
 //!                        --dig-fork puts it in a tunnel that forks left, riding up its left wall;
@@ -116,6 +117,7 @@ fn main() {
         dig_walk: false,
         dig_rev: false,
         dig_surf: false,
+        dig_fast: false,
         dig_air: false,
         dig_climb: false,
         tunnel_r: None,
@@ -173,6 +175,7 @@ fn main() {
             "--dig-walk" => (a.digger, a.dig_walk) = (true, true),
             "--dig-rev" => (a.digger, a.dig_rev) = (true, true),
             "--dig-surf" => (a.digger, a.dig_surf) = (true, true),
+            "--dig-fast" => (a.digger, a.dig_fast) = (true, true),
             "--dig-air" => (a.digger, a.dig_air) = (true, true),
             "--dig-climb" => (a.digger, a.dig_climb) = (true, true),
             "--tunnel" => a.tunnel_r = it.next().and_then(|v| v.parse().ok()),

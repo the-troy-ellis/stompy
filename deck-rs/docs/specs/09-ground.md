@@ -738,6 +738,11 @@ digger can't fight, so it never ends. The controls are in
     the tunnels it sees into are drawn clean and the ball isn't under the
     hatch, and the surface shows only when it's shallow (`TunnelView::At45`).
     Deck check: open.
+  - **At 45, the default (2026-12-05).** The owner, after playing all three:
+    "Oh yeah 45 is definitely the way to go". AT 45 is how it ships; ABOVE
+    and BEHIND stay in DEVELOPER to compare. The saved setting is read under
+    a new name (`devTunnelCam`), so a Deck that had ABOVE saved starts on AT
+    45.
 - **The HUD:** its name, its speed, a depth gauge down the right (the
   surface to bedrock, a tick every 10 m) with its depth in metres, and,
   boring, its digging angle (a line the way it's going and LEVEL, UP 30,

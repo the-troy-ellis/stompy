@@ -2417,3 +2417,97 @@ fn through_a_crossing_the_camera_keeps_to_its_tunnel() {
         assert!(worst < 0.05, "{sp} m/s: the camera turned {worst}");
     }
 }
+
+/// A straight tunnel `len` m long, 4 m in radius, the digger in it at its start, rolling along it
+/// at `speed`.
+fn long_tube(g: &mut Game, len: f32, speed: f32) -> V3 {
+    let d = dg(g).clone();
+    let r = g.dig_opts.tunnel_r;
+    let o = v3(d.pos.x, g.ter.undug(d.pos.x, d.pos.z) - 14., d.pos.z);
+    let path: Vec<V3> = (0..=(len / 2.) as usize)
+        .map(|k| o + v3(0., 0., k as f32 * 2.))
+        .collect();
+    for w in path.windows(2) {
+        g.ter.dig(w[0], w[1], r);
+    }
+    g.tubes.list.push(path);
+    let dd = g.digger.as_mut().unwrap();
+    dd.pos = o + v3(0., 0., 4.) - v3(0., r - stompy_sim::digger::ROLL_R, 0.);
+    (dd.heading, dd.cam_yaw, dd.ball) = (0., 0., true);
+    dd.vel = v3(0., 0., speed);
+    dd.spin_to(v3(0., 1., 0.), v3(0., 0., 1.), speed);
+    o
+}
+
+#[test]
+fn held_on_the_move_the_gyro_builds_speed_past_its_top_and_let_go_it_eases_back() {
+    use stompy_sim::digger::{overspeed, top_speed, GYRO_TOP};
+    // The owner, 2026-12-05: "if you hold down the gyro the speed will slowly accelerate as if
+    // the gyro is adding speed".
+    let mut g = tunnel_game(31);
+    long_tube(&mut g, 700., 30.);
+    let top = top_speed(&g, dg(&g));
+    // Driven on without it: no faster than its top.
+    steps(&mut g, &Input { thr: 1., ..input() }, 60 * 2);
+    assert!(dg(&g).speed() <= top + 0.5, "{}", dg(&g).speed());
+    assert_eq!(overspeed(&g, dg(&g)), 0.);
+    // LT held, no stick: slowly faster, a second at a time.
+    let gyro = Input {
+        missile: true,
+        ..input()
+    };
+    let mut at = vec![];
+    for _ in 0..8 {
+        steps(&mut g, &gyro, 60);
+        at.push(dg(&g).speed());
+    }
+    // (spun up in its first second; about 3.5 m/s faster a second after)
+    assert!(at[0] < top, "slowly, not a launch: {at:?}");
+    assert!(at[3] > top + 3., "past its top in 4 s: {at:?}");
+    assert!(at.windows(2).all(|w| w[1] > w[0] + 2.), "{at:?}");
+    let most = top * GYRO_TOP;
+    assert!(
+        at[7] > most - 4. && at[7] < most + 1.,
+        "near the gyro's top: {at:?}"
+    );
+    assert!(overspeed(&g, dg(&g)) > 0.7);
+    assert!(dg(&g).roofed(&g), "still in its tunnel");
+    // Let go: the dump, then it eases back down to its top.
+    steps(&mut g, &Input { thr: 1., ..input() }, 60 * 4);
+    assert!(dg(&g).speed() < top + 2., "{}", dg(&g).speed());
+}
+
+#[test]
+fn out_in_the_open_the_gyro_builds_speed_too_but_less_than_in_a_tunnel() {
+    use stompy_sim::digger::{gyro_top, top_speed, GYRO_TOP, GYRO_TOP_OPEN};
+    // The owner, 2026-12-05: "Build in the open too, but not as much as the tunnels".
+    let mut g = dig_game(3);
+    curled(&mut g);
+    steps(&mut g, &Input { thr: 1., ..input() }, 150);
+    let top = top_speed(&g, dg(&g));
+    assert!(!dg(&g).roofed(&g), "out in the open");
+    assert!((gyro_top(&g, dg(&g)) - top * GYRO_TOP_OPEN).abs() < 0.01);
+    const { assert!(GYRO_TOP_OPEN < GYRO_TOP) };
+    let v0 = dg(&g).speed();
+    let gyro = Input {
+        thr: 1.,
+        missile: true,
+        ..input()
+    };
+    let mut most = 0f32;
+    let mut at = vec![];
+    for _ in 0..8 {
+        for _ in 0..60 {
+            update(&mut g, &gyro, DT);
+            most = most.max(dg(&g).speed());
+        }
+        at.push(dg(&g).speed());
+    }
+    // (about 3 m/s faster a second, less than in a tunnel; to its top in about 6 s)
+    assert!(at[3] > v0 + 8., "it builds: {v0} {at:?}");
+    assert!(most > top + 4., "past its top: {v0} {at:?}");
+    assert!(
+        most < top * GYRO_TOP_OPEN + 1.5,
+        "but not a tunnel's: {most}"
+    );
+}

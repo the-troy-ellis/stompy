@@ -136,6 +136,7 @@ it's spun:
 - **Let go, it dumps**: the store goes into the shell's spin, and friction
   turns that into speed (on the ground: the launch, a burst moving); in the
   air, into a dash (an assist, below).
+- **Held on the move, it builds speed** (2026-12-05, below).
 
 ### In the air
 
@@ -587,6 +588,44 @@ These are feel numbers (how it rolls), not balance. Tests: `in_its_tunnel_it_get
    riding a bobsleigh run, or like it's held?
 
 Deck check: open.
+
+## The gyro builds speed (2026-12-05)
+
+The owner, after playing the tunnels: "I think with the digger if you hold
+down the gyro the speed will slowly accelerate as if the gyro is adding
+speed. Some speed vibration and tunnel vision would look good when it gets
+going fast enough."
+
+- **Held on the move** (faster than `BRACE`, 3 m/s; on whatever it rolls on,
+  stick or no stick), the gyro spins the shell's rim on `GYRO_ACC` (18 m/s²)
+  the way it's rolling; gripping, that's about 3.5 m/s more each second,
+  less what the ground's drag takes. Its top while LT is held is `GYRO_TOP`
+  (1.4) times its usual one in a tunnel: 59 m/s (212 km/h). From a tunnel's
+  driven 34 m/s it passes its usual top (42) in about 3 s and is flat out in
+  about 8.
+- **Out in the open, less** (the owner, 2026-12-05: "Build in the open too,
+  but not as much as the tunnels"): `GYRO_TOP_OPEN`, 1.2 times its top there,
+  38 m/s (138 km/h). The open ground drags three times as hard, so its push
+  is more (`GYRO_ACC_OPEN`, 26 m/s²) to come out at about 3 m/s faster a
+  second: from a driven 20 m/s to its top in about 6 s, slower up a hill. Let go and the spin dumps as
+  before, then it eases back to its usual top over a second or two (the soft
+  cap). Still, it braces and launches as before.
+- **Past its usual top** (`overspeed`, 0 at the top, 1 flat out on the gyro):
+  - in the hands, the rush of speed (`roll`'s feel row) comes quicker and up
+    to `RUSH_OVER` (3) times harder (it used to stop while LT was held);
+  - the camera shudders (`OVER_SHAKE`, up to 0.22 m more tremble) and widens
+    more (`OVER_FOV`, 0.18 radians);
+  - tunnel vision: the view's edges close in, dark, in three dithered bands
+    denser toward the edge, from an oval through the screen's corners to
+    half of it flat out (`hud.rs`, `tunnel_vision`; polygons and the dither,
+    no blending).
+- Tools: `--dig-fast` puts it in a straight tunnel 1 km long, on the gyro,
+  past its top. Tests: `held_on_the_move_the_gyro_builds_speed_past_its_top_and_let_go_it_eases_back`,
+  `out_in_the_open_the_gyro_builds_speed_too_but_less_than_in_a_tunnel`.
+- Ask after play: too slow to build, or too quick? Is 212 km/h enough at the
+  top? Is the tunnel vision too much, or too little? Is 138 km/h on the open
+  ground about right?
+  Deck check: open.
 
 ## Risks
 

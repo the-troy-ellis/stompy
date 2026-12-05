@@ -430,18 +430,24 @@ fn without_the_gyro_it_rolls_like_a_ball_and_on_it_like_a_wheel() {
         dd.vel = f * 22.;
         dd.spin_to(v3(0., 1., 0.), f, 22.);
         dd.rev = if gyro { 1. } else { 0. };
-        let (mut bounce, mut low, mut down) = (0f32, f32::MAX, 0);
         let y0 = dg(&g).pos.y;
+        let (mut bounce, mut landed, mut flat) = (0f32, None::<usize>, false);
         for _ in 0..150 {
             update(&mut g, &gyro_in(gyro), DT);
             let d = dg(&g);
-            low = low.min(d.pos.y);
-            // (half a second from when it's down in it: later, rolling on, it reaches the
-            // trench's far wall, and on the gyro climbs it)
-            if low < y0 - 4. && down < 30 {
-                down += 1;
-                bounce = bounce.max(d.vel.y);
+            // (a fifth of a second from when it lands in it, coming up off its flat floor: later,
+            // rolling on up the trench's round floor, it reaches the far wall, and on the gyro
+            // climbs it and flies off its lip, sooner now the gyro builds speed)
+            if landed.is_none() && d.floor.is_some() && d.pos.y < y0 - 4. {
+                landed = Some(0);
             }
+            if let Some(k) = landed.as_mut().filter(|k| **k < 12) {
+                *k += 1;
+                if d.floor.is_none() && flat {
+                    bounce = bounce.max(d.vel.y);
+                }
+            }
+            flat = d.floor.is_some_and(|n| n.y > 0.9);
         }
         bounce
     };

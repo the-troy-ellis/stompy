@@ -208,6 +208,10 @@ pub struct MeshJob {
     pub surf: Vec<f32>,
     /// Where its first corner is (one before the chunk's own).
     pub base: V3,
+    /// The grid's first corner, and the job's first corner's index in the grid: a vertex worked
+    /// out from them comes out the same, to the bit, in every chunk that draws it (bug 14).
+    pub origin: V3,
+    pub first: [i32; 3],
     pub cell: f32,
     pub seed: u32,
     pub place: Biome,
@@ -1084,6 +1088,8 @@ impl Grid {
             d,
             surf,
             base: self.pos(cx * CH, cy * CH, cz * CH) - v3(1., 1., 1.) * self.cell,
+            origin: self.origin,
+            first: [cx, cy, cz].map(|c| (c * CH) as i32 - 1),
             cell: self.cell,
             seed: self.seed,
             place: self.place,

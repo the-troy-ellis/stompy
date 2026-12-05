@@ -1206,7 +1206,8 @@ pub static FEEL: [FeelRow; Feel::N] = [
     // boost: let go, launched: k = 0.4 + 0.6 of the way to full.
     fr(0.7, 0., 0.7, 0., 0., 0.35, 0.5, 1.1, 0.4, 5., 110., 0.),
     // roll: the rush of speed, a grain every 0.16 s slow to 0.06 s flat out, k = its share of
-    // its top speed (more carving a bend in a tube): a buzz in the hands, a tremble. No bass: a
+    // its top speed (more carving a bend in a tube; past its top on the gyro, up to `RUSH_OVER`
+    // times, and quicker): a buzz in the hands, a tremble. No bass: a
     // thump a grain ticked like a roller coaster (the owner, 2026-12-02); it's heard as the
     // game's one smooth rumble (`Digger::roll_sound`).
     fr(0., 0., 0.06, 0., 0., 0., 0.03, 0., 0., 0., 14., 0.),
