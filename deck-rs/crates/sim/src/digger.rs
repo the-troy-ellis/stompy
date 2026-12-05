@@ -266,10 +266,15 @@ const DUMP: f32 = 14.;
 /// Held on the move, the gyro builds speed (the owner, 2026-12-05: "if you hold down the gyro the
 /// speed will slowly accelerate as if the gyro is adding speed"): it spins the ball's rim on
 /// `GYRO_ACC` m/s² the way it's rolling (gripping, it goes about 3.5 m/s faster a second), stick or no
-/// stick, up to `GYRO_TOP` times its top where it is (59 m/s, 212 km/h, in a tunnel). Its top
-/// is that while it's held; let go, it eases back to the usual top.
+/// stick, up to `GYRO_TOP` times its top in a tunnel (59 m/s, 212 km/h). Out in the open, less
+/// (the owner, 2026-12-05: "Build in the open too, but not as much as the tunnels"): `GYRO_ACC_OPEN`
+/// (more than in a tunnel: the open ground drags more; about 3 m/s faster a second),
+/// up to `GYRO_TOP_OPEN` times its top there (38 m/s, 138 km/h). Its top is that while it's
+/// held; let go, it eases back to the usual top.
 const GYRO_ACC: f32 = 18.;
 pub const GYRO_TOP: f32 = 1.4;
+const GYRO_ACC_OPEN: f32 = 26.;
+pub const GYRO_TOP_OPEN: f32 = 1.2;
 /// Past its top, the rush of speed in the hands and the view is up to this many times harder
 /// (the owner, 2026-12-05: "Some speed vibration and tunnel vision would look good when it gets
 /// going fast enough").
@@ -1012,7 +1017,11 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     }
     // Speed is capped, softly (an assist): faster than its top (a dumped gyro, downhill) it eases
     // back down to it over a second or so. The gyro held, its top is higher (`GYRO_TOP`).
-    let top = top_speed(g, d) * if d.rev > 0.2 { GYRO_TOP } else { 1. };
+    let top = if d.rev > 0.2 {
+        gyro_top(g, d)
+    } else {
+        top_speed(g, d)
+    };
     let sp = d.speed();
     if sp > top {
         let k = (sp - (sp - top) * (2. * dt).min(1.)) / sp;
@@ -1028,11 +1037,21 @@ pub fn top_speed(g: &Game, d: &Digger) -> f32 {
         ROLL_MAX
     }
 }
-/// How far past its top speed it is, toward the gyro's (`GYRO_TOP`): 0 at its top or under, 1
+/// Its top speed where it is on the gyro, held: `GYRO_TOP` times its top in a tunnel,
+/// `GYRO_TOP_OPEN` out in the open.
+pub fn gyro_top(g: &Game, d: &Digger) -> f32 {
+    let top = top_speed(g, d);
+    top * if top == TUNNEL_MAX {
+        GYRO_TOP
+    } else {
+        GYRO_TOP_OPEN
+    }
+}
+/// How far past its top speed it is, toward the gyro's (`gyro_top`): 0 at its top or under, 1
 /// flat out on the gyro (the camera's tremble and the tunnel vision).
 pub fn overspeed(g: &Game, d: &Digger) -> f32 {
     let top = top_speed(g, d);
-    clamp((d.vel.len() - top) / (top * (GYRO_TOP - 1.)), 0., 1.)
+    clamp((d.vel.len() - top) / (gyro_top(g, d) - top), 0., 1.)
 }
 /// How much ground with normal `n` is gentle ground, 0 (a steep bank, a wall) to 1: where a
 /// wheel's tread holds (`TREAD_LO` to `TREAD_HI`).
@@ -1161,7 +1180,11 @@ fn roll(
         GRIP * driving as u8 as f32 + GYRO_GRIP * d.rev
     };
     let agile = !tunnel;
-    let gyro_top = GYRO_TOP * if tunnel { TUNNEL_MAX } else { ROLL_MAX };
+    let (gyro_top, gyro_acc) = if tunnel {
+        (GYRO_TOP * TUNNEL_MAX, GYRO_ACC)
+    } else {
+        (GYRO_TOP_OPEN * ROLL_MAX, GYRO_ACC_OPEN)
+    };
     let power = MOTOR_POWER * (1. + GYRO_POWER * d.rev) * if tunnel { TUNNEL_POWER } else { 1. };
     let target = if thr >= 0. {
         thr * push
@@ -1224,7 +1247,7 @@ fn roll(
                 if sp > BRACE {
                     let way = vt * (1. / sp);
                     if d.rim(way, n) < gyro_top {
-                        d.w += n.cross(way).norm() * (GYRO_ACC * d.rev * h / ROLL_R);
+                        d.w += n.cross(way).norm() * (gyro_acc * d.rev * h / ROLL_R);
                     }
                 }
             }

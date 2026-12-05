@@ -2476,3 +2476,38 @@ fn held_on_the_move_the_gyro_builds_speed_past_its_top_and_let_go_it_eases_back(
     steps(&mut g, &Input { thr: 1., ..input() }, 60 * 4);
     assert!(dg(&g).speed() < top + 2., "{}", dg(&g).speed());
 }
+
+#[test]
+fn out_in_the_open_the_gyro_builds_speed_too_but_less_than_in_a_tunnel() {
+    use stompy_sim::digger::{gyro_top, top_speed, GYRO_TOP, GYRO_TOP_OPEN};
+    // The owner, 2026-12-05: "Build in the open too, but not as much as the tunnels".
+    let mut g = dig_game(3);
+    curled(&mut g);
+    steps(&mut g, &Input { thr: 1., ..input() }, 150);
+    let top = top_speed(&g, dg(&g));
+    assert!(!dg(&g).roofed(&g), "out in the open");
+    assert!((gyro_top(&g, dg(&g)) - top * GYRO_TOP_OPEN).abs() < 0.01);
+    const { assert!(GYRO_TOP_OPEN < GYRO_TOP) };
+    let v0 = dg(&g).speed();
+    let gyro = Input {
+        thr: 1.,
+        missile: true,
+        ..input()
+    };
+    let mut most = 0f32;
+    let mut at = vec![];
+    for _ in 0..8 {
+        for _ in 0..60 {
+            update(&mut g, &gyro, DT);
+            most = most.max(dg(&g).speed());
+        }
+        at.push(dg(&g).speed());
+    }
+    // (about 3 m/s faster a second, less than in a tunnel; to its top in about 6 s)
+    assert!(at[3] > v0 + 8., "it builds: {v0} {at:?}");
+    assert!(most > top + 4., "past its top: {v0} {at:?}");
+    assert!(
+        most < top * GYRO_TOP_OPEN + 1.5,
+        "but not a tunnel's: {most}"
+    );
+}
