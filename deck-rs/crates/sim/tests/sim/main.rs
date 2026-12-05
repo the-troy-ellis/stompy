@@ -11,6 +11,7 @@ use stompy_sim::melee::{knock, melee_of, melee_press, punch_arm};
 use stompy_sim::spring::Spring;
 
 mod cities;
+mod city_menus;
 mod dash;
 mod digging;
 mod driving;

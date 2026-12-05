@@ -41,16 +41,20 @@ pub struct Input {
     /// D-pad up, a press: from inside a demigod, up to the nearest crane; up at a crane, into the
     /// demigod picked (`city.rs`).
     pub up: bool,
-    /// Up at a surgeon, a press: over to your next city's surgeon (in BUILD: out of BUILD).
+    /// Up at a surgeon, a press: over to your next city's surgeon (with something in hand from
+    /// the wheel: drop it).
     pub next_city: bool,
-    /// Up at a surgeon, presses: BUILD on and off (Y); what to place, back and on (the D-pad's
-    /// sides); place it (A).
-    pub build: bool,
-    pub prev: bool,
-    pub next: bool,
+    /// Up at a surgeon, a press: place what the wheel put in hand (A).
     pub place: bool,
     /// A press: a dash the way the left stick points (docs/specs/15-dash.md).
     pub dash: bool,
+    /// Up at a surgeon (docs/specs/16-city-menus.md): Y held, the wheel open; and the right stick
+    /// as it leans (`px` right, `py` up, -1..1, no curve), what the wheel points at.
+    pub wheel: bool,
+    pub px: f32,
+    pub py: f32,
+    /// X held: the city, all of it (only the HUD reads it).
+    pub city: bool,
 }
 
 /// A sound the sim asks for.

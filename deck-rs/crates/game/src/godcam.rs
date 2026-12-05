@@ -11,6 +11,9 @@ const BACK: [f32; 2] = [48., 150.];
 const UP: [f32; 2] = [20., 75.];
 /// How fast it catches the gaze up (a share a second), and turns with the look.
 const FOLLOW: f32 = 3.;
+/// How far the view sits to the gaze's left, a share of its distance from it (the owner,
+/// 2026-12-04: "keep camera at 2/3 always").
+const THIRD: f32 = 0.275;
 const TURN: f32 = 6.;
 
 #[derive(Default)]
@@ -39,7 +42,11 @@ impl GodCam {
         let back = lerp(BACK[0], BACK[1], self.zoom);
         let up = lerp(UP[0], UP[1], self.zoom);
         let f = v3(self.yaw.sin(), 0., self.yaw.cos());
-        let mut eye = self.at - f * back + v3(0., up, 0.);
+        // The gaze on the right third of the view, the left two thirds left for the menus
+        // (docs/specs/16-city-menus.md): eye and aim shifted to its left, by a share of how far
+        // off the view is.
+        let side = v3(f.z, 0., -f.x) * (THIRD * (back * back + up * up).sqrt());
+        let mut eye = self.at - f * back + v3(0., up, 0.) + side;
         // Never under the ground on a hillside.
         let floor = g.ter.height(eye.x, eye.z) + 6.;
         eye.y = eye.y.max(floor);
@@ -48,7 +55,7 @@ impl GodCam {
         let jig = v3(t.sin(), (t * 1.3).cos(), (t * 0.7).sin()) * (sh * 0.6);
         Cam {
             eye: eye + jig,
-            at: self.at + jig * 0.5,
+            at: self.at + side + jig * 0.5,
             fov: 0.95,
             roll: 0.,
         }

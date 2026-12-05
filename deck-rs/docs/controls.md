@@ -74,10 +74,11 @@ needs to be organized and cleaned up").
   buckets cling to anything, pushed at a wall it climbs from still, it hangs
   on with the stick let go, leans further round a tunnel, and let go of LT
   on a wall it's off up it. Off, the gyro as it was before. Right away.
-- TUNNEL VIEW: ABOVE (the default) or BEHIND. Above, underground the camera
-  looks down on the digger from over the ground, so its tunnels show against
-  the surface and each other. Behind, as it was: back along its tunnel.
-  Right away.
+- TUNNEL VIEW: ABOVE (the default), AT 45 or BEHIND. Above, underground the
+  camera looks down on the digger from over the ground, so its tunnels show
+  against the surface and each other; deep down, it looks down more steeply
+  from further off. At 45, it always looks down at 45° from 18 m off, in the
+  ground if it's deep. Behind, as it was: back along its tunnel. Right away.
 - TUNNEL SIZE: the digger's tunnels 6 M, 8 M (the default, the owner's pick)
   or 10 M across. Next start.
 - GENTLE BORE: boring at speed, the digger turns and pitches no tighter than
@@ -99,8 +100,8 @@ needs to be organized and cleaned up").
 
 - BUILDING: AUTO (IT BUILDS ITSELF, the default) or PLACE (YOU PICK), how
   the cities' buildings come (`specs/13-furnace-and-surgeon.md`). On AUTO
-  every city queues what it needs and there is no BUILD; on PLACE you place
-  them with Y, the D-pad and A. Right away.
+  every city queues what it needs, after what you place with the wheel; on
+  PLACE only what you place with the wheel (hold Y) is built. Right away.
 
 In developer mode, FREE PLAY also has **PUNCHERS ONLY** (the owner,
 2026-11-29, for testing): you and everyone else are PURPLE PUNCHERs with
@@ -173,14 +174,17 @@ surgeon. (The crane and its hook are gone: the owner, 2026-12-03.)
 
 | Pad | Keys | Does |
 |---|---|---|
-| Left stick | WASD | The surgeon's gaze, a ring on the ground, as the view faces: it glides with momentum, coasts to a stop, and stays within the city's reach. In BUILD, the plan goes with it. |
+| Left stick | WASD | The surgeon's gaze, a ring on the ground, as the view faces: it glides with momentum, coasts to a stop, and stays within the city's reach. With something in hand, the plan goes with it. |
 | Right stick | Arrows | Turn the view round the gaze; zoom in and out. |
-| Y | E | BUILD on or off (DEVELOPER's BUILDING on PLACE; on AUTO, the default, the city builds itself and Y does nothing). |
-| D-pad left / right | Z / C | In BUILD, what to place: HOME, or TEMPLE if the city has none. |
-| A | Space | In BUILD, place it: on the nearest free plot, or a storey on the nearest home with room. |
-| X | R | Pick the next of your demigods in range (nearest the gaze first). |
-| D-pad up | Q | Step into the picked one, or the nearest the gaze. |
-| B | Tab | Over to your next city's surgeon. In BUILD, out of BUILD. |
+| Y (hold) | E (hold) | The wheel (`specs/16-city-menus.md`): the right stick (the mouse, or the arrows) points at a slice, HOME, TEMPLE, STEP IN (ORDERS and EMBER dim); let go and it's in hand, or STEP IN steps into the demigod nearest the gaze. The view stays put while it's open. |
+| A | Space | With something in hand, place it at the gaze: on the nearest free plot, or a storey on the nearest home with room. It stays in hand. |
+| B | Tab | With something in hand, drop it. Otherwise, over to your next city's surgeon. |
+| X (hold) | R (hold) | The city, all of it: the furnace, what's being made, the robots by job; and what every building is doing, over it. |
+| D-pad up | Q | Step into the demigod nearest the gaze. |
+
+The city, small, is always on, top left: its metal, its robots, what's being
+made or stuck. A building that's stuck says why, over it, always. The city
+sits on the right third of the view; the left two thirds are for the menus.
 
 In a demigod's cockpit, **D-pad up** (Q) goes back up to the nearest of your
 surgeons.

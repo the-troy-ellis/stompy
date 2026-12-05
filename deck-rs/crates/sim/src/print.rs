@@ -8,16 +8,17 @@
 //! out. Homes go on the plots, up to 3 storeys on the inner rings and 2 on the outer
 //! (`docs/specs/08-buildings.md`'s mound).
 //!
-//! In BUILD you pick what to place (HOME, or TEMPLE if the city has none); the plan snaps to the
-//! nearest plot it fits, or over a home with room, a storey on it; A places it. Placed, it's a job
+//! From the surgeon's wheel (`wheel.rs`) you take what to place (HOME, or TEMPLE if the city has
+//! none); the plan snaps to the nearest plot it fits, or over a home with room, a storey on it; A
+//! places it. Placed, it's a job
 //! in the queue. The surgeon's arms take the jobs in turn, swing out over the plot and print it
 //! layer by layer, drawing the furnace's metal as they go; with none, they wait over it. Done, the
 //! building settles with a little thunk, and the robots near cheer.
 //!
 //! Or the city builds itself (`Build::Auto`; the owner, 2026-12-03: "Im wondering if there is even
 //! a solid gameplay element with the building or if it should just be rts style management with
-//! auto printing instead of manually building", then "Add the auto switch"): no BUILD, and each
-//! city queues what it needs, one job at a time (`auto`).
+//! auto printing instead of manually building", then "Add the auto switch"): each city queues
+//! what it needs, one job at a time (`auto`), after anything you've placed from the wheel.
 use crate::city::{self, ARMS, MAST_H};
 use crate::data::*;
 use crate::feel::feel;
@@ -313,62 +314,6 @@ pub fn first(g: &mut Game, c: usize) {
     }
 }
 
-/// BUILD's presses, up at city `c`'s surgeon: Y on and off; in BUILD, the D-pad's sides pick what,
-/// A places, B leaves. Returns whether it took the press (so B doesn't also go to the next city).
-pub fn control(g: &mut Game, c: usize, i: &Input) -> bool {
-    if g.build == Build::Auto {
-        return false; // the city builds itself: no BUILD
-    }
-    if i.build {
-        let on = !g.cities[c].surgeon.build;
-        g.cities[c].surgeon.build = on;
-        if on && !offered(g, c).contains(&g.cities[c].surgeon.choice) {
-            g.cities[c].surgeon.choice = Kind::Home;
-        }
-        g.sfx(Sfx::Pick, None);
-        return true;
-    }
-    if !g.cities[c].surgeon.build {
-        return false;
-    }
-    if i.next_city {
-        g.cities[c].surgeon.build = false;
-        g.sfx(Sfx::Pick, None);
-        return true;
-    }
-    if i.prev || i.next {
-        let list = offered(g, c);
-        let now = list
-            .iter()
-            .position(|&k| k == g.cities[c].surgeon.choice)
-            .unwrap_or(0);
-        let n = list.len() as i32;
-        let k = (now as i32 + if i.next { 1 } else { -1 }).rem_euclid(n) as usize;
-        g.cities[c].surgeon.choice = list[k];
-        g.sfx(Sfx::Pick, None);
-        return true;
-    }
-    if i.place {
-        let s = &g.cities[c].surgeon;
-        let (kind, at) = (s.choice, s.gaze);
-        match plan(g, c, kind, at) {
-            Some(p) => {
-                place(g, c, p);
-                let at = plan_pos(g, c, p);
-                g.sfx(Sfx::Place(true), Some(at));
-                feel(g, Feel::Place, None, 1., 0., None, None);
-                // A plan that's now full moves on; a temple placed, back to homes.
-                if kind == Kind::Temple {
-                    g.cities[c].surgeon.choice = Kind::Home;
-                }
-            }
-            None => g.sfx(Sfx::Place(false), None),
-        }
-        return true;
-    }
-    false
-}
-
 /// Every surgeon's arms: each takes the oldest job nobody has, swings out over it and prints it,
 /// drawing metal as it goes; idle, it folds up. And the buildings' settle after a storey.
 pub fn step(g: &mut Game, dt: f32) {
@@ -377,7 +322,6 @@ pub fn step(g: &mut Game, dt: f32) {
             b.done_t += dt;
         }
         if g.build == Build::Auto {
-            g.cities[c].surgeon.build = false;
             auto(g, c);
         }
         for k in 0..ARMS {

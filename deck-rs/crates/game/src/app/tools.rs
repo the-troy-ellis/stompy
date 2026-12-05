@@ -61,8 +61,9 @@ pub struct Args {
     pub tunnel_r: Option<f32>,
     /// A tunnel that forks, a branch off to the left, ridden leaning left (tools).
     pub dig_fork: bool,
-    /// The digger's camera back along its tunnel, as it was (tools; DEVELOPER's TUNNEL VIEW).
-    pub tunnel_behind: bool,
+    /// The digger's camera underground: 0 above, 1 at 45, 2 behind (tools; DEVELOPER's TUNNEL
+    /// VIEW).
+    pub tunnel_view: Option<usize>,
     pub gentle: bool,
     /// The cities' buildings come this way (tools; DEVELOPER's BUILDING).
     pub build: Option<stompy_sim::print::Build>,
@@ -96,6 +97,10 @@ pub struct Args {
     pub city_in: bool,
     /// A close look at the furnace and the surgeon from the side (tools).
     pub surgeon_close: bool,
+    /// Up at the surgeon, the wheel held open on this slice; and X held, the city all of it
+    /// (tools: docs/specs/16-city-menus.md).
+    pub wheel: Option<usize>,
+    pub city_full: bool,
 }
 /// An aware foe of chassis `k` (selector order), `d` metres in front of the player, coming for
 /// them.
@@ -224,7 +229,9 @@ pub(super) fn apply(app: &mut App, a: Args) {
             app.g.dig_opts.gentle |= a.gentle;
             dig_mode(&mut app.g);
             app.dig_orbit = a.dig_view;
-            app.tool_behind = a.tunnel_behind;
+            app.tool_view = a
+                .tunnel_view
+                .map(|v| crate::digcam::TunnelView::ALL[v.min(2)]);
             app.dig_hold = a.dig_dive;
             if a.dig_surf {
                 surf_tube(&mut app.g);
@@ -278,6 +285,7 @@ pub(super) fn apply(app: &mut App, a: Args) {
             app.crowd_cam = Some(ore_look(&mut app.g));
         }
         app.no_hud = a.no_hud;
+        (app.tool_wheel, app.tool_city) = (a.wheel, a.city_full);
         if a.punch_look {
             app.crowd_cam = Some(punch_look(&mut app.g));
         }

@@ -194,7 +194,10 @@ furnace's mouth, and there's more to get.
 
 ## Controls
 
-Up at the surgeon (was: up at a crane; Free Play, CITY: ON):
+Up at the surgeon (was: up at a crane; Free Play, CITY: ON). Since
+2026-12-04, BUILD, the D-pad's pick and X's pick are the wheel and the city's
+panels instead (`specs/16-city-menus.md`, `controls.md`); this table is as
+it was:
 
 | Pad | Keys | Does |
 |---|---|---|

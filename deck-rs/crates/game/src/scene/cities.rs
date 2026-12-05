@@ -291,6 +291,14 @@ impl Scene {
     fn draw_up(&mut self, gl: &mut Gl, g: &Game, cm: &crate::citygfx::CityMeshes, c: usize) {
         use stompy_sim::city;
         let s = &g.cities[c].surgeon;
+        // In hand, or the wheel pointing at it: what would be placed.
+        let pointed = stompy_sim::wheel::SLICES[s.slice]
+            .kind()
+            .filter(|_| s.wheel);
+        let (build, choice) = match pointed {
+            Some(k) => (true, k),
+            None => (s.build && !s.wheel, s.choice),
+        };
         gl.mode(Mode::Emissive);
         let gz = s.gaze;
         let ring = |gl: &mut Gl, s: &Scene, at: V3, r: f32, col: [f32; 3]| {
@@ -304,7 +312,7 @@ impl Scene {
         ring(gl, self, gz, 2.5, [0.55, 1., 0.85]);
         let list = city::in_range(g);
         let pick = s.pick.or(list.first().copied());
-        if !s.build {
+        if !build {
             for id in list {
                 let m = &g.mechs[id];
                 let r = m.radius() * 1.4;
@@ -317,7 +325,7 @@ impl Scene {
             }
         }
         gl.mode(Mode::Lit);
-        if !s.build {
+        if !build {
             return;
         }
         // BUILD: the free plots, dim; the plan, a see-through ghost of what it would print.
@@ -333,7 +341,7 @@ impl Scene {
             }
         }
         gl.mode(Mode::Lit);
-        if let Some(pl) = print::plan(g, c, s.choice, gz) {
+        if let Some(pl) = print::plan(g, c, choice, gz) {
             let t = city.team.min(1) as usize;
             let (mesh, at, yaw, y0) = match pl {
                 print::Plan::New { kind, pos, .. } => {

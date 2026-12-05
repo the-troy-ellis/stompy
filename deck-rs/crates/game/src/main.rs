@@ -30,13 +30,14 @@
 //!                        --tunnel R its tunnels R m in radius; --gentle bored gently
 //!                        (DEVELOPER's TUNNEL SIZE, GENTLE BORE);
 //!   --crowd-look A       a line-up of the tiny robots by a demigod's feet, looked at from A radians round;
-//!   --tunnel-behind      as the digger, its camera back along its tunnel (DEVELOPER's TUNNEL VIEW: BEHIND);
+//!   --tunnel-view N      as the digger, its camera underground: 0 above, 1 at 45, 2 behind (DEVELOPER's TUNNEL VIEW);
 //!   --ore-look           as the digger, an ore pit dug 20 m from its camp, the camp watched from above;
 //!                        --dig-view A looks at it from A radians round from its nose, 13 m off
 //!   --city               free play's CITY: your cities, their furnaces and surgeons, you up at
 //!                        the first; --city-look with homes placed and printing, in BUILD;
 //!                        --city-in stepped into the demigod nearest the gaze;
 //!                        --surgeon-close a close look at the furnace and the surgeon from the side;
+//!                        --wheel K the wheel held open on slice K; --city-full X held (the city's menus);
 //!                        --build auto|place how the cities' buildings come (DEVELOPER's BUILDING)
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
@@ -60,6 +61,7 @@ mod app;
 mod audio;
 mod changes;
 mod citygfx;
+mod cityhud;
 mod cockpit;
 mod controls;
 mod digcam;
@@ -118,7 +120,7 @@ fn main() {
         dig_climb: false,
         tunnel_r: None,
         dig_fork: false,
-        tunnel_behind: false,
+        tunnel_view: None,
         gentle: false,
         build: None,
         hold: None,
@@ -136,6 +138,8 @@ fn main() {
         city_look: false,
         city_in: false,
         surgeon_close: false,
+        wheel: None,
+        city_full: false,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut it = args.iter();
@@ -174,7 +178,7 @@ fn main() {
             "--tunnel" => a.tunnel_r = it.next().and_then(|v| v.parse().ok()),
             "--gentle" => a.gentle = true,
             "--dig-fork" => (a.digger, a.dig_fork) = (true, true),
-            "--tunnel-behind" => a.tunnel_behind = true,
+            "--tunnel-view" => a.tunnel_view = Some(num(it.next()) as usize),
             "--hold" => a.hold = Some((num(it.next()) as f32, num(it.next()) as f32)),
             "--dash" => a.dash_at = Some(num(it.next()) as f32),
             "--dig-curl" => (a.digger, a.curl_at) = (true, Some(num(it.next()) as f32)),
@@ -219,6 +223,8 @@ fn main() {
             "--city" => a.city = true,
             "--city-look" => (a.city, a.city_look) = (true, true),
             "--city-in" => (a.city, a.city_in) = (true, true),
+            "--wheel" => (a.city, a.wheel) = (true, Some(num(it.next()) as usize)),
+            "--city-full" => (a.city, a.city_full) = (true, true),
             "--surgeon-close" => (a.city, a.city_look, a.surgeon_close) = (true, true, true),
             "--detail" => a.detail = Some(num(it.next()) as u8),
             "--seed" => a.seed = num(it.next()) as u32,

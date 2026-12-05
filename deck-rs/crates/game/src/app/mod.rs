@@ -3,6 +3,7 @@
 //! effects the sim asks for (sound, the cockpit voice, rumble), and the settings.
 use crate::audio::Audio;
 use crate::controls::*;
+use crate::digcam::TunnelView;
 use crate::freecam::FreeCam;
 use crate::gl::Gl;
 use crate::hud::*;
@@ -102,12 +103,16 @@ pub struct App {
     view: Option<(Cam, f32)>,
     /// The tools' look at the digger from round it.
     dig_orbit: Option<f32>,
-    /// The tools' `--tunnel-behind`: the digger's camera as DEVELOPER's TUNNEL VIEW: BEHIND.
-    tool_behind: bool,
+    /// The tools' `--tunnel-view`: the digger's camera as DEVELOPER's TUNNEL VIEW says.
+    tool_view: Option<TunnelView>,
     /// The tools' look at the tiny robots (`--crowd-look`).
     crowd_cam: Option<Cam>,
     /// No HUD at all (`--no-hud`).
     no_hud: bool,
+    /// X held up at a surgeon (the city, all of it); and the tools' `--wheel K`, `--city-full`.
+    city_held: bool,
+    tool_wheel: Option<usize>,
+    tool_city: bool,
     /// The tools' dive (`--dig-dive`): it keeps boring, full ahead, through the shot; and
     /// `--dig-walk` and `--dig-rev`, held through it too.
     dig_hold: bool,
@@ -366,8 +371,13 @@ impl App {
         if !self.g.digging() {
             self.dig_cam = Default::default();
         }
-        let low = self.tool_behind || (self.prefs.dev && self.prefs.dev_low_view);
-        (self.dig_cam.low, self.scene.tunnel_low) = (low, low);
+        let view = self.tool_view.unwrap_or(if self.prefs.dev {
+            TunnelView::ALL[self.prefs.dev_tunnel_view]
+        } else {
+            TunnelView::Above
+        });
+        self.dig_cam.view = view;
+        self.scene.tunnel_low = view == TunnelView::Behind;
         if self.g.surgeon().is_none() {
             self.god_cam.reset();
         }
@@ -474,9 +484,12 @@ impl App {
             god_cam: Default::default(),
             view: None,
             dig_orbit: None,
-            tool_behind: false,
+            tool_view: None,
             crowd_cam: None,
             no_hud: false,
+            city_held: false,
+            tool_wheel: None,
+            tool_city: false,
             dig_hold: false,
             dig_walk: false,
             hold: None,
@@ -527,6 +540,13 @@ impl App {
                 } else if self.demo {
                     demo_pilot(&mut self.g, &mut i);
                 }
+                if let Some(k) = self.tool_wheel {
+                    let a =
+                        k as f32 * std::f32::consts::TAU / stompy_sim::wheel::SLICES.len() as f32;
+                    (i.wheel, i.px, i.py) = (true, a.sin(), a.cos());
+                }
+                i.city |= self.tool_city;
+                self.city_held = i.city;
                 if self.dig_hold {
                     (i.energy, i.thr) = (true, 1.);
                 }
@@ -660,6 +680,7 @@ impl App {
                     sim_ms: self.sim_ms,
                     draw_ms: self.draw_ms,
                     pad: self.plat.has_pad(),
+                    city: self.city_held,
                 };
                 if !self.no_hud {
                     draw_hud(&mut self.hud, &mut self.gl, &self.g, &vp, &o);
