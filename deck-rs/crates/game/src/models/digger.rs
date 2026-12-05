@@ -207,8 +207,9 @@ pub fn digger(level: u8, paint: [f32; 3]) -> DiggerParts {
     // owner, 2026-12-05: "more like a shark fin than a box", then "the same width and still look
     // like excavator scoops just with the new profile"). Its cheeks are the fin: the front edge
     // rises steep and curves back to the tip, the back edge curves in under it. Between them, a
-    // curved back and a floor; open to the front (-z, the way the band turns), dark inside, with
-    // a steel lip and three teeth at the front of the floor, and a hinge behind.
+    // curved back and a floor; open to the front (-z, the way the band turns), dark inside. The
+    // curved back is the blade: its edge, out at the tip, has a steel lip and three teeth pointing
+    // the way it cuts. A hinge behind.
     let mut scoop = Builder::default();
     let rungs = if hi { 7 } else { 4 };
     let (outer, inner) = (0.62f32, 0.54f32);
@@ -300,16 +301,11 @@ pub fn digger(level: u8, paint: [f32; 3]) -> DiggerParts {
         inside,
         mid - v3(0., 1., 0.),
     );
-    // The lip and its teeth, and the hinge.
-    scoop.rod(
-        v3(-outer, y + 0.04, l),
-        v3(outer, y + 0.04, l),
-        0.14,
-        6,
-        STEEL,
-    );
+    // The blade's lip and its teeth, out at the tip; and the hinge.
+    let (ty, tz, _) = rung(1.);
+    scoop.rod(v3(-outer, ty, tz), v3(outer, ty, tz), 0.14, 6, STEEL);
     for x in [-0.4, 0., 0.4] {
-        scoop.rod(v3(x, y + 0.06, l), v3(x, y + 0.12, l - 0.3), 0.16, 6, STEEL);
+        scoop.rod(v3(x, ty, tz), v3(x, ty + 0.12, tz - 0.32), 0.16, 6, STEEL);
     }
     scoop.rod(
         v3(-0.55, y, tr - 0.15),

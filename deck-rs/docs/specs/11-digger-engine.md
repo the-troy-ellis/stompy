@@ -655,8 +655,9 @@ don't want the center section to raise and lower as you dig either".
     the back edge curves in under it.
   - Between the side plates there's a curved back and a floor. The bucket is open to the front and
     dark inside.
-  - It has a steel lip with three teeth at the front of the floor, and a hinge behind
-    (`models/digger.rs`).
+  - The curved back is the blade. Its edge, out at the tip, has a steel lip and three teeth
+    pointing the way it cuts (the owner: "The scoop teeth are in the wrong spot they are on the
+    scooping blade no?"). It has a hinge behind (`models/digger.rs`).
   - The fins lean back, the way a shark's does, away from the way the band turns.
 - Deck check: open.
 
