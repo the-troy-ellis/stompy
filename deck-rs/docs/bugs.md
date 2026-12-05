@@ -12,6 +12,7 @@ under the entry, marked as a note, but changes no code for it.
 
 | # | What happened | Where | Found |
 |---|---|---|---|
+| 14 | "The missing triangle bug in the tunnels / terrain is still there." Bug 6 again, after its fix (missing, see-through triangles in the ground, especially in the tunnels). | The digger, in its tunnels and on the ground | 2026-12-05, on the Deck, after PR #470 |
 
 ## Fixed
 
