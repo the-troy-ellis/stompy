@@ -1075,7 +1075,7 @@ keyed!(/// Every event that is felt.
     Feel { Step, NearStep, Blastoff, Land, FireAc, FireGauss, FireMg, FireBolt, Bolt, FireLrm, Hit, Shutdown, Restart,
         SectionLost, Death, Explosion, Punch, Punched, Stomp, Whiff, Blast, FusionFire, Wrecked,
         Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteOre, BiteBedrock, BiteScrap, Collapse,
-        Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Smelt, Place, Raise, Birth, Climb, Fork, Dash, DashBack });
+        Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Smelt, Place, Raise, Birth, Climb, Fork, Dash, DashBack, Bore });
 /// One row: each column multiplied by the event's intensity.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeelRow {
@@ -1242,6 +1242,11 @@ pub static FEEL: [FeelRow; Feel::N] = [
     fr(0.5, 0., 0.5, 0., 0., 0.3, 0.7, 0.8, 0.2, 2., 90., 0.),
     // dashBack: fuel enough for a dash again: a light tick in the hands, nothing in the view.
     fr(0., 0., 0., 0., 0., 0., 0., 0.04, 0., 0., 10., 0.),
+    // bore: each bucket's bite boring through the ground, many a second (eight a turn of the
+    // wheel), k = how hard the ground is (0.25 loose to 0.5 bedrock): a thud in the seat and the
+    // hands, a little shake (it adds up over a bore: the owner, 2026-12-05, "Tone down the
+    // shaking a bit with the boring").
+    fr(0.25, 0., 0.22, 0., 0., 0., 0.15, 0.55, 0., 1., 40., 0.),
 ];
 pub fn feel_row(e: Feel) -> &'static FeelRow {
     &FEEL[e.i()]

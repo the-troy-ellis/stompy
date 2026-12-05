@@ -53,7 +53,10 @@ over the ground and airier in a tunnel, not a tick a grain: the owner,
 uses land, a ram uses punch (with its own boom, and the clang on the demigod
 it hits); its footfalls use step; and climbing a
 wall, climb (a bucket biting every 0.12 s: a small jolt and a tick in the
-hands, with a gritty scrape); and a fork in its tunnel coming into sight, fork
+hands, with a gritty scrape); boring, bore (each bucket's bite, many a second,
+by how hard the ground is: a thud in the seat and the hands and a little shake,
+its own row since 2026-12-05 because the ground's bite rows shook too much at
+that rate); and a fork in its tunnel coming into sight, fork
 (a firm tick in the hands with two rising notes, nothing in the view). The cities'
 (`13-furnace-and-surgeon.md`): stepIn (into a demigod from the surgeon: a dip
 into the seat and a thump), smelt (something big tipped into a furnace, by how

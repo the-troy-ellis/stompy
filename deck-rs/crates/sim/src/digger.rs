@@ -12,7 +12,7 @@
 //!
 //! Played in free play in place of your mech, which is parked off the field (`state::dig_mode`).
 use crate::data::*;
-use crate::dig::{bite_feel, crater_by, replant};
+use crate::dig::{crater_by, replant};
 use crate::effects::particle;
 use crate::feel::feel;
 use crate::game::*;
@@ -639,7 +639,7 @@ fn want_pitch(d: &Digger, i: &Input) -> f32 {
 
 /// How fast it bores through each material: loose ground is quick, earth steady, rock and ore
 /// slow it, its own tunnel is free.
-/// How hard each bucket's bite is felt boring (times the ground's bite row and `bite_hard`).
+/// How hard each bucket's bite is felt boring (the bore row, times `bite_hard`).
 const BITE_THUNK: f32 = 0.25;
 /// How hard a bite is, for its thunk and the rumble's grit: 1 loose to 2 bedrock.
 fn bite_hard(b: Bite) -> f32 {
@@ -2574,7 +2574,7 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
         if bites > 0 {
             let bite = d.mat.bite();
             g.sfx(Sfx::Bore(bite), None);
-            me(g, bite_feel(bite), BITE_THUNK * bite_hard(bite));
+            me(g, Feel::Bore, BITE_THUNK * bite_hard(bite));
         }
     }
     // Ground it's digging into: ahead the way it's going, or straight ahead (up the side of a

@@ -677,8 +677,13 @@ rumbly digging. More dust and dirt/rubble should be flinging back from the scoop
   together into a churn. Before, it was a short blip every seventh of a second, which read as
   clicking.
 - **Each bite is felt.** Before, it was felt every seventh of a second. Now each bite (eight a turn
-  of the wheel) is felt in the buckets' rhythm: the ground's bite row at 0.25 times its hardness
-  (1 loose to 2 bedrock, `BITE_THUNK`, `bite_hard`).
+  of the wheel) is felt in the buckets' rhythm, at 0.25 times the ground's hardness (1 loose to 2
+  bedrock, `BITE_THUNK`, `bite_hard`).
+  - **Its own row** (`Feel::Bore`, the owner: "Tone down the shaking a bit with the boring").
+    - The ground's bite rows shook too much at that rate, because the shake adds up.
+    - Its own row keeps the thud and the buzz: sub-bass 0.55, rumble 40 ms (times the hardness).
+    - It shakes less: in earth 0.075 a bite, not 0.1; in rock 0.1, not 0.23.
+    - The eye kicks a little less too.
 - **More spoil, flung harder.**
   - Each bite throws twice the clods: 6 in loose ground, 4 in earth or scrap, 3 in rock.
   - They go back at 14 to 24 m/s, up at 3 to 9, in a range of sizes.
