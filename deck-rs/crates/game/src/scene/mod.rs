@@ -72,6 +72,12 @@ pub struct Scene {
     faces: Vec<Option<crate::pupil::Face>>,
     /// The digger's model, built the first time it's needed (`models::digger`).
     digger: Option<DiggerMeshes>,
+    /// Past its top speed, the streaks rushing past it (`digger::Streak`), the game's time they
+    /// were last aged at, and a little noise of their own for where they go.
+    streaks: Vec<digger::Streak>,
+    streaks_t: f32,
+    streak_rng: u32,
+    streak_carry: f32,
     /// The tiny robots' three shapes in each side's paint (`models::cultist`), built when first
     /// drawn; and a line-up of them for the tools' look at them (`--crowd-look`): where, facing,
     /// which shape, which side, how tall.
@@ -400,6 +406,10 @@ impl Scene {
             anims: vec![],
             rags: vec![],
             digger: None,
+            streaks: vec![],
+            streaks_t: 0.,
+            streak_rng: 0x9e37_79b9,
+            streak_carry: 0.,
             bots: None,
             cities: None,
             mock_crowd: vec![],
@@ -709,7 +719,9 @@ impl Scene {
             }
         }
         if let Some(d) = &g.digger {
-            self.draw_digger(gl, d);
+            let blur = stompy_sim::digger::overspeed(g, d);
+            self.draw_digger(gl, d, blur);
+            self.draw_streaks(gl, g, d, blur);
         }
         self.draw_bots(gl, g, eye, fog[1]);
         self.draw_cities(gl, g, eye, fog[1]);

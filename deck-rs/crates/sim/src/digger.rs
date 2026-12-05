@@ -278,7 +278,7 @@ pub const GYRO_TOP_OPEN: f32 = 1.2;
 /// Past its top, the rush of speed in the hands and the view is up to this many times harder
 /// (the owner, 2026-12-05: "Some speed vibration and tunnel vision would look good when it gets
 /// going fast enough").
-const RUSH_OVER: f32 = 3.;
+const RUSH_OVER: f32 = 2.;
 /// Climbing (the owner, 2026-12-02: "I think the digger should be able to roll climb up walls"):
 /// the engine's own (the buckets' grip and the motor), not a rule. Climbing, a bucket bites every
 /// `CLIMB_GRAIN` s: a scrape, a tick in the hands, grit falling.
@@ -408,9 +408,6 @@ pub struct Digger {
     /// and with each scoop.
     pub wheel: f32,
     pub wheel_v: f32,
-    /// How far the arms hold the middle up (+1) or down (-1) from riding height, on a spring: down
-    /// to dig down (diving, digging down, scooping), up to dig up (and bursting out).
-    pub lift: Spring,
     /// Last frame's A, B and scoop, to see presses.
     pub was: [bool; 3],
     /// The scoop chain: how many, and the time since the last.
@@ -544,7 +541,6 @@ impl Digger {
             buckets: 0.,
             wheel: 0.,
             wheel_v: 0.,
-            lift: Spring::new(60., 0.8),
             was: [false; 3],
             chain: 0,
             since_scoop: 9.,
@@ -777,14 +773,6 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
         (d.wheel_v - 4. * dt).max(bore)
     };
     d.wheel += d.wheel_v * dt;
-    // The arms: down to dig down, up to dig up, a little up to ride. Boring, they show where it's
-    // being steered (the stick's angle), ahead of the bore turning there (it turns gently).
-    let lift = match d.phase {
-        Phase::Under => clamp(want_pitch(&d, i) / PITCH_MAX * 1.2, -1., 1.) - 0.15,
-        Phase::Air if d.popped => 1.,
-        _ => 0.3 - d.swing * 1.3,
-    };
-    d.lift.step(dt, lift);
     // Standing up, once it's slow enough to; curled, a ball.
     let stand = !d.ball && d.phase != Phase::Under && d.speed() <= WALK_MAX + 1.;
     // (under half a second to curl and to stand: long enough to see it transform)
@@ -1048,7 +1036,7 @@ pub fn gyro_top(g: &Game, d: &Digger) -> f32 {
     }
 }
 /// How far past its top speed it is, toward the gyro's (`gyro_top`): 0 at its top or under, 1
-/// flat out on the gyro (the camera's tremble and the tunnel vision).
+/// flat out on the gyro (the camera's tremble, and the streaks and the smear).
 pub fn overspeed(g: &Game, d: &Digger) -> f32 {
     let top = top_speed(g, d);
     clamp((d.vel.len() - top) / (gyro_top(g, d) - top), 0., 1.)

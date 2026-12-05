@@ -203,29 +203,119 @@ pub fn digger(level: u8, paint: [f32; 3]) -> DiggerParts {
         }
     }
 
-    // A scoop: a tapered bucket open toward its leading side, cheek plates, a hinge, three teeth.
+    // A scoop: an excavator's bucket, as wide as the band's seat, with a shark fin's profile (the
+    // owner, 2026-12-05: "more like a shark fin than a box", then "the same width and still look
+    // like excavator scoops just with the new profile"). Its cheeks are the fin, hooked forward
+    // (-z, the way the band turns): the concave edge leads and is the mouth ("Why is the scoop
+    // and teeth on the convex side? That makes no sense for scooping"); the convex edge is the
+    // curved back, rising steep from the hinge and curving over to the tip. Between them, the
+    // curved back and a floor, dark inside. The tip is the blade: a steel lip and three teeth
+    // pointing the way it cuts.
     let mut scoop = Builder::default();
-    scoop.bbox(M4::ID, v3(1.2, 0.8, 0.9), 0.08, 0.8, acc);
-    scoop.bbox(
-        t(0., -0.05, -0.38),
-        v3(1.0, 0.55, 0.12),
-        0.03,
-        1.,
-        mulc(acc, 0.35),
-    );
-    for s in [1., -1.] {
-        scoop.bbox(
-            t(s * 0.62, 0., 0.05),
-            v3(0.08, 0.85, 0.95),
-            0.02,
-            0.9,
-            acc_dk,
+    let rungs = if hi { 7 } else { 4 };
+    let (outer, inner) = (0.62f32, 0.54f32);
+    let inside = mulc(acc, 0.35);
+    // Up the fin (t, 0 at the floor to 1 at the tip): its height, its front edge (the mouth,
+    // curving in) and its back (curving over to the tip, ahead).
+    let rung = |t: f32| {
+        let y = -0.45 + 0.95 * t;
+        let lead = -0.6 + 0.2 * t + 0.32 * (PI * t).sin() * (1. - 0.4 * t);
+        let trail = 0.6 - 1.0 * t * t;
+        (y, lead, trail)
+    };
+    for k in 0..rungs {
+        let (y0, l0, t0) = rung(k as f32 / rungs as f32);
+        let (y1, l1, t1) = rung((k + 1) as f32 / rungs as f32);
+        let mid = v3(0., y0, (l0 + t0) * 0.5);
+        for side in [1f32, -1.] {
+            let (o, i) = (side * outer, side * inner);
+            // The cheek, both faces, and its front (steel, the cutting edge) and back edges.
+            scoop.quad(
+                v3(o, y0, l0),
+                v3(o, y0, t0),
+                v3(o, y1, t1),
+                v3(o, y1, l1),
+                acc,
+                mid,
+            );
+            scoop.quad(
+                v3(i, y0, l0),
+                v3(i, y0, t0),
+                v3(i, y1, t1),
+                v3(i, y1, l1),
+                acc_dk,
+                v3(side * 3., mid.y, mid.z),
+            );
+            let edge = v3(side * (outer + inner) * 0.5, mid.y, mid.z);
+            scoop.quad(
+                v3(o, y0, l0),
+                v3(i, y0, l0),
+                v3(i, y1, l1),
+                v3(o, y1, l1),
+                STEEL,
+                edge,
+            );
+            scoop.quad(
+                v3(o, y0, t0),
+                v3(i, y0, t0),
+                v3(i, y1, t1),
+                v3(o, y1, t1),
+                acc,
+                edge,
+            );
+        }
+        // The curved back between the cheeks, and its dark inside.
+        let x = inner;
+        scoop.quad(
+            v3(-x, y0, t0),
+            v3(x, y0, t0),
+            v3(x, y1, t1),
+            v3(-x, y1, t1),
+            acc,
+            mid,
+        );
+        let (d0, d1) = (t0 - 0.06, t1 - 0.06);
+        scoop.quad(
+            v3(-x, y0, d0),
+            v3(x, y0, d0),
+            v3(x, y1, d1),
+            v3(-x, y1, d1),
+            inside,
+            v3(0., mid.y, t0 + 3.),
         );
     }
-    scoop.rod(v3(-0.55, -0.4, 0.3), v3(0.55, -0.4, 0.3), 0.22, 8, STEEL);
+    // The floor, under and inside.
+    let (y, l, tr) = rung(0.);
+    let mid = v3(0., y, (l + tr) * 0.5);
+    scoop.quad(
+        v3(-outer, y, l),
+        v3(outer, y, l),
+        v3(outer, y, tr),
+        v3(-outer, y, tr),
+        acc_dk,
+        mid + v3(0., 1., 0.),
+    );
+    scoop.quad(
+        v3(-inner, y + 0.06, l),
+        v3(inner, y + 0.06, l),
+        v3(inner, y + 0.06, tr - 0.06),
+        v3(-inner, y + 0.06, tr - 0.06),
+        inside,
+        mid - v3(0., 1., 0.),
+    );
+    // The blade's lip and its teeth, out at the tip; and the hinge.
+    let (ty, tz, _) = rung(1.);
+    scoop.rod(v3(-outer, ty, tz), v3(outer, ty, tz), 0.14, 6, STEEL);
     for x in [-0.4, 0., 0.4] {
-        scoop.rod(v3(x, 0.32, -0.45), v3(x, 0.55, -0.72), 0.18, 6, STEEL);
+        scoop.rod(v3(x, ty, tz), v3(x, ty + 0.12, tz - 0.32), 0.16, 6, STEEL);
     }
+    scoop.rod(
+        v3(-0.55, y, tr - 0.15),
+        v3(0.55, y, tr - 0.15),
+        0.22,
+        8,
+        STEEL,
+    );
 
     // The frame, standing: bearings on the axle, a backpack behind with vents, the neck up.
     let mut frame = Builder::default();

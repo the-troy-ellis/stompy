@@ -645,15 +645,15 @@ digger can't fight, so it never ends. The controls are in
     whenever it went past 18 km/h): the shields close in as the ball's two sides, slotted and
     two-tone so you see them roll; the bucket wheel is the band round its
     middle, with **scoops that pop up, spin and dig** (RT) and lie flush
-    when it rolls (each scoop a tapered bucket with cheek plates, a hinge
-    and three teeth); the head, frame, arms and legs tuck away.
+    when it rolls (each scoop with a shark fin's profile since 2026-12-05, spec 11); the
+    head, frame, arms and legs tuck away.
 
   For the sim it is still a ball 6 m across, so all the movement is as
   before. What the new look brings:
   - **the bucket wheel spins** as it bores (faster the faster it goes) and
     with each scoop (harder in a chain), and runs down when it stops;
   - **the arms lower the buckets to dig down and raise them to dig up**
-    (kept in the sim, `lift`; the armadillo doesn't show them yet).
+    (gone 2026-12-05: the middle stays on the axle, spec 11).
   The first version's ball with shields is gone.
 - **Digging is engaged** (the owner, 2026-11-30: "there should be a way to
   engage the digging, ie extend the buckets on the wheel. This would allow
@@ -1069,8 +1069,7 @@ digger can't fight, so it never ends. The controls are in
     digs up the bank and out on top;
   - scoops chain in rhythm (1, 2, 3, 4) and start again when too slow, and
     a pit under a demigod knocks it down;
-  - the bucket wheel spins as it digs, and the arms lower it to dig down
-    and raise it to dig up;
+  - the bucket wheel spins as it digs;
   - without the buckets out B doesn't dive it in; with them in, underground,
     it rolls along its tunnel without digging, stops at the end, sits still
     on the floor, rolls back down it, and bores on when they go out again;

@@ -32,8 +32,8 @@ const HIGH_AHEAD: f32 = 6.;
 const SPEED_FOV: f32 = 0.35;
 /// Past its top on the gyro, flat out (`overspeed`): this much more tremble (m) and this much
 /// wider again (radians).
-const OVER_SHAKE: f32 = 0.22;
-const OVER_FOV: f32 = 0.18;
+const OVER_SHAKE: f32 = 0.1;
+const OVER_FOV: f32 = 0.12;
 const BANK: f32 = 0.6;
 
 /// Where it looks from underground (DEVELOPER's TUNNEL VIEW).

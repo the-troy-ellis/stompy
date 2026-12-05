@@ -349,8 +349,7 @@ Three DEVELOPER switches, all off by default (`DigOpts`; `--tunnel`, `--gentle`,
 - **GENTLE BORE**: at speed it turns no tighter than an 18 m radius (`BEND_R`) and pitches no
   tighter than 24 m (`CREST_R`): at 12 m/s, 0.67 rad/s and 0.5 against 1.7 and 2.2. (Made the
   default, it gained a floor, 0.5 and 0.4 rad/s, so a slow bore through rock doesn't steer
-  sluggishly; there its curves are a little tighter. Boring, the arms show where it's being
-  steered, the stick's angle, ahead of the bore turning there.)
+  sluggishly; there its curves are a little tighter.)
 - **TUNNEL PUSH** (`tube_push`; gone (removed 2026-12-04, the owner: "Remove mech drive old, mech sticks old, ball as it was and tunnel push. Lets remove the code")): in a tunnel it's pushed along the tunnel's line, 8 m/s² up to
   28 m/s (`PUSH`, `PUSH_TOP`), the way it went in; rolled on (its spin with it), so none of the
   push goes into spinning it up. Only along: across it's free, so it's no track. Held back it
@@ -612,20 +611,54 @@ going fast enough."
   cap). Still, it braces and launches as before.
 - **Past its usual top** (`overspeed`, 0 at the top, 1 flat out on the gyro):
   - in the hands, the rush of speed (`roll`'s feel row) comes quicker and up
-    to `RUSH_OVER` (3) times harder (it used to stop while LT was held);
-  - the camera shudders (`OVER_SHAKE`, up to 0.22 m more tremble) and widens
-    more (`OVER_FOV`, 0.18 radians);
-  - tunnel vision: the view's edges close in, dark, in three dithered bands
-    denser toward the edge, from an oval through the screen's corners to
-    half of it flat out (`hud.rs`, `tunnel_vision`; polygons and the dither,
-    no blending).
+    to `RUSH_OVER` (2) times harder (it used to stop while LT was held);
+  - the camera shudders (`OVER_SHAKE`, up to 0.1 m more tremble) and widens
+    more (`OVER_FOV`, 0.12 radians);
+  - speed blur (the owner, 2026-12-05, after the tunnel vision: "Tunnel vision
+    was maybe the wrong description. What could read as speed blur in our
+    design style?", then "Build 1 and 2"), in place of the tunnel vision:
+    - **streaks**: thin pale glowing slivers that appear round it, from about
+      where the camera hangs to 26 m ahead, on its tunnel's walls (out in
+      the open, in the air and on the ground round it), each stretched back
+      along the way it's going as long as a tenth of a second of its speed
+      (6 m flat out), left where they appear so it rushes past them, and
+      dithered away over a fifth to a third of a second; up to 140 a second
+      flat out (`scene/digger.rs`, `draw_streaks`);
+    - **the ball smeared**: curled, it's drawn twice more behind itself, 1.4
+      and 3 m back flat out, stretched along the way it's going (1.35 and
+      1.7 times), dithered thin (half and a quarter of the pixels);
+    - all polygons and the dither, no blending, none of it in the sim.
 - Tools: `--dig-fast` puts it in a straight tunnel 1 km long, on the gyro,
   past its top. Tests: `held_on_the_move_the_gyro_builds_speed_past_its_top_and_let_go_it_eases_back`,
   `out_in_the_open_the_gyro_builds_speed_too_but_less_than_in_a_tunnel`.
 - Ask after play: too slow to build, or too quick? Is 212 km/h enough at the
-  top? Is the tunnel vision too much, or too little? Is 138 km/h on the open
-  ground about right?
+  top? Are the streaks and the smear too much, or too little? Is 138 km/h on
+  the open ground about right?
   Deck check: open.
+
+## Its look: the ball rolls true (2026-12-05)
+
+The owner: "I don't like the way the gyro section is off center so it wobbles when you roll. I
+don't want the center section to raise and lower as you dig either".
+
+- Curled, the band (the bucket wheel round the ball's middle) sits on the axle, dead centre. Before,
+  the arms held it up to ride and down to dig, up to 0.55 m off the axle; that offset turned with
+  the rolling shell, so the band swung round as it rolled. The sim's `lift` is gone with it (only
+  the drawing used it). Standing, the wheel still sits 0.1 m up, as before.
+- A thump's squash now presses along the world's up, not the shell's, so a squashed ball doesn't
+  wobble as it rolls either.
+- The scoops have a shark fin's profile (the owner: "I want the scoops profile to be more like a
+  shark fin than a box", then "They should be the same width and still look like excavator scoops
+  just with the new profile").
+  - Each one is still an excavator's bucket, as wide as before (1.24 m).
+  - Its two side plates are the fin, hooked forward, the way the band turns.
+    - The concave edge leads and is the bucket's open mouth (the owner: "Why is the scoop and teeth
+      on the convex side? That makes no sense for scooping").
+    - The convex edge is the curved back. It rises steeply from the hinge and curves over to the tip.
+  - Between the side plates there's the curved back and a floor, dark inside.
+  - The tip is the blade: a steel lip and three teeth pointing the way it cuts (the owner: "The
+    scoop teeth are in the wrong spot they are on the scooping blade no?") (`models/digger.rs`).
+- Deck check: open.
 
 ## Risks
 
