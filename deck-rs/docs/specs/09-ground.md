@@ -645,8 +645,8 @@ digger can't fight, so it never ends. The controls are in
     whenever it went past 18 km/h): the shields close in as the ball's two sides, slotted and
     two-tone so you see them roll; the bucket wheel is the band round its
     middle, with **scoops that pop up, spin and dig** (RT) and lie flush
-    when it rolls (each scoop a tapered bucket with cheek plates, a hinge
-    and three teeth); the head, frame, arms and legs tuck away.
+    when it rolls (each scoop a shark fin since 2026-12-05, spec 11); the
+    head, frame, arms and legs tuck away.
 
   For the sim it is still a ball 6 m across, so all the movement is as
   before. What the new look brings:

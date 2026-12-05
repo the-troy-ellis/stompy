@@ -647,6 +647,11 @@ don't want the center section to raise and lower as you dig either".
   the drawing used it). Standing, the wheel still sits 0.1 m up, as before.
 - A thump's squash now presses along the world's up, not the shell's, so a squashed ball doesn't
   wobble as it rolls either.
+- The scoops are shark fins, not boxes (the owner: "I want the scoops profile to be more like a
+  shark fin than a box"). Each fin's front edge rises steeply, then curves back to its tip. Its back
+  edge curves in under it. It's thick at the root and thin at the tip, with a steel cutting edge
+  down the front (`models/digger.rs`). The fins lean back, the way a shark's does, away from the way
+  the band turns.
 - Deck check: open.
 
 ## Risks
