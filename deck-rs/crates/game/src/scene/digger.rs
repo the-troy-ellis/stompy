@@ -9,7 +9,7 @@ impl Scene {
     /// out to the sides holding two big round shields. Curled, the shields close in as the ball's
     /// two sides (they roll), the bucket wheel is the band round its middle with scoops that pop
     /// up, spin and dig (RT), and the head, frame, arms and legs tuck away.
-    pub(super) fn draw_digger(&mut self, gl: &mut Gl, d: &stompy_sim::digger::Digger) {
+    pub(super) fn draw_digger(&mut self, gl: &mut Gl, d: &stompy_sim::digger::Digger, blur: f32) {
         use crate::models::{DIG_ARM, DIG_EYES};
         // Its thigh and shin, metres (the standing pose's crouch).
         const DIG_THIGH: f32 = 0.9;
@@ -154,8 +154,136 @@ impl Scene {
                 gl.draw(&m.foot, &fm, one, 0.);
             }
         }
+        // Past its top (`blur`, 0 to 1 flat out on the gyro), smeared: curled, the ball drawn
+        // again behind itself, stretched along the way it's going and dithered thin, twice.
+        let sp = d.vel.len();
+        if blur > 0.02 && !p.standing && sp > 1. {
+            let u = d.vel * (1. / sp);
+            let shell = M4::basis(x, y, z);
+            for (back, stretch, cov) in SMEAR {
+                let at = d.pos - u * (back * blur);
+                let m0 =
+                    M4::t(at.x, at.y, at.z) * stretch_along(u, 1. + (stretch - 1.) * blur) * shell;
+                gl.dither(cov * blur);
+                gl.draw(&m.shield[0], &m0, one, 0.);
+                gl.draw(&m.shield[1], &m0, one, 0.);
+                gl.draw(&m.wheel, &(m0 * M4::rx(-d.wheel)), one, 0.);
+            }
+            gl.dither(1.);
+        }
         self.digger = Some(meshes);
     }
+
+    /// Past its top speed (`blur`), streaks: thin glowing slivers that appear round it (from
+    /// where the camera hangs to well ahead), on its
+    /// tunnel's walls or in the air and on the ground round it in the open, each stretched back
+    /// along the way it's going, left where they appear (so it rushes past them) and dithered
+    /// away over their short life. The faster, the more and the longer.
+    pub(super) fn draw_streaks(
+        &mut self,
+        gl: &mut Gl,
+        g: &Game,
+        d: &stompy_sim::digger::Digger,
+        blur: f32,
+    ) {
+        let dt = clamp(g.time - self.streaks_t, 0., 0.1);
+        self.streaks_t = g.time;
+        for s in &mut self.streaks {
+            s.life -= dt;
+        }
+        self.streaks.retain(|s| s.life > 0.);
+        let sp = d.vel.len();
+        if blur > 0.02 && sp > 1. {
+            let u = d.vel * (1. / sp);
+            let tunnel = d.roofed(g) || d.in_tube > 0.;
+            let r = g.dig_opts.tunnel_r;
+            // (round the tube's middle: the ball rolls on its floor)
+            let centre = if tunnel {
+                d.pos + v3(0., r - stompy_sim::digger::ROLL_R, 0.)
+            } else {
+                d.pos
+            };
+            let side = u.cross(v3(0., 1., 0.));
+            let side = if side.len() < 0.1 {
+                v3(1., 0., 0.)
+            } else {
+                side.norm()
+            };
+            let up = side.cross(u).norm();
+            let mut n = STREAK_RATE * blur * dt + self.streak_carry;
+            while n >= 1. {
+                n -= 1.;
+                let mut rnd = || {
+                    self.streak_rng ^= self.streak_rng << 13;
+                    self.streak_rng ^= self.streak_rng >> 17;
+                    self.streak_rng ^= self.streak_rng << 5;
+                    (self.streak_rng >> 8) as f32 / (1u32 << 24) as f32
+                };
+                let a = rnd() * TAU;
+                let rad = if tunnel {
+                    r * lerp(0.78, 0.95, rnd())
+                } else {
+                    lerp(2.5, 9., rnd())
+                };
+                let ahead = lerp(-14., 26., rnd());
+                let mut at = centre + u * ahead + (side * a.cos() + up * a.sin()) * rad;
+                if !tunnel {
+                    // (not under the ground: on it, then)
+                    at.y = at.y.max(g.ter.height(at.x, at.z) + 0.15);
+                }
+                let life = lerp(0.18, 0.32, rnd());
+                self.streaks.push(Streak {
+                    at,
+                    back: u * (sp * STREAK_LEN * lerp(0.6, 1., blur)),
+                    life,
+                    life0: life,
+                });
+            }
+            self.streak_carry = n;
+        }
+        if self.streaks.len() > STREAKS_MAX {
+            let extra = self.streaks.len() - STREAKS_MAX;
+            self.streaks.drain(..extra);
+        }
+        for s in &self.streaks {
+            let k = s.life / s.life0;
+            self.batch.fx(
+                Fx::Beam,
+                true,
+                &beam_mat(s.at - s.back, s.at, STREAK_W),
+                STREAK_COL,
+                dissolve(1., k * 0.85),
+            );
+        }
+        self.flush(gl);
+    }
+}
+
+/// The ball's smear past its top: each copy this far back (m, flat out), this much longer along
+/// the way it's going, and this much of it drawn (flat out).
+const SMEAR: [(f32, f32, f32); 2] = [(1.4, 1.35, 0.5), (3., 1.7, 0.25)];
+/// The streaks past its top: this many a second flat out, at most this many at once, as long
+/// as this many seconds of its speed (6 m at 212 km/h), this wide (m), this pale.
+const STREAK_RATE: f32 = 140.;
+const STREAKS_MAX: usize = 96;
+const STREAK_LEN: f32 = 0.1;
+const STREAK_W: f32 = 0.12;
+const STREAK_COL: [f32; 3] = [0.85, 0.82, 0.74];
+/// One streak: where its head is, back along it to its tail, and how long it has left.
+pub(super) struct Streak {
+    at: V3,
+    back: V3,
+    life: f32,
+    life0: f32,
+}
+/// A stretch by `k` along the unit `u`, nothing across it.
+fn stretch_along(u: V3, k: f32) -> M4 {
+    let c = |e: V3, ue: f32| e + u * ((k - 1.) * ue);
+    M4::basis(
+        c(v3(1., 0., 0.), u.x),
+        c(v3(0., 1., 0.), u.y),
+        c(v3(0., 0., 1.), u.z),
+    )
 }
 
 /// How far each part is through the digger's transformation at `t` (0 standing, 1 a ball), each

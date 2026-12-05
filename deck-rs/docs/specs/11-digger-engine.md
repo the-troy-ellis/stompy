@@ -615,21 +615,26 @@ going fast enough."
     to `RUSH_OVER` (2) times harder (it used to stop while LT was held);
   - the camera shudders (`OVER_SHAKE`, up to 0.1 m more tremble) and widens
     more (`OVER_FOV`, 0.12 radians);
-  - tunnel vision: the view's edges close in, dark, in three dithered bands
-    denser toward the edge, from an oval through the screen's corners to
-    three quarters of it flat out (`hud.rs`, `tunnel_vision`; polygons and
-    the dither, no blending).
-- **Toned down** (the owner, 2026-12-05, after playing it: "The speed shake
-  and tunnel vision is a bit too intense. Tone it down a bit"): the shudder
-  0.22 m to 0.1, the widening 0.18 to 0.12, the buzz 3 times to 2, the
-  tunnel vision half way in to a quarter, its bands sparser (0.3, 0.55, 0.85
-  of the pixels to 0.15, 0.3, 0.5).
+  - speed blur (the owner, 2026-12-05, after the tunnel vision: "Tunnel vision
+    was maybe the wrong description. What could read as speed blur in our
+    design style?", then "Build 1 and 2"), in place of the tunnel vision:
+    - **streaks**: thin pale glowing slivers that appear round it, from about
+      where the camera hangs to 26 m ahead, on its tunnel's walls (out in
+      the open, in the air and on the ground round it), each stretched back
+      along the way it's going as long as a tenth of a second of its speed
+      (6 m flat out), left where they appear so it rushes past them, and
+      dithered away over a fifth to a third of a second; up to 140 a second
+      flat out (`scene/digger.rs`, `draw_streaks`);
+    - **the ball smeared**: curled, it's drawn twice more behind itself, 1.4
+      and 3 m back flat out, stretched along the way it's going (1.35 and
+      1.7 times), dithered thin (half and a quarter of the pixels);
+    - all polygons and the dither, no blending, none of it in the sim.
 - Tools: `--dig-fast` puts it in a straight tunnel 1 km long, on the gyro,
   past its top. Tests: `held_on_the_move_the_gyro_builds_speed_past_its_top_and_let_go_it_eases_back`,
   `out_in_the_open_the_gyro_builds_speed_too_but_less_than_in_a_tunnel`.
 - Ask after play: too slow to build, or too quick? Is 212 km/h enough at the
-  top? Is the tunnel vision too much, or too little? Is 138 km/h on the open
-  ground about right?
+  top? Are the streaks and the smear too much, or too little? Is 138 km/h on
+  the open ground about right?
   Deck check: open.
 
 ## Risks

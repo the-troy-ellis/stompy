@@ -1048,7 +1048,7 @@ pub fn gyro_top(g: &Game, d: &Digger) -> f32 {
     }
 }
 /// How far past its top speed it is, toward the gyro's (`gyro_top`): 0 at its top or under, 1
-/// flat out on the gyro (the camera's tremble and the tunnel vision).
+/// flat out on the gyro (the camera's tremble, and the streaks and the smear).
 pub fn overspeed(g: &Game, d: &Digger) -> f32 {
     let top = top_speed(g, d);
     clamp((d.vel.len() - top) / (gyro_top(g, d) - top), 0., 1.)

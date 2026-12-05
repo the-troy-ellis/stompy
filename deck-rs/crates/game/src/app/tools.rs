@@ -53,7 +53,7 @@ pub struct Args {
     /// A bending tube dug underground, and the digger in it at speed, pushing on (tools).
     pub dig_surf: bool,
     /// A long straight tunnel, and the digger in it on the gyro, near its top (tools: the
-    /// tremble and the tunnel vision past its top speed).
+    /// tremble, the streaks and the smear past its top speed).
     pub dig_fast: bool,
     /// Thrown 25 m up, curled (tools).
     pub dig_air: bool,
