@@ -203,57 +203,121 @@ pub fn digger(level: u8, paint: [f32; 3]) -> DiggerParts {
         }
     }
 
-    // A scoop: a shark fin (the owner, 2026-12-05: "I want the scoops profile to be more like a
-    // shark fin than a box"). Its leading edge (-z, the way the band turns) rises steep and curves
-    // back to the tip; its trailing edge curves in under it; thick at the root, thin at the tip,
-    // with a steel cutting edge along the front, and a hinge at its root.
+    // A scoop: an excavator's bucket, as wide as the band's seat, with a shark fin's profile (the
+    // owner, 2026-12-05: "more like a shark fin than a box", then "the same width and still look
+    // like excavator scoops just with the new profile"). Its cheeks are the fin: the front edge
+    // rises steep and curves back to the tip, the back edge curves in under it. Between them, a
+    // curved back and a floor; open to the front (-z, the way the band turns), dark inside, with
+    // a steel lip and three teeth at the front of the floor, and a hinge behind.
     let mut scoop = Builder::default();
     let rungs = if hi { 7 } else { 4 };
-    // Up the fin (t, 0 at the root to 1 at the tip): its height, leading and trailing edges, and
-    // half its thickness.
+    let (outer, inner) = (0.62f32, 0.54f32);
+    let inside = mulc(acc, 0.35);
+    // Up the fin (t, 0 at the floor to 1 at the tip): its height, front and back edges.
     let rung = |t: f32| {
         let y = -0.45 + 0.95 * t;
         let lead = -0.6 + 1.0 * t * t;
         let trail = 0.6 - 0.2 * t - 0.32 * (PI * t).sin() * (1. - 0.4 * t);
-        let w = 0.32 + (0.04 - 0.32) * t;
-        (y, lead, trail, w)
-    };
-    // Across a rung: the sharp leading edge, the fin's thickest line a third back, the trailing
-    // edge a little thinner.
-    let section = |t: f32| {
-        let (y, l, tr, w) = rung(t);
-        let m = l + (tr - l) * 0.35;
-        let mid = move |s: f32| v3(s * w, y, m);
-        let back = move |s: f32| v3(s * w * 0.55, y, tr);
-        (v3(0., y, l), mid, back, v3(0., y, (l + tr) * 0.5))
+        (y, lead, trail)
     };
     for k in 0..rungs {
-        let (t0, t1) = (k as f32 / rungs as f32, (k + 1) as f32 / rungs as f32);
-        let (l0, m0, b0, c0) = section(t0);
-        let (l1, m1, b1, _) = section(t1);
+        let (y0, l0, t0) = rung(k as f32 / rungs as f32);
+        let (y1, l1, t1) = rung((k + 1) as f32 / rungs as f32);
+        let mid = v3(0., y0, (l0 + t0) * 0.5);
         for side in [1f32, -1.] {
-            // The cutting edge, then the fin's side.
-            scoop.quad(l0, m0(side), m1(side), l1, STEEL, c0);
-            scoop.quad(m0(side), b0(side), b1(side), m1(side), acc, c0);
+            let (o, i) = (side * outer, side * inner);
+            // The cheek, both faces, and its front (steel, the cutting edge) and back edges.
+            scoop.quad(
+                v3(o, y0, l0),
+                v3(o, y0, t0),
+                v3(o, y1, t1),
+                v3(o, y1, l1),
+                acc,
+                mid,
+            );
+            scoop.quad(
+                v3(i, y0, l0),
+                v3(i, y0, t0),
+                v3(i, y1, t1),
+                v3(i, y1, l1),
+                acc_dk,
+                v3(side * 3., mid.y, mid.z),
+            );
+            let edge = v3(side * (outer + inner) * 0.5, mid.y, mid.z);
+            scoop.quad(
+                v3(o, y0, l0),
+                v3(i, y0, l0),
+                v3(i, y1, l1),
+                v3(o, y1, l1),
+                STEEL,
+                edge,
+            );
+            scoop.quad(
+                v3(o, y0, t0),
+                v3(i, y0, t0),
+                v3(i, y1, t1),
+                v3(o, y1, t1),
+                acc,
+                edge,
+            );
         }
-        // The trailing edge's face.
+        // The curved back between the cheeks, and its dark inside.
+        let x = inner;
         scoop.quad(
-            b0(1.),
-            b0(-1.),
-            b1(-1.),
-            b1(1.),
-            acc_dk,
-            c0 - v3(0., 0., 0.3),
+            v3(-x, y0, t0),
+            v3(x, y0, t0),
+            v3(x, y1, t1),
+            v3(-x, y1, t1),
+            acc,
+            mid,
+        );
+        let (d0, d1) = (t0 - 0.06, t1 - 0.06);
+        scoop.quad(
+            v3(-x, y0, d0),
+            v3(x, y0, d0),
+            v3(x, y1, d1),
+            v3(-x, y1, d1),
+            inside,
+            v3(0., mid.y, t0 + 3.),
         );
     }
-    // The root's face, against the band.
-    let (l, m, b, c) = section(0.);
-    let c = c + v3(0., 0.3, 0.);
-    for side in [1f32, -1.] {
-        scoop.tri(l, m(side), b(side), acc_dk, Some(c), false);
+    // The floor, under and inside.
+    let (y, l, tr) = rung(0.);
+    let mid = v3(0., y, (l + tr) * 0.5);
+    scoop.quad(
+        v3(-outer, y, l),
+        v3(outer, y, l),
+        v3(outer, y, tr),
+        v3(-outer, y, tr),
+        acc_dk,
+        mid + v3(0., 1., 0.),
+    );
+    scoop.quad(
+        v3(-inner, y + 0.06, l),
+        v3(inner, y + 0.06, l),
+        v3(inner, y + 0.06, tr - 0.06),
+        v3(-inner, y + 0.06, tr - 0.06),
+        inside,
+        mid - v3(0., 1., 0.),
+    );
+    // The lip and its teeth, and the hinge.
+    scoop.rod(
+        v3(-outer, y + 0.04, l),
+        v3(outer, y + 0.04, l),
+        0.14,
+        6,
+        STEEL,
+    );
+    for x in [-0.4, 0., 0.4] {
+        scoop.rod(v3(x, y + 0.06, l), v3(x, y + 0.12, l - 0.3), 0.16, 6, STEEL);
     }
-    scoop.tri(b(1.), b(-1.), l, acc_dk, Some(c), false);
-    scoop.rod(v3(-0.42, -0.4, 0.), v3(0.42, -0.4, 0.), 0.22, 8, STEEL);
+    scoop.rod(
+        v3(-0.55, y, tr - 0.15),
+        v3(0.55, y, tr - 0.15),
+        0.22,
+        8,
+        STEEL,
+    );
 
     // The frame, standing: bearings on the axle, a backpack behind with vents, the neck up.
     let mut frame = Builder::default();

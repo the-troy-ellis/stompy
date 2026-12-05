@@ -647,11 +647,17 @@ don't want the center section to raise and lower as you dig either".
   the drawing used it). Standing, the wheel still sits 0.1 m up, as before.
 - A thump's squash now presses along the world's up, not the shell's, so a squashed ball doesn't
   wobble as it rolls either.
-- The scoops are shark fins, not boxes (the owner: "I want the scoops profile to be more like a
-  shark fin than a box"). Each fin's front edge rises steeply, then curves back to its tip. Its back
-  edge curves in under it. It's thick at the root and thin at the tip, with a steel cutting edge
-  down the front (`models/digger.rs`). The fins lean back, the way a shark's does, away from the way
-  the band turns.
+- The scoops have a shark fin's profile (the owner: "I want the scoops profile to be more like a
+  shark fin than a box", then "They should be the same width and still look like excavator scoops
+  just with the new profile").
+  - Each one is still an excavator's bucket, as wide as before (1.24 m).
+  - Its two side plates are the fin: the front edge rises steeply, then curves back to the tip, and
+    the back edge curves in under it.
+  - Between the side plates there's a curved back and a floor. The bucket is open to the front and
+    dark inside.
+  - It has a steel lip with three teeth at the front of the floor, and a hinge behind
+    (`models/digger.rs`).
+  - The fins lean back, the way a shark's does, away from the way the band turns.
 - Deck check: open.
 
 ## Risks
