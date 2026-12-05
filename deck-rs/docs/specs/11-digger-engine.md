@@ -612,13 +612,18 @@ going fast enough."
   cap). Still, it braces and launches as before.
 - **Past its usual top** (`overspeed`, 0 at the top, 1 flat out on the gyro):
   - in the hands, the rush of speed (`roll`'s feel row) comes quicker and up
-    to `RUSH_OVER` (3) times harder (it used to stop while LT was held);
-  - the camera shudders (`OVER_SHAKE`, up to 0.22 m more tremble) and widens
-    more (`OVER_FOV`, 0.18 radians);
+    to `RUSH_OVER` (2) times harder (it used to stop while LT was held);
+  - the camera shudders (`OVER_SHAKE`, up to 0.1 m more tremble) and widens
+    more (`OVER_FOV`, 0.12 radians);
   - tunnel vision: the view's edges close in, dark, in three dithered bands
     denser toward the edge, from an oval through the screen's corners to
-    half of it flat out (`hud.rs`, `tunnel_vision`; polygons and the dither,
-    no blending).
+    three quarters of it flat out (`hud.rs`, `tunnel_vision`; polygons and
+    the dither, no blending).
+- **Toned down** (the owner, 2026-12-05, after playing it: "The speed shake
+  and tunnel vision is a bit too intense. Tone it down a bit"): the shudder
+  0.22 m to 0.1, the widening 0.18 to 0.12, the buzz 3 times to 2, the
+  tunnel vision half way in to a quarter, its bands sparser (0.3, 0.55, 0.85
+  of the pixels to 0.15, 0.3, 0.5).
 - Tools: `--dig-fast` puts it in a straight tunnel 1 km long, on the gyro,
   past its top. Tests: `held_on_the_move_the_gyro_builds_speed_past_its_top_and_let_go_it_eases_back`,
   `out_in_the_open_the_gyro_builds_speed_too_but_less_than_in_a_tunnel`.

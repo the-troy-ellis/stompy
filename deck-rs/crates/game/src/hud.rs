@@ -735,8 +735,8 @@ fn flashes(h: &mut Hud, gl: &mut Gl, g: &Game, shutdown: bool) {
 /// the view's edges close in, dark, in dithered bands denser toward the edge (no blending: the
 /// 1996 see-through). Its inside edge is an oval through the screen's corners at `v` 0, and
 /// `TUNNEL_IN` of that flat out.
-const TUNNEL_IN: f32 = 0.5;
-const TUNNEL_BANDS: [f32; 3] = [0.3, 0.55, 0.85];
+const TUNNEL_IN: f32 = 0.75;
+const TUNNEL_BANDS: [f32; 3] = [0.15, 0.3, 0.5];
 fn tunnel_vision(h: &mut Hud, gl: &mut Gl, v: f32) {
     if v < 0.02 {
         return;

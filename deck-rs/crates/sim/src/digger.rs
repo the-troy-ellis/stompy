@@ -278,7 +278,7 @@ pub const GYRO_TOP_OPEN: f32 = 1.2;
 /// Past its top, the rush of speed in the hands and the view is up to this many times harder
 /// (the owner, 2026-12-05: "Some speed vibration and tunnel vision would look good when it gets
 /// going fast enough").
-const RUSH_OVER: f32 = 3.;
+const RUSH_OVER: f32 = 2.;
 /// Climbing (the owner, 2026-12-02: "I think the digger should be able to roll climb up walls"):
 /// the engine's own (the buckets' grip and the motor), not a rule. Climbing, a bucket bites every
 /// `CLIMB_GRAIN` s: a scrape, a tick in the hands, grit falling.
