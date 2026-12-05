@@ -182,6 +182,20 @@ What's where:
 - On keys: E held is the wheel (the mouse or the arrows point), R held the
   city, Space places, Tab drops.
 
+## Placing, from straight above (2026-12-05)
+
+The owner: "I think for the building placement part the camera should be top down. For the rest i
+like the angle".
+
+- **Placing:** with a building in hand from the wheel, the view glides round, in about a
+  quarter of a second, to straight down over the gaze.
+  - It's 60 m up near and 170 m up far, by the zoom.
+  - The way it faces is at the screen's top, so the stick moves the gaze the same way as before.
+  - The gaze stays on the right third (`godcam.rs`).
+- **Placed or dropped,** it glides back to the usual angle.
+- **While the wheel is open,** it keeps the usual angle.
+- Deck check: open.
+
 ## Ask
 
 1. **Letting go of Y**: pick it and place with A (as above, so the gaze can

@@ -1,7 +1,10 @@
 //! The view from a surgeon (docs/specs/13-furnace-and-surgeon.md): up and back from its gaze,
 //! looking down on it, turned and zoomed by the right stick (`Surgeon::look`, `Surgeon::zoom`). It
 //! glides after the gaze rather than sitting on it; going over to another city it flies there.
-//! Something big landing shakes it (the sim's `shake`).
+//! Something big landing shakes it (the sim's `shake`). With a building in hand to place, it
+//! glides round to straight down over the gaze, the way it faces at the screen's top (the owner,
+//! 2026-12-05: "for the building placement part the camera should be top down. For the rest i
+//! like the angle"), and back when it's placed or put down.
 use crate::scene::Cam;
 use stompy_sim::math::*;
 use stompy_sim::Game;
@@ -15,12 +18,18 @@ const FOLLOW: f32 = 3.;
 /// 2026-12-04: "keep camera at 2/3 always").
 const THIRD: f32 = 0.275;
 const TURN: f32 = 6.;
+/// Placing: how high over the gaze, near and far (m), and how fast it glides between the two
+/// views (a share a second).
+const TOP: [f32; 2] = [60., 170.];
+const TOP_RATE: f32 = 4.;
 
 #[derive(Default)]
 pub struct GodCam {
     at: V3,
     yaw: f32,
     zoom: f32,
+    /// How far round to straight down it is: 0 the usual angle, 1 placing.
+    top: f32,
     live: bool,
 }
 impl GodCam {
@@ -31,16 +40,23 @@ impl GodCam {
         let cr = &g.cities[c].surgeon;
         // A little over the gaze, so what's built there stands in the middle of the view.
         let focus = cr.gaze + v3(0., 4., 0.);
+        let placing = cr.build && !cr.wheel;
         if !self.live {
             (self.at, self.yaw, self.zoom, self.live) = (focus, cr.look, cr.zoom, true);
+            self.top = if placing { 1. } else { 0. };
         }
+        let want = if placing { 1. } else { 0. };
+        self.top += (want - self.top) * (TOP_RATE * dt).min(1.);
         let k = (FOLLOW * dt).min(1.);
         self.at = self.at + (focus - self.at) * k;
         let dy = wrap_pi(cr.look - self.yaw);
         self.yaw += dy * (TURN * dt).min(1.);
         self.zoom += (cr.zoom - self.zoom) * (TURN * dt).min(1.);
-        let back = lerp(BACK[0], BACK[1], self.zoom);
-        let up = lerp(UP[0], UP[1], self.zoom);
+        // Placing: straight down from on high (a hair back, so the way it faces stays up).
+        let t = smooth(self.top);
+        let high = lerp(TOP[0], TOP[1], self.zoom);
+        let back = lerp(lerp(BACK[0], BACK[1], self.zoom), high * 0.02, t);
+        let up = lerp(lerp(UP[0], UP[1], self.zoom), high, t);
         let f = v3(self.yaw.sin(), 0., self.yaw.cos());
         // The gaze on the right third of the view, the left two thirds left for the menus
         // (docs/specs/16-city-menus.md): eye and aim shifted to its left, by a share of how far
