@@ -59,6 +59,10 @@ pub struct Scene {
     /// Where the camera looks this frame (for skipping ground behind it).
     look: V3,
     up: V3,
+    /// The camera's half-height at a metre ahead (tan of half its field of view), and its width
+    /// over height, this frame (to place things toward the screen's edges).
+    tan_y: f32,
+    aspect: f32,
     jitter: f32,
     /// The dither's cell in pixels (0: smooth), from SETTINGS.
     pub cell: u32,
@@ -395,6 +399,8 @@ impl Scene {
             inst: Vec::with_capacity(20 * MAX_PARTS),
             right: v3(1., 0., 0.),
             look: v3(0., 0., 1.),
+            tan_y: 0.5,
+            aspect: 1.6,
             cut_k: 0.,
             tunnel_low: false,
             up: v3(0., 1., 0.),
@@ -649,6 +655,7 @@ impl Scene {
         self.right = dir.cross(up).norm();
         self.look = dir;
         self.up = self.right.cross(dir).norm();
+        (self.tan_y, self.aspect) = ((fov * 0.5).tan(), w as f32 / h as f32);
         let fog = fog_of(g);
         let (ramp, tone) = crate::look::look_for(g);
         // In the ground (the digger's camera behind it, through a tunnel's wall): no sky, no air;
@@ -721,7 +728,7 @@ impl Scene {
         if let Some(d) = &g.digger {
             let blur = stompy_sim::digger::overspeed(g, d);
             self.draw_digger(gl, d, blur);
-            self.draw_streaks(gl, g, d, blur);
+            self.draw_streaks(gl, g, d, blur, &vp);
         }
         self.draw_bots(gl, g, eye, fog[1]);
         self.draw_cities(gl, g, eye, fog[1]);

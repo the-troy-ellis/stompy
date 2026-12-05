@@ -78,6 +78,10 @@ pub fn step_particles(g: &mut Game, dt: f32) {
                 if p.v.y < 0. && ter.solid(p.p + v3(0., p.v.y * dt - 0.2, 0.)) {
                     p.v = v3(p.v.x * 0.4, -p.v.y * 0.3, p.v.z * 0.4);
                 }
+                // Up into a tunnel's roof: knocked back down.
+                if p.v.y > 0. && ter.solid(p.p + v3(0., p.v.y * dt + 0.2, 0.)) {
+                    p.v.y = -p.v.y * 0.3;
+                }
                 // And off a wall (a tunnel's side), back the way it came, slower.
                 if ter.solid(p.p + v3(p.v.x, 0., p.v.z) * dt) {
                     p.v = v3(-p.v.x * 0.3, p.v.y, -p.v.z * 0.3);

@@ -177,17 +177,18 @@ impl Scene {
         self.digger = Some(meshes);
     }
 
-    /// Past its top speed (`blur`), streaks: thin glowing slivers that appear round it (from
-    /// where the camera hangs to well ahead), on its
-    /// tunnel's walls or in the air and on the ground round it in the open, each stretched back
-    /// along the way it's going, left where they appear (so it rushes past them) and dithered
-    /// away over their short life. The faster, the more and the longer.
+    /// Past its top speed (`blur`), streaks: thin glowing slivers that appear in front of the
+    /// camera, out toward the screen's edges and corners, each stretched back along the way it's
+    /// going, left where they appear (so it rushes past them and they stream off the edges) and
+    /// dithered away over their short life, or as they near the screen's middle. The faster, the
+    /// more and the longer.
     pub(super) fn draw_streaks(
         &mut self,
         gl: &mut Gl,
         g: &Game,
         d: &stompy_sim::digger::Digger,
         blur: f32,
+        vp: &M4,
     ) {
         let dt = clamp(g.time - self.streaks_t, 0., 0.1);
         self.streaks_t = g.time;
@@ -198,21 +199,8 @@ impl Scene {
         let sp = d.vel.len();
         if blur > 0.02 && sp > 1. {
             let u = d.vel * (1. / sp);
-            let tunnel = d.roofed(g) || d.in_tube > 0.;
-            let r = g.dig_opts.tunnel_r;
-            // (round the tube's middle: the ball rolls on its floor)
-            let centre = if tunnel {
-                d.pos + v3(0., r - stompy_sim::digger::ROLL_R, 0.)
-            } else {
-                d.pos
-            };
-            let side = u.cross(v3(0., 1., 0.));
-            let side = if side.len() < 0.1 {
-                v3(1., 0., 0.)
-            } else {
-                side.norm()
-            };
-            let up = side.cross(u).norm();
+            let (eye, look, right, up) = (self.eye, self.look, self.right, self.up);
+            let (ty, tx) = (self.tan_y, self.tan_y * self.aspect);
             let mut n = STREAK_RATE * blur * dt + self.streak_carry;
             while n >= 1. {
                 n -= 1.;
@@ -222,22 +210,21 @@ impl Scene {
                     self.streak_rng ^= self.streak_rng << 5;
                     (self.streak_rng >> 8) as f32 / (1u32 << 24) as f32
                 };
+                // In front of the camera, out toward the screen's edges and corners (the owner,
+                // 2026-12-05: "The streaks should be on the edges of the screen, not the middle"),
+                // left there in the world, so it rushes past them and they stream off the edges.
                 let a = rnd() * TAU;
-                let rad = if tunnel {
-                    r * lerp(0.78, 0.95, rnd())
-                } else {
-                    lerp(2.5, 9., rnd())
-                };
-                let ahead = lerp(-14., 26., rnd());
-                let mut at = centre + u * ahead + (side * a.cos() + up * a.sin()) * rad;
-                if !tunnel {
-                    // (not under the ground: on it, then)
-                    at.y = at.y.max(g.ter.height(at.x, at.z) + 0.15);
-                }
+                let out = lerp(STREAK_CLEAR, 1.1, rnd());
+                let deep = lerp(STREAK_NEAR, STREAK_FAR, rnd());
+                let at = eye
+                    + look * deep
+                    + right * (a.cos() * out * tx * deep)
+                    + up * (a.sin() * out * ty * deep);
                 let life = lerp(0.18, 0.32, rnd());
                 self.streaks.push(Streak {
                     at,
                     back: u * (sp * STREAK_LEN * lerp(0.6, 1., blur)),
+                    w: deep * STREAK_W,
                     life,
                     life0: life,
                 });
@@ -248,17 +235,37 @@ impl Scene {
             let extra = self.streaks.len() - STREAKS_MAX;
             self.streaks.drain(..extra);
         }
+        // (whatever was queued before, drawn as usual)
+        self.flush(gl);
         for s in &self.streaks {
-            let k = s.life / s.life0;
+            // (dithered away as it nears the screen's middle)
+            let k = s.life / s.life0
+                * smooth(clamp(
+                    (edge(vp, s.at) - STREAK_FADE) / (STREAK_CLEAR - STREAK_FADE),
+                    0.,
+                    1.,
+                ));
+            if k <= 0.01 {
+                continue;
+            }
             self.batch.fx(
                 Fx::Beam,
                 true,
-                &beam_mat(s.at - s.back, s.at, STREAK_W),
+                &beam_mat(s.at - s.back, s.at, s.w),
                 STREAK_COL,
                 dissolve(1., k * 0.85),
             );
         }
-        self.flush(gl);
+        // Over the picture, like speed lines: a tunnel's walls or the ground near the camera
+        // don't hide them, nor does the fog (they're far enough out to be lost in a tunnel's);
+        // flat, their own colour.
+        let l = &mut self.batch.fx[fx_index(Fx::Beam) * 2 + 1];
+        gl.depth(false, false);
+        gl.mode(Mode::Hud);
+        gl.draw_inst(&self.fx[fx_index(Fx::Beam)], l);
+        l.clear();
+        gl.mode(Mode::Lit);
+        gl.depth(true, true);
     }
 }
 
@@ -266,16 +273,43 @@ impl Scene {
 /// the way it's going, and this much of it drawn (flat out).
 const SMEAR: [(f32, f32, f32); 2] = [(1.4, 1.35, 0.5), (3., 1.7, 0.25)];
 /// The streaks past its top: this many a second flat out, at most this many at once, as long
-/// as this many seconds of its speed (6 m at 212 km/h), this wide (m), this pale.
+/// as this many seconds of its speed (6 m at 212 km/h), this wide for each metre from the camera
+/// (about 4 pixels on the Deck), this pale.
 const STREAK_RATE: f32 = 140.;
 const STREAKS_MAX: usize = 96;
 const STREAK_LEN: f32 = 0.1;
-const STREAK_W: f32 = 0.12;
+const STREAK_W: f32 = 0.006;
 const STREAK_COL: [f32; 3] = [0.85, 0.82, 0.74];
+/// The streaks keep to the screen's edges (the owner, 2026-12-05: "The streaks should be on the
+/// edges of the screen, not the middle"): they appear from this far out from the middle (0 the
+/// middle, 1 the edge, `edge`) to just past the edge, and fade out nearer in than `STREAK_FADE`.
+const STREAK_CLEAR: f32 = 0.6;
+const STREAK_FADE: f32 = 0.45;
+/// How far in front of the camera they appear (m): far enough that, flat out, they take their
+/// short life to stream off the edges, not a few frames.
+const STREAK_NEAR: f32 = 18.;
+const STREAK_FAR: f32 = 50.;
+
+/// How far out from the screen's middle a world point lands: 0 in the middle, 1 at the nearest
+/// side's edge (more past it); 0 behind the camera.
+fn edge(vp: &M4, p: V3) -> f32 {
+    let m = &vp.0;
+    let (cx, cy, cw) = (
+        m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12],
+        m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13],
+        m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15],
+    );
+    if cw <= 0.01 {
+        return 0.;
+    }
+    hypot2(cx / cw, cy / cw)
+}
 /// One streak: where its head is, back along it to its tail, and how long it has left.
 pub(super) struct Streak {
     at: V3,
     back: V3,
+    /// Its width (m): wider the further from the camera it appears, so about as thick on screen.
+    w: f32,
     life: f32,
     life0: f32,
 }

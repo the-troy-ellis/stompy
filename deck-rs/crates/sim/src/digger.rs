@@ -611,6 +611,18 @@ impl Digger {
         );
         (k >= 0.1 && (self.phase != Phase::Air || tube)).then_some((k, tube))
     }
+    /// The boring's rumble, while it bores through the ground: how hard it's going (its share of
+    /// its boring top speed), how often a bucket bites (a second), and how hard what it's cutting
+    /// is (0 loose to 1 bedrock).
+    pub fn bore_sound(&self) -> Option<(f32, f32, f32)> {
+        (self.phase == Phase::Under && self.mat != Mat::Air).then(|| {
+            (
+                clamp(self.vel.len() / BORE_MAX, 0., 1.),
+                self.wheel_v * 8. / TAU,
+                bite_hard(self.mat.bite()) - 1.,
+            )
+        })
+    }
     /// Whether there's ground over it: in a tunnel, not out under the sky.
     pub fn roofed(&self, g: &Game) -> bool {
         g.ter.height(self.pos.x, self.pos.z) > self.pos.y + ROLL_R + 0.5
@@ -627,6 +639,18 @@ fn want_pitch(d: &Digger, i: &Input) -> f32 {
 
 /// How fast it bores through each material: loose ground is quick, earth steady, rock and ore
 /// slow it, its own tunnel is free.
+/// How hard each bucket's bite is felt boring (times the ground's bite row and `bite_hard`).
+const BITE_THUNK: f32 = 0.25;
+/// How hard a bite is, for its thunk and the rumble's grit: 1 loose to 2 bedrock.
+fn bite_hard(b: Bite) -> f32 {
+    match b {
+        Bite::Loose => 1.,
+        Bite::Earth => 1.35,
+        Bite::Scrap => 1.6,
+        Bite::Rock | Bite::Ore => 1.8,
+        Bite::Bedrock => 2.,
+    }
+}
 fn bore_speed(m: Mat) -> f32 {
     match m.bite() {
         _ if m == Mat::Air => 1.15,
@@ -2543,18 +2567,15 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
         for _ in 0..bites.clamp(0, 3) {
             spoil(g, d, dir);
         }
-    }
-    // Grains of boring: the sound and rumble of what it's going through, faster the faster.
-    d.grain -= dt * (sp.abs() / 8.).max(0.25);
-    if d.grain <= 0. && n > 0 {
-        d.grain = 0.14;
-        let bite = d.mat.bite();
-        g.sfx(Sfx::Bore(bite), None);
-        me(
-            g,
-            bite_feel(bite),
-            if bite == Bite::Rock { 0.35 } else { 0.2 },
-        );
+        // Each bite a chunk, heard and felt: a low thud of what it cut, a thunk in the seat and
+        // the hands, in the buckets' rhythm (faster the faster it bores), over the boring's
+        // rumble (`bore_sound`). (The owner, 2026-12-05: "The digging doesn't feel thunky
+        // enough. The sound sounds like clicking instead of rumbly digging".)
+        if bites > 0 {
+            let bite = d.mat.bite();
+            g.sfx(Sfx::Bore(bite), None);
+            me(g, bite_feel(bite), BITE_THUNK * bite_hard(bite));
+        }
     }
     // Ground it's digging into: ahead the way it's going, or straight ahead (up the side of a
     // pit, it bores up the wall in front of it).
@@ -2600,11 +2621,12 @@ fn spoil(g: &mut Game, d: &mut Digger, dir: V3) {
     };
     let up = dir.cross(side).norm() * -1.;
     let up = if up.y < 0. { up * -1. } else { up };
+    // (twice what it was: "More dust and dirt/rubble should be flinging back from the scoops")
     let (n, hard) = match bite {
-        Bite::Loose => (3, 0.3),
-        Bite::Earth => (2, 0.55),
-        Bite::Scrap => (2, 0.7),
-        Bite::Rock | Bite::Ore | Bite::Bedrock => (1, 0.9),
+        Bite::Loose => (6, 0.3),
+        Bite::Earth => (4, 0.55),
+        Bite::Scrap => (4, 0.7),
+        Bite::Rock | Bite::Ore | Bite::Bedrock => (3, 0.9),
     };
     let r = ROLL_R;
     for _ in 0..n {
@@ -2612,10 +2634,13 @@ fn spoil(g: &mut Game, d: &mut Digger, dir: V3) {
         // Off the top of the face, where the buckets lift out of it.
         let a = rr.range(-1.3, 1.3);
         let at = d.pos + dir * (r * 0.9) + side * (a.sin() * r * 0.85) + up * (a.cos() * r * 0.6);
-        let v = d.vel - dir * rr.range(13., 19.)
-            + up * rr.range(2., 5.)
-            + side * (a.sin() * rr.range(1., 3.));
-        let (life, s) = (rr.range(0.8, 1.4), rr.range(size[0], size[1]) * 0.45);
+        let v = d.vel - dir * rr.range(14., 24.)
+            + up * rr.range(3., 9.)
+            + side * (a.sin() * rr.range(1., 4.));
+        let (life, s) = (
+            rr.range(0.8, 1.4),
+            rr.range(size[0], size[1]) * rr.range(0.35, 0.7),
+        );
         particle(g, at, v, life, s, col, PKind::Debris, 22.);
     }
     if matches!(bite, Bite::Rock | Bite::Ore | Bite::Bedrock) {
@@ -2630,8 +2655,20 @@ fn spoil(g: &mut Game, d: &mut Digger, dir: V3) {
         }
     }
     // The dust of the cut, small puffs streaming back past its flanks where the rim meets the
-    // walls (big ones read as slabs beside it).
+    // walls (big ones read as slabs beside it), and a plume thrown back off the top of the
+    // buckets with the spoil.
     let dust = crate::effects::dust_col(g, 0.75);
+    for _ in 0..2 {
+        let rr = &mut g.rng;
+        let at = d.pos
+            + up * (r * rr.range(0.8, 1.05))
+            + dir * (r * rr.range(0., 0.5))
+            + side * rr.range(-0.8, 0.8);
+        let v =
+            d.vel - dir * rr.range(9., 16.) + up * rr.range(2., 5.) + side * rr.range(-1.5, 1.5);
+        let (life, s) = (rr.range(0.5, 0.9), rr.range(0.35, 0.65));
+        particle(g, at, v, life, s, dust, PKind::Dust, -0.4);
+    }
     for flank in [1., -1.] {
         let rr = &mut g.rng;
         let at = d.pos + dir * (r * 0.5) + side * (flank * r * 0.95) + up * rr.range(-0.6, 0.9);
