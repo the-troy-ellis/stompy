@@ -38,9 +38,10 @@ impl Scene {
         // Its shell as the sim turns it: rolling any way as a free ball, a wheel on the gyro,
         // upright standing.
         let [x, y, z] = d.shell;
+        // (squashed along the world's up, not the shell's, so a rolling ball doesn't wobble)
         let base = M4::t(d.pos.x, d.pos.y, d.pos.z)
-            * M4::basis(x, y, z)
-            * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5);
+            * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5)
+            * M4::basis(x, y, z);
         // How far through its transformation (0 standing, 1 a ball), and each part's share.
         let p = curl_pose(1. - d.open);
         // Walking, its body bobs and sways over its planted feet (`anim::digger_body`).
@@ -63,9 +64,11 @@ impl Scene {
             gl.draw(&m.shield[k], &sm, one, 0.);
         }
         // The bucket wheel: its body standing, swelling to the band round the ball; it spins as
-        // it digs, and the arms lower it to dig down and raise it to dig up.
+        // it digs. Curled, it sits on the axle, dead centre, so the ball rolls true (the owner,
+        // 2026-12-05: "I don't like the way the gyro section is off center so it wobbles when
+        // you roll. I don't want the center section to raise and lower as you dig either").
         let body = body_at
-            * M4::t(0., lerp(0.1, d.lift.x * 0.55, p.wheel), 0.)
+            * M4::t(0., lerp(0.1, 0., p.wheel), 0.)
             * M4::s1(lerp(0.72, 1., p.wheel))
             * M4::rx(-d.wheel);
         gl.draw(&m.wheel, &body, one, 0.);

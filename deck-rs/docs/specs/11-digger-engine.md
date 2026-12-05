@@ -349,8 +349,7 @@ Three DEVELOPER switches, all off by default (`DigOpts`; `--tunnel`, `--gentle`,
 - **GENTLE BORE**: at speed it turns no tighter than an 18 m radius (`BEND_R`) and pitches no
   tighter than 24 m (`CREST_R`): at 12 m/s, 0.67 rad/s and 0.5 against 1.7 and 2.2. (Made the
   default, it gained a floor, 0.5 and 0.4 rad/s, so a slow bore through rock doesn't steer
-  sluggishly; there its curves are a little tighter. Boring, the arms show where it's being
-  steered, the stick's angle, ahead of the bore turning there.)
+  sluggishly; there its curves are a little tighter.)
 - **TUNNEL PUSH** (`tube_push`; gone (removed 2026-12-04, the owner: "Remove mech drive old, mech sticks old, ball as it was and tunnel push. Lets remove the code")): in a tunnel it's pushed along the tunnel's line, 8 m/s² up to
   28 m/s (`PUSH`, `PUSH_TOP`), the way it went in; rolled on (its spin with it), so none of the
   push goes into spinning it up. Only along: across it's free, so it's no track. Held back it
@@ -636,6 +635,19 @@ going fast enough."
   top? Are the streaks and the smear too much, or too little? Is 138 km/h on
   the open ground about right?
   Deck check: open.
+
+## Its look: the ball rolls true (2026-12-05)
+
+The owner: "I don't like the way the gyro section is off center so it wobbles when you roll. I
+don't want the center section to raise and lower as you dig either".
+
+- Curled, the band (the bucket wheel round the ball's middle) sits on the axle, dead centre. Before,
+  the arms held it up to ride and down to dig, up to 0.55 m off the axle; that offset turned with
+  the rolling shell, so the band swung round as it rolled. The sim's `lift` is gone with it (only
+  the drawing used it). Standing, the wheel still sits 0.1 m up, as before.
+- A thump's squash now presses along the world's up, not the shell's, so a squashed ball doesn't
+  wobble as it rolls either.
+- Deck check: open.
 
 ## Risks
 

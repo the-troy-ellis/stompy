@@ -273,37 +273,20 @@ fn scoops_chain_in_rhythm_and_a_pit_under_a_demigod_knocks_it_down() {
 }
 
 #[test]
-fn the_bucket_wheel_spins_as_it_digs_and_the_arms_lower_it_to_dig_down_and_raise_it_to_dig_up() {
+fn the_bucket_wheel_spins_as_it_digs() {
     let mut g = dig_game(9);
     let go = Input { thr: 1., ..input() };
     steps(&mut g, &go, 30);
     assert!(dg(&g).wheel_v < 0.5, "riding: the wheel is still");
-    assert!(dg(&g).lift.x > 0., "and held up off the ground");
-    // A scoop kicks it round and drops it into the bite.
+    // A scoop kicks it round.
     tap(&mut g, scoop, &input(), 6);
     assert!(dg(&g).wheel_v > 5.);
-    assert!(dg(&g).lift.x < 0., "lowered to bite");
     steps(&mut g, &input(), 60);
-    // Diving and digging down with the buckets out: lowered, spinning.
+    // Diving and digging down with the buckets out: spinning.
     let dig = Input { energy: true, ..go };
     tap(&mut g, b, &dig, 10);
-    let hold = bore(-1.);
-    let mut low: f32 = 0.;
-    for _ in 0..40 {
-        update(&mut g, &hold, DT);
-        low = low.min(dg(&g).lift.x);
-    }
-    assert!(low < -0.4, "lowered to dig down: {low}");
+    steps(&mut g, &bore(-1.), 40);
     assert!(dg(&g).wheel_v > 3., "spinning as it bores");
-    steps(&mut g, &dig, 60);
-    // Digging up: raised.
-    let up = bore(1.);
-    let mut high: f32 = -1.;
-    for _ in 0..40 {
-        update(&mut g, &up, DT);
-        high = high.max(dg(&g).lift.x);
-    }
-    assert!(high > 0.3, "raised to dig up: {high}");
 }
 
 #[test]
