@@ -617,13 +617,16 @@ going fast enough."
   - speed blur (the owner, 2026-12-05, after the tunnel vision: "Tunnel vision
     was maybe the wrong description. What could read as speed blur in our
     design style?", then "Build 1 and 2"), in place of the tunnel vision:
-    - **streaks**: thin pale glowing slivers that appear round it, from about
-      where the camera hangs to 26 m ahead, on its tunnel's walls (out in
-      the open, in the air and on the ground round it), each stretched back
-      along the way it's going as long as a tenth of a second of its speed
-      (6 m flat out), left where they appear so it rushes past them, and
-      dithered away over a fifth to a third of a second; up to 140 a second
-      flat out (`scene/digger.rs`, `draw_streaks`);
+    - **streaks**: thin pale slivers at the screen's edges, not its middle (the owner: "The
+      streaks should be on the edges of the screen, not the middle").
+      - Each appears 18 to 50 m in front of the camera, out toward the edges and corners, and is
+        left there in the world. It rushes past, so they stream off the edges.
+      - Each is stretched back along the way it's going, as long as a tenth of a second of its
+        speed (6 m flat out). It's about 4 pixels wide wherever it is.
+      - Each dithers away over a fifth to a third of a second, or as it nears the middle.
+      - Up to 140 appear a second flat out.
+      - They're drawn over the picture, in their own colour: the tunnel's walls, the ground and
+        the fog don't hide them (`scene/digger.rs`, `draw_streaks`).
     - **the ball smeared**: curled, it's drawn twice more behind itself, 1.4
       and 3 m back flat out, stretched along the way it's going (1.35 and
       1.7 times), dithered thin (half and a quarter of the pixels);
