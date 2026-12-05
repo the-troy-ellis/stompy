@@ -119,13 +119,18 @@ struct Loops {
     roll: f32,
     roll_k: f32,
     roll_tube: f32,
+    /// The digger boring (`Digger::bore_sound`): how loud, how often a bucket bites (a second),
+    /// and how hard what it cuts is (0 loose to 1 bedrock).
+    bore: f32,
+    bore_rate: f32,
+    bore_hard: f32,
 }
 impl Loops {
     fn ease(&mut self, to: &Loops, k: f32) {
         macro_rules! e { ($($f:ident),*) => { $(self.$f += (to.$f - self.$f) * k;)* } }
         e!(
             hum, hum_rate, jet, jet_rate, servo, servo_rate, beam, beam_k, sizzle, sizzle_k,
-            fusion, fusion_p, bed, roll, roll_k, roll_tube
+            fusion, fusion_p, bed, roll, roll_k, roll_tube, bore, bore_rate, bore_hard
         );
     }
 }
@@ -137,12 +142,13 @@ pub struct Synth {
     duck: (f32, f32),                 // level, time since
     want: Loops,
     lp: Loops,
-    ph: [f32; 8],
+    ph: [f32; 10],
     jet: Biquad,
     siz: Biquad,
     beam: Biquad,
     bed: Biquad,
     roll: Biquad,
+    bore: Biquad,
     seed: u32,
 }
 impl Synth {
@@ -296,6 +302,21 @@ impl AudioCallback for Synth {
                 let x = self.rnd();
                 loops += (self.roll.run(x) * 1.5 + wave(Wave::Sine, self.ph[7]) * 0.45) * lp.roll;
             }
+            if lp.bore > 0.001 {
+                // The digger boring: a deep rumble of earth giving way, chugging as each bucket
+                // comes round and bites; darker in loose ground, grittier in rock; and a sub-bass
+                // growl under it. No ticks: the bites' thuds land on top (`Sfx::Bore`).
+                if tick {
+                    self.bore.set(Filt::Low, 120. + 260. * lp.bore_hard, 0.9);
+                }
+                self.ph[8] += lp.bore_rate * dt;
+                self.ph[9] += (38. + 12. * lp.bore_hard) * dt;
+                let c = 0.5 + 0.5 * wave(Wave::Sine, self.ph[8]);
+                let chug = 0.45 + 0.55 * c * c;
+                let x = self.rnd();
+                loops +=
+                    (self.bore.run(x) * 2.2 + wave(Wave::Sine, self.ph[9]) * 0.5) * chug * lp.bore;
+            }
             let dg = self.duck_gain();
             self.duck.1 += dt;
             out[n] = ((l + loops * dg) * self.vol).tanh();
@@ -322,12 +343,13 @@ impl Audio {
             duck: (1., 1.),
             want: Loops::default(),
             lp: Loops::default(),
-            ph: [0.; 8],
+            ph: [0.; 10],
             jet: Biquad::default(),
             siz: Biquad::default(),
             beam: Biquad::default(),
             bed: Biquad::default(),
             roll: Biquad::default(),
+            bore: Biquad::default(),
             seed: 12345,
         };
         let dev = sdl.audio().and_then(|a| {
@@ -583,20 +605,27 @@ impl Audio {
                     }
                 }
             },
-            // The digger boring: a grain of what it's going through, short and quiet, many a second.
+            // The digger boring: each bucket's bite, a low chunk of what it cut, over the
+            // boring's rumble (the loop). Thuds, not clicks: long enough and low enough to run
+            // together into a churn ("rumbly digging, not clicking").
             Sfx::Bore(b) => match b {
-                Bite::Loose => ns.push((0.12, 0.05, 3400., 1800., High, 0.)),
+                Bite::Loose => {
+                    ns.push((0.22, 0.09, 700., 180., Low, 0.));
+                    os.push((Sine, 62., 40., 0.14, 0.08, 0.));
+                }
                 Bite::Earth => {
-                    os.push((Sine, 75., 45., 0.1, 0.07, 0.));
-                    ns.push((0.1, 0.05, 500., 150., Low, 0.));
+                    os.push((Sine, 72., 36., 0.22, 0.16, 0.));
+                    ns.push((0.2, 0.11, 420., 90., Low, 0.));
                 }
                 Bite::Rock | Bite::Ore | Bite::Bedrock => {
-                    ns.push((0.04, 0.09, 4200., 2200., Band, 0.));
-                    os.push((Square, 210., 150., 0.04, 0.025, 0.));
+                    os.push((Sine, 82., 38., 0.2, 0.16, 0.));
+                    ns.push((0.12, 0.08, 1500., 600., Band, 0.));
+                    ns.push((0.22, 0.1, 380., 80., Low, 0.02));
                 }
                 Bite::Scrap => {
-                    os.push((Square, 380., 360., 0.06, 0.03, 0.));
-                    ns.push((0.04, 0.05, 2600., 1800., Band, 0.));
+                    os.push((Sine, 76., 38., 0.2, 0.15, 0.));
+                    os.push((Square, 190., 170., 0.06, 0.025, 0.));
+                    ns.push((0.2, 0.1, 450., 100., Low, 0.));
                 }
             },
             // Settling into a new layer: a clunk.
@@ -933,6 +962,14 @@ impl Audio {
             {
                 (w.roll, w.roll_k, w.roll_tube) = (0.03 + 0.09 * k, k, if tube { 1. } else { 0. });
             }
+            if let Some((k, rate, hard)) = g
+                .digging()
+                .then_some(())
+                .and(g.digger.as_ref())
+                .and_then(|d| d.bore_sound())
+            {
+                (w.bore, w.bore_rate, w.bore_hard) = (0.07 + 0.08 * k, rate, hard);
+            }
         }
         self.with(|s| {
             (w.fusion, w.fusion_p) = (s.want.fusion, s.want.fusion_p);
@@ -957,12 +994,13 @@ mod tests {
             duck: (1., 1.),
             want: Loops::default(),
             lp: Loops::default(),
-            ph: [0.; 8],
+            ph: [0.; 10],
             jet: Biquad::default(),
             siz: Biquad::default(),
             beam: Biquad::default(),
             bed: Biquad::default(),
             roll: Biquad::default(),
+            bore: Biquad::default(),
             seed: 12345,
         };
         let mut pcm: Vec<i16> = vec![];

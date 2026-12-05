@@ -663,6 +663,30 @@ don't want the center section to raise and lower as you dig either".
     scoop teeth are in the wrong spot they are on the scooping blade no?") (`models/digger.rs`).
 - Deck check: open.
 
+## Digging's thunk (2026-12-05)
+
+The owner: "The digging doesn't feel thunky enough. The sound sounds like clicking instead of
+rumbly digging. More dust and dirt/rubble should be flinging back from the scoops".
+
+- **A rumble while it bores** (`Digger::bore_sound`, the audio's loops). It's a deep roar of earth
+  giving way, low-passed noise with a sub-bass growl under it.
+  - It chugs each time a bucket comes round and bites, faster the faster it bores.
+  - It's darker in loose ground and grittier in rock.
+  - It's louder the harder it's going.
+- **Each bucket's bite is a chunk** (`Sfx::Bore`): a low thud of what it cut, long enough to run
+  together into a churn. Before, it was a short blip every seventh of a second, which read as
+  clicking.
+- **Each bite is felt.** Before, it was felt every seventh of a second. Now each bite (eight a turn
+  of the wheel) is felt in the buckets' rhythm: the ground's bite row at 0.25 times its hardness
+  (1 loose to 2 bedrock, `BITE_THUNK`, `bite_hard`).
+- **More spoil, flung harder.**
+  - Each bite throws twice the clods: 6 in loose ground, 4 in earth or scrap, 3 in rock.
+  - They go back at 14 to 24 m/s, up at 3 to 9, in a range of sizes.
+  - A plume of dust is thrown back off the top of the buckets with them.
+  - Debris thrown up into a tunnel's roof is knocked back down; before, it stuck in it.
+- Ask after play: thunky enough, or too much shake in a long bore? Does the rumble read as digging?
+  Deck check: open.
+
 ## Risks
 
 - **Feel moves.** Physics brings its own feel; what's tuned now will feel
