@@ -152,7 +152,8 @@ impl Boulder {
 /// A city of `team` with its furnace at `pos`: the furnace, the surgeon on it, the robots' yard
 /// beside it, and its first buildings (`print::first`).
 pub fn found(g: &mut Game, pos: V3, team: u8, kind: Ch) -> usize {
-    let base = v3(pos.x, g.ter.height(pos.x, pos.z), pos.z);
+    let base = v3(pos.x, crate::print::site_height(g, pos), pos.z);
+    crate::print::lay_site(g, base);
     let c = g.cities.len();
     let yard = base + yard_dir() * YARD;
     let camp = crate::crowd::found_camp(g, yard, team);
@@ -170,7 +171,6 @@ pub fn found(g: &mut Game, pos: V3, team: u8, kind: Ch) -> usize {
         buildings: vec![],
         made: vec![],
     });
-    crate::print::lay_streets(g, c);
     crate::print::first(g, c);
     c
 }

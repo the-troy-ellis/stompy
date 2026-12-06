@@ -249,3 +249,98 @@ fn digging_a_street_cuts_through_its_paving() {
         "under the paving, the ground's own layers"
     );
 }
+
+/// Free Play's CITY TEST on the diggable ground, as the game starts it.
+fn city_test_game(seed: u32, foes: usize) -> Game {
+    let mut g = Game::new(seed);
+    (g.grid_ground, g.grid_fine) = (true, true);
+    start_free_play(
+        &mut g,
+        Biome::Dusk,
+        TimeOfDay::Dusk,
+        Weather::Clear,
+        foes,
+        seed,
+        Ch::Kestrel,
+        Diff::Normal,
+        false,
+    );
+    stompy_sim::state::city_test(&mut g);
+    g
+}
+
+#[test]
+fn a_citys_site_is_level_and_graded_back_to_the_land_round_it() {
+    use stompy_sim::print::{SITE_GRADE_MAX, SITE_R, SITE_SLOPE};
+    // A city on a hillside, the land rising 30 m behind it.
+    let mut g = city_test_game(7, 0);
+    let (team, kind) = (g.p().team, g.p().key());
+    let c = city::found(&mut g, v3(0., 0., 90.), team, kind);
+    let o = g.cities[c].pos;
+    let fresh = stompy_sim::terrain::Terrain::new(7, false);
+    assert!(
+        fresh.height(0., 150.) - fresh.height(0., 30.) > 25.,
+        "a hillside"
+    );
+    for k in 0..24 {
+        let a = k as f32 * std::f32::consts::TAU / 24.;
+        let dir = v3(a.sin(), 0., a.cos());
+        let h = |r: f32| {
+            let p = o + dir * r;
+            g.ter.height(p.x, p.z)
+        };
+        for r in [5., 20., 35., 50., SITE_R - 1.] {
+            assert!((h(r) - o.y).abs() < 0.1, "level at {r} m, bearing {k}");
+        }
+        // No step anywhere from the site out to the land: a grade no steeper than the land's own
+        // slope there and the grade's.
+        let mut r = SITE_R - 4.;
+        while r < SITE_R + SITE_GRADE_MAX + 4. {
+            let rise = (h(r + 2.) - h(r)).abs() / 2.;
+            let p = |r: f32| o + dir * r;
+            let land =
+                (fresh.height(p(r + 2.).x, p(r + 2.).z) - fresh.height(p(r).x, p(r).z)).abs() / 2.;
+            assert!(
+                rise < land + SITE_SLOPE * 1.5 + 0.05,
+                "a grade of {rise} at {r} m, bearing {k} (the land's {land})"
+            );
+            r += 2.;
+        }
+    }
+}
+
+#[test]
+fn the_city_test_is_one_city_built_out_with_you_at_its_edge() {
+    use stompy_sim::factory::{people, room};
+    use stompy_sim::print::{Kind, MOST, RINGS, SPOKES};
+    let g = city_test_game(4, 2);
+    assert_eq!(g.cities.len(), 1, "one city, nothing else");
+    let city = &g.cities[0];
+    assert_eq!(city.team, g.p().team);
+    let homes = city.buildings.iter().filter(|b| b.kind == Kind::Home);
+    assert_eq!(
+        homes.clone().count(),
+        RINGS.len() * SPOKES - 2,
+        "every plot"
+    );
+    for b in homes {
+        assert_eq!(b.storeys, MOST[b.ring], "built to its ring's most");
+        assert!(!b.waiting(), "already standing");
+    }
+    assert_eq!(
+        city.buildings
+            .iter()
+            .filter(|b| b.kind == Kind::Temple)
+            .count(),
+        1
+    );
+    assert_eq!(people(&g, 0), room(&g, 0), "full of its robots");
+    // You in your demigod, outside the city, on the ground.
+    assert_eq!(g.seat, Seat::Mech);
+    let p = g.p();
+    let d = hypot2(p.x - city.pos.x, p.z - city.pos.z);
+    assert!(d > stompy_sim::print::SITE_R, "outside: {d} m");
+    assert!((p.y - g.ter.height(p.x, p.z)).abs() < 0.05, "on the ground");
+    // The free play's foes.
+    assert_eq!(g.mechs.iter().filter(|m| m.team != p.team).count(), 2);
+}

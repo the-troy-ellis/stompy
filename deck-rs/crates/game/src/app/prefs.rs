@@ -34,6 +34,9 @@ pub struct Prefs {
     pub digger: bool,
     /// Free Play's CITY (developer mode's): your cities, their furnaces and surgeons (docs/specs/13-furnace-and-surgeon.md).
     pub city: bool,
+    /// Free Play's CITY TEST (developer mode's): one city of yours built out, for working on the
+    /// cities (`state::city_test`). Before CITY and DIGGER.
+    pub city_test: bool,
     pub cleared: u32,
     /// Developer mode (the owner, 2026-11-29: the default while the game is being made):
     /// everything unlocked, and the DEVELOPER screen's options applied.
@@ -105,6 +108,7 @@ impl Default for Prefs {
             punchers: false,
             digger: false,
             city: false,
+            city_test: false,
             cleared: 0,
             dev: true,
             dev_readout: false,
@@ -246,6 +250,7 @@ impl Prefs {
                 "punchers" => p.punchers = v != 0.,
                 "digger" => p.digger = v != 0.,
                 "city" => p.city = v != 0.,
+                "cityTest" => p.city_test = v != 0.,
                 "allies" => {
                     p.allies = clamp(v, 0., ALLY_STEPS[ALLY_STEPS.len() - 1] as f32) as usize
                 }
@@ -300,6 +305,7 @@ impl Prefs {
             + &format!("punchers={}\n", b(self.punchers))
             + &format!("digger={}\n", b(self.digger))
             + &format!("city={}\n", b(self.city))
+            + &format!("cityTest={}\n", b(self.city_test))
             + &format!("devOldGround={}\n", b(self.dev_old_ground))
             + &format!("devGround2m={}\n", b(self.dev_fine_ground))
             + &format!("devPattern={}\n", self.dev_pattern)

@@ -272,7 +272,7 @@ run over the center of the building's in its segment. This gives space for
 the cultists to walk under the pipes"):
 
 - **The streets are paving in the ground** (`print::street`,
-  `Terrain::pave`), laid flat when a city is founded: along the 8 spokes
+  `Terrain::level`), laid flat when a city is founded: along the 8 spokes
   from the furnace out to 60 m, and in 3 rings at 34, 46 and 58 m, between
   the plots' rings, so each ring of homes has a street at its doors. 4 m
   wide (two corners of the 2 m ground). The paving is the top corner; dug
@@ -280,6 +280,11 @@ the cultists to walk under the pipes"):
 - **Each plot has a pad**: an 8 m slab, a hand high, kerbed round its edge,
   with a gap in the kerb in front for the door (`citygfx::pad`). Drawn on
   every plot, built on or not, in the ground's colour.
+- **A city's site is levelled** when it is founded (`print::lay_site`): flat
+  out to 62 m at the land's average height there, so as much is cut as is
+  filled, then graded back to the land round it over 30 m or more, never
+  steeper than about 1 in 3. Before, only the streets were levelled, to
+  the furnace's foot, so on a slope they stood out as banks with cliff ends.
 - **The temple's double plot has a stepped pad**: a lower step reaching out
   in front of its door as a forecourt, and an upper one round the hall
   (`citygfx::temple_pad`). The ring street and its spoke run up to it.

@@ -319,16 +319,47 @@ pub fn street(o: V3, x: f32, z: f32) -> bool {
     let off = a - (a / step).round() * step;
     (r * off.sin()).abs() < half
 }
-/// Lays city `c`'s streets in the ground (`Terrain::pave`), flat at the furnace's foot.
-pub fn lay_streets(g: &mut Game, c: usize) {
-    let o = g.cities[c].pos;
-    let out = STREETS[STREETS.len() - 1] + STREET_W;
-    g.ter.pave(
+/// A city's site: level out to this far from the furnace's middle (past the last street), then
+/// graded back to the ground round it over at least this far, further where the land is higher or
+/// lower, so the grade is never steeper than `SITE_SLOPE` (a smooth grade is steepest halfway, at
+/// one and a half times that), and at most `SITE_GRADE_MAX`.
+pub const SITE_R: f32 = 62.;
+pub const SITE_GRADE: f32 = 30.;
+pub const SITE_SLOPE: f32 = 0.3;
+pub const SITE_GRADE_MAX: f32 = 120.;
+/// How high a city's site is levelled, at `at`: the land's height on average over it, so as much
+/// is cut as is filled.
+pub fn site_height(g: &Game, at: V3) -> f32 {
+    let (mut sum, mut n) = (0., 0.);
+    for k in 0..8 {
+        let r = SITE_R * (k as f32 + 0.5) / 8.;
+        let m = 6 + k * 4;
+        for j in 0..m {
+            let a = j as f32 * TAU / m as f32;
+            // Weighted by the ring's share of the site.
+            sum += g.ter.undug(at.x + a.sin() * r, at.z + a.cos() * r) * r / m as f32;
+            n += r / m as f32;
+        }
+    }
+    sum / n
+}
+/// Levels the site of a city whose furnace stands at `o` in the ground (`Terrain::level`), flat at
+/// the furnace's foot and graded back to the land round it, and lays its streets in paving.
+pub fn lay_site(g: &mut Game, o: V3) {
+    let out = SITE_R + SITE_GRADE_MAX;
+    g.ter.level(
         (o.x - out, o.z - out),
         (o.x + out, o.z + out),
-        o.y,
-        crate::ground::Mat::Paving,
-        |x, z| street(o, x, z),
+        |x, z, undug| {
+            let r = hypot2(x - o.x, z - o.z);
+            let grade = ((undug - o.y).abs() / SITE_SLOPE).clamp(SITE_GRADE, SITE_GRADE_MAX);
+            if r > SITE_R + grade {
+                return None;
+            }
+            let t = smooth(((r - SITE_R) / grade).clamp(0., 1.));
+            let paving = street(o, x, z).then_some(crate::ground::Mat::Paving);
+            Some((lerp(o.y, undug, t), paving))
+        },
     );
 }
 /// A city's first buildings, already standing: the temple, and four one-storey homes on the first
@@ -345,6 +376,37 @@ pub fn first(g: &mut Game, c: usize) {
     }
     for p in plans.into_iter().flatten() {
         place(g, c, p);
+    }
+    for b in g.cities[c].buildings.iter_mut() {
+        b.printed = b.storeys as f32;
+    }
+}
+
+/// City `c` built out, already standing: the temple, and a home on every plot at its ring's most
+/// storeys (the city test, `state::city_test`).
+pub fn fill(g: &mut Game, c: usize) {
+    if let Some(p) = plan(g, c, Kind::Temple, V3::ZERO) {
+        place(g, c, p);
+    }
+    for (ring, &most) in MOST.iter().enumerate() {
+        for gap in 0..SPOKES {
+            if taken(g, c, ring, gap).is_none() {
+                let pos = plot_pos(g, c, ring, gap);
+                let p = Plan::New {
+                    kind: Kind::Home,
+                    ring,
+                    gap,
+                    pos,
+                };
+                place(g, c, p);
+            }
+            if let Some(b) = taken(g, c, ring, gap) {
+                let bd = &mut g.cities[c].buildings[b];
+                if bd.kind == Kind::Home {
+                    bd.storeys = most;
+                }
+            }
+        }
     }
     for b in g.cities[c].buildings.iter_mut() {
         b.printed = b.storeys as f32;

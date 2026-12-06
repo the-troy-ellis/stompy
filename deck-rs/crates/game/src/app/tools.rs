@@ -96,6 +96,8 @@ pub struct Args {
     /// printing, in BUILD (tools).
     pub city: bool,
     pub city_look: bool,
+    /// Free play's CITY TEST: one city built out, you in your demigod at its edge (tools).
+    pub city_test: bool,
     /// And stepped into the demigod nearest the gaze (tools).
     pub city_in: bool,
     /// A close look at the furnace and the surgeon from the side (tools).
@@ -265,6 +267,9 @@ pub(super) fn apply(app: &mut App, a: Args) {
             app.dig_walk |= a.dig_walk;
             app.dig_rev = a.dig_rev;
             app.dig_open = a.dig_open;
+        }
+        if a.city_test {
+            city_test(&mut app.g);
         }
         if a.city {
             city_mode(&mut app.g);

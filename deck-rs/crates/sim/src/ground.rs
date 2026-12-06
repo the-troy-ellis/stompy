@@ -974,17 +974,16 @@ impl Grid {
             }
         }
     }
-    /// Lays `mat` over the ground in the columns of corners between `lo` and `hi` (x, z) where
-    /// `on(x, z)`, flattened to height `h` (streets, `print::street`): the ground over `h` is
-    /// cleared and up to it filled, within three cells of it, and its top solid corner laid with
-    /// `mat`. That's the ground's undug surface there from then on. Returns the columns laid.
-    pub fn pave(
+    /// Levels the ground in the columns of corners between `lo` and `hi` (x, z): `at(x, z,
+    /// undug)` gives a column's new height and what to lay on its top (none: the ground's own
+    /// layers), or nothing to leave it be (a city's site and streets, `print::lay_site`). The
+    /// ground over the new height is cleared and up to it filled, and that's the ground's undug
+    /// surface there from then on. Returns the columns levelled.
+    pub fn level(
         &mut self,
         lo: (f32, f32),
         hi: (f32, f32),
-        h: f32,
-        mat: Mat,
-        on: impl Fn(f32, f32) -> bool,
+        at: impl Fn(f32, f32, f32) -> Option<(f32, Option<Mat>)>,
     ) -> usize {
         let (nx, ny, nz) = self.corners();
         let ix = |v: f32, o: f32, n: usize| {
@@ -992,28 +991,32 @@ impl Grid {
         };
         let (i0, k0) = (ix(lo.0, self.origin.x, nx), ix(lo.1, self.origin.z, nz));
         let (i1, k1) = (ix(hi.0, self.origin.x, nx), ix(hi.1, self.origin.z, nz));
-        let jy = |y: f32| (y - self.origin.y) / self.cell;
-        let (j0, j1) = (
-            (jy(h) - 3.).floor().max(0.) as usize,
-            ((jy(h) + 3.).ceil().max(0.) as usize).min(ny - 1),
-        );
+        let (oy, cell) = (self.origin.y, self.cell);
+        let jy = move |y: f32| (y - oy) / cell;
         let w = nx + 1;
-        let mut laid = 0;
+        let mut done = 0;
         for k in k0..=k1 {
             for i in i0..=i1 {
                 let p = self.pos(i, 0, k);
-                if !on(p.x, p.z) {
+                let was = self.surface[k * w + i];
+                let Some((h, mat)) = at(p.x, p.z, was) else {
                     continue;
-                }
-                laid += 1;
+                };
+                done += 1;
                 self.surface[k * w + i] = h;
+                // From three cells under the lower of the old ground and the new, to three over
+                // the higher (and what was dug or heaped there since).
+                let top = self.top[k * w + i].max(was);
+                let (j0, j1) = (
+                    (jy(h.min(was)) - 3.).floor().max(0.) as usize,
+                    ((jy(h.max(top)) + 3.).ceil().max(0.) as usize).min(ny - 1),
+                );
                 for j in j0..=j1 {
                     let y = self.pos(i, j, k).y;
                     let d = ((h - y) / self.cell * UNIT).clamp(-127., 127.) as i8;
-                    let m = if d > 0 && y > h - self.cell * 1.01 {
-                        mat as u8
-                    } else {
-                        0
+                    let m = match mat {
+                        Some(m) if d > 0 && y > h - self.cell * 1.01 => m as u8,
+                        _ => 0,
                     };
                     let c = (i as i32, j as i32, k as i32);
                     if self.dens(c.0, c.1, c.2) != d || self.laid(c.0, c.1, c.2) != m {
@@ -1022,10 +1025,10 @@ impl Grid {
                 }
             }
         }
-        if laid > 0 {
+        if done > 0 {
             self.retop(i0, k0, i1, k1);
         }
-        laid
+        done
     }
     /// Where the ground's surface was before any digging, at (x, z): what depths are measured from.
     pub fn undug(&self, x: f32, z: f32) -> f32 {

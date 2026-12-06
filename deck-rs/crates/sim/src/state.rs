@@ -553,6 +553,37 @@ pub fn city_mode(g: &mut Game) {
     }
     g.seat = Seat::Surgeon(0);
 }
+/// Free Play's CITY TEST, for working on the cities (the owner, 2026-12-06: "Lets make a new test
+/// map for city work"): one city of yours, built out (`print::fill`), where you'd start in the
+/// map's middle (flat), full of its robots, metal in its furnace, and no other city; you in your demigod at its edge,
+/// facing it. The free play's foes come as they always do. A sandbox: it never ends.
+pub fn city_test(g: &mut Game) {
+    let p = g.p();
+    let (x, z, yaw, team, kind) = (p.x, p.z, p.yaw, p.team, p.key());
+    let c = crate::city::found(g, v3(x, 0., z), team, kind);
+    crate::print::fill(g, c);
+    g.cities[c].furnace.metal = TEST_METAL;
+    let want = crate::factory::room(g, c);
+    let homes: Vec<V3> = g.cities[c]
+        .buildings
+        .iter()
+        .filter(|b| b.kind == crate::print::Kind::Home)
+        .map(|b| b.pos)
+        .collect();
+    for k in 0..want.saturating_sub(crate::factory::people(g, c)) {
+        crate::crowd::born(g, c, homes[k % homes.len()]);
+    }
+    // You, back at its edge, facing it.
+    let (px, pz) = (x - yaw.sin() * TEST_CITY, z - yaw.cos() * TEST_CITY);
+    let py = g.ter.height(px, pz);
+    let p = g.pm();
+    (p.x, p.y, p.z) = (px, py, pz);
+    gait::init_feet(&g.ter, &mut g.mechs[g.player]);
+}
+/// How far from the city test's furnace you start (its edge about 30 m off), and the metal in its
+/// furnace: enough for the temple to make its demigods, so nothing waits for metal.
+pub const TEST_CITY: f32 = 90.;
+pub const TEST_METAL: f32 = 200.;
 pub fn spectate(g: &mut Game) {
     g.seat = Seat::Watch;
     let (x, z) = (g.ter.bx - 20., -g.ter.bz + 20.);

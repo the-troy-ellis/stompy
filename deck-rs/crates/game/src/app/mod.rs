@@ -236,11 +236,19 @@ impl App {
     }
     /// Free Play's DIGGER, developer mode's too: you play the digger, not a mech.
     fn digging(&self) -> bool {
-        self.prefs.dev && self.prefs.digger && !self.prefs.watch
+        self.prefs.dev && self.prefs.digger && !self.prefs.watch && !self.city_testing()
     }
     /// Free Play's CITY, developer mode's too: your cities and their surgeons.
     fn city_on(&self) -> bool {
-        self.prefs.dev && self.prefs.city && !self.prefs.watch && !self.digging()
+        self.prefs.dev
+            && self.prefs.city
+            && !self.prefs.watch
+            && !self.digging()
+            && !self.city_testing()
+    }
+    /// Free Play's CITY TEST, developer mode's: one city built out, you at its edge.
+    fn city_testing(&self) -> bool {
+        self.prefs.dev && self.prefs.city_test && !self.prefs.watch
     }
     /// Developer mode's options, applied to this run (never to a tools run, whose flags rule).
     fn apply_dev(&mut self) {
@@ -350,6 +358,9 @@ impl App {
         }
         if self.prefs.mission.is_none() && self.city_on() {
             city_mode(&mut self.g);
+        }
+        if self.prefs.mission.is_none() && self.city_testing() {
+            city_test(&mut self.g);
         }
         self.god_cam.reset();
         if self.prefs.dev && !self.g.watching() {

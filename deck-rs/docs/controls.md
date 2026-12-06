@@ -114,6 +114,13 @@ And **DIGGER** (`specs/09-ground.md`, part 4): you play the digger, a
 placeholder ball, instead of a mech. Free play as a sandbox: the enemies
 are there to trip, and it never ends.
 
+And **CITY TEST** (the owner, 2026-12-06: "Lets make a new test map for
+city work"): one city of yours in the middle of the map, built out (every
+plot at its most storeys, the temple up), full of its robots, metal in its
+furnace, and no other city. You start in your demigod at its edge, facing
+it; ENEMIES sets how many come (0 for a quiet look round). It comes before
+CITY and DIGGER, and never ends.
+
 In developer mode the title screen and main menu also show the version and
 which build it is, bottom right: the CI run's number and its commit (`0.2.0  BUILD 57
 1A2B3C4`), or LOCAL for a build of your own.

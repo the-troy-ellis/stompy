@@ -180,17 +180,15 @@ impl Terrain {
     pub fn material(&self, p: V3) -> Mat {
         self.grid.as_ref().map_or(Mat::Air, |g| g.material_near(p))
     }
-    /// Lays `mat` flat at height `h` where `on(x, z)`, between `lo` and `hi` (`Grid::pave`), if
-    /// the ground can be dug. Returns the columns laid.
-    pub fn pave(
+    /// Levels the ground where `at(x, z, undug)` says, between `lo` and `hi` (`Grid::level`), if
+    /// the ground can be dug. Returns the columns levelled.
+    pub fn level(
         &mut self,
         lo: (f32, f32),
         hi: (f32, f32),
-        h: f32,
-        mat: Mat,
-        on: impl Fn(f32, f32) -> bool,
+        at: impl Fn(f32, f32, f32) -> Option<(f32, Option<Mat>)>,
     ) -> usize {
-        self.grid.as_mut().map_or(0, |g| g.pave(lo, hi, h, mat, on))
+        self.grid.as_mut().map_or(0, |g| g.level(lo, hi, at))
     }
     /// Digs out everything within `r` of the segment from `a` to `b`, if the ground can be dug,
     /// and lets what that cut free fall. Returns the corners changed and the pieces that fell.

@@ -227,9 +227,9 @@ some of what was dug**, as an event in the world, not a loading screen.
   streets.
 - **Footsteps** leave potholes in paving, which the cultists patch over time
   (`08-buildings.md` and `07-crowd.md` do the patching).
-- **As built (2026-12-06)**: a city's streets are laid when it is founded
-  (`Grid::pave`: the columns flattened to the furnace's foot, the top solid
-  corner laid with paving; `08-buildings.md`, "Streets"). Paving is coloured
+- **As built (2026-12-06)**: a city's site is levelled and its streets laid
+  when it is founded (`Grid::level`: each column cut or filled to its new
+  height, the top solid corner laid with paving on a street; `08-buildings.md`, "Streets"). Paving is coloured
   between the ground's top and its middle colour, so it reads as part of the
   ground. The plots' pads are drawn, not ground, for now: a pad a hand high
   is less than a corner of the ground. No potholes yet.
