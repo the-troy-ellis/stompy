@@ -41,6 +41,8 @@
 //!                        --wheel K the wheel held open on slice K; --city-full X held (the city's menus);
 //!                        --build auto|place how the cities' buildings come (DEVELOPER's BUILDING)
 //!   --city-test          free play's CITY TEST: one city of yours built out, you at its edge
+//!   --city-cam EX EY EZ AX AY AZ  a fixed camera from the first city's furnace's foot, at
+//!                        (EX, EY, EZ) from it, looking at (AX, AY, AZ) from it
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
 //!   --punch-look         you as BARRY, a PURPLE PUNCHER coming for you, watched from the side;
@@ -140,6 +142,7 @@ fn main() {
         city: false,
         city_look: false,
         city_test: false,
+        city_cam: None,
         city_in: false,
         surgeon_close: false,
         wheel: None,
@@ -228,6 +231,13 @@ fn main() {
             "--city" => a.city = true,
             "--city-look" => (a.city, a.city_look) = (true, true),
             "--city-test" => a.city_test = true,
+            "--city-cam" => {
+                let mut v = [0f32; 6];
+                for x in v.iter_mut() {
+                    *x = num(it.next()) as f32;
+                }
+                a.city_cam = Some(v);
+            }
             "--city-in" => (a.city, a.city_in) = (true, true),
             "--wheel" => (a.city, a.wheel) = (true, Some(num(it.next()) as usize)),
             "--city-full" => (a.city, a.city_full) = (true, true),

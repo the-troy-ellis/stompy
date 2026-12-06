@@ -98,6 +98,9 @@ pub struct Args {
     pub city_look: bool,
     /// Free play's CITY TEST: one city built out, you in your demigod at its edge (tools).
     pub city_test: bool,
+    /// A fixed camera from the first city's furnace's foot, off by (x, y, z), looking at a point
+    /// off it by (x, y, z) (tools).
+    pub city_cam: Option<[f32; 6]>,
     /// And stepped into the demigod nearest the gaze (tools).
     pub city_in: bool,
     /// A close look at the furnace and the surgeon from the side (tools).
@@ -306,6 +309,15 @@ pub(super) fn apply(app: &mut App, a: Args) {
         }
         if let Some(a) = a.crowd_look {
             app.crowd_cam = Some(crowd_lineup(&mut app.g, &mut app.scene, a));
+        }
+        if let (Some(v), Some(city)) = (a.city_cam, app.g.cities.first()) {
+            let o = city.pos;
+            app.crowd_cam = Some(Cam {
+                eye: o + v3(v[0], v[1], v[2]),
+                at: o + v3(v[3], v[4], v[5]),
+                fov: 0.9,
+                roll: 0.,
+            });
         }
         if let Some((k, d)) = a.foe_near {
             place_foe(&mut app.g, k, d);
