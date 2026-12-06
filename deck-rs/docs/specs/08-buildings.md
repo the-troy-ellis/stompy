@@ -266,6 +266,24 @@ are ground, not buildings, and are planned with the voxel ground (P2 part
 3). Homes front onto them. The buildings' look gets another pass once
 streets exist to set them on.
 
+**As built** (the owner, 2026-12-06: "Can we work more on the look of the
+city layout", then picking streets in the ground, plot pads, and "The tubes
+run over the center of the building's in its segment. This gives space for
+the cultists to walk under the pipes"):
+
+- **The streets are paving in the ground** (`print::street`,
+  `Terrain::pave`), laid flat when a city is founded: along the 8 spokes
+  from the furnace out to 60 m, and in 3 rings at 34, 46 and 58 m, between
+  the plots' rings, so each ring of homes has a street at its doors. 4 m
+  wide (two corners of the 2 m ground). The paving is the top corner; dug
+  through, the ground's own layers show under it.
+- **Each plot has a pad**: an 8 m slab, a hand high, kerbed round its edge,
+  with a gap in the kerb in front for the door (`citygfx::pad`). Drawn on
+  every plot, built on or not, in the ground's colour.
+- **The temple's double plot has a stepped pad**: a lower step reaching out
+  in front of its door as a forecourt, and an upper one round the hall
+  (`citygfx::temple_pad`). The ring street and its spoke run up to it.
+
 ## Parts
 
 Each part is its own PR, played before the next:

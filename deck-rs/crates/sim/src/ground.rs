@@ -115,7 +115,7 @@ pub fn tint(mat: Mat, top: [f32; 3], rock: [f32; 3], mid: [f32; 3], band: i32) -
         Mat::Basalt => rock.map(|v| v * 0.62),
         Mat::Ore => rock.map(|v| v * 1.3),
         Mat::Bedrock => rock.map(|v| v * 0.4),
-        Mat::Paving => mid.map(|v| v * 1.08),
+        Mat::Paving => mix(top, mid, 0.6),
     };
     if mat.banded() {
         let k = if band.rem_euclid(2) == 0 { 1.15 } else { 0.86 };
@@ -973,6 +973,59 @@ impl Grid {
                 self.top[k * w + i] = h;
             }
         }
+    }
+    /// Lays `mat` over the ground in the columns of corners between `lo` and `hi` (x, z) where
+    /// `on(x, z)`, flattened to height `h` (streets, `print::street`): the ground over `h` is
+    /// cleared and up to it filled, within three cells of it, and its top solid corner laid with
+    /// `mat`. That's the ground's undug surface there from then on. Returns the columns laid.
+    pub fn pave(
+        &mut self,
+        lo: (f32, f32),
+        hi: (f32, f32),
+        h: f32,
+        mat: Mat,
+        on: impl Fn(f32, f32) -> bool,
+    ) -> usize {
+        let (nx, ny, nz) = self.corners();
+        let ix = |v: f32, o: f32, n: usize| {
+            (((v - o) / self.cell).round().max(0.) as usize).min(n.saturating_sub(1))
+        };
+        let (i0, k0) = (ix(lo.0, self.origin.x, nx), ix(lo.1, self.origin.z, nz));
+        let (i1, k1) = (ix(hi.0, self.origin.x, nx), ix(hi.1, self.origin.z, nz));
+        let jy = |y: f32| (y - self.origin.y) / self.cell;
+        let (j0, j1) = (
+            (jy(h) - 3.).floor().max(0.) as usize,
+            ((jy(h) + 3.).ceil().max(0.) as usize).min(ny - 1),
+        );
+        let w = nx + 1;
+        let mut laid = 0;
+        for k in k0..=k1 {
+            for i in i0..=i1 {
+                let p = self.pos(i, 0, k);
+                if !on(p.x, p.z) {
+                    continue;
+                }
+                laid += 1;
+                self.surface[k * w + i] = h;
+                for j in j0..=j1 {
+                    let y = self.pos(i, j, k).y;
+                    let d = ((h - y) / self.cell * UNIT).clamp(-127., 127.) as i8;
+                    let m = if d > 0 && y > h - self.cell * 1.01 {
+                        mat as u8
+                    } else {
+                        0
+                    };
+                    let c = (i as i32, j as i32, k as i32);
+                    if self.dens(c.0, c.1, c.2) != d || self.laid(c.0, c.1, c.2) != m {
+                        self.set(c, d, m);
+                    }
+                }
+            }
+        }
+        if laid > 0 {
+            self.retop(i0, k0, i1, k1);
+        }
+        laid
     }
     /// Where the ground's surface was before any digging, at (x, z): what depths are measured from.
     pub fn undug(&self, x: f32, z: f32) -> f32 {

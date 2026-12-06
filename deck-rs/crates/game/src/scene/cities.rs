@@ -1,8 +1,8 @@
-//! Drawing the cities: furnaces, surgeons, buildings mid-print, tubes, boulders; up at a surgeon,
-//! its gaze, BUILD's plan and the rings round your demigods in range
+//! Drawing the cities: furnaces, surgeons, plots' pads, buildings mid-print, tubes, boulders; up
+//! at a surgeon, its gaze, BUILD's plan and the rings round your demigods in range
 //! (docs/specs/13-furnace-and-surgeon.md).
 use super::*;
-use stompy_sim::city::{City, FURNACE_R};
+use stompy_sim::city::City;
 use stompy_sim::print::{self, Building, Kind};
 
 /// The molten colours: the furnace's pool and the tubes, dim to bright.
@@ -10,6 +10,16 @@ const MOLTEN: [f32; 3] = [1., 0.42, 0.08];
 const HOT: [f32; 3] = [1., 0.86, 0.42];
 /// How fast the pulses run down the tubes (m/s).
 const PULSE: f32 = 9.;
+/// How high the tubes run over the ground: over a home of three storeys and its head, so the
+/// robots walk under (the owner: "The tubes run over the center of the building's in its
+/// segment. This gives space for the cultists to walk under the pipes").
+const TUBE_H: f32 = 11.5;
+/// A home's head reaches this far over its top storey (`citygfx::home_head`); a tube's branch
+/// stops this far into the temple's top tier from its middle.
+const HEAD_TOP: f32 = 1.95;
+const TEMPLE_IN: f32 = 4.;
+/// The tubes' posts.
+const POST: [f32; 3] = [0.3, 0.29, 0.31];
 
 fn mixc(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * t)
@@ -121,15 +131,43 @@ impl Scene {
                 self.batch.fx(Fx::Cube, true, &m, HOT, 1.);
             }
         }
-        // The buildings.
+        // The pads, then the buildings.
+        self.draw_pads(gl, g, cm, c);
         let drawing = self.draw_tubes(gl, g, cm, city);
         for (b, bd) in city.buildings.iter().enumerate() {
             self.draw_building(gl, cm, t, bd, drawing.contains(&b), eye);
         }
     }
 
-    /// The tubes: along each spoke with a building by it, from the furnace out to the last one,
-    /// a branch to each; pulses running out along them to the buildings drawing metal. Returns
+    /// The plots' pads: one on each plot of the rings, and the temple's stepped one across its
+    /// two, tinted with the ground's colour (the streets are in the ground, `print::street`).
+    fn draw_pads(&mut self, gl: &mut Gl, g: &Game, cm: &crate::citygfx::CityMeshes, c: usize) {
+        let mid = PALS[g.biome.i()].mid;
+        let col = mid.map(|v| (v * 1.15).min(1.));
+        for ring in 0..print::RINGS.len() {
+            for gap in 0..print::SPOKES {
+                if ring == 0 && (gap == print::TEMPLE_GAP || gap == print::TEMPLE_GAP + 1) {
+                    continue;
+                }
+                let p = print::plot_pos(g, c, ring, gap);
+                let yaw = print::spoke_a(gap as f32 + 0.5);
+                gl.draw(&cm.pad, &(M4::t(p.x, p.y, p.z) * M4::ry(yaw)), col, 0.);
+            }
+        }
+        let p = print::temple_pos(g, c);
+        let yaw = print::spoke_a((print::SPOKES / 2) as f32);
+        gl.draw(
+            &cm.temple_pad,
+            &(M4::t(p.x, p.y, p.z) * M4::ry(yaw)),
+            col,
+            0.,
+        );
+    }
+
+    /// The tubes: up out of the furnace's top and over the middle of each gap between the spokes
+    /// that has a building in it, high on posts so the robots walk under, out to the last one,
+    /// with a drop down into each building's roof (the temple: a branch into its side, off the
+    /// gap past its spoke); pulses running out along them to the buildings drawing metal. Returns
     /// the buildings drawing.
     fn draw_tubes(
         &mut self,
@@ -138,9 +176,8 @@ impl Scene {
         cm: &crate::citygfx::CityMeshes,
         city: &City,
     ) -> Vec<usize> {
-        use crate::citygfx::{rod_m, FLANGE};
+        use crate::citygfx::{rod_m, FLANGE, OUTLET_R, PAD_TOP};
         let o = city.pos;
-        let lift = 0.8;
         let full = (city.furnace.metal / 80.).clamp(0., 1.);
         let glow = mixc([0.35, 0.3, 0.26], MOLTEN, 0.25 + 0.5 * full);
         let drawing: Vec<usize> = (0..city.buildings.len())
@@ -150,66 +187,111 @@ impl Scene {
                 printing || bd.making > 0.
             })
             .collect();
-        for spoke in 0..print::SPOKES {
-            // The buildings fed from this spoke: those on the gap after it, and the temple on it.
-            let fed: Vec<usize> = (0..city.buildings.len())
-                .filter(|&b| {
+        let flange = |gl: &mut Gl, p: V3, along: V3, d: f32| {
+            let k = along.norm() * 0.18;
+            gl.draw(&cm.flange, &rod_m(p - k, p + k, d), FLANGE, 0.);
+        };
+        let high = o.y + TUBE_H;
+        for gap in 0..print::SPOKES {
+            // The buildings fed from this gap's tube, and how far out each is along it.
+            let a = print::spoke_a(gap as f32 + 0.5);
+            let dir = v3(a.sin(), 0., a.cos());
+            let side = v3(dir.z, 0., -dir.x);
+            let fed: Vec<(usize, f32)> = (0..city.buildings.len())
+                .filter_map(|b| {
                     let bd = &city.buildings[b];
+                    let along = (bd.pos - o).dot(dir);
                     match bd.kind {
-                        Kind::Home => bd.gap == spoke,
-                        Kind::Temple => spoke == print::TEMPLE_GAP + 1,
+                        Kind::Home if bd.gap == gap => Some((b, along)),
+                        Kind::Temple if gap == print::TEMPLE_GAP + 1 => Some((b, along)),
+                        _ => None,
                     }
                 })
                 .collect();
-            if fed.is_empty() {
+            let Some(far) = fed.iter().map(|f| f.1).reduce(f32::max) else {
                 continue;
+            };
+            // Up out of the outlet on the furnace's top, then level out over the gap.
+            let out = o + dir * OUTLET_R;
+            let rise = v3(out.x, o.y + stompy_sim::city::FURNACE_H + 1.4, out.z);
+            let knee = v3(out.x, high, out.z);
+            let end = v3(o.x, high, o.z) + dir * far;
+            gl.draw(
+                &cm.pipe,
+                &rod_m(rise, knee + v3(0., 0.35, 0.), 0.7),
+                glow,
+                0.25,
+            );
+            gl.draw(&cm.pipe, &rod_m(knee, end, 0.7), glow, 0.25);
+            flange(gl, knee + dir * 0.5, dir, 1.15);
+            flange(gl, end, dir, 1.15);
+            // A post at the back of each plot it passes, out to the last.
+            for &r in print::RINGS.iter() {
+                let along = r - print::PAD_W * 0.5 + 0.45;
+                if along > far {
+                    break;
+                }
+                let foot = o + dir * along;
+                let gy = g.ter.height(foot.x, foot.z);
+                let top = v3(foot.x, high - 0.35, foot.z);
+                gl.draw(
+                    &cm.flange,
+                    &rod_m(v3(foot.x, gy + PAD_TOP, foot.z), top, 0.42),
+                    POST,
+                    0.,
+                );
+                // A saddle under the tube.
+                gl.draw(
+                    &cm.flange,
+                    &rod_m(top - side * 0.6, top + side * 0.6, 0.3),
+                    POST,
+                    0.,
+                );
             }
-            let a = {
-                let d = stompy_sim::city::yard_dir();
-                d.x.atan2(d.z) + spoke as f32 * TAU / print::SPOKES as f32
-            };
-            let dir = v3(a.sin(), 0., a.cos());
-            let far = fed
-                .iter()
-                .map(|&b| {
-                    let p = city.buildings[b].pos;
-                    hypot2(p.x - o.x, p.z - o.z)
-                })
-                .fold(0f32, f32::max);
-            let ground = |p: V3| v3(p.x, g.ter.height(p.x, p.z) + lift, p.z);
-            let from = ground(o + dir * (FURNACE_R + 0.3));
-            let to = ground(o + dir * far);
-            gl.draw(&cm.pipe, &rod_m(from, to, 0.7), glow, 0.25);
-            // A flange where a pipe starts, branches or ends.
-            let flange = |gl: &mut Gl, p: V3, along: V3, d: f32| {
-                let k = along.norm() * 0.18;
-                gl.draw(&cm.flange, &rod_m(p - k, p + k, d), FLANGE, 0.);
-            };
-            flange(gl, to, to - from, 1.15);
-            for &b in &fed {
+            for &(b, along) in &fed {
                 let bd = &city.buildings[b];
-                let r = hypot2(bd.pos.x - o.x, bd.pos.z - o.z);
-                let at = ground(o + dir * r);
-                let end = ground(bd.pos + (at - bd.pos).norm() * 3.);
-                gl.draw(&cm.pipe, &rod_m(at, end, 0.5), glow, 0.25);
-                flange(gl, at, to - from, 1.15);
-                flange(gl, end, end - at, 0.9);
+                let at = v3(o.x, high, o.z) + dir * along;
+                // Down into a home's roof (the print, while it's printing); across into the
+                // temple's side.
+                let to = match bd.kind {
+                    Kind::Home => {
+                        let roof = if bd.waiting() {
+                            bd.height().max(0.6)
+                        } else {
+                            bd.height() + HEAD_TOP
+                        };
+                        v3(at.x, bd.pos.y + roof, at.z)
+                    }
+                    Kind::Temple => {
+                        let into = (bd.pos - at).dot(side);
+                        at + side * (into - into.signum() * TEMPLE_IN)
+                    }
+                };
+                if (to - at).len() > 0.3 {
+                    gl.draw(&cm.pipe, &rod_m(at, to, 0.5), glow, 0.25);
+                    flange(gl, at, to - at, 0.95);
+                    flange(gl, to, to - at, 0.9);
+                }
                 // A pulse running out to it while it draws.
                 if drawing.contains(&b) {
-                    let len = (at - from).len() + (end - at).len();
-                    let k = (g.time * PULSE) % len.max(1.);
-                    let p = if k < (at - from).len() {
-                        from + (at - from).norm() * k
-                    } else {
-                        at + (end - at).norm() * (k - (at - from).len())
-                    };
-                    self.batch.fx(
-                        Fx::Cube,
-                        true,
-                        &(M4::t(p.x, p.y, p.z) * M4::s1(0.95)),
-                        HOT,
-                        1.,
-                    );
+                    let legs = [(rise, knee), (knee, at), (at, to)];
+                    let len: f32 = legs.iter().map(|(p, q)| (*q - *p).len()).sum();
+                    let mut k = (g.time * PULSE) % len.max(1.);
+                    for (p, q) in legs {
+                        let l = (q - p).len();
+                        if k <= l {
+                            let at = p + (q - p).norm() * k;
+                            self.batch.fx(
+                                Fx::Cube,
+                                true,
+                                &(M4::t(at.x, at.y, at.z) * M4::s1(0.95)),
+                                HOT,
+                                1.,
+                            );
+                            break;
+                        }
+                        k -= l;
+                    }
                 }
             }
         }

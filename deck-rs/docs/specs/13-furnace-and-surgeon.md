@@ -27,7 +27,7 @@ So a city becomes one machine with one currency, **metal**:
         ▼
     THE FURNACE ──── metal ────┬──► the surgeon's arms print buildings
      (the city's middle)       │
-                               └──► tubes, out along the spokes
+                               └──► tubes, out over the plots
                                       ├──► homes: make cultists
                                       └──► the temple: makes the city's demigod
 ```
@@ -68,8 +68,9 @@ Ore BIG SCOOPER turns up ends as a new demigod walking out of the temple
   outer rings one storey. Not in this pass.
 - **The temple** takes a double plot on the first ring, its door facing out
   down a spoke, so a new demigod walks straight out of the city.
-- **The spokes are its streets**: the cultists walk out and home along them,
-  and the tubes run beside them.
+- **The spokes are its streets**: the cultists walk out and home along them.
+  The tubes run overhead, over the middle of the plots between them
+  (`08-buildings.md`, "Streets").
 
 ### The furnace
 
@@ -132,9 +133,10 @@ Ore BIG SCOOPER turns up ends as a new demigod walking out of the temple
 - **Done**, the arm lifts away; the building settles with a squash and a
   wobble (`08-buildings.md`'s pop-up from its 0.5 s: the panels clack,
   the roof drops, the lamp comes on, the cultists cheer).
-- **A tube is laid with it**: a building's first storey connects it to its
-  spoke's tube, which runs from the furnace out to the outermost building on
-  that spoke. A tube is a pipe on low posts, glowing where it carries metal.
+- **A tube is laid with it**: a building connects it to its gap's tube,
+  which runs from the furnace's top out over the middle of the gap between
+  two spokes to the outermost building in it, high on posts, with a drop
+  down into each roof. Glowing where it carries metal.
 
 ### The tubes
 
@@ -398,6 +400,21 @@ four one-storey homes (room for the 16 robots), and 20 metal.
 - **The tubes**: along each spoke with a building on it, from the furnace to
   the last one, a branch to each, glowing more the fuller the furnace, with a
   bright pulse running out to any building drawing metal.
+- **The tubes, raised (2026-12-06)**. The owner: "The tubes run over the
+  center of the building's in its segment. This gives space for the
+  cultists to walk under the pipes".
+  - Each gap between two spokes with a building in it has a tube.
+  - It rises out of an outlet on the furnace's top, then runs level at
+    11.5 m over the middle of the gap, out to the last building in it.
+  - 11.5 m clears a home of three storeys and its head, so the cultists
+    walk under, and so do the spokes' streets.
+  - A post holds it up at the back of each plot's pad, with a saddle under
+    the tube.
+  - A drop comes down from it into each home's roof (into the print while
+    it's printing). The temple has a branch into the side of its top tier,
+    off the gap past its spoke.
+  - The pulse runs up out of the furnace, along, and down into the building
+    drawing.
 - **The factories** (`factory.rs`): each home with a printed storey makes a
   robot every 8 s for 5 metal while the city has room (four a printed
   storey, the city's homes all told), so a new storey's room fills four at

@@ -155,8 +155,14 @@ pub fn shoulder(base: V3, k: usize) -> V3 {
     base + v3(a.sin() * 2.2, MAST_H - SHOULDER_DOWN, a.cos() * 2.2)
 }
 
+/// The streets (docs/specs/08-buildings.md, "Streets"): paving laid in the ground along the
+/// spokes and in rings between the plots' rings, in front of each ring's doors, this wide.
+pub const STREETS: [f32; 3] = [34., 46., 58.];
+pub const STREET_W: f32 = 4.;
+/// A plot's pad (drawn round it): square, this wide. The temple's is stepped, round its plot.
+pub const PAD_W: f32 = 8.;
 /// The angle of the gap `gap` (between spoke `gap` and the next), and of spoke `s`.
-fn spoke_a(s: f32) -> f32 {
+pub fn spoke_a(s: f32) -> f32 {
     let d = city::yard_dir();
     d.x.atan2(d.z) + s * TAU / SPOKES as f32
 }
@@ -168,7 +174,7 @@ pub fn plot_pos(g: &Game, c: usize, ring: usize, gap: usize) -> V3 {
 }
 /// The temple's plot: the first ring, the two gaps either side of the spoke opposite the yard.
 pub const TEMPLE_GAP: usize = SPOKES / 2 - 1;
-fn temple_pos(g: &Game, c: usize) -> V3 {
+pub fn temple_pos(g: &Game, c: usize) -> V3 {
     let a = spoke_a((SPOKES / 2) as f32);
     let at = g.cities[c].pos + v3(a.sin(), 0., a.cos()) * (RINGS[0] + 2.);
     v3(at.x, g.ter.height(at.x, at.z), at.z)
@@ -293,6 +299,37 @@ pub fn place(g: &mut Game, c: usize, p: Plan) {
             bd.storeys += 1;
         }
     }
+}
+/// Whether (`x`, `z`) is on a street of the city round `o`: along a spoke from the furnace out
+/// past the last ring, or on a ring.
+pub fn street(o: V3, x: f32, z: f32) -> bool {
+    let (dx, dz) = (x - o.x, z - o.z);
+    let r = hypot2(dx, dz);
+    let half = STREET_W / 2.;
+    let out = STREETS[STREETS.len() - 1] + half;
+    if r < city::FURNACE_R + 1. || r > out {
+        return false;
+    }
+    if STREETS.iter().any(|&s| (r - s).abs() < half) {
+        return true;
+    }
+    // Across from the nearest spoke.
+    let step = TAU / SPOKES as f32;
+    let a = dx.atan2(dz) - spoke_a(0.);
+    let off = a - (a / step).round() * step;
+    (r * off.sin()).abs() < half
+}
+/// Lays city `c`'s streets in the ground (`Terrain::pave`), flat at the furnace's foot.
+pub fn lay_streets(g: &mut Game, c: usize) {
+    let o = g.cities[c].pos;
+    let out = STREETS[STREETS.len() - 1] + STREET_W;
+    g.ter.pave(
+        (o.x - out, o.z - out),
+        (o.x + out, o.z + out),
+        o.y,
+        crate::ground::Mat::Paving,
+        |x, z| street(o, x, z),
+    );
 }
 /// A city's first buildings, already standing: the temple, and four one-storey homes on the first
 /// ring either side of the yard's spoke and the temple's (16 robots' room, `crowd::START`).

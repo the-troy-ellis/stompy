@@ -4,7 +4,7 @@
 //!
 //! - **The furnace**: a squat drum of riveted plate on a plinth, seamed, banded in the city's
 //!   paint, buttressed on the side away from its ramp, with a firebox hatch whose grate glows
-//!   with the metal in it (`mouth`), two short stacks, flanged outlets for the tubes, and the
+//!   with the metal in it (`mouth`), two short stacks, flanged outlets on its top for the tubes, and the
 //!   ramp round half of it (treads, a handrail, brackets) up to the mouth on top, which glows
 //!   with a flame in the city's colour.
 //! - **The surgeon**: a tapered column out of the furnace (gussets at its foot, collars, a ladder,
@@ -21,6 +21,7 @@
 //!   stubby jointed legs with toes, riveted storeys narrowing as they rise, two portholes a storey
 //!   (`window`, lit when someone's in), a door with a canopy, a pipe down the back, and the head
 //!   on the roof: one eye with a teal pupil, a brow, coil fins, an aerial, a tag.
+//! - **The pads** under the plots: a kerbed slab for a home, two steps for the temple.
 //!
 //! In the city's paint as trim, the joints darker. Built once a side.
 use crate::gl::{Gl, Mesh};
@@ -58,12 +59,17 @@ pub struct CityMeshes {
     pub stake: [Mesh; 2],
     pub pipe: Mesh,
     pub flange: Mesh,
+    /// A plot's pad and the temple's (`pad`, `temple_pad`), pale, tinted with the ground's colour.
+    pub pad: Mesh,
+    pub temple_pad: Mesh,
 }
 
 fn shade(c: [f32; 3], k: f32) -> [f32; 3] {
     c.map(|v| (v * k).min(1.))
 }
 const DARK: [f32; 3] = [0.1, 0.1, 0.12];
+/// How far out from the furnace's middle its tubes' outlets stand on its top.
+pub const OUTLET_R: f32 = FURNACE_R - 1.;
 const STEEL: [f32; 3] = [0.34, 0.34, 0.37];
 const PLATE: [f32; 3] = [0.42, 0.38, 0.34];
 /// Light steel (an iris's blades, a piston's rod), BARRY's teal (capacitors), an old patch.
@@ -365,20 +371,20 @@ pub fn furnace(paint: [f32; 3]) -> Builder {
             0.7,
         );
     }
-    // A flanged outlet on each spoke, where the tubes leave (`scene/cities.rs`).
+    // A flanged outlet on the top over each gap between the spokes, where the tubes leave, up
+    // over the city (`scene/cities.rs`).
     for s in 0..8 {
-        let a = PI + s as f32 * PI / 4.;
-        let u = out(a);
+        let u = out(PI + (s as f32 + 0.5) * PI / 4.) * OUTLET_R;
         b.rod(
-            u * (r - 0.1) + v3(0., 0.8, 0.),
-            u * (r + 0.45) + v3(0., 0.8, 0.),
+            u + v3(0., hh + 0.5, 0.),
+            u + v3(0., hh + 1.4, 0.),
             1.1,
             8,
             DARK,
         );
         b.rod(
-            u * (r + 0.4) + v3(0., 0.8, 0.),
-            u * (r + 0.6) + v3(0., 0.8, 0.),
+            u + v3(0., hh + 1.3, 0.),
+            u + v3(0., hh + 1.5, 0.),
             1.5,
             8,
             STEEL,
@@ -1246,6 +1252,87 @@ pub fn window() -> Builder {
     }
     b
 }
+/// How high a pad's top is over the ground, and its kerb's.
+pub const PAD_TOP: f32 = 0.15;
+const KERB_TOP: f32 = 0.34;
+/// A plot's pad (`print::PAD_W` square, door to +z): a low slab with a kerb round its edge, a gap
+/// in the kerb at the front for the door. Pale, to tint with the ground's colour.
+pub fn pad() -> Builder {
+    let mut b = Builder::default();
+    let w = stompy_sim::print::PAD_W;
+    let (slab, kerb) = ([0.8; 3], [1.; 3]);
+    let deep = 0.6;
+    b.bbox(
+        t(0., PAD_TOP - deep * 0.5, 0.),
+        v3(w, deep, w),
+        0.08,
+        1.,
+        slab,
+    );
+    let (kw, kh) = (0.4, KERB_TOP + 0.3);
+    let ky = KERB_TOP - kh * 0.5;
+    let e = w * 0.5 - kw * 0.5;
+    // The back, the sides, and the front either side of the way in.
+    b.bbox(t(0., ky, -e), v3(w, kh, kw), 0.06, 1., kerb);
+    for x in [-e, e] {
+        b.bbox(t(x, ky, 0.), v3(kw, kh, w - kw * 2.), 0.06, 1., kerb);
+    }
+    let gap = 2.4;
+    let fw = (w - gap) * 0.5;
+    for x in [-1., 1.] {
+        b.bbox(
+            t(x * (gap * 0.5 + fw * 0.5), ky, e),
+            v3(fw, kh, kw),
+            0.06,
+            1.,
+            kerb,
+        );
+    }
+    b
+}
+/// The temple's pad, on its double plot (door to +z): two steps up round it, the lower one
+/// reaching out in front of its door as a forecourt, kerbed like a plot's.
+pub fn temple_pad() -> Builder {
+    let mut b = Builder::default();
+    let (w, d) = (TEMPLE_R * 2., TEMPLE_R * 1.8);
+    let deep = 0.8;
+    // The lower step: a little wider than the hall and out in front.
+    let (lw, front, back) = (w + 1.8, d * 0.5 + 3., d * 0.5 + 0.9);
+    let lz = (front - back) * 0.5;
+    b.bbox(
+        t(0., PAD_TOP - deep * 0.5, lz),
+        v3(lw, deep, front + back),
+        0.08,
+        1.,
+        [0.8; 3],
+    );
+    // Its kerb, round the edge.
+    let (kw, kh) = (0.45, KERB_TOP + 0.3);
+    let ky = KERB_TOP - kh * 0.5;
+    let ex = lw * 0.5 - kw * 0.5;
+    for z in [-back + kw * 0.5, front - kw * 0.5] {
+        b.bbox(t(0., ky, z), v3(lw, kh, kw), 0.06, 1., [1.; 3]);
+    }
+    for x in [-ex, ex] {
+        b.bbox(
+            t(x, ky, lz),
+            v3(kw, kh, front + back - kw * 2.),
+            0.06,
+            1.,
+            [1.; 3],
+        );
+    }
+    // The upper step, round the hall.
+    let up = 0.5;
+    b.bbox(
+        t(0., PAD_TOP + up - deep * 0.5, 0.),
+        v3(w + 0.9, deep, d + 0.9),
+        0.1,
+        1.,
+        [0.9; 3],
+    );
+    b
+}
 /// A stake with a little flag, and pegs at the plot's corners with a line between them: a plot
 /// waiting for its first storey.
 pub fn stake(paint: [f32; 3]) -> Builder {
@@ -1306,6 +1393,8 @@ pub fn build(gl: &Gl) -> CityMeshes {
         stake: per(&stake),
         pipe: pipe.upload(gl),
         flange: flange.upload(gl),
+        pad: pad().upload(gl),
+        temple_pad: temple_pad().upload(gl),
     }
 }
 

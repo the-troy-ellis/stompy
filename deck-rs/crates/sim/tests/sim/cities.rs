@@ -174,3 +174,78 @@ fn losing_your_demigod_takes_you_back_up_not_out() {
     steps(&mut g, &input(), (city::UP_AFTER * 60.) as usize + 5);
     assert!(g.surgeon().is_some(), "back up at a surgeon");
 }
+
+/// A city game on the diggable ground, 2 m a corner as it's played.
+fn city_ground_game(seed: u32) -> Game {
+    let mut g = Game::new(seed);
+    (g.grid_ground, g.grid_fine) = (true, true);
+    start_free_play(
+        &mut g,
+        Biome::Dusk,
+        TimeOfDay::Dusk,
+        Weather::Clear,
+        0,
+        seed,
+        Ch::Kestrel,
+        Diff::Normal,
+        true,
+    );
+    city_mode(&mut g);
+    g
+}
+
+#[test]
+fn a_citys_streets_are_paving_laid_flat_in_the_ground() {
+    use stompy_sim::ground::Mat;
+    use stompy_sim::print::{spoke_a, street, RINGS, SPOKES, STREETS};
+    let g = city_ground_game(5);
+    for city in &g.cities {
+        let o = city.pos;
+        let at = |a: f32, r: f32| o + v3(a.sin(), 0., a.cos()) * r;
+        let made_of = |p: V3| g.ter.material(v3(p.x, g.ter.height(p.x, p.z) - 0.5, p.z));
+        // Along every spoke, out past the last ring; round every ring.
+        for s in 0..SPOKES {
+            for r in [16., 30., 50.] {
+                let p = at(spoke_a(s as f32), r);
+                assert!(street(o, p.x, p.z));
+                assert_eq!(made_of(p), Mat::Paving, "spoke {s} at {r} m");
+                assert!((g.ter.height(p.x, p.z) - o.y).abs() < 0.05, "flat");
+            }
+        }
+        for &r in &STREETS {
+            for k in 0..16 {
+                let p = at(k as f32 * 0.4 + 0.1, r);
+                assert_eq!(made_of(p), Mat::Paving, "ring {r}");
+            }
+        }
+        // Not on the plots, nor outside the city.
+        for (ring, &r) in RINGS.iter().enumerate() {
+            for gap in 0..SPOKES {
+                let p = at(spoke_a(gap as f32 + 0.5), r);
+                assert!(!street(o, p.x, p.z), "plot {ring} {gap}");
+                assert_ne!(made_of(p), Mat::Paving, "plot {ring} {gap}");
+            }
+        }
+        let far = at(spoke_a(0.5), 80.);
+        assert_ne!(made_of(far), Mat::Paving);
+    }
+}
+
+#[test]
+fn digging_a_street_cuts_through_its_paving() {
+    use stompy_sim::ground::Mat;
+    use stompy_sim::print::spoke_a;
+    let mut g = city_ground_game(6);
+    let o = g.cities[0].pos;
+    let a = spoke_a(2.);
+    let p = o + v3(a.sin(), 0., a.cos()) * 30.;
+    let top = g.ter.height(p.x, p.z);
+    g.ter.dig(v3(p.x, top, p.z), v3(p.x, top, p.z), 4.);
+    let floor = g.ter.height(p.x, p.z);
+    assert!(floor < top - 3., "dug: {top} to {floor}");
+    assert_ne!(
+        g.ter.material(v3(p.x, floor - 0.6, p.z)),
+        Mat::Paving,
+        "under the paving, the ground's own layers"
+    );
+}

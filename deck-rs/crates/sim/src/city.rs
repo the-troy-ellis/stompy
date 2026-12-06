@@ -170,6 +170,7 @@ pub fn found(g: &mut Game, pos: V3, team: u8, kind: Ch) -> usize {
         buildings: vec![],
         made: vec![],
     });
+    crate::print::lay_streets(g, c);
     crate::print::first(g, c);
     c
 }
