@@ -144,15 +144,13 @@ impl Scene {
     fn draw_pads(&mut self, gl: &mut Gl, g: &Game, cm: &crate::citygfx::CityMeshes, c: usize) {
         let mid = PALS[g.biome.i()].mid;
         let col = mid.map(|v| (v * 1.15).min(1.));
-        for ring in 0..print::RINGS.len() {
-            for gap in 0..print::SPOKES {
-                if ring == 0 && (gap == print::TEMPLE_GAP || gap == print::TEMPLE_GAP + 1) {
-                    continue;
-                }
-                let p = print::plot_pos(g, c, ring, gap);
-                let yaw = print::spoke_a(gap as f32 + 0.5);
-                gl.draw(&cm.pad, &(M4::t(p.x, p.y, p.z) * M4::ry(yaw)), col, 0.);
+        for (ring, gap, slot) in print::plots() {
+            if ring == 0 && (gap == print::TEMPLE_GAP || gap == print::TEMPLE_GAP + 1) {
+                continue;
             }
+            let p = print::plot_pos(g, c, ring, gap, slot);
+            let yaw = print::plot_a(ring, gap, slot);
+            gl.draw(&cm.pad, &(M4::t(p.x, p.y, p.z) * M4::ry(yaw)), col, 0.);
         }
         let p = print::temple_pos(g, c);
         let yaw = print::spoke_a((print::SPOKES / 2) as f32);
@@ -250,7 +248,17 @@ impl Scene {
             }
             for &(b, along) in &fed {
                 let bd = &city.buildings[b];
-                let at = v3(o.x, high, o.z) + dir * along;
+                let on = v3(o.x, high, o.z) + dir * along;
+                // Over a plot off the gap's middle, a branch across to over it.
+                let at = match bd.kind {
+                    Kind::Home => v3(bd.pos.x, high, bd.pos.z),
+                    Kind::Temple => on,
+                };
+                if (at - on).len() > 0.3 {
+                    gl.draw(&cm.pipe, &rod_m(on, at, 0.55), glow, 0.25);
+                    flange(gl, on, at - on, 1.);
+                    flange(gl, at, at - on, 0.9);
+                }
                 // Down into a home's roof (the print, while it's printing); across into the
                 // temple's side.
                 let to = match bd.kind {
@@ -274,7 +282,7 @@ impl Scene {
                 }
                 // A pulse running out to it while it draws.
                 if drawing.contains(&b) {
-                    let legs = [(rise, knee), (knee, at), (at, to)];
+                    let legs = [(rise, knee), (knee, on), (on, at), (at, to)];
                     let len: f32 = legs.iter().map(|(p, q)| (*q - *p).len()).sum();
                     let mut k = (g.time * PULSE) % len.max(1.);
                     for (p, q) in legs {
@@ -413,13 +421,10 @@ impl Scene {
         // BUILD: the free plots, dim; the plan, a see-through ghost of what it would print.
         gl.mode(Mode::Emissive);
         let city = &g.cities[c];
-        for ring_i in 0..print::RINGS.len() {
-            for gap in 0..print::SPOKES {
-                let p = print::plot_pos(g, c, ring_i, gap);
-                if print::plan(g, c, Kind::Home, p).is_some_and(|pl| print::plan_pos(g, c, pl) == p)
-                {
-                    ring(gl, self, p, 3., [0.15, 0.35, 0.3]);
-                }
+        for (ring_i, gap, slot) in print::plots() {
+            let p = print::plot_pos(g, c, ring_i, gap, slot);
+            if print::plan(g, c, Kind::Home, p).is_some_and(|pl| print::plan_pos(g, c, pl) == p) {
+                ring(gl, self, p, 3., [0.15, 0.35, 0.3]);
             }
         }
         gl.mode(Mode::Lit);

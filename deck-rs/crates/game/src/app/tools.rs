@@ -493,7 +493,7 @@ fn city_look(g: &mut stompy_sim::Game) {
     g.cities[0].furnace.metal += 60.;
     let o = g.cities[0].pos;
     for (ring, gap) in [(1, 0), (1, 7), (1, 2)] {
-        let pos = print::plot_pos(g, 0, ring, gap);
+        let pos = print::plot_pos(g, 0, ring, gap, 0);
         print::place(
             g,
             0,
@@ -501,6 +501,7 @@ fn city_look(g: &mut stompy_sim::Game) {
                 kind: Kind::Home,
                 ring,
                 gap,
+                slot: 0,
                 pos,
             },
         );

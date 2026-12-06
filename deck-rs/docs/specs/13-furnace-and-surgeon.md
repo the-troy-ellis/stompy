@@ -60,7 +60,8 @@ Ore BIG SCOOPER turns up ends as a new demigod walking out of the temple
   and **rings** of plots across them at 28, 40 and 52 m, as far as the
   surgeon reaches (60 m).
 - **A plot** is where a ring crosses the gap between two spokes: 8 a ring,
-  24 in all. The inner two rings take homes up to 3 storeys, the third up
+  24 in all. (As built, 2026-12-06: the outer rings have more, 1, 2 and 3
+  a gap, 48 in all; `08-buildings.md`, "Streets".) The inner two rings take homes up to 3 storeys, the third up
   to 2 (the mound of `08-buildings.md`).
 - **The reach grows later, as an upgrade to the furnace** (the owner: "the
   reach should grow as an upgrade down the road, the furnace can be
@@ -252,7 +253,7 @@ it was:
 
 | What | Value | From |
 |---|---|---|
-| Plots | 8 spokes; rings at 28, 40, 52 m | new |
+| Plots | 8 spokes; rings at 28, 40, 52 m; 1, 2, 3 a gap | new |
 | The surgeon's reach | 60 m; each furnace upgrade (later) a ring more | the crane's 60 |
 | A storey | 8 metal, 6 s | the browser's `buildTime` |
 | The temple | 60 metal, 15 s | the browser's `factory` 60 ore |
@@ -411,7 +412,8 @@ four one-storey homes (room for the 16 robots), and 20 metal.
   - A post holds it up at the back of each plot's pad, with a saddle under
     the tube.
   - A drop comes down from it into each home's roof (into the print while
-    it's printing). The temple has a branch into the side of its top tier,
+    it's printing). A home off the gap's middle (the outer rings have 2 or
+    3 a gap) gets a level branch across to over its roof first. The temple has a branch into the side of its top tier,
     off the gap past its spoke.
   - The pulse runs up out of the furnace, along, and down into the building
     drawing.

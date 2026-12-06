@@ -3,8 +3,9 @@
 //! Y for BUILD, snapping, A to place: "lets start with this".
 //!
 //! A city fans out round its furnace in rings and spokes: 8 spokes, and rings of plots across them
-//! (`RINGS`), as far as the surgeon reaches. A plot is where a ring crosses the gap between two
-//! spokes. The temple stands on the first ring, on the spoke opposite the yard, its door facing
+//! (`RINGS`), as far as the surgeon reaches. The plots are where a ring crosses the gap between two
+//! spokes: one in each gap on the first ring, two on the second, three on the third (`PER_GAP`).
+//! The temple stands on the first ring, on the spoke opposite the yard, its door facing
 //! out. Homes go on the plots, up to 3 storeys on the inner rings and 2 on the outer
 //! (`docs/specs/08-buildings.md`'s mound).
 //!
@@ -28,8 +29,11 @@ use crate::math::*;
 /// The rings' radii (m) from the furnace's middle, and the most storeys a home has on each.
 pub const RINGS: [f32; 3] = [28., 40., 52.];
 pub const MOST: [u8; 3] = [3, 3, 2];
-/// Spokes, and so plots a ring.
+/// Spokes, and the plots on each ring in each gap between two: more further out, where the gap is
+/// wider (the owner, 2026-12-06: "There should be more buildings in each spoke as we get to the
+/// outer rings").
 pub const SPOKES: usize = 8;
+pub const PER_GAP: [usize; 3] = [1, 2, 3];
 /// A home's storey: its height (a cultist is 1.6 m), what it costs and how long it prints
 /// (the browser's `buildTime`). The temple likewise (the browser's factory: 60 ore). Balance-
 /// relevant: placeholders.
@@ -92,9 +96,11 @@ impl Kind {
 #[derive(Clone, Debug)]
 pub struct Building {
     pub kind: Kind,
-    /// Its plot: the ring, and the gap between spokes (the temple: the first of its two).
+    /// Its plot: the ring, the gap between spokes (the temple: the first of its two), and which
+    /// of the gap's plots on that ring, from the gap's spoke round.
     pub ring: usize,
     pub gap: usize,
+    pub slot: usize,
     /// Its middle on the ground, and which way its door faces (out from the furnace).
     pub pos: V3,
     pub yaw: f32,
@@ -166,9 +172,19 @@ pub fn spoke_a(s: f32) -> f32 {
     let d = city::yard_dir();
     d.x.atan2(d.z) + s * TAU / SPOKES as f32
 }
+/// Every plot: (ring, gap, slot).
+pub fn plots() -> impl Iterator<Item = (usize, usize, usize)> {
+    (0..RINGS.len()).flat_map(|ring| {
+        (0..SPOKES).flat_map(move |gap| (0..PER_GAP[ring]).map(move |slot| (ring, gap, slot)))
+    })
+}
+/// The angle of plot (`ring`, `gap`, `slot`): the gap shared out evenly between its plots.
+pub fn plot_a(ring: usize, gap: usize, slot: usize) -> f32 {
+    spoke_a(gap as f32 + (slot as f32 + 0.5) / PER_GAP[ring] as f32)
+}
 /// A plot's middle on the ground.
-pub fn plot_pos(g: &Game, c: usize, ring: usize, gap: usize) -> V3 {
-    let a = spoke_a(gap as f32 + 0.5);
+pub fn plot_pos(g: &Game, c: usize, ring: usize, gap: usize, slot: usize) -> V3 {
+    let a = plot_a(ring, gap, slot);
     let at = g.cities[c].pos + v3(a.sin(), 0., a.cos()) * RINGS[ring];
     v3(at.x, g.ter.height(at.x, at.z), at.z)
 }
@@ -179,10 +195,10 @@ pub fn temple_pos(g: &Game, c: usize) -> V3 {
     let at = g.cities[c].pos + v3(a.sin(), 0., a.cos()) * (RINGS[0] + 2.);
     v3(at.x, g.ter.height(at.x, at.z), at.z)
 }
-/// Whether plot (`ring`, `gap`) is taken: a home on it, or the temple across it.
-fn taken(g: &Game, c: usize, ring: usize, gap: usize) -> Option<usize> {
+/// Whether plot (`ring`, `gap`, `slot`) is taken: a home on it, or the temple across it.
+fn taken(g: &Game, c: usize, ring: usize, gap: usize, slot: usize) -> Option<usize> {
     g.cities[c].buildings.iter().position(|b| match b.kind {
-        Kind::Home => b.ring == ring && b.gap == gap,
+        Kind::Home => b.ring == ring && b.gap == gap && b.slot == slot,
         Kind::Temple => ring == 0 && (gap == TEMPLE_GAP || gap == TEMPLE_GAP + 1),
     })
 }
@@ -200,6 +216,7 @@ pub enum Plan {
         kind: Kind,
         ring: usize,
         gap: usize,
+        slot: usize,
         pos: V3,
     },
     Storey {
@@ -212,39 +229,39 @@ pub fn plan(g: &Game, c: usize, kind: Kind, at: V3) -> Option<Plan> {
     match kind {
         Kind::Temple => {
             let free = temple(g, c).is_none()
-                && taken(g, c, 0, TEMPLE_GAP).is_none()
-                && taken(g, c, 0, TEMPLE_GAP + 1).is_none();
+                && taken(g, c, 0, TEMPLE_GAP, 0).is_none()
+                && taken(g, c, 0, TEMPLE_GAP + 1, 0).is_none();
             free.then(|| Plan::New {
                 kind,
                 ring: 0,
                 gap: TEMPLE_GAP,
+                slot: 0,
                 pos: temple_pos(g, c),
             })
         }
         Kind::Home => {
             let mut best: Option<(Plan, f32)> = None;
-            for (ring, &most) in MOST.iter().enumerate() {
-                for gap in 0..SPOKES {
-                    let pos = plot_pos(g, c, ring, gap);
-                    let p = match taken(g, c, ring, gap) {
-                        None => Plan::New {
-                            kind,
-                            ring,
-                            gap,
-                            pos,
-                        },
-                        Some(b) => {
-                            let bd = &g.cities[c].buildings[b];
-                            if bd.kind != Kind::Home || bd.storeys >= most {
-                                continue;
-                            }
-                            Plan::Storey { b }
+            for (ring, gap, slot) in plots() {
+                let pos = plot_pos(g, c, ring, gap, slot);
+                let p = match taken(g, c, ring, gap, slot) {
+                    None => Plan::New {
+                        kind,
+                        ring,
+                        gap,
+                        slot,
+                        pos,
+                    },
+                    Some(b) => {
+                        let bd = &g.cities[c].buildings[b];
+                        if bd.kind != Kind::Home || bd.storeys >= MOST[ring] {
+                            continue;
                         }
-                    };
-                    let d = hypot2(pos.x - at.x, pos.z - at.z);
-                    if best.as_ref().is_none_or(|x| d < x.1) {
-                        best = Some((p, d));
+                        Plan::Storey { b }
                     }
+                };
+                let d = hypot2(pos.x - at.x, pos.z - at.z);
+                if best.as_ref().is_none_or(|x| d < x.1) {
+                    best = Some((p, d));
                 }
             }
             best.map(|x| x.0)
@@ -275,6 +292,7 @@ pub fn place(g: &mut Game, c: usize, p: Plan) {
             kind,
             ring,
             gap,
+            slot,
             pos,
         } => {
             let o = g.cities[c].pos;
@@ -282,6 +300,7 @@ pub fn place(g: &mut Game, c: usize, p: Plan) {
                 kind,
                 ring,
                 gap,
+                slot,
                 pos,
                 yaw: (pos.x - o.x).atan2(pos.z - o.z),
                 storeys: 1,
@@ -371,7 +390,8 @@ pub fn first(g: &mut Game, c: usize) {
             kind: Kind::Home,
             ring: 0,
             gap,
-            pos: plot_pos(g, c, 0, gap),
+            slot: 0,
+            pos: plot_pos(g, c, 0, gap, 0),
         }));
     }
     for p in plans.into_iter().flatten() {
@@ -388,23 +408,22 @@ pub fn fill(g: &mut Game, c: usize) {
     if let Some(p) = plan(g, c, Kind::Temple, V3::ZERO) {
         place(g, c, p);
     }
-    for (ring, &most) in MOST.iter().enumerate() {
-        for gap in 0..SPOKES {
-            if taken(g, c, ring, gap).is_none() {
-                let pos = plot_pos(g, c, ring, gap);
-                let p = Plan::New {
-                    kind: Kind::Home,
-                    ring,
-                    gap,
-                    pos,
-                };
-                place(g, c, p);
-            }
-            if let Some(b) = taken(g, c, ring, gap) {
-                let bd = &mut g.cities[c].buildings[b];
-                if bd.kind == Kind::Home {
-                    bd.storeys = most;
-                }
+    for (ring, gap, slot) in plots() {
+        if taken(g, c, ring, gap, slot).is_none() {
+            let pos = plot_pos(g, c, ring, gap, slot);
+            let p = Plan::New {
+                kind: Kind::Home,
+                ring,
+                gap,
+                slot,
+                pos,
+            };
+            place(g, c, p);
+        }
+        if let Some(b) = taken(g, c, ring, gap, slot) {
+            let bd = &mut g.cities[c].buildings[b];
+            if bd.kind == Kind::Home {
+                bd.storeys = MOST[ring];
             }
         }
     }

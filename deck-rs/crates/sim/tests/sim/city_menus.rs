@@ -108,7 +108,7 @@ fn the_city_at_a_glance_says_what_each_building_is_doing_and_why_its_stuck() {
     let mut g = city_game(66);
     g.build = Build::Place;
     g.cities[0].furnace.metal = 100.;
-    let at = print::plot_pos(&g, 0, 2, 3);
+    let at = print::plot_pos(&g, 0, 2, 3, 2);
     let p = print::plan(&g, 0, Kind::Home, at).unwrap();
     print::place(&mut g, 0, p);
     let b = g.cities[0].buildings.len() - 1;

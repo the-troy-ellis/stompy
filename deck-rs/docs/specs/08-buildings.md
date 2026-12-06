@@ -288,6 +288,13 @@ the cultists to walk under the pipes"):
 - **The temple's double plot has a stepped pad**: a lower step reaching out
   in front of its door as a forecourt, and an upper one round the hall
   (`citygfx::temple_pad`). The ring street and its spoke run up to it.
+- **The outer rings have more plots** (the owner, 2026-12-06: "There
+  should be more buildings in each spoke as we get to the outer rings"):
+  each gap between two spokes has 1 plot on the first ring, 2 on the second
+  and 3 on the third (`print::PER_GAP`), spread evenly across the gap. That
+  is 48 plots, 46 homes and the temple's double plot, where there were 24.
+  The pads stay 8 m and never touch; the outer ones sit closer, so the
+  outer rings read as a packed street front.
 
 ## Parts
 

@@ -197,7 +197,7 @@ fn city_ground_game(seed: u32) -> Game {
 #[test]
 fn a_citys_streets_are_paving_laid_flat_in_the_ground() {
     use stompy_sim::ground::Mat;
-    use stompy_sim::print::{spoke_a, street, RINGS, SPOKES, STREETS};
+    use stompy_sim::print::{plot_a, plots, spoke_a, street, SPOKES, STREETS};
     let g = city_ground_game(5);
     for city in &g.cities {
         let o = city.pos;
@@ -219,12 +219,10 @@ fn a_citys_streets_are_paving_laid_flat_in_the_ground() {
             }
         }
         // Not on the plots, nor outside the city.
-        for (ring, &r) in RINGS.iter().enumerate() {
-            for gap in 0..SPOKES {
-                let p = at(spoke_a(gap as f32 + 0.5), r);
-                assert!(!street(o, p.x, p.z), "plot {ring} {gap}");
-                assert_ne!(made_of(p), Mat::Paving, "plot {ring} {gap}");
-            }
+        for (ring, gap, slot) in plots() {
+            let p = at(plot_a(ring, gap, slot), stompy_sim::print::RINGS[ring]);
+            assert!(!street(o, p.x, p.z), "plot {ring} {gap} {slot}");
+            assert_ne!(made_of(p), Mat::Paving, "plot {ring} {gap} {slot}");
         }
         let far = at(spoke_a(0.5), 80.);
         assert_ne!(made_of(far), Mat::Paving);
@@ -312,7 +310,7 @@ fn a_citys_site_is_level_and_graded_back_to_the_land_round_it() {
 #[test]
 fn the_city_test_is_one_city_built_out_with_you_at_its_edge() {
     use stompy_sim::factory::{people, room};
-    use stompy_sim::print::{Kind, MOST, RINGS, SPOKES};
+    use stompy_sim::print::{Kind, MOST, PER_GAP, SPOKES};
     let g = city_test_game(4, 2);
     assert_eq!(g.cities.len(), 1, "one city, nothing else");
     let city = &g.cities[0];
@@ -320,7 +318,7 @@ fn the_city_test_is_one_city_built_out_with_you_at_its_edge() {
     let homes = city.buildings.iter().filter(|b| b.kind == Kind::Home);
     assert_eq!(
         homes.clone().count(),
-        RINGS.len() * SPOKES - 2,
+        PER_GAP.iter().sum::<usize>() * SPOKES - 2,
         "every plot"
     );
     for b in homes {
