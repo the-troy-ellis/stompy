@@ -300,6 +300,11 @@ the cultists to walk under the pipes"):
   furnace out to the edge paved (`print::temples`, `print::street`). The
   temple stands at its inner end with a long forecourt in front, out of
   which a new demigod walks. That leaves 36 home plots in the other 6 gaps.
+- **The temple is the surgeon's print hall** (2026-12-07): a court open to
+  the sky with the bed the demigods are printed on, a gate in front, the
+  sanctum behind; 28 m square, its middle 38 m out. See
+  `13-furnace-and-surgeon.md`, "The temple is where the surgeon prints the
+  demigods".
 
 ## Parts
 

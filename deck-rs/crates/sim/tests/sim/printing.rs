@@ -183,13 +183,25 @@ fn the_temple_makes_its_citys_kind_of_demigod_on_your_side_up_to_the_cap() {
     let (cost, time) = factory::demigod_cost(kind);
     g.cities[0].furnace.metal = cost + 1.;
     let n = g.mechs.len();
+    // An arm swings over the temple's bed and prints it there: nothing before it's over it.
+    update(&mut g, &input(), DT);
+    let t = print::temple(&g, 0).unwrap();
+    assert_eq!(g.cities[0].buildings[t].making, 0.);
+    steps(&mut g, &input(), 60 * 4);
+    let arm = g.cities[0].surgeon.arms.iter().find(|a| a.job == Some(t));
+    let bed = print::bed(&g.cities[0].buildings[t]);
+    let tip = arm.expect("an arm on it").tip;
+    assert!(hypot2(tip.x - bed.x, tip.z - bed.z) < 8., "over the bed");
+    assert!(g.cities[0].buildings[t].making > 0.);
     steps(&mut g, &input(), (time * 60.) as usize + 10);
     assert_eq!(g.mechs.len(), n + 1, "one walked out");
     let m = g.mechs.last().unwrap();
     assert_eq!((m.key(), m.team, m.alive), (kind, team, true));
-    let t = print::temple(&g, 0).unwrap();
     let (door, _) = factory::door(&g, 0, t);
-    assert!(hypot2(m.x - door.x, m.z - door.z) < 12., "out of its door");
+    assert!(
+        hypot2(m.x - door.x, m.z - door.z) < 30.,
+        "off the bed, out of the gate"
+    );
     assert!(g.cities[0].furnace.metal < 1.5, "for its metal");
     assert_eq!(sfx_count(&g, "birth"), 1);
     // At the cap it makes no more, whatever the metal.

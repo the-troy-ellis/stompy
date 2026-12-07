@@ -40,11 +40,25 @@ pub const PER_GAP: [usize; 3] = [1, 2, 3];
 pub const STOREY_H: f32 = 2.4;
 pub const STOREY_METAL: f32 = 8.;
 pub const STOREY_T: f32 = 6.;
-pub const TEMPLE_H: f32 = 12.;
 pub const TEMPLE_METAL: f32 = 60.;
 pub const TEMPLE_T: f32 = 15.;
-/// The temple's footprint, a circle this wide for what walks round it.
-pub const TEMPLE_R: f32 = 9.;
+/// The temple is where the surgeon prints the demigods (the owner, 2026-12-07: "the 3d printer
+/// robot will be printing the demigods in the temple so design the temple around that concept"):
+/// a court open to the sky with the print bed in it, a sanctum behind with the patron's head
+/// looking over the bed, and a gate in front the new demigod walks out of. Its half width and
+/// half depth, its height as printed (its stacks' tops), how far its middle stands from the
+/// furnace's, and where the bed is (its middle, this far in front of the temple's, and its top).
+pub const TEMPLE_R: f32 = 14.;
+pub const TEMPLE_HD: f32 = 14.;
+pub const TEMPLE_H: f32 = 25.;
+pub const TEMPLE_AT: f32 = 38.;
+pub const BED_Z: f32 = 4.;
+pub const BED_R: f32 = 5.5;
+pub const BED_H: f32 = 1.3;
+/// The sanctum: what a demigod walks round (a circle this far behind the temple's middle, this
+/// wide). The court's walls are not solid: they're only waist high to a demigod.
+pub const SANCTUM_Z: f32 = -8.;
+pub const SANCTUM_R: f32 = 8.;
 /// A home's footprint, square, this wide.
 pub const HOME_W: f32 = 7.;
 /// Layers a storey prints in (a tick each).
@@ -200,8 +214,12 @@ pub fn temples(gap: usize) -> bool {
 }
 pub fn temple_pos(g: &Game, c: usize) -> V3 {
     let a = spoke_a((SPOKES / 2) as f32);
-    let at = g.cities[c].pos + v3(a.sin(), 0., a.cos()) * (RINGS[0] + 2.);
+    let at = g.cities[c].pos + v3(a.sin(), 0., a.cos()) * TEMPLE_AT;
     v3(at.x, g.ter.height(at.x, at.z), at.z)
+}
+/// The top of the temple `bd`'s print bed, in its middle: where a demigod is printed.
+pub fn bed(bd: &Building) -> V3 {
+    bd.pos + v3(bd.yaw.sin(), 0., bd.yaw.cos()) * BED_Z + v3(0., BED_H, 0.)
 }
 /// Whether plot (`ring`, `gap`, `slot`) has a home on it.
 fn taken(g: &Game, c: usize, ring: usize, gap: usize, slot: usize) -> Option<usize> {
@@ -211,10 +229,11 @@ fn taken(g: &Game, c: usize, ring: usize, gap: usize, slot: usize) -> Option<usi
         .position(|b| b.kind == Kind::Home && (b.ring, b.gap, b.slot) == (ring, gap, slot))
 }
 pub fn temple(g: &Game, c: usize) -> Option<usize> {
-    g.cities[c]
-        .buildings
-        .iter()
-        .position(|b| b.kind == Kind::Temple)
+    temple_of(&g.cities[c])
+}
+/// The temple in `city`, if it has one.
+pub fn temple_of(city: &crate::city::City) -> Option<usize> {
+    city.buildings.iter().position(|b| b.kind == Kind::Temple)
 }
 
 /// What A would place, where: a new building on a plot, or a storey on a home.
@@ -478,25 +497,44 @@ pub fn auto(g: &mut Game, c: usize) {
     }
 }
 fn arm(g: &mut Game, c: usize, k: usize, dt: f32) {
+    // The temple, if it wants a demigod printed.
+    let demigod = temple(g, c).filter(|&t| crate::factory::wants(g, c, t));
     let city = &g.cities[c];
-    // A job: the oldest waiting building no other arm has.
+    // A job: a demigod in the temple first, if no other arm is on it; else the oldest waiting
+    // building no other arm has.
     let job = match city.surgeon.arms[k].job {
-        Some(b) if city.buildings.get(b).is_some_and(|b| b.waiting()) => Some(b),
+        Some(b) if city.buildings.get(b).is_some_and(|b| b.waiting()) || Some(b) == demigod => {
+            Some(b)
+        }
         _ => {
             let mine: Vec<usize> = (0..ARMS)
                 .filter(|&j| j != k)
                 .filter_map(|j| city.surgeon.arms[j].job)
                 .collect();
-            (0..city.buildings.len())
-                .filter(|&b| city.buildings[b].waiting() && !mine.contains(&b))
-                .min_by_key(|&b| city.buildings[b].queued)
+            demigod.filter(|t| !mine.contains(t)).or_else(|| {
+                (0..city.buildings.len())
+                    .filter(|&b| city.buildings[b].waiting() && !mine.contains(&b))
+                    .min_by_key(|&b| city.buildings[b].queued)
+            })
         }
     };
     let base = city.pos;
     // Where its tip goes: over the plot, sweeping across it just above what's printed; or home.
     let a = &mut g.cities[c].surgeon.arms[k];
     a.job = job;
+    let kind = g.cities[c].kind;
     let target = match job {
+        // A demigod on the temple's bed: across it, just above what's printed of it.
+        Some(b) if Some(b) == demigod => {
+            let bd = &g.cities[c].buildings[b];
+            let (h, w) = crate::factory::demigod_size(kind);
+            let (_, time) = crate::factory::demigod_cost(kind);
+            let a = &g.cities[c].surgeon.arms[k];
+            let (s, co) = (bd.yaw.sin(), bd.yaw.cos());
+            let across = v3(co, 0., -s) * (a.sweep.sin() * w);
+            let along = v3(s, 0., co) * ((a.sweep * 0.37).cos() * w * 0.5);
+            bed(bd) + across + along + v3(0., bd.making / time * h + 1.2, 0.)
+        }
         Some(b) => {
             let bd = &g.cities[c].buildings[b];
             let w = match bd.kind {
@@ -522,6 +560,15 @@ fn arm(g: &mut Game, c: usize, k: usize, dt: f32) {
         return;
     };
     if !near {
+        return;
+    }
+    if Some(b) == demigod {
+        let dry = crate::factory::print_demigod(g, c, b, dt);
+        let a = &mut g.cities[c].surgeon.arms[k];
+        a.dry = dry;
+        if !dry {
+            a.sweep += dt * 9.;
+        }
         return;
     }
     // Printing: a share of a storey a frame, and its share of the metal, if the furnace has it.
@@ -566,12 +613,16 @@ fn finished(g: &mut Game, c: usize, b: usize) {
     }
 }
 
-/// The solid things in city `c` a demigod walks round: the temple (homes are stepped on).
+/// The solid things in city `c` a demigod walks round: the temple's sanctum (homes are stepped
+/// on, and the court's walls stepped over).
 pub fn solid(g: &Game, c: usize) -> Vec<(V3, f32)> {
     g.cities[c]
         .buildings
         .iter()
         .filter(|b| b.kind == Kind::Temple && b.printed > 0.2)
-        .map(|b| (b.pos, TEMPLE_R))
+        .map(|b| {
+            let f = v3(b.yaw.sin(), 0., b.yaw.cos());
+            (b.pos + f * SANCTUM_Z, SANCTUM_R)
+        })
         .collect()
 }

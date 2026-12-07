@@ -13,15 +13,19 @@
 //!   each: armoured beams with a piston and a hose) ending in a print head (a wrist with one eye,
 //!   cooling rings, the nozzle's cone), bent by two-bone IK to the tips the sim moves
 //!   (`print::Arm`).
-//! - **The temple**: a stepped hall of three tiers with ribs and vents, its mouth on the front
-//!   (a lintel with teeth), stairs up either side of it, banners, and the patron's head on top at
-//!   demigod scale: one great eye with a six-blade iris round a teal pupil, the brow, coil fins,
-//!   teal capacitors on its shoulders, ringed stacks for ears, an aerial with a pennant, a tag.
+//! - **The temple**, where the surgeon prints the demigods: a court open to the sky with the
+//!   print bed in it, walled either side with gantry rails on top; a gate in front (two pylons,
+//!   banners, a lintel with teeth) the demigod walks out of; the sanctum behind, three stepped
+//!   tiers, ribbed, vented, with two stacks, the tubes' sockets and four bay lamps, and the
+//!   patron's head on top at demigod scale looking out over the bed: one great eye with a
+//!   six-blade iris round a teal pupil, the brow, coil fins, teal capacitors on its shoulders,
+//!   ringed stacks for ears, an aerial with a pennant, a tag.
 //! - **A home** of one to three storeys, in its patron's image (`docs/specs/08-buildings.md`):
 //!   stubby jointed legs with toes, riveted storeys narrowing as they rise, two portholes a storey
 //!   (`window`, lit when someone's in), a door with a canopy, a pipe down the back, and the head
 //!   on the roof: one eye with a teal pupil, a brow, coil fins, an aerial, a tag.
-//! - **The pads** under the plots: a kerbed slab for a home, two steps for the temple.
+//! - **The pads** under the plots: a kerbed slab for a home; for the temple, two steps and a
+//!   forecourt out to the city's edge.
 //!
 //! In the city's paint as trim, the joints darker. Built once a side.
 use crate::gl::{Gl, Mesh};
@@ -47,6 +51,8 @@ pub struct CityMeshes {
     pub lower: [Mesh; 2],
     pub nozzle: [Mesh; 2],
     pub temple: [Mesh; 2],
+    /// What glows in the temple (`temple_glow`).
+    pub temple_glow: Mesh,
     /// A home of 1, 2 and 3 storeys, and the same seen from past `HOME_NEAR` (plain boxes).
     pub home: [[Mesh; 2]; 3],
     pub home_far: [[Mesh; 2]; 3],
@@ -808,43 +814,250 @@ pub fn nozzle(paint: [f32; 3]) -> Builder {
     b
 }
 
-/// The temple's tiers: width, height and depth, from the bottom.
-fn temple_tiers() -> [(f32, f32, f32); 3] {
-    let r = TEMPLE_R;
-    [
-        (r * 2., 7., r * 1.8),
-        (r * 1.45, 4., r * 1.3),
-        (r * 0.9, 3., r * 0.8),
-    ]
+/// The sanctum behind the court, its tiers from the bottom: width, height, depth and the
+/// middle's z (the gate to +z).
+const SANCTUM: [(f32, f32, f32, f32); 3] = [
+    (20., 8., 11., -8.5),
+    (15., 5., 8.5, -9.),
+    (10., 3.5, 6., -9.5),
+];
+/// The court open to the sky, where the bed is: its walls' inner faces (x), their height, and
+/// from where to where it runs (z). The gate's pylons: their inner faces, height and middle (z).
+const COURT_X: f32 = 11.6;
+const COURT_H: f32 = 9.;
+const COURT_Z: (f32, f32) = (-3., 11.);
+const GATE_X: f32 = 8.5;
+const GATE_H: f32 = 16.;
+const GATE_Z: f32 = 12.5;
+/// The patron's head sits on the sanctum's top, this far up and back from where the old
+/// temple's did (its features are placed as they were, then moved).
+const HEAD_UP: f32 = 3.5;
+const HEAD_BACK: f32 = 9.9;
+fn ht(x: f32, y: f32, z: f32) -> M4 {
+    t(x, y + HEAD_UP, z - HEAD_BACK)
 }
-/// The temple's great eye: where it is, facing +z.
+fn hv(x: f32, y: f32, z: f32) -> V3 {
+    v3(x, y + HEAD_UP, z - HEAD_BACK)
+}
+/// The temple's great eye: where it is, facing +z, over the court and the bed.
 fn temple_eye() -> M4 {
-    t(0., 14.15, 3.1)
+    ht(0., 14.15, 3.1)
 }
 /// The temple's teal pupil, in its frame.
 pub fn temple_pupil() -> M4 {
     temple_eye() * t(0., 0., 0.06) * M4::rx(FRAC_PI_2) * M4::s(0.62, 1., 0.62)
 }
-/// The temple: three stepped tiers with ribs, vents and bands in the paint; its mouth on the
-/// front (+z) under a lintel with teeth, stairs up either side, banners on the second tier; the
-/// patron's head on top; its foot at 0.
+/// The four bay lamps on the sanctum's front, over the bed, facing +z: lit one by one as the
+/// demigod's legs, body, core and arms are printed.
+pub fn temple_lamps() -> [V3; 4] {
+    let z = SANCTUM[0].3 + SANCTUM[0].2 * 0.5 + 0.35;
+    [-4.5, -1.5, 1.5, 4.5].map(|x| v3(x, 6.3, z))
+}
+/// Where the tubes go into the temple: sockets on the sanctum's first roof either side, open
+/// at the top.
+pub fn temple_intakes() -> [V3; 2] {
+    let z = SANCTUM[1].3;
+    let x = (SANCTUM[0].0 + SANCTUM[1].0) * 0.25;
+    [v3(-x, SANCTUM[0].1 + 1.4, z), v3(x, SANCTUM[0].1 + 1.4, z)]
+}
+/// The temple, where the surgeon prints the demigods (`print::TEMPLE_R`; the owner, 2026-12-07):
+/// a court open to the sky with the print bed in it, walled either side, gantry rails along the
+/// walls' tops; a gate in front, two pylons and a lintel with teeth, banners on the pylons, for
+/// the demigod to walk out of; behind, the sanctum of three stepped tiers, ribbed, vented, two
+/// stacks at its back and the tubes' sockets on its first roof, the bay lamps on its front, and
+/// the patron's head on top looking out over the bed. Its foot at 0, the gate to +z. What glows
+/// (the bed's ring, the slits in the walls) is `temple_glow`.
 pub fn temple(paint: [f32; 3]) -> Builder {
+    use stompy_sim::print::{BED_H, BED_R, BED_Z, TEMPLE_HD};
     let mut b = Builder::default();
     let dark = shade(paint, 0.55);
-    let tiers = temple_tiers();
-    let mut y = -2.;
-    for (k, &(w, h, d)) in tiers.iter().enumerate() {
-        let col = if k == 1 { shade(PLATE, 0.92) } else { PLATE };
-        b.bbox(t(0., y + h * 0.5, 0.), v3(w, h, d), 0.3, 1., col);
+    let (cz0, cz1) = COURT_Z;
+    let (cl, cm) = (cz1 - cz0, (cz0 + cz1) * 0.5);
+    // The court's floor: dark plate with seams.
+    b.bbox(
+        t(0., 0.25, cm),
+        v3(COURT_X * 2., 1.1, cl),
+        0.1,
+        1.,
+        shade(STEEL, 0.7),
+    );
+    for k in 0..6 {
+        let x = -COURT_X + COURT_X * 2. * (k as f32 + 0.5) / 6.;
+        b.cube1(t(x, 0.82, cm) * M4::s(0.12, 0.06, cl), DARK);
+    }
+    // The bed: a drum of steel on a dark foot, a rail round its edge.
+    b.cyl(
+        t(0., 0.85, BED_Z) * M4::s(BED_R * 2. + 1., 0.3, BED_R * 2. + 1.),
+        DARK,
+        20,
+        1.,
+    );
+    b.cyl(
+        t(0., (BED_H + 0.7) * 0.5, BED_Z) * M4::s(BED_R * 2., BED_H - 0.7, BED_R * 2.),
+        BRIGHT,
+        20,
+        1.,
+    );
+    for k in 0..8 {
+        let a = k as f32 * TAU / 8. + 0.2;
+        let at = v3(
+            a.sin() * (BED_R + 0.25),
+            0.,
+            BED_Z + a.cos() * (BED_R + 0.25),
+        );
+        b.rod(
+            at + v3(0., 0.9, 0.),
+            at + v3(0., BED_H + 1.2, 0.),
+            0.18,
+            4,
+            DARK,
+        );
+    }
+    // The walls either side of the court, a paint band and gantry rails on top, buttresses out.
+    let wx = COURT_X + 1.2;
+    for s in [-1., 1.] {
         b.bbox(
-            t(0., y + h - 0.3, 0.),
+            t(s * wx, COURT_H * 0.5 - 0.5, cm),
+            v3(2.4, COURT_H + 1., cl),
+            0.2,
+            1.,
+            PLATE,
+        );
+        b.bbox(
+            t(s * wx, COURT_H - 0.2, cm),
+            v3(2.7, 0.6, cl + 0.2),
+            0.08,
+            1.,
+            paint,
+        );
+        b.bbox(
+            t(s * wx, COURT_H - 0.75, cm),
+            v3(2.5, 0.2, cl + 0.1),
+            0.04,
+            1.,
+            DARK,
+        );
+        for dx in [-0.6, 0.6] {
+            b.rod(
+                v3(s * wx + dx, COURT_H + 0.25, cz0),
+                v3(s * wx + dx, COURT_H + 0.25, cz1),
+                0.22,
+                4,
+                STEEL,
+            );
+        }
+        for z in [cz0 + 2., cm, cz1 - 2.] {
+            b.bbox(
+                t(s * (wx + 1.5), (COURT_H - 1.) * 0.5 - 0.3, z),
+                v3(0.9, COURT_H - 1., 1.4),
+                0.1,
+                0.7,
+                shade(STEEL, 0.8),
+            );
+        }
+        // A trolley parked on each wall's rails, a hook hanging into the court.
+        let tz = cz0 + 1.6;
+        b.bbox(
+            t(s * wx, COURT_H + 0.75, tz),
+            v3(2.2, 0.8, 1.6),
+            0.1,
+            1.,
+            dark,
+        );
+        b.rod(
+            v3(s * (wx - 0.9), COURT_H + 0.6, tz),
+            v3(s * (wx - 2.2), COURT_H - 2.4, tz),
+            0.1,
+            4,
+            DARK,
+        );
+    }
+    // The gate: two pylons, ribbed, banded, a banner on each; the lintel across with its teeth.
+    let pw = TEMPLE_R_GFX - GATE_X;
+    let px = GATE_X + pw * 0.5;
+    for s in [-1., 1.] {
+        b.bbox(
+            t(s * px, GATE_H * 0.5 - 0.5, GATE_Z),
+            v3(pw, GATE_H + 1., 3.),
+            0.25,
+            0.86,
+            PLATE,
+        );
+        for y in [GATE_H - 1.2, 5.] {
+            b.bbox(
+                t(s * px, y, GATE_Z),
+                v3(pw * (1. - 0.14 * y / GATE_H) + 0.3, 0.6, 3.3),
+                0.08,
+                1.,
+                paint,
+            );
+        }
+        for dx in [-1.4, 1.4] {
+            b.bbox(
+                t(s * px + dx, 6.5, GATE_Z + 1.6),
+                v3(0.4, 10., 0.4),
+                0.06,
+                1.,
+                shade(STEEL, 0.8),
+            );
+        }
+        let bz = GATE_Z + 1.65;
+        b.rod(
+            v3(s * px - 1.1, 13.2, bz),
+            v3(s * px + 1.1, 13.2, bz),
+            0.16,
+            4,
+            DARK,
+        );
+        b.bbox(t(s * px, 10.9, bz), v3(1.9, 4.4, 0.1), 0.03, 1., paint);
+        b.bbox(t(s * px, 8.8, bz), v3(1.9, 0.3, 0.14), 0.03, 1., dark);
+        // A lamp on the pylon's top.
+        b.cyl(
+            t(s * px, GATE_H + 0.9, GATE_Z) * M4::s(1.2, 1.2, 1.2),
+            STEEL,
+            8,
+            0.6,
+        );
+    }
+    b.bbox(
+        t(0., GATE_H - 1.2, GATE_Z),
+        v3(GATE_X * 2. + 1., 2.2, 2.6),
+        0.15,
+        1.,
+        dark,
+    );
+    b.bbox(
+        t(0., GATE_H - 0.1, GATE_Z),
+        v3(GATE_X * 2. + 1.4, 0.4, 2.9),
+        0.06,
+        1.,
+        paint,
+    );
+    for k in 0..9 {
+        let x = -GATE_X + 1. + k as f32 * (GATE_X * 2. - 2.) / 8.;
+        b.bbox(
+            t(x, GATE_H - 2.9, GATE_Z + 0.6),
+            v3(0.5, 1.3, 0.5),
+            0.06,
+            0.6,
+            STEEL,
+        );
+    }
+    tag(&mut b, t(0., GATE_H - 2.4, GATE_Z + 1.4), 0.9, paint);
+    // The sanctum: stepped tiers, banded, ribbed down the first's sides and back.
+    let mut y = -1.;
+    for (k, &(w, h, d, z)) in SANCTUM.iter().enumerate() {
+        let col = if k == 1 { shade(PLATE, 0.92) } else { PLATE };
+        b.bbox(t(0., y + h * 0.5, z), v3(w, h, d), 0.3, 1., col);
+        b.bbox(
+            t(0., y + h - 0.3, z),
             v3(w + 0.3, 0.6, d + 0.3),
             0.1,
             1.,
             paint,
         );
         b.bbox(
-            t(0., y + h - 0.7, 0.),
+            t(0., y + h - 0.7, z),
             v3(w + 0.1, 0.2, d + 0.1),
             0.04,
             1.,
@@ -852,33 +1065,37 @@ pub fn temple(paint: [f32; 3]) -> Builder {
         );
         y += h;
     }
-    // Ribs down the first tier's sides and back.
-    let (w1, h1, d1) = tiers[0];
-    for z in [-6., -2., 2., 6.] {
+    let (w1, h1, d1, z1) = SANCTUM[0];
+    for k in 0..4 {
+        let z = z1 - d1 * 0.5 + 1.4 + k as f32 * (d1 - 2.8) / 3.;
         for s in [-1., 1.] {
             b.bbox(
-                t(s * (w1 * 0.5 + 0.15), -2. + h1 * 0.5 - 0.3, z),
+                t(s * (w1 * 0.5 + 0.15), -1. + h1 * 0.5 - 0.3, z),
                 v3(0.5, h1 - 0.6, 0.7),
                 0.08,
                 1.,
                 shade(STEEL, 0.8),
             );
         }
+    }
+    for k in 0..5 {
+        let x = -w1 * 0.5 + 2. + k as f32 * (w1 - 4.) / 4.;
         b.bbox(
-            t(z, -2. + h1 * 0.5 - 0.3, -(d1 * 0.5 + 0.15)),
+            t(x, -1. + h1 * 0.5 - 0.3, z1 - d1 * 0.5 - 0.15),
             v3(0.7, h1 - 0.6, 0.5),
             0.08,
             1.,
             shade(STEEL, 0.8),
         );
     }
-    // Vents on the second tier's sides.
-    let (w2, _, d2) = tiers[1];
+    // Vents on the second tier's sides; a grille on the first's front, under the lamps, with a
+    // frame for the lamps.
+    let (w2, _, _, z2) = SANCTUM[1];
     for s in [-1., 1.] {
-        for z in [-2.5, 2.5] {
+        for dz in [-2., 2.] {
             vent(
                 &mut b,
-                t(s * (w2 * 0.5 + 0.02), 7., z) * M4::ry(s * FRAC_PI_2),
+                t(s * (w2 * 0.5 + 0.02), h1 + 1.5, z2 + dz) * M4::ry(s * FRAC_PI_2),
                 2.4,
                 1.6,
                 4,
@@ -886,87 +1103,108 @@ pub fn temple(paint: [f32; 3]) -> Builder {
             );
         }
     }
-    // The mouth: a dark door, posts either side, the lintel over it with its teeth.
-    let fz = d1 * 0.5;
-    b.bbox(t(0., 1.9, fz + 0.02), v3(6.4, 3.8, 0.3), 0.05, 1., DARK);
-    for s in [-1., 1.] {
-        b.bbox(t(s * 3.5, 2.2, fz + 0.3), v3(0.7, 4.6, 0.8), 0.1, 1., dark);
+    let fz = z1 + d1 * 0.5;
+    vent(&mut b, t(0., 2.6, fz + 0.02), 8., 3.6, 6, dark);
+    b.bbox(t(0., 6.3, fz + 0.1), v3(11.4, 1.6, 0.3), 0.06, 1., DARK);
+    for l in temple_lamps() {
+        rim(&mut b, t(l.x, l.y, fz + 0.2), 0.55, 0.75, 0.2, 10, STEEL);
     }
-    b.bbox(t(0., 4.4, fz + 0.4), v3(8., 0.9, 1.2), 0.12, 1., dark);
-    for k in 0..6 {
-        let x = -2.5 + k as f32;
-        b.bbox(t(x, 3.55, fz + 0.3), v3(0.38, 1.0, 0.4), 0.06, 0.7, STEEL);
-    }
-    // Stairs up either side of the mouth to the first tier's top, with a rail.
-    let steps = 9;
-    let (x_in, x_out) = (4.3, 8.7);
+    // The stacks at its back, ringed, capped.
     for s in [-1., 1.] {
-        for k in 0..steps {
-            let u = (k as f32 + 0.5) / steps as f32;
-            let top = (k + 1) as f32 / steps as f32 * 5.;
-            let x = x_out + (x_in - x_out) * u;
-            b.bbox(
-                t(s * x, (top - 0.5) * 0.5, fz + 0.9),
-                v3((x_out - x_in) / steps as f32 + 0.02, top + 0.5, 1.8),
-                0.04,
-                1.,
-                if k % 2 == 0 { shade(STEEL, 0.9) } else { STEEL },
-            );
+        let (x, z) = (s * 5., z1 - d1 * 0.5 + 0.9);
+        b.rod(
+            v3(x, h1 - 1., z),
+            v3(x, 23.2, z),
+            1.7,
+            10,
+            shade(STEEL, 0.85),
+        );
+        for yy in [12., 16.5, 21.] {
+            b.rod(v3(x, yy, z), v3(x, yy + 0.35, z), 2.05, 10, DARK);
         }
-        let (bot, topp) = (v3(s * x_out, 1.4, fz + 1.75), v3(s * x_in, 6.1, fz + 1.75));
-        b.rod(bot, topp, 0.14, 4, shade(paint, 0.8));
-        for u in [0., 0.5, 1.] {
-            let p = bot + (topp - bot) * u;
-            b.rod(p - v3(0., 1.1, 0.), p, 0.12, 4, DARK);
-        }
+        b.cyl(t(x, 23.6, z) * M4::s(2.2, 0.8, 2.2), DARK, 10, 0.75);
     }
-    // Banners on the second tier's front, each on a bar.
-    for s in [-1., 1.] {
-        let z = d2 * 0.5 + 0.15;
-        b.rod(v3(s * 3.4, 8.6, z), v3(s * 5.4, 8.6, z), 0.16, 4, DARK);
-        b.bbox(t(s * 4.4, 7.0, z), v3(1.7, 3.0, 0.1), 0.03, 1., paint);
-        b.bbox(t(s * 4.4, 5.6, z), v3(1.7, 0.3, 0.14), 0.03, 1., dark);
+    // The tubes' sockets on the first roof.
+    for i in temple_intakes() {
+        b.rod(i - v3(0., 1.4, 0.), i, 1.1, 8, FLANGE);
+        b.rod(i - v3(0., 0.3, 0.), i + v3(0., 0.05, 0.), 1.4, 8, FLANGE);
     }
-    // The patron's head on the top tier: the shell, the great eye with its iris, the brow, coil
+    // A step down from the court to the gate's sill, and the sill.
+    b.bbox(
+        t(0., 0.25, GATE_Z),
+        v3(GATE_X * 2., 1.1, 3.),
+        0.1,
+        1.,
+        shade(STEEL, 0.8),
+    );
+    let _ = TEMPLE_HD;
+    // The patron's head on the sanctum's top: the shell, the great eye with its iris, the brow, coil
     // fins under it, teal capacitors on its shoulders, ringed stacks for ears, an aerial with a
     // pennant, and the tag.
-    b.bbox(t(0., 13.9, 0.4), v3(6.4, 3.8, 5.4), 0.35, 1., paint);
+    b.bbox(ht(0., 13.9, 0.4), v3(6.4, 3.8, 5.4), 0.35, 1., paint);
     let e = temple_eye();
     disc(&mut b, e, 1.12, -0.1, 0.03, 20, DARK);
     rim(&mut b, e, 1.1, 1.45, 0.3, 20, STEEL);
     rim(&mut b, e, 1.45, 1.58, 0.18, 20, shade(STEEL, 0.75));
     iris(&mut b, e, 1.1, 0.42, 0.1);
     b.bbox(
-        t(0., 15.95, 3.25) * M4::rx(-0.3),
+        ht(0., 15.95, 3.25) * M4::rx(-0.3),
         v3(5.4, 0.42, 1.3),
         0.08,
         1.,
         dark,
     );
-    fins(&mut b, t(0., 12.38, 3.2), 2.6, 0.35, 9);
+    fins(&mut b, ht(0., 12.38, 3.2), 2.6, 0.35, 9);
     for s in [-1., 1.] {
         let (x, z) = (s * 3.65, 1.5);
-        b.rod(v3(x, 12., z), v3(x, 14.2, z), 0.8, 10, TEAL);
+        b.rod(hv(x, 12., z), hv(x, 14.2, z), 0.8, 10, TEAL);
         for y in [12.4, 13.8] {
-            b.rod(v3(x, y, z), v3(x, y + 0.2, z), 0.95, 10, STEEL);
+            b.rod(hv(x, y, z), hv(x, y + 0.2, z), 0.95, 10, STEEL);
         }
-        b.cyl(t(x, 14.3, z) * M4::s(0.6, 0.25, 0.6), STEEL, 10, 0.6);
+        b.cyl(ht(x, 14.3, z) * M4::s(0.6, 0.25, 0.6), STEEL, 10, 0.6);
         // An ear: a stack with rings.
         let (ex, ez) = (s * 3.55, -1.3);
         b.rod(
-            v3(ex, 12., ez),
-            v3(ex, 17.6, ez),
+            hv(ex, 12., ez),
+            hv(ex, 17.6, ez),
             0.95,
             10,
             shade(STEEL, 0.75),
         );
         for y in [14., 15.5, 17.] {
-            b.rod(v3(ex, y, ez), v3(ex, y + 0.25, ez), 1.25, 10, DARK);
+            b.rod(hv(ex, y, ez), hv(ex, y + 0.25, ez), 1.25, 10, DARK);
         }
     }
-    b.rod(v3(1.6, 15.7, -1.5), v3(2.1, 21.5, -1.8), 0.18, 6, STEEL);
-    b.bbox(t(2.95, 20.7, -1.75), v3(1.6, 0.9, 0.06), 0.02, 1., paint);
-    tag(&mut b, t(1.1, 15.75, 3.75), 0.55, paint);
+    b.rod(hv(1.6, 15.7, -1.5), hv(2.1, 21.5, -1.8), 0.18, 6, STEEL);
+    b.bbox(ht(2.95, 20.7, -1.75), v3(1.6, 0.9, 0.06), 0.02, 1., paint);
+    tag(&mut b, ht(1.1, 15.75, 3.75), 0.55, paint);
+    b
+}
+/// The temple's half width, as drawn (`print::TEMPLE_R`).
+const TEMPLE_R_GFX: f32 = TEMPLE_R;
+/// What glows in the temple, to draw over it in the molten colour (white here): the ring on the
+/// bed, and slits down the court's walls outside.
+pub fn temple_glow() -> Builder {
+    use stompy_sim::print::{BED_H, BED_R, BED_Z};
+    let mut b = Builder::default();
+    let w = [1.; 3];
+    rim(
+        &mut b,
+        t(0., BED_H + 0.01, BED_Z) * M4::rx(-FRAC_PI_2),
+        BED_R - 0.9,
+        BED_R - 0.4,
+        0.05,
+        20,
+        w,
+    );
+    let (cz0, cz1) = COURT_Z;
+    let x = COURT_X + 2.42;
+    for s in [-1., 1.] {
+        for k in 0..4 {
+            let z = cz0 + 1. + (cz1 - cz0 - 2.) * (k as f32 + 0.5) / 4.;
+            b.bbox(t(s * x, 4.2, z), v3(0.08, 4.4, 0.5), 0.02, 1., w);
+        }
+    }
     b
 }
 
@@ -1290,14 +1528,15 @@ pub fn pad() -> Builder {
     }
     b
 }
-/// The temple's pad, on its double plot (door to +z): two steps up round it, the lower one
-/// reaching out in front of its door as a forecourt, kerbed like a plot's.
+/// The temple's pad (the gate to +z): a lower step round it reaching out in front of the gate
+/// to the city's edge as a forecourt, kerbed along its back and sides and open at the front, a
+/// darker way down its middle from the gate; and an upper step under the temple.
 pub fn temple_pad() -> Builder {
+    use stompy_sim::print::{SITE_R, TEMPLE_AT, TEMPLE_HD};
     let mut b = Builder::default();
-    let (w, d) = (TEMPLE_R * 2., TEMPLE_R * 1.8);
+    let (w, d) = (TEMPLE_R * 2., TEMPLE_HD * 2.);
     let deep = 0.8;
-    // The lower step: a little wider than the hall and out in front.
-    let (lw, front, back) = (w + 1.8, d * 0.5 + 3., d * 0.5 + 0.9);
+    let (lw, front, back) = (w + 3., SITE_R - TEMPLE_AT - 0.5, d * 0.5 + 1.5);
     let lz = (front - back) * 0.5;
     b.bbox(
         t(0., PAD_TOP - deep * 0.5, lz),
@@ -1306,27 +1545,43 @@ pub fn temple_pad() -> Builder {
         1.,
         [0.8; 3],
     );
-    // Its kerb, round the edge.
     let (kw, kh) = (0.45, KERB_TOP + 0.3);
     let ky = KERB_TOP - kh * 0.5;
     let ex = lw * 0.5 - kw * 0.5;
-    for z in [-back + kw * 0.5, front - kw * 0.5] {
-        b.bbox(t(0., ky, z), v3(lw, kh, kw), 0.06, 1., [1.; 3]);
-    }
+    b.bbox(
+        t(0., ky, -back + kw * 0.5),
+        v3(lw, kh, kw),
+        0.06,
+        1.,
+        [1.; 3],
+    );
     for x in [-ex, ex] {
         b.bbox(
             t(x, ky, lz),
-            v3(kw, kh, front + back - kw * 2.),
+            v3(kw, kh, front + back - kw),
             0.06,
             1.,
             [1.; 3],
         );
     }
-    // The upper step, round the hall.
+    // The way out from the gate: darker plates.
+    let from = d * 0.5 + 0.6;
+    let n = ((front - from) / 3.).floor() as usize;
+    for k in 0..n {
+        let z = from + 1.5 + k as f32 * 3.;
+        b.bbox(
+            t(0., PAD_TOP + 0.03, z),
+            v3(GATE_X * 2. - 1., 0.1, 2.7),
+            0.03,
+            1.,
+            [0.62; 3],
+        );
+    }
+    // The upper step, under the temple.
     let up = 0.5;
     b.bbox(
         t(0., PAD_TOP + up - deep * 0.5, 0.),
-        v3(w + 0.9, deep, d + 0.9),
+        v3(w + 1., deep, d + 1.),
         0.1,
         1.,
         [0.9; 3],
@@ -1385,6 +1640,7 @@ pub fn build(gl: &Gl) -> CityMeshes {
         lower: per(&|c| bone(L2, c, false)),
         nozzle: per(&nozzle),
         temple: per(&temple),
+        temple_glow: temple_glow().upload(gl),
         home: [1, 2, 3].map(|n| per(&|c| home(n, c))),
         home_far: [1, 2, 3].map(|n| per(&|c| home_far(n, c))),
         mouth: mouth().upload(gl),
@@ -1473,7 +1729,7 @@ mod tests {
             surgeon < 18000,
             "the furnace and surgeon: {surgeon} triangles"
         );
-        assert!(temple(p).tris() < 5500, "the temple: {}", temple(p).tris());
+        assert!(temple(p).tris() < 9000, "the temple: {}", temple(p).tris());
         // Up to 24 homes a city: detailed near, plain past `HOME_NEAR`.
         assert!(home(3, p).tris() < 3200, "a home: {}", home(3, p).tris());
         assert!(
