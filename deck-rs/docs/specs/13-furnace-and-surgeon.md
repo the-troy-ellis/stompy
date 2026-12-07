@@ -60,15 +60,17 @@ Ore BIG SCOOPER turns up ends as a new demigod walking out of the temple
   and **rings** of plots across them at 28, 40 and 52 m, as far as the
   surgeon reaches (60 m).
 - **A plot** is where a ring crosses the gap between two spokes: 8 a ring,
-  24 in all. (As built, 2026-12-06: the outer rings have more, 1, 2 and 3
-  a gap, 48 in all; `08-buildings.md`, "Streets".) The inner two rings take homes up to 3 storeys, the third up
+  24 in all. (As built: the outer rings have more, 1, 2 and 3 a gap, and
+  the temple's two gaps have none, 36 in all; `08-buildings.md`, "Streets".) The inner two rings take homes up to 3 storeys, the third up
   to 2 (the mound of `08-buildings.md`).
 - **The reach grows later, as an upgrade to the furnace** (the owner: "the
   reach should grow as an upgrade down the road, the furnace can be
   upgraded"): each upgrade adds a ring (at 64 m, then 76 m, and on), the
   outer rings one storey. Not in this pass.
 - **The temple** takes a double plot on the first ring, its door facing out
-  down a spoke, so a new demigod walks straight out of the city.
+  down a spoke, so a new demigod walks straight out of the city. (As built,
+  2026-12-07: its two gaps are all its own, a paved precinct out to the
+  edge.)
 - **The spokes are its streets**: the cultists walk out and home along them.
   The tubes run overhead, over the middle of the plots between them
   (`08-buildings.md`, "Streets").

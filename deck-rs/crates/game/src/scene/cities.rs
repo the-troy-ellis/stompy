@@ -139,15 +139,12 @@ impl Scene {
         }
     }
 
-    /// The plots' pads: one on each plot of the rings, and the temple's stepped one across its
-    /// two, tinted with the ground's colour (the streets are in the ground, `print::street`).
+    /// The plots' pads: one on each plot of the rings, and the temple's stepped one in its
+    /// precinct, tinted with the ground's colour (the streets are in the ground, `print::street`).
     fn draw_pads(&mut self, gl: &mut Gl, g: &Game, cm: &crate::citygfx::CityMeshes, c: usize) {
         let mid = PALS[g.biome.i()].mid;
         let col = mid.map(|v| (v * 1.15).min(1.));
         for (ring, gap, slot) in print::plots() {
-            if ring == 0 && (gap == print::TEMPLE_GAP || gap == print::TEMPLE_GAP + 1) {
-                continue;
-            }
             let p = print::plot_pos(g, c, ring, gap, slot);
             let yaw = print::plot_a(ring, gap, slot);
             gl.draw(&cm.pad, &(M4::t(p.x, p.y, p.z) * M4::ry(yaw)), col, 0.);

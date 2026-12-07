@@ -172,10 +172,12 @@ pub fn spoke_a(s: f32) -> f32 {
     let d = city::yard_dir();
     d.x.atan2(d.z) + s * TAU / SPOKES as f32
 }
-/// Every plot: (ring, gap, slot).
+/// Every plot: (ring, gap, slot). None in the temple's two gaps: that wedge is all the temple's.
 pub fn plots() -> impl Iterator<Item = (usize, usize, usize)> {
     (0..RINGS.len()).flat_map(|ring| {
-        (0..SPOKES).flat_map(move |gap| (0..PER_GAP[ring]).map(move |slot| (ring, gap, slot)))
+        (0..SPOKES)
+            .filter(|&gap| !temples(gap))
+            .flat_map(move |gap| (0..PER_GAP[ring]).map(move |slot| (ring, gap, slot)))
     })
 }
 /// The angle of plot (`ring`, `gap`, `slot`): the gap shared out evenly between its plots.
@@ -189,18 +191,24 @@ pub fn plot_pos(g: &Game, c: usize, ring: usize, gap: usize, slot: usize) -> V3 
     v3(at.x, g.ter.height(at.x, at.z), at.z)
 }
 /// The temple's plot: the first ring, the two gaps either side of the spoke opposite the yard.
+/// Those two gaps are its precinct, out to the edge (the owner, 2026-12-07: "This section that I
+/// outlined in blue should just be the temple"): no homes, paved all over.
 pub const TEMPLE_GAP: usize = SPOKES / 2 - 1;
+/// Whether gap `gap` is the temple's.
+pub fn temples(gap: usize) -> bool {
+    gap == TEMPLE_GAP || gap == TEMPLE_GAP + 1
+}
 pub fn temple_pos(g: &Game, c: usize) -> V3 {
     let a = spoke_a((SPOKES / 2) as f32);
     let at = g.cities[c].pos + v3(a.sin(), 0., a.cos()) * (RINGS[0] + 2.);
     v3(at.x, g.ter.height(at.x, at.z), at.z)
 }
-/// Whether plot (`ring`, `gap`, `slot`) is taken: a home on it, or the temple across it.
+/// Whether plot (`ring`, `gap`, `slot`) has a home on it.
 fn taken(g: &Game, c: usize, ring: usize, gap: usize, slot: usize) -> Option<usize> {
-    g.cities[c].buildings.iter().position(|b| match b.kind {
-        Kind::Home => b.ring == ring && b.gap == gap && b.slot == slot,
-        Kind::Temple => ring == 0 && (gap == TEMPLE_GAP || gap == TEMPLE_GAP + 1),
-    })
+    g.cities[c]
+        .buildings
+        .iter()
+        .position(|b| b.kind == Kind::Home && (b.ring, b.gap, b.slot) == (ring, gap, slot))
 }
 pub fn temple(g: &Game, c: usize) -> Option<usize> {
     g.cities[c]
@@ -227,18 +235,13 @@ pub enum Plan {
 /// storey more; the temple only on its own plot, and only if the city has none.
 pub fn plan(g: &Game, c: usize, kind: Kind, at: V3) -> Option<Plan> {
     match kind {
-        Kind::Temple => {
-            let free = temple(g, c).is_none()
-                && taken(g, c, 0, TEMPLE_GAP, 0).is_none()
-                && taken(g, c, 0, TEMPLE_GAP + 1, 0).is_none();
-            free.then(|| Plan::New {
-                kind,
-                ring: 0,
-                gap: TEMPLE_GAP,
-                slot: 0,
-                pos: temple_pos(g, c),
-            })
-        }
+        Kind::Temple => temple(g, c).is_none().then(|| Plan::New {
+            kind,
+            ring: 0,
+            gap: TEMPLE_GAP,
+            slot: 0,
+            pos: temple_pos(g, c),
+        }),
         Kind::Home => {
             let mut best: Option<(Plan, f32)> = None;
             for (ring, gap, slot) in plots() {
@@ -320,7 +323,7 @@ pub fn place(g: &mut Game, c: usize, p: Plan) {
     }
 }
 /// Whether (`x`, `z`) is on a street of the city round `o`: along a spoke from the furnace out
-/// past the last ring, or on a ring.
+/// past the last ring, on a ring, or in the temple's precinct.
 pub fn street(o: V3, x: f32, z: f32) -> bool {
     let (dx, dz) = (x - o.x, z - o.z);
     let r = hypot2(dx, dz);
@@ -332,9 +335,12 @@ pub fn street(o: V3, x: f32, z: f32) -> bool {
     if STREETS.iter().any(|&s| (r - s).abs() < half) {
         return true;
     }
-    // Across from the nearest spoke.
+    // In the temple's gaps, or across from the nearest spoke.
     let step = TAU / SPOKES as f32;
     let a = dx.atan2(dz) - spoke_a(0.);
+    if temples((a.rem_euclid(TAU) / step) as usize % SPOKES) {
+        return true;
+    }
     let off = a - (a / step).round() * step;
     (r * off.sin()).abs() < half
 }

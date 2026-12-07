@@ -291,10 +291,15 @@ the cultists to walk under the pipes"):
 - **The outer rings have more plots** (the owner, 2026-12-06: "There
   should be more buildings in each spoke as we get to the outer rings"):
   each gap between two spokes has 1 plot on the first ring, 2 on the second
-  and 3 on the third (`print::PER_GAP`), spread evenly across the gap. That
-  is 48 plots, 46 homes and the temple's double plot, where there were 24.
+  and 3 on the third (`print::PER_GAP`), spread evenly across the gap.
   The pads stay 8 m and never touch; the outer ones sit closer, so the
   outer rings read as a packed street front.
+- **The temple's two gaps are its precinct** (the owner, 2026-12-07, a
+  sketch round them: "This section that I outlined in blue should just be
+  the temple"): no plots in them on any ring, and the whole wedge from the
+  furnace out to the edge paved (`print::temples`, `print::street`). The
+  temple stands at its inner end with a long forecourt in front, out of
+  which a new demigod walks. That leaves 36 home plots in the other 6 gaps.
 
 ## Parts
 

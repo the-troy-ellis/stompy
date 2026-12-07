@@ -230,6 +230,33 @@ fn a_citys_streets_are_paving_laid_flat_in_the_ground() {
 }
 
 #[test]
+fn the_temples_two_gaps_are_its_precinct_paved_with_no_homes() {
+    use stompy_sim::ground::Mat;
+    use stompy_sim::print::{self, plots, spoke_a, temples, Kind, TEMPLE_GAP};
+    let mut g = city_ground_game(9);
+    let o = g.cities[0].pos;
+    assert!(plots().all(|(_, gap, _)| !temples(gap)), "no plot in it");
+    // Paved all over, from the furnace out past the last ring.
+    let made_of = |g: &Game, p: V3| g.ter.material(v3(p.x, g.ter.height(p.x, p.z) - 0.5, p.z));
+    for k in 1..8 {
+        let a = spoke_a(TEMPLE_GAP as f32 + k as f32 * 0.25);
+        for r in [16., 28., 40., 52., 59.] {
+            let p = o + v3(a.sin(), 0., a.cos()) * r;
+            assert!(print::street(o, p.x, p.z));
+            assert_eq!(made_of(&g, p), Mat::Paving, "{k} at {r} m");
+        }
+    }
+    // A home asked for out in it goes on a plot beside it.
+    g.build = print::Build::Place;
+    let a = spoke_a(TEMPLE_GAP as f32 + 1.);
+    let p = print::plan(&g, 0, Kind::Home, o + v3(a.sin(), 0., a.cos()) * 52.).unwrap();
+    let print::Plan::New { gap, .. } = p else {
+        panic!("{p:?}")
+    };
+    assert!(!temples(gap), "gap {gap}");
+}
+
+#[test]
 fn digging_a_street_cuts_through_its_paving() {
     use stompy_sim::ground::Mat;
     use stompy_sim::print::spoke_a;
@@ -318,7 +345,7 @@ fn the_city_test_is_one_city_built_out_with_you_at_its_edge() {
     let homes = city.buildings.iter().filter(|b| b.kind == Kind::Home);
     assert_eq!(
         homes.clone().count(),
-        PER_GAP.iter().sum::<usize>() * SPOKES - 2,
+        PER_GAP.iter().sum::<usize>() * (SPOKES - 2),
         "every plot"
     );
     for b in homes {

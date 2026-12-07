@@ -102,7 +102,7 @@ fn printing_takes_its_time_and_its_metal_and_waits_for_metal() {
     cap_temple(&mut g, 0);
     g.cities[0].furnace.metal = 100.;
     let people = factory::people(&g, 0);
-    let at = print::plot_pos(&g, 0, 2, 3, 2);
+    let at = print::plot_pos(&g, 0, 2, 2, 2);
     place_at(&mut g, at);
     let b = g.cities[0].buildings.len() - 1;
     // An arm swings out to it, then prints over STOREY_T.
@@ -272,11 +272,12 @@ fn on_auto_a_city_with_no_temple_prints_one_first_and_the_wheel_still_places() {
     let t = print::temple(&g, 0).expect("the temple queued");
     assert!(g.cities[0].buildings[t].waiting());
     // The wheel places on AUTO too: yours go in the queue after it.
-    let n = g.cities[0].buildings.len();
+    let storeys = |g: &Game| g.cities[0].buildings.iter().map(|b| b.storeys).sum::<u8>();
+    let n = storeys(&g);
     take(&mut g, 0);
     update(&mut g, &press(|i| i.place = true), DT);
     assert!(surgeon(&g).build, "still in hand");
-    assert_eq!(g.cities[0].buildings.len(), n + 1);
+    assert_eq!(storeys(&g), n + 1, "a home or a storey placed");
 }
 
 #[test]
@@ -302,7 +303,7 @@ fn the_outer_rings_have_more_plots_in_each_gap_none_on_another() {
     let all: Vec<(usize, V3)> = plots()
         .map(|(ring, gap, slot)| (ring, print::plot_pos(&g, 0, ring, gap, slot)))
         .collect();
-    assert_eq!(all.len(), PER_GAP.iter().sum::<usize>() * SPOKES);
+    assert_eq!(all.len(), PER_GAP.iter().sum::<usize>() * (SPOKES - 2));
     let o = g.cities[0].pos;
     for (i, &(ring, p)) in all.iter().enumerate() {
         assert!((hypot2(p.x - o.x, p.z - o.z) - RINGS[ring]).abs() < 0.01);
