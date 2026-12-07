@@ -117,7 +117,9 @@ are there to trip, and it never ends.
 And **CITY TEST** (the owner, 2026-12-06: "Lets make a new test map for
 city work"): one city of yours in the middle of the map, built out (every
 plot at its most storeys, the temple up), full of its robots, metal in its
-furnace, and no other city. You start in your demigod at its edge, facing
+furnace, and no other city. Since 2026-12-07 it is a tall city, to see one:
+the middle ring at 6 storeys and two towers of 10 on the outer ring (only a
+look; a city in play still stops at 3). You start in your demigod at its edge, facing
 it; ENEMIES sets how many come (0 for a quiet look round). It comes before
 CITY and DIGGER, and never ends.
 

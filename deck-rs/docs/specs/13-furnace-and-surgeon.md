@@ -146,6 +146,11 @@ Ore BIG SCOOPER turns up ends as a new demigod walking out of the temple
 - **They show the city working**: metal runs along them as a bright pulse
   wherever a building is drawing, from the furnace to the door. A city
   making a demigod has a fat pulse down the temple's spoke.
+- **A home taller than the tubes is fed through its side** (2026-12-07):
+  the tubes run at 11.5 m, so a home that tops that (CITY TEST's tall
+  homes) takes its tube into a socket on its side, not a drop to its roof:
+  the main run stops at the back face of a home on it, a branch at the
+  side of one off it.
 - **For now they are only shown**: the metal comes from the furnace's one
   number, whatever the distance. Breaking a tube (raids, a foot on it) is
   M4.

@@ -305,6 +305,28 @@ the cultists to walk under the pipes"):
   sanctum behind; 28 m square, its middle 38 m out. See
   `13-furnace-and-surgeon.md`, "The temple is where the surgeon prints the
   demigods".
+- **Every home is copied a little wrong** (the owner, 2026-12-07: "Is
+  there a way we can make the buildings more varied looking?", then "lets
+  also try option 1"). One kit, one seed per plot (`citygfx::home_seed`,
+  from the city and the plot), and the seed picks:
+  - **per storey** (`citygfx::storey`, its own dice, so a home keeps its
+    lower storeys as it grows): a little wider or narrower, a little off
+    centre, a shade of the paint, the windows (two, one, three or a slit),
+    sometimes boarded up, a rust patch, a balcony or a box on the side;
+  - **per home**: one of three kinds of legs, a canopy or a hood over the
+    door, one or two pipes up the side, the roof's clutter (a tank, a
+    dish, a stack, crates, a flag) and the head's details.
+  Each home is its own mesh, near and far, built when first seen (at most
+  six a frame, so a city pops in over a few frames) and kept. A 3-storey
+  home is under 4,200 triangles near and 320 far; a 10-storey one under
+  12,000 near.
+- **CITY TEST is a tall city** (the owner, 2026-12-07: "Yes do the
+  mockup"): the middle ring's homes at 6 storeys and two towers of 10 on
+  the outer ring, each in the middle plot of its gap (`state::tall`).
+  Only a look: play's most (3, 3, 2) is as it was, and the homes still
+  don't block or break. The extra storeys make room for more robots
+  (568, up from 360). Homes taller than the tubes are fed through their
+  side (`13-furnace-and-surgeon.md`, "The tubes").
 
 ## Parts
 

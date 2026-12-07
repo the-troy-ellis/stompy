@@ -338,6 +338,7 @@ fn a_citys_site_is_level_and_graded_back_to_the_land_round_it() {
 fn the_city_test_is_one_city_built_out_with_you_at_its_edge() {
     use stompy_sim::factory::{people, room};
     use stompy_sim::print::{Kind, MOST, PER_GAP, SPOKES};
+    use stompy_sim::state::{TEST_MIDDLE, TEST_TOWER, TEST_TOWERS};
     let g = city_test_game(4, 2);
     assert_eq!(g.cities.len(), 1, "one city, nothing else");
     let city = &g.cities[0];
@@ -349,7 +350,13 @@ fn the_city_test_is_one_city_built_out_with_you_at_its_edge() {
         "every plot"
     );
     for b in homes {
-        assert_eq!(b.storeys, MOST[b.ring], "built to its ring's most");
+        // The mockup's tall city: the middle ring and two towers are taller than play's most.
+        let want = match b.ring {
+            1 => TEST_MIDDLE,
+            2 if b.slot == 1 && TEST_TOWERS.contains(&b.gap) => TEST_TOWER,
+            r => MOST[r],
+        };
+        assert_eq!(b.storeys, want, "built to its height");
         assert!(!b.waiting(), "already standing");
     }
     assert_eq!(

@@ -562,6 +562,7 @@ pub fn city_test(g: &mut Game) {
     let (x, z, yaw, team, kind) = (p.x, p.z, p.yaw, p.team, p.key());
     let c = crate::city::found(g, v3(x, 0., z), team, kind);
     crate::print::fill(g, c);
+    tall(g, c);
     g.cities[c].furnace.metal = TEST_METAL;
     let want = crate::factory::room(g, c);
     let homes: Vec<V3> = g.cities[c]
@@ -580,6 +581,31 @@ pub fn city_test(g: &mut Game) {
     (p.x, p.y, p.z) = (px, py, pz);
     gait::init_feet(&g.ter, &mut g.mechs[g.player]);
 }
+/// The city test, taller than play makes it (the owner, 2026-12-07: "Yes do the mockup"): the
+/// middle ring's homes at `TEST_MIDDLE` storeys and two towers of `TEST_TOWER` on the outer ring,
+/// each in the middle plot of its gap (`TEST_TOWERS`). A look at a tall city, nothing more: the
+/// homes still don't block or break, and play's `MOST` is as it was.
+pub fn tall(g: &mut Game, c: usize) {
+    use crate::print::Kind;
+    for b in g.cities[c]
+        .buildings
+        .iter_mut()
+        .filter(|b| b.kind == Kind::Home)
+    {
+        let n = if b.ring == 2 && b.slot == 1 && TEST_TOWERS.contains(&b.gap) {
+            TEST_TOWER
+        } else if b.ring == 1 {
+            TEST_MIDDLE
+        } else {
+            continue;
+        };
+        b.storeys = n;
+        b.printed = n as f32;
+    }
+}
+pub const TEST_MIDDLE: u8 = 6;
+pub const TEST_TOWER: u8 = 10;
+pub const TEST_TOWERS: [usize; 2] = [1, 6];
 /// How far from the city test's furnace you start (its edge about 30 m off), and the metal in its
 /// furnace: enough for the temple to make its demigods, so nothing waits for metal.
 pub const TEST_CITY: f32 = 90.;

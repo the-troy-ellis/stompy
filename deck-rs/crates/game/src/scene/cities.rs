@@ -14,10 +14,19 @@ const PULSE: f32 = 9.;
 /// robots walk under (the owner: "The tubes run over the center of the building's in its
 /// segment. This gives space for the cultists to walk under the pipes").
 const TUBE_H: f32 = 11.5;
-/// A home's head reaches this far over its top storey (`citygfx::home_head`).
-const HEAD_TOP: f32 = 1.95;
+/// How many homes' meshes may be built in a frame.
+const HOME_BUILDS: usize = 6;
 /// The tubes' posts.
 const POST: [f32; 3] = [0.3, 0.29, 0.31];
+
+/// A home's look's seed: its city and its plot (`citygfx::home_seed`).
+fn seed_of(c: usize, bd: &Building) -> u32 {
+    crate::citygfx::home_seed(c, bd.ring, bd.gap, bd.slot)
+}
+/// How many storeys of a home are drawn: as far as it's printed, at least one.
+fn shown(bd: &Building) -> usize {
+    (bd.printed.ceil() as usize).max(1)
+}
 
 /// The bay being printed: its lamp blinking.
 fn blink(t: f32) -> bool {
@@ -38,6 +47,7 @@ impl Scene {
             .cities
             .take()
             .unwrap_or_else(|| crate::citygfx::build(gl));
+        self.home_builds = 0;
         for (c, city) in g.cities.iter().enumerate() {
             if hypot2(city.pos.x - eye.x, city.pos.z - eye.z) > fog_far + 120. {
                 continue;
@@ -136,9 +146,9 @@ impl Scene {
         }
         // The pads, then the buildings.
         self.draw_pads(gl, g, cm, c);
-        let drawing = self.draw_tubes(gl, g, cm, city);
+        let drawing = self.draw_tubes(gl, g, cm, c, city);
         for (b, bd) in city.buildings.iter().enumerate() {
-            self.draw_building(gl, cm, t, bd, drawing.contains(&b), eye);
+            self.draw_building(gl, cm, c, t, bd, eye);
             if bd.kind == Kind::Temple && !bd.waiting() {
                 self.draw_temple(gl, city, bd, drawing.contains(&b), cm);
             }
@@ -175,6 +185,7 @@ impl Scene {
         gl: &mut Gl,
         g: &Game,
         cm: &crate::citygfx::CityMeshes,
+        c: usize,
         city: &City,
     ) -> Vec<usize> {
         use crate::citygfx::{rod_m, FLANGE, OUTLET_R, PAD_TOP};
@@ -198,14 +209,38 @@ impl Scene {
             let a = print::spoke_a(gap as f32 + 0.5);
             let dir = v3(a.sin(), 0., a.cos());
             let side = v3(dir.z, 0., -dir.x);
-            let fed: Vec<(usize, f32)> = (0..city.buildings.len())
+            // A home taller than the tube is fed through its side (its back, on the gap's
+            // middle): `into` is how far short of its middle the tube stops.
+            let fed: Vec<(usize, f32, Option<f32>)> = (0..city.buildings.len())
                 .filter_map(|b| {
                     let bd = &city.buildings[b];
                     let along = (bd.pos - o).dot(dir);
-                    (bd.kind == Kind::Home && bd.gap == gap).then_some((b, along))
+                    (bd.kind == Kind::Home && bd.gap == gap).then(|| {
+                        let (seed, n) = (seed_of(c, bd), shown(bd));
+                        let tall = bd.pos.y + bd.height() + crate::citygfx::home_head_top(seed, n)
+                            > high - 0.6;
+                        let k = ((TUBE_H / print::STOREY_H) as usize).min(n - 1);
+                        let s = crate::citygfx::storey(seed, k);
+                        (b, along, tall.then_some((s.w * 0.5, s.d * 0.5)))
+                    })
+                })
+                .map(|(b, along, half)| {
+                    let bd = &city.buildings[b];
+                    let centred =
+                        (v3(bd.pos.x, 0., bd.pos.z) - (v3(o.x, 0., o.z) + dir * along)).len() < 0.3;
+                    let into = half.map(|(w, d)| if centred { d + 0.2 } else { w + 0.2 });
+                    (b, along, into)
                 })
                 .collect();
-            let Some(far) = fed.iter().map(|f| f.1).reduce(f32::max) else {
+            let Some(far) = fed
+                .iter()
+                .map(|f| {
+                    let bd = &city.buildings[f.0];
+                    let centred = (bd.pos - (o + dir * f.1)).dot(side).abs() < 0.3;
+                    f.1 - if centred { f.2.unwrap_or(0.) } else { 0. }
+                })
+                .reduce(f32::max)
+            else {
                 continue;
             };
             // Up out of the outlet on the furnace's top, then level out over the gap.
@@ -245,23 +280,41 @@ impl Scene {
                     0.,
                 );
             }
-            for &(b, along) in &fed {
+            for &(b, along, into) in &fed {
                 let bd = &city.buildings[b];
-                let on = v3(o.x, high, o.z) + dir * along;
-                // Over a plot off the gap's middle, a branch across to over it.
-                let at = v3(bd.pos.x, high, bd.pos.z);
+                let mut on = v3(o.x, high, o.z) + dir * along;
+                let mid = v3(bd.pos.x, high, bd.pos.z);
+                let centred = (mid - on).len() <= 0.3;
+                // Over a plot off the gap's middle, a branch across to over it; to a tall one's
+                // side, a socket there.
+                let at = match into {
+                    Some(r) if centred => {
+                        on = mid - dir * r;
+                        on
+                    }
+                    Some(r) => mid - (mid - on).norm() * r,
+                    None => mid,
+                };
                 if (at - on).len() > 0.3 {
                     gl.draw(&cm.pipe, &rod_m(on, at, 0.55), glow, 0.25);
                     flange(gl, on, at - on, 1.);
                     flange(gl, at, at - on, 0.9);
                 }
+                if into.is_some() {
+                    let k = (at - mid).norm() * 0.35;
+                    gl.draw(&cm.flange, &rod_m(at - k, at + k, 1.35), FLANGE, 0.);
+                }
                 // Down into its roof (the print, while it's printing).
                 let roof = if bd.waiting() {
                     bd.height().max(0.6)
                 } else {
-                    bd.height() + HEAD_TOP
+                    bd.height() + crate::citygfx::home_head_top(seed_of(c, bd), shown(bd))
                 };
-                let to = v3(at.x, bd.pos.y + roof, at.z);
+                let to = if into.is_some() {
+                    at
+                } else {
+                    v3(at.x, bd.pos.y + roof, at.z)
+                };
                 if (to - at).len() > 0.3 {
                     gl.draw(&cm.pipe, &rod_m(at, to, 0.5), glow, 0.25);
                     flange(gl, at, to - at, 0.95);
@@ -456,15 +509,36 @@ impl Scene {
         gl.print_top(None);
     }
 
+    /// Home `seed` with `n` storeys, on side `t`: its meshes, built the first time they're
+    /// needed if this frame still has room for it (`HOME_BUILDS`), else none yet.
+    fn home_mesh(
+        &mut self,
+        gl: &Gl,
+        seed: u32,
+        n: usize,
+        t: usize,
+    ) -> Option<&crate::citygfx::HomeMeshes> {
+        let key = (seed, n as u8, t as u8);
+        if !self.homes.contains_key(&key) {
+            if self.home_builds >= HOME_BUILDS {
+                return None;
+            }
+            self.home_builds += 1;
+            let m = crate::citygfx::home_meshes(gl, seed, n, crate::look::paint(t as u8));
+            self.homes.insert(key, m);
+        }
+        self.homes.get(&key)
+    }
+
     /// A building as far as it's printed: cut at the print's height with the molten band, a stake
     /// before it's begun; settling after a storey with a squash and a wobble; lit windows.
     fn draw_building(
         &mut self,
         gl: &mut Gl,
         cm: &crate::citygfx::CityMeshes,
+        c: usize,
         t: usize,
         bd: &Building,
-        drawing: bool,
         eye: V3,
     ) {
         let one = [1., 1., 1.];
@@ -488,42 +562,39 @@ impl Scene {
         let base =
             M4::t(p.x, p.y, p.z) * M4::ry(bd.yaw) * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5);
         let printing = bd.waiting();
+        let near = (p - eye).len() < crate::citygfx::HOME_NEAR;
         if printing {
             gl.print_top(Some((p.y + bd.height(), 0.9)));
         }
-        let near = (p - eye).len() < crate::citygfx::HOME_NEAR;
-        let mesh = match bd.kind {
-            Kind::Temple => &cm.temple[t],
+        let pupil = match bd.kind {
+            Kind::Temple => {
+                gl.draw(&cm.temple[t], &base, one, 0.);
+                crate::citygfx::temple_pupil()
+            }
             Kind::Home => {
-                let n = (bd.printed.ceil() as usize).clamp(1, 3);
+                let (seed, n) = (seed_of(c, bd), shown(bd));
+                let Some(h) = self.home_mesh(gl, seed, n, t) else {
+                    gl.print_top(None);
+                    return;
+                };
+                gl.draw(if near { &h.near } else { &h.far }, &base, one, 0.);
+                // Lit windows on the storeys finished: someone's in.
                 if near {
-                    &cm.home[n - 1][t]
-                } else {
-                    &cm.home_far[n - 1][t]
+                    let lit = [1., 0.8, 0.45];
+                    for k in 0..(bd.printed.floor() as usize).min(h.lit.len()) {
+                        gl.draw(&h.lit[k], &base, lit, 1.);
+                    }
                 }
+                crate::citygfx::home_pupil(seed, n)
             }
         };
-        gl.draw(mesh, &base, one, 0.);
         if printing {
             gl.print_top(None);
         }
-        // Lit portholes on the storeys finished: someone's in.
-        if bd.kind == Kind::Home {
-            let lit = [1., 0.8, 0.45];
-            for k in 0..bd.printed.floor() as usize {
-                let w = crate::citygfx::window_at(k);
-                gl.draw(&cm.window, &(base * M4::t(w.x, w.y, w.z)), lit, 1.);
-            }
-        }
         // Finished, its eye opens: the patron's teal pupil.
         if !printing && (near || bd.kind == Kind::Temple) {
-            let pupil = match bd.kind {
-                Kind::Temple => crate::citygfx::temple_pupil(),
-                Kind::Home => crate::citygfx::home_pupil((bd.printed.ceil() as usize).clamp(1, 3)),
-            };
             self.batch.fx(Fx::Disc, true, &(base * pupil), PUPIL, 1.);
         }
-        let _ = drawing;
     }
 
     /// Up at surgeon `c`: the gaze's ring on the ground; in BUILD, the plan where it would go and
@@ -580,26 +651,43 @@ impl Scene {
         gl.mode(Mode::Lit);
         if let Some(pl) = print::plan(g, c, choice, gz) {
             let t = city.team.min(1) as usize;
-            let (mesh, at, yaw, y0) = match pl {
-                print::Plan::New { kind, pos, .. } => {
+            // What it would print: the temple, or the home as it would look (its own, from
+            // its plot), with the storey more.
+            let (home, at, yaw) = match pl {
+                print::Plan::New {
+                    kind,
+                    ring,
+                    gap,
+                    slot,
+                    pos,
+                } => {
                     let o = city.pos;
                     let yaw = (pos.x - o.x).atan2(pos.z - o.z);
-                    let m = match kind {
-                        Kind::Temple => &cm.temple[t],
-                        Kind::Home => &cm.home[0][t],
-                    };
-                    (m, pos, yaw, 0.)
+                    let home = (kind == Kind::Home)
+                        .then(|| (crate::citygfx::home_seed(c, ring, gap, slot), 1));
+                    (home, pos, yaw)
                 }
                 print::Plan::Storey { b } => {
                     let bd = &city.buildings[b];
-                    let n = (bd.storeys as usize).min(2);
-                    (&cm.home[n][t], bd.pos, bd.yaw, 0.)
+                    (
+                        Some((seed_of(c, bd), bd.storeys as usize + 1)),
+                        bd.pos,
+                        bd.yaw,
+                    )
                 }
             };
             gl.mode(Mode::Emissive);
             gl.dither(0.45);
-            let m = M4::t(at.x, at.y + y0, at.z) * M4::ry(yaw);
-            gl.draw(mesh, &m, [0.45, 0.95, 0.8], 1.);
+            let m = M4::t(at.x, at.y, at.z) * M4::ry(yaw);
+            let ghost = [0.45, 0.95, 0.8];
+            match home {
+                None => gl.draw(&cm.temple[t], &m, ghost, 1.),
+                Some((seed, n)) => {
+                    if let Some(h) = self.home_mesh(gl, seed, n, t) {
+                        gl.draw(&h.near, &m, ghost, 1.);
+                    }
+                }
+            }
             gl.dither(1.);
             gl.mode(Mode::Lit);
         }
