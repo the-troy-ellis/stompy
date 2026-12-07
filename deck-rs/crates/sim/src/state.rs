@@ -556,7 +556,8 @@ pub fn city_mode(g: &mut Game) {
 /// Free Play's CITY TEST, for working on the cities (the owner, 2026-12-06: "Lets make a new test
 /// map for city work"): one city of yours, built out (`print::fill`), where you'd start in the
 /// map's middle (flat), full of its robots, metal in its furnace, and no other city; you in your demigod at its edge,
-/// facing it. The free play's foes come as they always do. A sandbox: it never ends.
+/// facing it. Taller than play makes it (`tall`), walled, with a sprawl of shacks outside
+/// (`sprawl::lay`). The free play's foes come as they always do. A sandbox: it never ends.
 pub fn city_test(g: &mut Game) {
     let p = g.p();
     let (x, z, yaw, team, kind) = (p.x, p.z, p.yaw, p.team, p.key());
@@ -564,18 +565,31 @@ pub fn city_test(g: &mut Game) {
     crate::print::fill(g, c);
     tall(g, c);
     g.cities[c].furnace.metal = TEST_METAL;
-    let want = crate::factory::room(g, c);
+    // You, back at its edge, facing it.
+    let (px, pz) = (x - yaw.sin() * TEST_CITY, z - yaw.cos() * TEST_CITY);
+    // Its wall and the sprawl outside it, none where you stand.
+    crate::sprawl::lay(g, c);
+    g.cities[c]
+        .shacks
+        .retain(|s| hypot2(s.pos.x - px, s.pos.z - pz) > TEST_CLEAR);
+    let camp = g.cities[c].camp;
+    let shacks: Vec<V3> = g.cities[c].shacks.iter().map(|s| s.pos).collect();
+    let in_homes = crate::factory::room(g, c) - crate::sprawl::beds(g, c);
     let homes: Vec<V3> = g.cities[c]
         .buildings
         .iter()
         .filter(|b| b.kind == crate::print::Kind::Home)
         .map(|b| b.pos)
         .collect();
-    for k in 0..want.saturating_sub(crate::factory::people(g, c)) {
-        crate::crowd::born(g, c, homes[k % homes.len()]);
+    for k in 0..in_homes.saturating_sub(crate::factory::people(g, c)) {
+        crate::crowd::born(g, camp, homes[k % homes.len()]);
     }
-    // You, back at its edge, facing it.
-    let (px, pz) = (x - yaw.sin() * TEST_CITY, z - yaw.cos() * TEST_CITY);
+    for at in shacks {
+        for k in 0..crate::sprawl::SHACK_BEDS {
+            let a = k as f32 * 2.4 + at.x;
+            crate::crowd::settle(g, camp, at + v3(a.sin(), 0., a.cos()) * 3.2);
+        }
+    }
     let py = g.ter.height(px, pz);
     let p = g.pm();
     (p.x, p.y, p.z) = (px, py, pz);
@@ -610,6 +624,8 @@ pub const TEST_TOWERS: [usize; 2] = [1, 6];
 /// furnace: enough for the temple to make its demigods, so nothing waits for metal.
 pub const TEST_CITY: f32 = 90.;
 pub const TEST_METAL: f32 = 200.;
+/// No shack this near where you start.
+pub const TEST_CLEAR: f32 = 10.;
 pub fn spectate(g: &mut Game) {
     g.seat = Seat::Watch;
     let (x, z) = (g.ter.bx - 20., -g.ter.bz + 20.);

@@ -153,6 +153,44 @@ impl Scene {
                 self.draw_temple(gl, city, bd, drawing.contains(&b), cm);
             }
         }
+        self.draw_sprawl(gl, c, city, eye);
+    }
+
+    /// The city's wall and the shacks outside it (CITY TEST's; `sprawlgfx`): built the first time
+    /// they're seen, the gaps' shacks near or far by how far off each gap is, their windows lit
+    /// only near.
+    fn draw_sprawl(&mut self, gl: &mut Gl, c: usize, city: &City, eye: V3) {
+        if !city.wall && city.shacks.is_empty() {
+            return;
+        }
+        if self.sprawl.len() <= c {
+            self.sprawl.resize_with(c + 1, || None);
+        }
+        if self.sprawl[c]
+            .as_ref()
+            .is_none_or(|s| s.n != city.shacks.len())
+        {
+            let paint = crate::look::paint(city.team);
+            self.sprawl[c] = Some(crate::sprawlgfx::sprawl_meshes(gl, city, paint));
+        }
+        let Some(sp) = self.sprawl[c].as_ref() else {
+            return;
+        };
+        let (o, one, lamp) = (city.pos, [1., 1., 1.], [1., 0.8, 0.45]);
+        let m = M4::t(o.x, o.y, o.z);
+        if let Some((w, l)) = &sp.wall {
+            gl.draw(w, &m, one, 0.);
+            gl.draw(l, &m, lamp, 1.);
+        }
+        for k in 0..sp.near.len() {
+            let near = (o + sp.mid[k] - eye).len() < crate::citygfx::HOME_NEAR + 30.;
+            if near {
+                gl.draw(&sp.near[k], &m, one, 0.);
+                gl.draw(&sp.lit[k], &m, lamp, 1.);
+            } else {
+                gl.draw(&sp.far[k], &m, one, 0.);
+            }
+        }
     }
 
     /// The plots' pads: one on each plot of the rings, and the temple's stepped one in its

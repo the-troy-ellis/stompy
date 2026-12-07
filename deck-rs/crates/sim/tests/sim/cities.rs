@@ -376,3 +376,62 @@ fn the_city_test_is_one_city_built_out_with_you_at_its_edge() {
     // The free play's foes.
     assert_eq!(g.mechs.iter().filter(|m| m.team != p.team).count(), 2);
 }
+
+#[test]
+fn the_city_test_is_walled_with_a_sprawl_of_shacks_outside() {
+    use stompy_sim::factory::{people, room};
+    use stompy_sim::print::{spoke_a, SPOKES};
+    use stompy_sim::sprawl::{beds, gate_w, on_road, SHACK_BEDS, SPRAWL_OUT, WALL_R, WALL_T};
+    let g = city_test_game(0, 3);
+    let city = &g.cities[0];
+    assert!(city.wall);
+    let n = city.shacks.len();
+    assert!(n > 80, "a sprawl, not a few: {n}");
+    let o = city.pos;
+    let p = g.p();
+    for (i, s) in city.shacks.iter().enumerate() {
+        let (dx, dz) = (s.pos.x - o.x, s.pos.z - o.z);
+        let r = hypot2(dx, dz);
+        assert!(
+            r - s.d.max(s.w) / 2. > WALL_R + WALL_T / 2.,
+            "outside the wall: {r}"
+        );
+        assert!(r < SPRAWL_OUT + 2., "not far out: {r}");
+        assert!(!on_road(r, dx.atan2(dz)), "off the roads out of the gates");
+        // On posts: its floor on the highest ground under it, never far over the lowest.
+        assert!(s.pos.y >= s.low && s.pos.y - s.low < 3., "on the ground");
+        assert!(
+            hypot2(s.pos.x - p.x, s.pos.z - p.z) > 9.,
+            "none where you stand"
+        );
+        for t in &city.shacks[i + 1..] {
+            let gap = hypot2(t.pos.x - s.pos.x, t.pos.z - s.pos.z);
+            assert!(gap > 2., "two shacks in one place");
+        }
+    }
+    // Their robots: room for them, and they live out there.
+    assert_eq!(beds(&g, 0), n * SHACK_BEDS);
+    assert_eq!(people(&g, 0), room(&g, 0), "full, shacks and all");
+    let out = g
+        .crowd
+        .bots
+        .iter()
+        .filter(|b| hypot2(b.pos.x - o.x, b.pos.z - o.z) > WALL_R + WALL_T)
+        .count();
+    assert!(out >= n * SHACK_BEDS, "they live outside: {out}");
+    // A gate on every spoke, the great one on the temple's.
+    for s in 0..SPOKES {
+        let a = spoke_a(s as f32);
+        assert!(on_road(WALL_R, a), "a gate on spoke {s}");
+    }
+    assert!(gate_w(SPOKES / 2) > 10., "a demigod's gate");
+}
+
+#[test]
+fn a_city_in_play_has_no_wall_and_no_sprawl() {
+    let mut g = Game::new(5);
+    let c = stompy_sim::city::found(&mut g, v3(0., 0., 0.), 0, Ch::Kestrel);
+    assert!(!g.cities[c].wall);
+    assert!(g.cities[c].shacks.is_empty());
+    assert_eq!(stompy_sim::sprawl::beds(&g, c), 0);
+}

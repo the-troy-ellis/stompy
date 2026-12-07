@@ -32,14 +32,15 @@ pub fn demigod_cost(ch: Ch) -> (f32, f32) {
     let t = chassis(ch).tons;
     (t * DEMIGOD_METAL_T, DEMIGOD_T * t / 50.)
 }
-/// The room city `c` has: four a printed storey of its homes.
+/// The room city `c` has: four a printed storey of its homes, and its shacks' beds (`sprawl.rs`).
 pub fn room(g: &Game, c: usize) -> usize {
     g.cities[c]
         .buildings
         .iter()
         .filter(|b| b.kind == Kind::Home)
         .map(|b| b.printed.floor() as usize * PER_STOREY)
-        .sum()
+        .sum::<usize>()
+        + crate::sprawl::beds(g, c)
 }
 /// City `c`'s robots, standing.
 pub fn people(g: &Game, c: usize) -> usize {

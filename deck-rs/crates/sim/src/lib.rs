@@ -38,6 +38,7 @@ pub mod melee;
 pub mod missiles;
 pub mod print;
 pub mod report;
+pub mod sprawl;
 pub mod state;
 pub mod sticks;
 pub mod terrain;

@@ -84,6 +84,7 @@ mod platform;
 mod pupil;
 mod ragdoll;
 mod scene;
+mod sprawlgfx;
 mod surface;
 
 use app::{App, Args, Screen};

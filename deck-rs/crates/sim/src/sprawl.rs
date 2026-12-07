@@ -1,0 +1,153 @@
+//! The city wall and the sprawl outside it: proposed, shown only in CITY TEST (the owner,
+//! 2026-12-07: "there is a city wall at the edge of the surgeons reach. The buildings inside house
+//! the upper class cultists, (temple priests, wealthy robots). Outside of the walls are the lower
+//! class miners / laborers the houses look much more hand built. This allows the population to
+//! sprawl out more and makes the lore more interesting"; `docs/specs/08-buildings.md`, "The wall
+//! and the sprawl").
+//!
+//! The wall stands at the edge of the site, as far as the surgeon prints: a gate on each spoke
+//! for the robots, and a great one on the temple's spoke for the demigods it makes. Outside it,
+//! the robots' own shacks, built by hand where the arms can't reach, in loose rows that thin out
+//! away from the wall, leaving the roads out of the gates clear. A look for now: the wall blocks
+//! nothing, and nothing builds the shacks in play (no city has any but CITY TEST's).
+use crate::game::Game;
+use crate::math::*;
+use crate::print::{spoke_a, SITE_R, SPOKES};
+
+/// The wall's middle, from the furnace's middle: on the site's level ground, just inside its
+/// edge, past the outer ring's pads. Its thickness and height (a demigod looks over it).
+pub const WALL_R: f32 = SITE_R - 1.;
+pub const WALL_T: f32 = 1.6;
+pub const WALL_H: f32 = 7.;
+/// A gate's opening: the robots', and the great one on the temple's spoke.
+pub const GATE_W: f32 = 6.;
+pub const GREAT_GATE_W: f32 = 16.;
+/// Where the shacks go: from a little past the wall out to this far.
+pub const SPRAWL_IN: f32 = WALL_R + 6.;
+pub const SPRAWL_OUT: f32 = WALL_R + 32.;
+/// How many robots a shack sleeps.
+pub const SHACK_BEDS: usize = 2;
+/// The road out of each gate, kept clear of shacks: this much either side of the opening.
+pub const ROAD: f32 = 2.5;
+/// Ground steeper than this across a shack (m, corner to corner) gets none.
+const STEEP: f32 = 2.5;
+
+/// A shack: its floor's middle (on posts, so its floor is level with the highest of the ground
+/// under its corners), the lowest ground under it, which way its door faces (out), its size, a
+/// second storey or not, and the seed its looks come from.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shack {
+    pub pos: V3,
+    pub low: f32,
+    pub yaw: f32,
+    pub w: f32,
+    pub d: f32,
+    pub up: bool,
+    pub seed: u32,
+}
+
+/// Spoke `s`'s gate opening, across.
+pub fn gate_w(s: usize) -> f32 {
+    if s == SPOKES / 2 {
+        GREAT_GATE_W
+    } else {
+        GATE_W
+    }
+}
+/// Whether a point `r` out from the furnace at angle `a` (as `spoke_a` measures it) is on a road
+/// out of a gate.
+pub fn on_road(r: f32, a: f32) -> bool {
+    let step = TAU / SPOKES as f32;
+    let rel = a - spoke_a(0.);
+    let s = (rel / step).round();
+    let off = rel - s * step;
+    let spoke = (s as i32).rem_euclid(SPOKES as i32) as usize;
+    (r * off.sin()).abs() < gate_w(spoke) / 2. + ROAD
+}
+
+/// A small hash for the shacks' layout and looks, so they come out the same every time and take
+/// nothing from the game's dice.
+struct Dice(u32);
+impl Dice {
+    fn next(&mut self) -> f32 {
+        let mut x = self.0;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        self.0 = x;
+        (x >> 8) as f32 / (1u32 << 24) as f32
+    }
+    fn range(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.next()
+    }
+}
+
+/// City `c` walled, with its sprawl of shacks outside: rows round the wall, each thinner than the
+/// last, the shacks of a row side by side with a little gap or an alley between, a little off
+/// the row and off square; none on a gate's road, on ground too steep, or off the map.
+pub fn lay(g: &mut Game, c: usize) {
+    let o = g.cities[c].pos;
+    let mut d = Dice(0x51ED_270B ^ (c as u32 + 1).wrapping_mul(0x9E37_79B9));
+    let mut shacks = vec![];
+    let rows = 4;
+    for row in 0..rows {
+        let r0 = SPRAWL_IN + (SPRAWL_OUT - SPRAWL_IN) * row as f32 / (rows - 1) as f32;
+        let skip = 0.12 + 0.16 * row as f32;
+        let mut a = d.range(0., 0.1);
+        while a < TAU {
+            let w = d.range(3.4, 5.8);
+            let dep = d.range(3.4, 5.2);
+            let gap = d.range(0.4, 2.2);
+            let ac = a + (w / 2.) / r0;
+            a += (w + gap) / r0;
+            // An alley now and then.
+            if d.next() < 0.1 {
+                a += 4. / r0;
+            }
+            let (r, yaw_off, up, keep) = (
+                r0 + d.range(-1., 1.),
+                d.range(-0.25, 0.25),
+                d.next() < 0.22,
+                d.next() >= skip,
+            );
+            let seed = (d.next() * 16_777_216.) as u32 | 1;
+            if !keep || on_road(r + dep / 2., ac) || on_road(r - dep / 2., ac) {
+                continue;
+            }
+            let at = o + v3(ac.sin(), 0., ac.cos()) * r;
+            if at.x.abs() > g.ter.bx - 8. || at.z.abs() > g.ter.bz - 8. {
+                continue;
+            }
+            let yaw = ac + yaw_off;
+            let (side, out) = (v3(yaw.cos(), 0., -yaw.sin()), v3(yaw.sin(), 0., yaw.cos()));
+            let ys: Vec<f32> = [(-1., -1.), (1., -1.), (-1., 1.), (1., 1.)]
+                .iter()
+                .map(|&(x, z)| {
+                    let p = at + side * (x * w / 2.) + out * (z * dep / 2.);
+                    g.ter.height(p.x, p.z)
+                })
+                .collect();
+            let hi = ys.iter().copied().fold(f32::MIN, f32::max);
+            let low = ys.iter().copied().fold(f32::MAX, f32::min);
+            if hi - low > STEEP {
+                continue;
+            }
+            shacks.push(Shack {
+                pos: v3(at.x, hi + 0.25, at.z),
+                low,
+                yaw,
+                w,
+                d: dep,
+                up,
+                seed,
+            });
+        }
+    }
+    let city = &mut g.cities[c];
+    city.wall = true;
+    city.shacks = shacks;
+}
+/// The robots city `c`'s shacks sleep.
+pub fn beds(g: &Game, c: usize) -> usize {
+    g.cities[c].shacks.len() * SHACK_BEDS
+}

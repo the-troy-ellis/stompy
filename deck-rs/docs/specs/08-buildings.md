@@ -328,6 +328,86 @@ the cultists to walk under the pipes"):
   (568, up from 360). Homes taller than the tubes are fed through their
   side (`13-furnace-and-surgeon.md`, "The tubes").
 
+### The wall and the sprawl (proposed, 2026-12-07)
+
+The owner: "So here is a concept, there is a city wall at the edge of the
+surgeons reach. The buildings inside house the upper class cultists,
+(temple priests, wealthy robots). Outside of the walls are the lower class
+miners / laborers the houses look much more hand built. This allows the
+population to sprawl out more and makes the lore more interesting." Then:
+"Yes do the mockup and write it into the spec".
+
+**The idea.**
+- **The wall is where printing stops.** The surgeon's arms reach 60 m
+  (`city::REACH`) and the level site ends at 62 m (`print::SITE_R`).
+  Everything inside is printed in metal. Past the wall the arms can't
+  reach, so the robots build for themselves.
+- **Inside: the upper class.** The temple's priests and the wealthy
+  robots, in the printed homes (the kit above).
+- **Outside: the lower class.** The miners and labourers, in shacks they
+  built by hand from scrap, ore and what was left over. They are crooked
+  and patched, on posts, built onto each other.
+- **Built in their gods' image, from what they have** (the style above),
+  split by class: the rich get the god's image, the poor get what they
+  have. Some shacks have a can on the roof with an eye painted on it.
+- **The population sprawls.** Inside, every bed costs the furnace metal.
+  Outside it doesn't, so a city can grow past what it can print.
+- **Class could carry the feelings** (`../vision.md`: devotion, fear,
+  indifference). Priests near the temple lean to devotion. Miners outside
+  lean to fear or indifference: they are the ones a stray foot lands on.
+  Stomping the sprawl might cost less devotion than the inner city, and
+  buy more fear.
+- **The miners live nearer their work**, on the way out to the tunnels.
+
+**The mockup, in CITY TEST** (`sim::sprawl`, `game::sprawlgfx`):
+- **The wall** stands at 61 m, 7 m high, so a demigod looks over it. It is
+  printed metal: riveted panels between posts, a band of the city's colour,
+  teeth along the top, and lamps.
+- **A gate on each spoke**: two towers and a lintel the robots walk under.
+  The temple's spoke has the great gate, 16 m across and 14.5 m under its
+  lintel, so the demigods it makes walk out. Its doors stand open and the
+  city's eye is over it.
+- **The sprawl**: about 165 shacks in four loose rows from 6 m to 32 m
+  outside the wall, each row thinner than the last. There is an alley
+  now and then, and the road out of each gate is kept clear. Each shack
+  has:
+  - its own seed;
+  - posts down to the ground, braced where high;
+  - a porch, and a body of two or three mismatched panels a little off true;
+  - patches, a door, perhaps a curtain, and a window that may be lit;
+  - a lean-to roof of ribbed plates;
+  - sometimes a stove pipe, a lean-to on the side, a barrel or a heap of
+    ore;
+  - now and then a second storey up a ladder, and the painted can.
+- **Two robots live in each shack.** They stand about it until there's
+  ore to fetch. `factory::room` counts their beds. With the tall
+  city inside, CITY TEST has about 900 robots.
+- **Only a look.** The wall blocks nothing. Robots and demigods walk
+  through it, as they walk through the homes today. Nothing builds shacks
+  in play: no city has a wall or shacks but CITY TEST's.
+- **Cost:** the wall is about 9,100 triangles. A shack is under 700 near
+  and 36 far. The shacks are one mesh for each gap between the spokes,
+  near or far by distance, so the whole sprawl is a handful of draws.
+
+**To decide after playing it:**
+1. **Does the wall do anything?** Only a look, or does it block demigods
+   at the gates, with the tubes running over? A wall that blocks is the
+   first thing in a city that does: a big change for rival demigods coming
+   in.
+2. **How do shacks grow?** Free and on their own when the city is full,
+   or from a share of the ore the miners carry, before it reaches the
+   furnace?
+3. **Can a robot move up?** For example, a shack family takes a printed
+   home when one is free, or devotion buys a place inside.
+4. **Who builds the wall?** The surgeon prints it (metal, a BUILD entry),
+   or it's simply there.
+5. **Do the robots use the gates?** Today they walk straight to the yard
+   and the ore. Routing them through the gates would make the roads read
+   as roads.
+6. **Class in the numbers**: devotion, fear and indifference by class, and
+   what a stomp inside or outside costs. A balance question, for its own
+   issue.
+
 ## Parts
 
 Each part is its own PR, played before the next:

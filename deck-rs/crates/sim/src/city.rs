@@ -73,6 +73,9 @@ pub struct City {
     pub buildings: Vec<crate::print::Building>,
     /// The demigods its temple has made (`factory.rs`).
     pub made: Vec<MechId>,
+    /// Its wall, and the robots' shacks outside it (`sprawl.rs`): only CITY TEST's has them.
+    pub wall: bool,
+    pub shacks: Vec<crate::sprawl::Shack>,
 }
 #[derive(Clone, Debug, Default)]
 pub struct Furnace {
@@ -170,6 +173,8 @@ pub fn found(g: &mut Game, pos: V3, team: u8, kind: Ch) -> usize {
         surgeon: Surgeon::new(base),
         buildings: vec![],
         made: vec![],
+        wall: false,
+        shacks: vec![],
     });
     crate::print::first(g, c);
     c

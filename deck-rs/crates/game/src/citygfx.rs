@@ -69,18 +69,18 @@ pub struct CityMeshes {
     pub temple_pad: Mesh,
 }
 
-fn shade(c: [f32; 3], k: f32) -> [f32; 3] {
+pub(crate) fn shade(c: [f32; 3], k: f32) -> [f32; 3] {
     c.map(|v| (v * k).min(1.))
 }
-const DARK: [f32; 3] = [0.1, 0.1, 0.12];
+pub(crate) const DARK: [f32; 3] = [0.1, 0.1, 0.12];
 /// How far out from the furnace's middle its tubes' outlets stand on its top.
 pub const OUTLET_R: f32 = FURNACE_R - 1.;
-const STEEL: [f32; 3] = [0.34, 0.34, 0.37];
-const PLATE: [f32; 3] = [0.42, 0.38, 0.34];
+pub(crate) const STEEL: [f32; 3] = [0.34, 0.34, 0.37];
+pub(crate) const PLATE: [f32; 3] = [0.42, 0.38, 0.34];
 /// Light steel (an iris's blades, a piston's rod), BARRY's teal (capacitors), an old patch.
 const BRIGHT: [f32; 3] = [0.55, 0.57, 0.62];
-const TEAL: [f32; 3] = [0.3, 0.75, 0.66];
-const RUST: [f32; 3] = [0.42, 0.26, 0.17];
+pub(crate) const TEAL: [f32; 3] = [0.3, 0.75, 0.66];
+pub(crate) const RUST: [f32; 3] = [0.42, 0.26, 0.17];
 /// The flanges on the tubes.
 pub const FLANGE: [f32; 3] = [0.24, 0.23, 0.25];
 
@@ -125,7 +125,7 @@ fn rim(b: &mut Builder, f: M4, r0: f32, r1: f32, d: f32, n: usize, col: [f32; 3]
     }
 }
 /// A disc facing +z in `f`'s frame, `r` across, from `z0` to `z1` along its face's normal.
-fn disc(b: &mut Builder, f: M4, r: f32, z0: f32, z1: f32, n: usize, col: [f32; 3]) {
+pub(crate) fn disc(b: &mut Builder, f: M4, r: f32, z0: f32, z1: f32, n: usize, col: [f32; 3]) {
     b.cyl(
         f * t(0., 0., (z0 + z1) * 0.5) * M4::rx(FRAC_PI_2) * M4::s(r * 2., z1 - z0, r * 2.),
         col,
@@ -134,7 +134,7 @@ fn disc(b: &mut Builder, f: M4, r: f32, z0: f32, z1: f32, n: usize, col: [f32; 3
     );
 }
 /// An eye on a face (`f`, facing +z): a dark lens in a raised ring, `r` the lens across.
-fn eye(b: &mut Builder, f: M4, r: f32, ring: f32, n: usize, col: [f32; 3]) {
+pub(crate) fn eye(b: &mut Builder, f: M4, r: f32, ring: f32, n: usize, col: [f32; 3]) {
     disc(b, f, r * 1.02, -0.1, 0.03, n, DARK);
     rim(b, f, r, r + ring, ring * 0.7, n, col);
 }

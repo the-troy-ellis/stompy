@@ -76,6 +76,8 @@ pub struct Scene {
     /// were built this frame (a few a frame, so a city coming into view doesn't hitch).
     homes: std::collections::HashMap<(u32, u8, u8), crate::citygfx::HomeMeshes>,
     home_builds: usize,
+    /// Each city's wall and sprawl, if it has them (`sprawlgfx`), by city.
+    sprawl: Vec<Option<crate::sprawlgfx::SprawlMeshes>>,
     /// Each mech's face (`pupil.rs`): its mood and how its pupils show it, by index.
     faces: Vec<Option<crate::pupil::Face>>,
     /// The digger's model, built the first time it's needed (`models::digger`).
@@ -426,6 +428,7 @@ impl Scene {
             faces: vec![],
             homes: std::collections::HashMap::new(),
             home_builds: 0,
+            sprawl: vec![],
         }
     }
     /// Builds a chassis's models the first time it is drawn: the full one and the plain one.
