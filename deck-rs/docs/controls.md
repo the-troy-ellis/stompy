@@ -123,8 +123,11 @@ look; a city in play still stops at 3). It also has the proposed wall
 at the surgeon's reach, a gate on each spoke, and a sprawl of hand-built
 shacks outside it with their robots, out to 160 m: as big as a city gets
 (`specs/08-buildings.md`, "The wall and the sprawl"). Inside the wall it
-looks rich: pale homes with brass, street lamps, and two plazas with a gold
-statue of your demigod (`specs/08-buildings.md`, "Inside, wealth"). You
+looks rich: homes with brass, street lamps, and two plazas with a gold
+statue of your demigod (`specs/08-buildings.md`, "Inside, wealth"). Each
+ring is a class with homes of its own: the keepers of the flame by the
+furnace, the priests round the temple, the overseers by the wall
+(`specs/08-buildings.md`, "Inside, who lives where"). You
 start in your demigod past the sprawl's edge, facing it; ENEMIES sets how many come (0 for a quiet look round). It comes before
 CITY and DIGGER, and never ends.
 

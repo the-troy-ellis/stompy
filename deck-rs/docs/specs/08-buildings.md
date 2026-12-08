@@ -469,6 +469,55 @@ classes (priests and the wealthy look different from the miners).
    that has served longest?
 3. Which of the four left to try, if any?
 
+### Inside, who lives where (proposed, 2026-12-08)
+
+The owner (2026-12-08): "Can we make the buildings in the inner city more
+distinct from each other. Think through the class of robots that live
+there". Earlier, they named who lives inside: "the upper class cultists,
+(temple priests, wealthy robots)".
+
+**What makes a robot rich here.** A city has two holy things, its flame and
+its god, and one source of wealth, the ore the miners outside dig. So the
+rich are the robots closest to one of the three:
+
+| Class (placeholder) | Their job | Where | Their home |
+| --- | --- | --- | --- |
+| **Keepers of the flame** | Tend the furnace and its tubes. They hold the metal, so they're richest in it. | The inner ring, by the furnace | Squat and hot: dark iron and copper, iron straps up the corners, slit windows glowing orange, a molten seam at each storey's foot. Two tall stacks hooped in brass, embers at the top. A crucible on the roof. Their own tap off the city's metal: a copper pipe, a valve wheel, a basin glowing by the door. Two thick legs. Blinkers and a visor on the head. |
+| **Priests** | Keep the temple and the shrines lit, and lead the devotion. | The middle ring, round the temple | Tall and pale: bone-white plate on a stepped plinth, one big eye window a storey (as their god's), two banners in the city's colour down the front with a brass eye on each storey. Two braziers burning on the roof. A brass halo, rayed, behind the head. |
+| **Overseers** | Run the miners outside the wall and count the ore. | The outer ring, by the wall | Stepped and watchful: pale plate with the most brass, three windows a storey under awnings in the city's colour, a gallery railed in brass round every other storey. A telescope on a tripod and a searchlight on the roof, looking out over the wall. A spire, and a monocle on the eye. CITY TEST's two towers of 10 are theirs. |
+
+So each class has its own outline from afar (stacks, halos, galleries) and
+its own colour up close (iron, bone, brass). The rings already step in
+height (3, 6, 3 with the towers), and the classes follow them.
+
+**How it's built now:**
+- **CITY TEST only.** A home's class comes from its ring, and only in a city
+  with a wall; homes in play are plain cultists' homes, as before.
+- It's only a look: a class changes nothing in the sim. Every home still
+  makes cultists, and the robots look alike.
+- **Cost** (the wide view on the headless box): 600 draws and 825k
+  triangles, against 819k before. Near, a rich home of 3 storeys is under
+  5,000 triangles, far under 360. Deck check: open.
+
+**Proposed next, not built:**
+- **Robots wear their class**, so the crowd shows it as the homes do:
+  keepers sooty with goggles, priests pale with a little halo, overseers in
+  brass with a monocle; miners outside plain and dusty.
+- **Robots work where their class does**: keepers at the furnace and along
+  the tubes, priests at the temple and the plazas, overseers at the gates,
+  watching the miners come in.
+
+**To decide after seeing it:**
+1. **Names.** Keepers, priests and overseers are placeholders (the owner's
+   words were "temple priests, wealthy robots").
+2. **A class a ring, or mixed?** Rings make clear districts. Mixing them
+   (by the plot's dice, or by who built it) would look more like a town.
+3. **Does class matter in play?** For example, priests raise devotion,
+   keepers speed the metal, overseers speed the miners; and a stomp costs
+   more inside. That's balance, so it needs its own issue.
+4. **A fourth class?** For example, the surgeon's builders, who keep the
+   prints.
+
 ## Parts
 
 Each part is its own PR, played before the next:

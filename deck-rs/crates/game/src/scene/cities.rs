@@ -592,7 +592,7 @@ impl Scene {
         }
     }
 
-    /// Home `seed` with `n` storeys, on side `t`, rich or not: its meshes, built the first time
+    /// Home `seed` with `n` storeys, on side `t`, for `class`: its meshes, built the first time
     /// they're needed if this frame still has room for it (`HOME_BUILDS`), else none yet.
     fn home_mesh(
         &mut self,
@@ -600,15 +600,15 @@ impl Scene {
         seed: u32,
         n: usize,
         t: usize,
-        rich: bool,
+        class: crate::citygfx::Class,
     ) -> Option<&crate::citygfx::HomeMeshes> {
-        let key = (seed, n as u8, t as u8, rich);
+        let key = (seed, n as u8, t as u8, class);
         if !self.homes.contains_key(&key) {
             if self.home_builds >= HOME_BUILDS {
                 return None;
             }
             self.home_builds += 1;
-            let m = crate::citygfx::home_meshes(gl, seed, n, crate::look::paint(t as u8), rich);
+            let m = crate::citygfx::home_meshes(gl, seed, n, crate::look::paint(t as u8), class);
             self.homes.insert(key, m);
         }
         self.homes.get(&key)
@@ -659,7 +659,8 @@ impl Scene {
             }
             Kind::Home => {
                 let (seed, n) = (seed_of(c, bd), shown(bd));
-                let Some(h) = self.home_mesh(gl, seed, n, t, rich) else {
+                let class = crate::citygfx::Class::of(rich, bd.ring);
+                let Some(h) = self.home_mesh(gl, seed, n, t, class) else {
                     gl.print_top(None);
                     return;
                 };
@@ -752,13 +753,13 @@ impl Scene {
                     let o = city.pos;
                     let yaw = (pos.x - o.x).atan2(pos.z - o.z);
                     let home = (kind == Kind::Home)
-                        .then(|| (crate::citygfx::home_seed(c, ring, gap, slot), 1));
+                        .then(|| (crate::citygfx::home_seed(c, ring, gap, slot), 1, ring));
                     (home, pos, yaw)
                 }
                 print::Plan::Storey { b } => {
                     let bd = &city.buildings[b];
                     (
-                        Some((seed_of(c, bd), bd.storeys as usize + 1)),
+                        Some((seed_of(c, bd), bd.storeys as usize + 1, bd.ring)),
                         bd.pos,
                         bd.yaw,
                     )
@@ -770,8 +771,9 @@ impl Scene {
             let ghost = [0.45, 0.95, 0.8];
             match home {
                 None => gl.draw(&cm.temple[t], &m, ghost, 1.),
-                Some((seed, n)) => {
-                    if let Some(h) = self.home_mesh(gl, seed, n, t, city.wall) {
+                Some((seed, n, ring)) => {
+                    let class = crate::citygfx::Class::of(city.wall, ring);
+                    if let Some(h) = self.home_mesh(gl, seed, n, t, class) {
                         gl.draw(&h.near, &m, ghost, 1.);
                     }
                 }

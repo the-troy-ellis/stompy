@@ -89,6 +89,56 @@ const RICH: [[f32; 3]; 4] = [
     [0.86, 0.84, 0.78],
     [0.7, 0.71, 0.72],
 ];
+/// Who lives in a home (`docs/specs/08-buildings.md`, "Inside, who lives where"): in play, the
+/// plain cultists of a city with no wall; inside a wall, a class to each ring. The keepers of the
+/// flame by the furnace, the priests round the temple, the overseers of the miners by the wall.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Class {
+    Plain,
+    Keeper,
+    Priest,
+    Overseer,
+}
+impl Class {
+    /// Who lives on ring `ring` of a city, walled or not.
+    pub fn of(wall: bool, ring: usize) -> Class {
+        match (wall, ring) {
+            (false, _) => Class::Plain,
+            (true, 0) => Class::Keeper,
+            (true, 1) => Class::Priest,
+            _ => Class::Overseer,
+        }
+    }
+    pub fn rich(self) -> bool {
+        self != Class::Plain
+    }
+    /// The plates its storeys are printed in.
+    fn plates(self) -> &'static [[f32; 3]] {
+        match self {
+            Class::Plain => &[],
+            Class::Keeper => &KEEPER,
+            Class::Priest => &PRIEST,
+            Class::Overseer => &RICH,
+        }
+    }
+    /// The colour its windows glow (times the lit colour): hot at the keepers'.
+    fn glow(self) -> [f32; 3] {
+        match self {
+            Class::Keeper => [1., 0.62, 0.4],
+            _ => [1.; 3],
+        }
+    }
+}
+/// The keepers' dark iron and copper, the priests' bone.
+const KEEPER: [[f32; 3]; 4] = [
+    [0.3, 0.28, 0.27],
+    [0.36, 0.31, 0.27],
+    [0.5, 0.34, 0.24],
+    [0.27, 0.28, 0.3],
+];
+const PRIEST: [[f32; 3]; 3] = [[0.88, 0.85, 0.78], [0.82, 0.8, 0.74], [0.9, 0.88, 0.84]];
+/// Molten, for what glows (times the lit colour).
+const HOT: [f32; 3] = [1., 0.5, 0.22];
 pub(crate) const RUST: [f32; 3] = [0.42, 0.26, 0.17];
 /// The flanges on the tubes.
 pub const FLANGE: [f32; 3] = [0.24, 0.23, 0.25];
@@ -1353,11 +1403,23 @@ pub fn storey(seed: u32, k: usize) -> Storey {
 /// Storey `k` as it's finished: a rich home's (inside a wall) in pale plate, none of its windows
 /// boarded, no rust and nothing hung on its sides; the same size and place either way, so its
 /// head and its tube are where they'd be.
-fn finish(seed: u32, k: usize, rich: bool) -> Storey {
+/// Each class its own windows over the ground floor: the keepers' slits (as their furnace's),
+/// the priests' one big eye a storey (as their god's), the overseers' three to watch from. None has a balcony: the
+/// priests hang banners, the overseers have galleries.
+fn finish(seed: u32, k: usize, class: Class) -> Storey {
     let mut s = storey(seed, k);
-    if rich {
-        s.col = RICH[Dice::new(seed, 200 + k as u32).pick(RICH.len())];
+    if class.rich() {
+        let p = class.plates();
+        s.col = p[Dice::new(seed, 200 + k as u32).pick(p.len())];
         (s.boarded, s.rust, s.side_box) = (None, None, None);
+        s.balcony = false;
+        if k > 0 {
+            s.win = match class {
+                Class::Keeper => Win::Slit,
+                Class::Priest => Win::One(0.),
+                _ => Win::Three,
+            };
+        }
     }
     s
 }
@@ -1418,15 +1480,30 @@ pub fn home_pupil(seed: u32, n: usize) -> M4 {
 /// windows of each, the door, a pipe or two, balconies and boxes stuck on, the roof and what's on
 /// it, and the head; storeys `STOREY_H` each, its foot at 0. A `rich` one (inside a wall) is
 /// finished as `finish` says, its trim in brass, a rail all round its roof, no crates, and a
-/// brass spire on its head.
-pub fn home(seed: u32, n: usize, paint: [f32; 3], rich: bool) -> Builder {
+/// brass spire on its head. Each `class` inside adds its own (`class_storey`, `class_roof`,
+/// `class_head`).
+#[cfg(test)]
+pub fn home(seed: u32, n: usize, paint: [f32; 3], class: Class) -> Builder {
+    home_parts(seed, n, paint, class).0
+}
+/// A home and what glows on it besides its windows (the keepers' molten, the priests' flames, the
+/// overseers' lamp), white, to draw lit with the windows.
+fn home_parts(seed: u32, n: usize, paint: [f32; 3], class: Class) -> (Builder, Builder) {
     let mut b = Builder::default();
+    let mut g = Builder::default();
+    let rich = class.rich();
     let trim = if rich { BRASS } else { STEEL };
     let dark = shade(paint, 0.55);
     let w = HOME_W;
     let mut d = Dice::new(seed, 1);
-    // The legs.
-    match d.pick(5) {
+    // The legs: a keeper's two thick ones, a priest's plinth, an overseer's four.
+    let legs = d.pick(5);
+    match match class {
+        Class::Plain => legs,
+        Class::Keeper => 3,
+        Class::Priest => 4,
+        Class::Overseer => 0,
+    } {
         0..=2 => {
             for (x, z) in [(-1., -1.), (1., -1.), (-1., 1.), (1., 1.)] {
                 let at = v3(x * w * 0.36, 0., z * w * 0.33);
@@ -1470,8 +1547,12 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3], rich: bool) -> Builder {
                     } else {
                         t(0., y, o) * M4::s(w * 0.9, 0.28, 0.9)
                     };
-                    let worn = if rich { shade(STEEL, 0.9) } else { RUST };
-                    b.cube1(m, if i == 1 { shade(STEEL, 0.8) } else { worn });
+                    let (worn, mid) = match class {
+                        Class::Plain => (RUST, shade(STEEL, 0.8)),
+                        Class::Priest => (shade(PRIEST[1], 0.85), BRASS),
+                        _ => (shade(STEEL, 0.9), shade(STEEL, 0.8)),
+                    };
+                    b.cube1(m, if i == 1 { mid } else { worn });
                 }
             }
         }
@@ -1479,9 +1560,10 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3], rich: bool) -> Builder {
     let pipe_x = d.sign() * w * 0.3;
     let two_pipes = d.chance(0.3);
     for k in 0..n {
-        let s = finish(seed, k, rich);
+        let s = finish(seed, k, class);
         let (sw, sh, sd, y0, dx) = (s.w, s.h, s.d, s.y0, s.dx);
         b.bbox(t(dx, y0 + sh * 0.5, 0.), v3(sw, sh, sd), 0.2, 1., s.col);
+        class_storey(&mut b, &mut g, &s, k, n, class, paint, seed);
         if let Some(side) = s.rust {
             b.bbox(
                 t(dx + side * (sw * 0.5 + 0.03), y0 + sh * 0.45, -sd * 0.15),
@@ -1685,14 +1767,15 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3], rich: bool) -> Builder {
             );
         }
     }
-    // One or two things at the back corners of the roof.
+    // One or two things at the back corners of the roof; the rich have their own.
     let side = d.sign();
-    for i in 0..1 + d.chance(0.5) as usize {
+    if rich {
+        class_roof(&mut b, &mut g, class, v3(tx, roof + 0.25, 0.), tw, td, side);
+    }
+    for i in 0..(1 + d.chance(0.5) as usize) * (!rich) as usize {
         let x = tx + side * if i == 0 { 1. } else { -1. } * tw * 0.3;
         let at = v3(x, roof + 0.25, -td * 0.3);
-        // The rich keep no crates on the roof: a flag instead.
-        let pick = d.pick(5);
-        match if rich && pick == 3 { 4 } else { pick } {
+        match d.pick(5) {
             0 => {
                 // A tank on legs.
                 for (lx, lz) in [(-0.4, -0.4), (0.4, -0.4), (-0.4, 0.4), (0.4, 0.4)] {
@@ -1763,12 +1846,7 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3], rich: bool) -> Builder {
     b.bbox(hf, hs, 0.2, 1., paint);
     let e = home_eye(seed, n);
     eye(&mut b, e, er, 0.18, 12, trim);
-    if rich {
-        // A brass spire on its crown, a ball on top.
-        let at = hf.apply(v3(0., hs.y * 0.5, -0.2));
-        b.rod(at, at + v3(0., 1.0, 0.), 0.14, 6, BRASS);
-        b.sphere(t(at.x, at.y + 1.1, at.z) * M4::s1(0.5), BRASS, 6, 3);
-    }
+    class_head(&mut b, class, hf, hs, e, er);
     b.bbox(
         e * t(0., er + 0.3, 0.12) * M4::rz(d.range(-0.22, 0.22)) * M4::rx(-0.3),
         v3(hs.x * 0.6, 0.18, 0.55),
@@ -1812,21 +1890,335 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3], rich: bool) -> Builder {
     if d.chance(0.5) {
         tag(&mut b, e * t(er + 0.13, er + 0.23, 0.3), 0.22, paint);
     }
-    b
+    (b, g)
+}
+/// Copper, for the keepers' pipes.
+const COPPER: [f32; 3] = [0.62, 0.36, 0.22];
+/// What a class adds to storey `s` (number `k` of `n`) of its home; what glows, into `g`.
+#[allow(clippy::too_many_arguments)]
+fn class_storey(
+    b: &mut Builder,
+    g: &mut Builder,
+    s: &Storey,
+    k: usize,
+    n: usize,
+    class: Class,
+    paint: [f32; 3],
+    seed: u32,
+) {
+    let (sw, sh, sd, y0, dx) = (s.w, s.h, s.d, s.y0, s.dx);
+    let fz = sd * 0.5;
+    match class {
+        Class::Plain => {}
+        Class::Keeper => {
+            // Iron straps up its front corners, and a seam glowing at its foot.
+            for x in [-1., 1.] {
+                b.bbox(
+                    t(dx + x * (sw * 0.5 - 0.1), y0 + sh * 0.5, fz - 0.1),
+                    v3(0.5, sh - 0.05, 0.5),
+                    0.05,
+                    1.,
+                    shade(DARK, 1.7),
+                );
+            }
+            g.cube1(
+                t(dx, y0 + 0.12, fz + 0.03) * M4::s(sw * 0.78, 0.1, 0.06),
+                HOT,
+            );
+            if k == 0 {
+                // Its own tap off the city's metal: a copper pipe up its front, a wheel on it,
+                // a spout over a basin glowing by the door.
+                let side = if s.door != 0. {
+                    -s.door.signum()
+                } else {
+                    Dice::new(seed, 11).sign()
+                };
+                let px = side * 2.75;
+                b.bbox(t(px, 0.35, fz + 0.65), v3(1.1, 0.7, 1.0), 0.06, 1., DARK);
+                g.cube1(t(px, 0.71, fz + 0.65) * M4::s(0.85, 0.04, 0.75), HOT);
+                let (lo, hi, out) = (v3(px, 0.2, fz + 0.2), 2.4, fz + 0.8);
+                b.rod(lo, v3(px, hi, lo.z), 0.32, 6, COPPER);
+                b.rod(v3(px, hi, lo.z), v3(px, hi, out), 0.3, 6, COPPER);
+                b.rod(v3(px, hi, out), v3(px, 1.55, out), 0.26, 6, COPPER);
+                rim(b, t(px, 1.5, lo.z + 0.16), 0.22, 0.34, 0.07, 8, BRASS);
+                g.rod(v3(px, 1.5, out), v3(px, 0.72, out), 0.08, 4, HOT);
+            }
+        }
+        Class::Priest => {
+            // Two banners in the paint down its front, one over the other storey to storey, an
+            // eye in brass on each; a brass rod they hang from under the roof.
+            for x in [-1., 1.] {
+                let bx = dx + x * (sw * 0.5 - 0.8);
+                b.bbox(
+                    t(bx, y0 + sh * 0.5, fz + 0.12),
+                    v3(1.0, sh, 0.05),
+                    0.01,
+                    1.,
+                    shade(paint, 0.85),
+                );
+                rim(
+                    b,
+                    t(bx, y0 + sh * 0.5, fz + 0.15),
+                    0.12,
+                    0.26,
+                    0.05,
+                    8,
+                    BRASS,
+                );
+                if k + 1 == n {
+                    let y = y0 + sh - 0.05;
+                    b.rod(
+                        v3(bx - 0.65, y, fz + 0.16),
+                        v3(bx + 0.65, y, fz + 0.16),
+                        0.08,
+                        4,
+                        BRASS,
+                    );
+                }
+                if k == 0 {
+                    // A notched tail.
+                    for e in [-1., 1.] {
+                        b.cube1(
+                            t(bx + e * 0.3, y0 - 0.2, fz + 0.12) * M4::s(0.4, 0.4, 0.05),
+                            shade(paint, 0.85),
+                        );
+                    }
+                }
+            }
+        }
+        Class::Overseer => {
+            // Awnings in the paint over its windows.
+            for (c, r, _) in windows(s) {
+                let hw = r + 0.3;
+                b.bbox(
+                    t(c.x, c.y + r + 0.42, c.z + 0.32) * M4::rx(0.5),
+                    v3(hw * 2., 0.08, 0.8),
+                    0.02,
+                    1.,
+                    paint,
+                );
+            }
+            // A gallery round its front and sides every other storey, railed in brass, on
+            // struts: to look out over the wall from.
+            if k % 2 == 1 {
+                let (ox, oz, y) = (sw * 0.5 + 0.75, fz + 0.9, y0 + 0.05);
+                let floor = shade(STEEL, 0.85);
+                b.cube1(t(dx, y, fz + 0.45) * M4::s(ox * 2., 0.18, 0.9), floor);
+                for x in [-1., 1.] {
+                    b.cube1(
+                        t(dx + x * (sw * 0.5 + 0.375), y, 0.) * M4::s(0.75, 0.18, sd),
+                        floor,
+                    );
+                    b.rod(
+                        v3(dx + x * sw * 0.3, y - 0.9, fz),
+                        v3(dx + x * sw * 0.3, y, oz - 0.1),
+                        0.1,
+                        4,
+                        DARK,
+                    );
+                }
+                let rail = |p: V3| v3(dx + p.x, y + 0.95, p.z);
+                let corners = [
+                    v3(-ox, 0., -fz),
+                    v3(-ox, 0., oz),
+                    v3(ox, 0., oz),
+                    v3(ox, 0., -fz),
+                ];
+                for i in 0..3 {
+                    b.rod(rail(corners[i]), rail(corners[i + 1]), 0.08, 4, BRASS);
+                }
+                for c in corners {
+                    b.rod(rail(c) - v3(0., 0.9, 0.), rail(c), 0.08, 4, DARK);
+                }
+            }
+        }
+    }
+}
+/// What a rich class keeps on its roof (`at` the roof's middle, `tw` by `td`, `side` the corner
+/// picked): the keepers' stacks and crucible, the priests' braziers, the overseers' telescope
+/// and lamp.
+fn class_roof(b: &mut Builder, g: &mut Builder, class: Class, at: V3, tw: f32, td: f32, side: f32) {
+    let corner = |x: f32, z: f32, k: f32| at + v3(x * (tw * 0.5 - k), 0., z * (td * 0.5 - k));
+    match class {
+        Class::Plain => {}
+        Class::Keeper => {
+            // Two tall stacks at the back, hooped in brass, embers at their mouths.
+            for x in [-1., 1.] {
+                let p = corner(x, -1., 0.6);
+                b.rod(p, p + v3(0., 3.9, 0.), 0.8, 8, shade(DARK, 1.5));
+                for y in [1.2, 2.7] {
+                    b.rod(p + v3(0., y, 0.), p + v3(0., y + 0.2, 0.), 0.95, 8, BRASS);
+                }
+                b.rod(p + v3(0., 3.9, 0.), p + v3(0., 4.1, 0.), 1.0, 8, DARK);
+                g.cyl(t(p.x, p.y + 4.05, p.z) * M4::s(0.6, 0.05, 0.6), HOT, 8, 1.);
+            }
+            // The crucible on a front corner, in a cradle, full.
+            let p = corner(side, 1., 0.9);
+            for z in [-1., 1.] {
+                b.bbox(
+                    t(p.x, p.y + 0.3, p.z + z * 0.5),
+                    v3(1.5, 0.6, 0.15),
+                    0.03,
+                    1.,
+                    DARK,
+                );
+            }
+            b.cyl(
+                t(p.x, p.y + 0.95, p.z) * M4::s(1.4, 0.9, 1.4),
+                shade(DARK, 1.4),
+                8,
+                1.2,
+            );
+            b.rod(
+                v3(p.x, p.y + 1.3, p.z + 0.75),
+                v3(p.x, p.y + 1.3, p.z + 1.05),
+                0.3,
+                4,
+                shade(DARK, 1.4),
+            );
+            g.cyl(
+                t(p.x, p.y + 1.43, p.z) * M4::s(1.45, 0.04, 1.45),
+                HOT,
+                8,
+                1.,
+            );
+        }
+        Class::Priest => {
+            // A brass brazier on each front corner, a flame in it.
+            for x in [-1., 1.] {
+                let p = corner(x, 1., 0.55);
+                b.rod(p, p + v3(0., 1.5, 0.), 0.14, 6, BRASS);
+                b.cyl(
+                    t(p.x, p.y + 1.6, p.z) * M4::s(0.55, 0.3, 0.55),
+                    BRASS,
+                    8,
+                    1.8,
+                );
+                g.cyl(
+                    t(p.x, p.y + 2.05, p.z) * M4::s(0.8, 0.7, 0.8),
+                    [1., 0.85, 0.55],
+                    6,
+                    0.,
+                );
+            }
+        }
+        Class::Overseer => {
+            // A brass telescope on a tripod on a front corner, looking out and up.
+            let p = corner(side, 1., 0.8);
+            for k in 0..3 {
+                let a = k as f32 * TAU / 3.;
+                b.rod(
+                    p + v3(a.sin() * 0.55, 0., a.cos() * 0.55),
+                    p + v3(0., 1.3, 0.),
+                    0.08,
+                    4,
+                    DARK,
+                );
+            }
+            let piv = p + v3(0., 1.35, 0.);
+            let dir = v3(side * 0.25, 0.35, 1.).norm();
+            b.rod(piv - dir * 0.9, piv + dir * 1.6, 0.34, 8, BRASS);
+            b.rod(piv + dir * 1.4, piv + dir * 1.9, 0.5, 8, BRASS);
+            b.rod(piv - dir * 1.15, piv - dir * 0.9, 0.18, 6, DARK);
+            // A searchlight on the other, on a post, its lens lit.
+            let p = corner(-side, 1., 0.75);
+            b.rod(p, p + v3(0., 0.95, 0.), 0.18, 6, DARK);
+            let c = p + v3(0., 1.4, 0.);
+            b.bbox(t(c.x, c.y - 0.4, c.z), v3(1.1, 0.12, 0.25), 0.02, 1., DARK);
+            b.rod(
+                c - v3(0., 0., 0.45),
+                c + v3(0., 0., 0.35),
+                0.9,
+                10,
+                shade(STEEL, 1.1),
+            );
+            b.rod(c + v3(0., 0., 0.33), c + v3(0., 0., 0.45), 1.0, 10, BRASS);
+            disc(g, t(c.x, c.y, c.z + 0.4), 0.4, 0., 0.08, 10, [1.; 3]);
+        }
+    }
+}
+/// What a rich class wears on its head (`hf` its frame, `hs` its size, `e` its eye's frame, `er`
+/// the eye): a keeper's blinkers, a priest's halo, an overseer's spire and monocle.
+fn class_head(b: &mut Builder, class: Class, hf: M4, hs: V3, e: M4, er: f32) {
+    match class {
+        Class::Plain => {}
+        Class::Keeper => {
+            // Blinkers either side of its eye, and a visor over it, sooty.
+            for x in [-1., 1.] {
+                b.bbox(
+                    e * t(x * (er + 0.4), 0., 0.3),
+                    v3(0.1, er * 2.4, 0.6),
+                    0.02,
+                    1.,
+                    shade(DARK, 1.3),
+                );
+            }
+            b.bbox(
+                e * t(0., er + 0.18, 0.4) * M4::rx(0.25),
+                v3(er * 2. + 1., 0.1, 0.7),
+                0.02,
+                1.,
+                shade(DARK, 1.3),
+            );
+        }
+        Class::Priest => {
+            // A brass halo behind its head, rayed, as its god's would be.
+            let r = (hs.x * 0.62).max(1.6);
+            let f = hf * t(0., hs.y * 0.5, -hs.z * 0.5 - 0.3);
+            rim(b, f, r - 0.28, r, 0.16, 16, BRASS);
+            rim(b, f * M4::ry(PI), r - 0.28, r, 0.16, 16, BRASS);
+            for k in 0..8 {
+                let a = (k as f32 + 0.5) / 8. * TAU;
+                let d = v3(a.sin(), a.cos(), 0.);
+                if d.y < -0.3 {
+                    continue;
+                }
+                b.rod(f.apply(d * r), f.apply(d * (r + 0.7)), 0.12, 4, BRASS);
+            }
+        }
+        Class::Overseer => {
+            // A brass spire on its crown, a ball on top; a monocle on its eye.
+            let at = hf.apply(v3(0., hs.y * 0.5, -0.2));
+            b.rod(at, at + v3(0., 1.0, 0.), 0.14, 6, BRASS);
+            b.sphere(t(at.x, at.y + 1.1, at.z) * M4::s1(0.5), BRASS, 6, 3);
+            rim(
+                b,
+                e * t(0.08, 0.05, 0.3),
+                er + 0.12,
+                er + 0.26,
+                0.08,
+                12,
+                BRASS,
+            );
+            b.rod(
+                e.apply(v3(er + 0.2, -er * 0.3, 0.33)),
+                e.apply(v3(er + 0.5, -er - 0.6, 0.1)),
+                0.04,
+                3,
+                BRASS,
+            );
+        }
+    }
 }
 /// Past this far (m) a home is drawn plain (`home_far`): its rivets and portholes would be a
 /// pixel or two, and a city has dozens of them.
 pub const HOME_NEAR: f32 = 110.;
 /// A home as seen from afar: the same storeys, legs, roof and head as plain boxes, the windows
 /// dark, and its roof clutter as a box, so its outline is still its own.
-pub fn home_far(seed: u32, n: usize, paint: [f32; 3], rich: bool) -> Builder {
+pub fn home_far(seed: u32, n: usize, paint: [f32; 3], class: Class) -> Builder {
     let mut b = Builder::default();
     let dark = shade(paint, 0.55);
     let w = HOME_W;
     b.cube1(t(0., 0.45, 0.) * M4::s(w * 0.85, 0.9, w * 0.75), dark);
     for k in 0..n {
-        let s = finish(seed, k, rich);
+        let s = finish(seed, k, class);
         b.cube1(t(s.dx, s.y0 + s.h * 0.5, 0.) * M4::s(s.w, s.h, s.d), s.col);
+        if class == Class::Overseer && k % 2 == 1 {
+            b.cube1(
+                t(s.dx, s.y0 + 0.05, 0.45) * M4::s(s.w + 1.5, 0.18, s.d + 0.9),
+                shade(STEEL, 0.85),
+            );
+        }
         b.cube1(
             t(s.dx, s.y0 + s.h - 0.22, 0.) * M4::s(s.w + 0.16, 0.3, s.d + 0.16),
             paint,
@@ -1851,20 +2243,62 @@ pub fn home_far(seed: u32, n: usize, paint: [f32; 3], rich: bool) -> Builder {
     let mut d = Dice::new(seed, 5);
     let _ = d.chance(0.7);
     let side = d.sign();
-    b.cube1(
-        t(top.dx + side * top.w * 0.3, roof + 1.1, -top.d * 0.3) * M4::s(1.2, 1.7, 1.2),
-        shade(STEEL, 0.9),
-    );
     let (hf, hs, er) = home_head(seed, n);
+    let at = v3(top.dx, roof + 0.25, 0.);
+    let corner = |x: f32, z: f32, k: f32| at + v3(x * (top.w * 0.5 - k), 0., z * (top.d * 0.5 - k));
+    match class {
+        Class::Plain => b.cube1(
+            t(top.dx + side * top.w * 0.3, roof + 1.1, -top.d * 0.3) * M4::s(1.2, 1.7, 1.2),
+            shade(STEEL, 0.9),
+        ),
+        Class::Keeper => {
+            for x in [-1., 1.] {
+                let p = corner(x, -1., 0.6);
+                b.cube1(
+                    t(p.x, p.y + 2.05, p.z) * M4::s(0.8, 4.1, 0.8),
+                    shade(DARK, 1.5),
+                );
+            }
+            let p = corner(side, 1., 0.9);
+            b.cube1(
+                t(p.x, p.y + 0.7, p.z) * M4::s(1.5, 1.4, 1.5),
+                shade(DARK, 1.4),
+            );
+        }
+        Class::Priest => {
+            for x in [-1., 1.] {
+                let p = corner(x, 1., 0.55);
+                b.cube1(t(p.x, p.y + 0.9, p.z) * M4::s(0.5, 1.8, 0.5), BRASS);
+            }
+            let r = (hs.x * 0.62).max(1.6);
+            disc(
+                &mut b,
+                hf * t(0., hs.y * 0.5, -hs.z * 0.5 - 0.3),
+                r + 0.3,
+                -0.08,
+                0.08,
+                8,
+                BRASS,
+            );
+        }
+        Class::Overseer => {
+            let p = corner(side, 1., 0.8);
+            b.cube1(
+                t(p.x, p.y + 1.4, p.z + 0.3) * M4::rx(-0.35) * M4::s(0.4, 0.4, 2.6),
+                BRASS,
+            );
+        }
+    }
     b.cube1(hf * M4::s(hs.x, hs.y, hs.z), paint);
     b.cube1(home_eye(seed, n) * M4::s(er * 2.6, er * 2.6, 0.2), DARK);
     b
 }
 /// The lenses of storey `k` of the home with seed `seed` (the windows not boarded over), white,
 /// to draw glowing when someone's in.
-pub fn home_lit(seed: u32, k: usize, rich: bool) -> Builder {
+pub fn home_lit(seed: u32, k: usize, class: Class) -> Builder {
     let mut b = Builder::default();
-    let s = finish(seed, k, rich);
+    let s = finish(seed, k, class);
+    let lens = class.glow();
     for (i, (c, r, slit)) in windows(&s).into_iter().enumerate() {
         if s.boarded == Some(i) {
             continue;
@@ -1875,10 +2309,10 @@ pub fn home_lit(seed: u32, k: usize, rich: bool) -> Builder {
                 v3(r * 2. - 0.1, 0.32, 0.06),
                 0.01,
                 1.,
-                [1.; 3],
+                lens,
             );
         } else {
-            disc(&mut b, t(c.x, c.y, c.z), r, 0.02, 0.08, 8, [1.; 3]);
+            disc(&mut b, t(c.x, c.y, c.z), r, 0.02, 0.08, 8, lens);
         }
     }
     b
@@ -2026,15 +2460,18 @@ pub struct HomeMeshes {
     pub lit: Vec<Mesh>,
     pub lit_all: Mesh,
 }
-pub fn home_meshes(gl: &Gl, seed: u32, n: usize, paint: [f32; 3], rich: bool) -> HomeMeshes {
-    let mut all = Builder::default();
+pub fn home_meshes(gl: &Gl, seed: u32, n: usize, paint: [f32; 3], class: Class) -> HomeMeshes {
+    let (mut near, glow) = home_parts(seed, n, paint, class);
+    let mut all = glow;
     for k in 0..n {
-        all.d.extend_from_slice(&home_lit(seed, k, rich).d);
+        all.d.extend_from_slice(&home_lit(seed, k, class).d);
     }
     HomeMeshes {
-        near: home(seed, n, paint, rich).upload(gl),
-        far: home_far(seed, n, paint, rich).upload(gl),
-        lit: (0..n).map(|k| home_lit(seed, k, rich).upload(gl)).collect(),
+        near: near.upload(gl),
+        far: home_far(seed, n, paint, class).upload(gl),
+        lit: (0..n)
+            .map(|k| home_lit(seed, k, class).upload(gl))
+            .collect(),
         lit_all: all.upload(gl),
     }
 }
@@ -2145,15 +2582,21 @@ mod tests {
         // Dozens of homes a city, each its own: detailed near, plain past `HOME_NEAR`.
         for seed in (0..40).map(|k| home_seed(k % 3, k % 3, k, k % 2)) {
             let (near, far) = (
-                home(seed, 3, p, false).tris(),
-                home_far(seed, 3, p, false).tris(),
+                home(seed, 3, p, Class::Plain).tris(),
+                home_far(seed, 3, p, Class::Plain).tris(),
             );
-            let rich = home(seed, 3, p, true).tris();
-            assert!(rich < 4400, "a rich home, near: {rich}");
             assert!(near < 4200, "a home: {near}");
             assert!(far < 320, "a far home: {far}");
-            let tall = home(seed, 10, p, true).tris();
-            assert!(tall < 12000, "a tower: {tall}");
+            for class in [Class::Keeper, Class::Priest, Class::Overseer] {
+                let (rich, far) = (
+                    home(seed, 3, p, class).tris(),
+                    home_far(seed, 3, p, class).tris(),
+                );
+                assert!(rich < 5000, "a {class:?} home, near: {rich}");
+                assert!(far < 360, "a {class:?} home, far: {far}");
+            }
+            let tall = home(seed, 10, p, Class::Overseer).tris();
+            assert!(tall < 13000, "a tower: {tall}");
         }
     }
     #[test]

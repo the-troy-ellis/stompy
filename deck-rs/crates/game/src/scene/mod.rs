@@ -75,7 +75,8 @@ pub struct Scene {
     /// Each home's meshes, by its seed, storeys, side and finish (rich inside a wall;
     /// `citygfx::home_meshes`), and how many were built this frame (a few a frame, so a city
     /// coming into view doesn't hitch).
-    homes: std::collections::HashMap<(u32, u8, u8, bool), crate::citygfx::HomeMeshes>,
+    homes:
+        std::collections::HashMap<(u32, u8, u8, crate::citygfx::Class), crate::citygfx::HomeMeshes>,
     home_builds: usize,
     /// Each city's wall and sprawl, if it has them (`sprawlgfx`), by city.
     sprawl: Vec<Option<crate::sprawlgfx::SprawlMeshes>>,
