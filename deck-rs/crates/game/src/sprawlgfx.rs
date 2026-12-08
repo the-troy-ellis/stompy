@@ -8,12 +8,11 @@
 //! The shacks are the robots' own, built by hand from what was left: on posts, a porch, a body
 //! of mismatched panels a little off true, a lean-to roof of plates, a stove pipe, a lean-to on
 //! the side, now and then a second storey up a ladder, and on some a can on the roof with an eye
-//! painted on it, in their gods' image. Each from its own seed. Merged into one mesh for each gap
-//! between the spokes, near and far, so the whole sprawl is a few draws.
+//! painted on it, in their gods' image. Each from its own seed. Merged into one mesh for each
+//! 40 m square of ground, near and far, so the whole sprawl is a few dozen draws.
 use crate::citygfx::{disc, eye, shade, DARK, PLATE, RUST, STEEL, TEAL};
 use crate::gl::{Gl, Mesh};
 use crate::mesh::Builder;
-use std::f32::consts::TAU;
 use stompy_sim::city::City;
 use stompy_sim::math::*;
 use stompy_sim::print::{spoke_a, SPOKES};
@@ -561,8 +560,8 @@ pub fn shack_far(b: &mut Builder, base: M4, s: &Shack, paint: [f32; 3]) {
 }
 
 /// A city's wall and sprawl, uploaded: the wall and its lamps; the shacks, near and far, and their
-/// lit windows, in one mesh for each gap between the spokes, and each gap's middle (the city's
-/// frame). `n` is how many shacks it was built for.
+/// lit windows, in one mesh for each `CHUNK`-wide square of ground, and each square's middle (the
+/// city's frame). `n` is how many shacks it was built for.
 pub struct SprawlMeshes {
     pub n: usize,
     pub wall: Option<(Mesh, Mesh)>,
@@ -571,41 +570,43 @@ pub struct SprawlMeshes {
     pub lit: Vec<Mesh>,
     pub mid: Vec<V3>,
 }
-pub fn sprawl_builders(
-    city: &City,
-    paint: [f32; 3],
-) -> (Vec<(Builder, Builder, Builder)>, Vec<V3>) {
+/// The squares the sprawl is cut into, so each is near or far on its own.
+pub const CHUNK: f32 = 40.;
+type Chunk = (Builder, Builder, Builder);
+pub fn sprawl_builders(city: &City, paint: [f32; 3]) -> (Vec<Chunk>, Vec<V3>) {
     let o = city.pos;
-    let mut gaps: Vec<(Builder, Builder, Builder)> = (0..SPOKES)
-        .map(|_| (Builder::default(), Builder::default(), Builder::default()))
-        .collect();
-    let mut sums = [(V3::ZERO, 0usize); SPOKES];
-    let step = TAU / SPOKES as f32;
+    let mut at: std::collections::HashMap<(i32, i32), usize> = Default::default();
+    let mut chunks: Vec<Chunk> = vec![];
+    let mut sums: Vec<(V3, usize)> = vec![];
     for s in &city.shacks {
         let rel = s.pos - o;
-        let a = (rel.x.atan2(rel.z) - spoke_a(0.)).rem_euclid(TAU);
-        let k = ((a / step) as usize).min(SPOKES - 1);
+        let key = (
+            (rel.x / CHUNK).floor() as i32,
+            (rel.z / CHUNK).floor() as i32,
+        );
+        let k = *at.entry(key).or_insert_with(|| {
+            chunks.push(Default::default());
+            sums.push((V3::ZERO, 0));
+            chunks.len() - 1
+        });
         let base = M4::t(rel.x, rel.y, rel.z) * M4::ry(s.yaw);
-        let (near, far, lit) = &mut gaps[k];
+        let (near, far, lit) = &mut chunks[k];
         shack(near, lit, base, s, paint);
         shack_far(far, base, s, paint);
         sums[k].0 += rel;
         sums[k].1 += 1;
     }
-    let mid = sums
-        .iter()
-        .map(|&(p, n)| if n > 0 { p * (1. / n as f32) } else { p })
-        .collect();
-    (gaps, mid)
+    let mid = sums.iter().map(|&(p, n)| p * (1. / n as f32)).collect();
+    (chunks, mid)
 }
 pub fn sprawl_meshes(gl: &Gl, city: &City, paint: [f32; 3]) -> SprawlMeshes {
     let wall = city.wall.then(|| {
         let (mut w, mut l) = wall(paint);
         (w.upload(gl), l.upload(gl))
     });
-    let (gaps, mid) = sprawl_builders(city, paint);
+    let (chunks, mid) = sprawl_builders(city, paint);
     let (mut near, mut far, mut lit) = (vec![], vec![], vec![]);
-    for (mut n, mut f, mut l) in gaps {
+    for (mut n, mut f, mut l) in chunks {
         near.push(n.upload(gl));
         far.push(f.upload(gl));
         lit.push(l.upload(gl));

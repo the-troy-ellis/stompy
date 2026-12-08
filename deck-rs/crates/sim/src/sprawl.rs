@@ -22,9 +22,13 @@ pub const WALL_H: f32 = 7.;
 /// A gate's opening: the robots', and the great one on the temple's spoke.
 pub const GATE_W: f32 = 6.;
 pub const GREAT_GATE_W: f32 = 16.;
-/// Where the shacks go: from a little past the wall out to this far.
+/// Where the shacks go: from a little past the wall out to this far, the most a city can sprawl
+/// (the owner, 2026-12-08: "can we make the sprawl cover even more ground? I want to see what the
+/// max sized city would look like"): half the 320 m between CITY's two cities of yours, so two
+/// cities that size would just meet. The rows are this far apart.
 pub const SPRAWL_IN: f32 = WALL_R + 6.;
-pub const SPRAWL_OUT: f32 = WALL_R + 32.;
+pub const SPRAWL_MAX: f32 = 160.;
+pub const ROW: f32 = 7.5;
 /// How many robots a shack sleeps.
 pub const SHACK_BEDS: usize = 2;
 /// The road out of each gate, kept clear of shacks: this much either side of the opening.
@@ -82,17 +86,28 @@ impl Dice {
     }
 }
 
-/// City `c` walled, with its sprawl of shacks outside: rows round the wall, each thinner than the
-/// last, the shacks of a row side by side with a little gap or an alley between, a little off
-/// the row and off square; none on a gate's road, on ground too steep, or off the map.
+/// How likely a shack is at `r` out, angle `a`: packed by the wall, thinning out the further
+/// from it, but strung out along the roads from the gates far out, and in clumps here and there.
+pub fn keep(r: f32, a: f32) -> f32 {
+    let t = ((r - SPRAWL_IN) / (SPRAWL_MAX - SPRAWL_IN)).clamp(0., 1.);
+    let step = TAU / SPOKES as f32;
+    let rel = a - spoke_a(0.);
+    let off = rel - (rel / step).round() * step;
+    let road = 1. - ((r * off.sin()).abs() / 30.).clamp(0., 1.);
+    let clump = (a * 5. + 1.3).sin() * (r / 17. + a * 2.).sin();
+    (0.88 - 0.72 * t + 0.5 * road * t + 0.22 * clump * t).clamp(0., 0.95)
+}
+
+/// City `c` walled, with its sprawl of shacks outside (`keep`): rows round the wall out to
+/// `SPRAWL_MAX`, the shacks of a row side by side with a little gap or an alley between, a little
+/// off the row and off square; none on a gate's road, on ground too steep, or off the map.
 pub fn lay(g: &mut Game, c: usize) {
     let o = g.cities[c].pos;
     let mut d = Dice(0x51ED_270B ^ (c as u32 + 1).wrapping_mul(0x9E37_79B9));
     let mut shacks = vec![];
-    let rows = 4;
+    let rows = ((SPRAWL_MAX - SPRAWL_IN) / ROW) as usize + 1;
     for row in 0..rows {
-        let r0 = SPRAWL_IN + (SPRAWL_OUT - SPRAWL_IN) * row as f32 / (rows - 1) as f32;
-        let skip = 0.12 + 0.16 * row as f32;
+        let r0 = SPRAWL_IN + ROW * row as f32;
         let mut a = d.range(0., 0.1);
         while a < TAU {
             let w = d.range(3.4, 5.8);
@@ -104,14 +119,14 @@ pub fn lay(g: &mut Game, c: usize) {
             if d.next() < 0.1 {
                 a += 4. / r0;
             }
-            let (r, yaw_off, up, keep) = (
+            let (r, yaw_off, up, here) = (
                 r0 + d.range(-1., 1.),
                 d.range(-0.25, 0.25),
                 d.next() < 0.22,
-                d.next() >= skip,
+                d.next() < keep(r0, ac),
             );
             let seed = (d.next() * 16_777_216.) as u32 | 1;
-            if !keep || on_road(r + dep / 2., ac) || on_road(r - dep / 2., ac) {
+            if !here || on_road(r + dep / 2., ac) || on_road(r - dep / 2., ac) {
                 continue;
             }
             let at = o + v3(ac.sin(), 0., ac.cos()) * r;

@@ -620,9 +620,9 @@ pub fn tall(g: &mut Game, c: usize) {
 pub const TEST_MIDDLE: u8 = 6;
 pub const TEST_TOWER: u8 = 10;
 pub const TEST_TOWERS: [usize; 2] = [1, 6];
-/// How far from the city test's furnace you start (its edge about 30 m off), and the metal in its
+/// How far from the city test's furnace you start (just past its sprawl), and the metal in its
 /// furnace: enough for the temple to make its demigods, so nothing waits for metal.
-pub const TEST_CITY: f32 = 90.;
+pub const TEST_CITY: f32 = crate::sprawl::SPRAWL_MAX + 14.;
 pub const TEST_METAL: f32 = 200.;
 /// No shack this near where you start.
 pub const TEST_CLEAR: f32 = 10.;

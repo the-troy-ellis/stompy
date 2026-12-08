@@ -49,10 +49,16 @@ impl Scene {
             .unwrap_or_else(|| crate::citygfx::build(gl));
         self.home_builds = 0;
         for (c, city) in g.cities.iter().enumerate() {
-            if hypot2(city.pos.x - eye.x, city.pos.z - eye.z) > fog_far + 120. {
+            // A walled city's sprawl reaches further out than its plots.
+            let reach = if city.wall {
+                stompy_sim::sprawl::SPRAWL_MAX + 10.
+            } else {
+                120.
+            };
+            if hypot2(city.pos.x - eye.x, city.pos.z - eye.z) > fog_far + reach {
                 continue;
             }
-            self.draw_city(gl, g, &cm, c, city, eye);
+            self.draw_city(gl, g, &cm, c, city, eye, fog_far);
         }
         // Ore boulders.
         let rock = PALS[g.biome.i()].rock;
@@ -83,6 +89,7 @@ impl Scene {
         c: usize,
         city: &City,
         eye: V3,
+        fog_far: f32,
     ) {
         use crate::citygfx::{along, elbow, head_pupils, NOZZLE};
         let t = city.team.min(1) as usize;
@@ -153,13 +160,13 @@ impl Scene {
                 self.draw_temple(gl, city, bd, drawing.contains(&b), cm);
             }
         }
-        self.draw_sprawl(gl, c, city, eye);
+        self.draw_sprawl(gl, c, city, eye, fog_far);
     }
 
     /// The city's wall and the shacks outside it (CITY TEST's; `sprawlgfx`): built the first time
-    /// they're seen, the gaps' shacks near or far by how far off each gap is, their windows lit
-    /// only near.
-    fn draw_sprawl(&mut self, gl: &mut Gl, c: usize, city: &City, eye: V3) {
+    /// they're seen, each square of shacks near or far by how far off it is (and none past the
+    /// fog), their windows lit only near.
+    fn draw_sprawl(&mut self, gl: &mut Gl, c: usize, city: &City, eye: V3, fog_far: f32) {
         if !city.wall && city.shacks.is_empty() {
             return;
         }
@@ -183,7 +190,12 @@ impl Scene {
             gl.draw(l, &m, lamp, 1.);
         }
         for k in 0..sp.near.len() {
-            let near = (o + sp.mid[k] - eye).len() < crate::citygfx::HOME_NEAR + 30.;
+            // None past the fog, where the ground under them has gone.
+            let d = (o + sp.mid[k] - eye).len();
+            if d > fog_far {
+                continue;
+            }
+            let near = d < crate::citygfx::HOME_NEAR + 20.;
             if near {
                 gl.draw(&sp.near[k], &m, one, 0.);
                 gl.draw(&sp.lit[k], &m, lamp, 1.);

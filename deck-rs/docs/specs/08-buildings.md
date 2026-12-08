@@ -367,10 +367,19 @@ population to sprawl out more and makes the lore more interesting." Then:
   The temple's spoke has the great gate, 16 m across and 14.5 m under its
   lintel, so the demigods it makes walk out. Its doors stand open and the
   city's eye is over it.
-- **The sprawl**: about 165 shacks in four loose rows from 6 m to 32 m
-  outside the wall, each row thinner than the last. There is an alley
-  now and then, and the road out of each gate is kept clear. Each shack
-  has:
+- **The sprawl, as big as a city gets** (the owner, 2026-12-08: "can we
+  make the sprawl cover even more ground? I want to see what the max sized
+  city would look like"): about 630 shacks in rows 7.5 m apart, from 6 m
+  outside the wall out to 160 m from the furnace (`sprawl::SPRAWL_MAX`).
+  - **Why 160 m:** it's half the 320 m between CITY's two cities of yours,
+    so two cities this size would just meet. The whole city is then about
+    320 m across, the wall a ring 122 m across in its middle.
+  - **The layout** (`sprawl::keep`): packed by the wall, thinning further
+    out, but strung out along the roads from the gates and in clumps here
+    and there. There is an alley now and then, and the road out of each
+    gate is kept clear. Ground too steep has none.
+  - You start just past its edge, facing it.
+- **Each shack** has:
   - its own seed;
   - posts down to the ground, braced where high;
   - a porch, and a body of two or three mismatched panels a little off true;
@@ -381,13 +390,21 @@ population to sprawl out more and makes the lore more interesting." Then:
   - now and then a second storey up a ladder, and the painted can.
 - **Two robots live in each shack.** They stand about it until there's
   ore to fetch. `factory::room` counts their beds. With the tall
-  city inside, CITY TEST has about 900 robots.
+  city inside, CITY TEST has about 1,830 robots (1,260 outside the wall,
+  568 inside).
 - **Only a look.** The wall blocks nothing. Robots and demigods walk
   through it, as they walk through the homes today. Nothing builds shacks
   in play: no city has a wall or shacks but CITY TEST's.
-- **Cost:** the wall is about 9,100 triangles. A shack is under 700 near
-  and 36 far. The shacks are one mesh for each gap between the spokes,
-  near or far by distance, so the whole sprawl is a handful of draws.
+- **Cost:**
+  - The wall is about 9,100 triangles. A shack is under 700 near and 36
+    far.
+  - The shacks are one mesh for each 40 m square of ground, near or far by
+    distance, none past the fog: a few dozen draws for the whole sprawl.
+  - The robots are drawn a batch for each shape, side and walk frame, not
+    one at a time, so thousands cost a few dozen draws.
+  - From the start, on the headless box: 509 draws and 741k triangles,
+    against 1,427 draws and 674k for the smaller sprawl before. The sim
+    takes about 0.06 ms a frame. Deck check: open.
 
 **To decide after playing it:**
 1. **Does the wall do anything?** Only a look, or does it block demigods
@@ -407,6 +424,9 @@ population to sprawl out more and makes the lore more interesting." Then:
 6. **Class in the numbers**: devotion, fear and indifference by class, and
    what a stomp inside or outside costs. A balance question, for its own
    issue.
+7. **How big may a city get?** 160 m out is the mockup's guess, from how
+   far apart CITY's cities are. Bigger cities would need them further
+   apart, or sprawls that meet and merge.
 
 ## Parts
 

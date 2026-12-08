@@ -121,8 +121,9 @@ furnace, and no other city. Since 2026-12-07 it is a tall city, to see one:
 the middle ring at 6 storeys and two towers of 10 on the outer ring (only a
 look; a city in play still stops at 3). It also has the proposed wall
 at the surgeon's reach, a gate on each spoke, and a sprawl of hand-built
-shacks outside it with their robots (`specs/08-buildings.md`, "The wall and
-the sprawl"). You start in your demigod at its edge, facing
+shacks outside it with their robots, out to 160 m: as big as a city gets
+(`specs/08-buildings.md`, "The wall and the sprawl"). You start just past
+its edge. You start in your demigod at its edge, facing
 it; ENEMIES sets how many come (0 for a quiet look round). It comes before
 CITY and DIGGER, and never ends.
 

@@ -381,12 +381,28 @@ fn the_city_test_is_one_city_built_out_with_you_at_its_edge() {
 fn the_city_test_is_walled_with_a_sprawl_of_shacks_outside() {
     use stompy_sim::factory::{people, room};
     use stompy_sim::print::{spoke_a, SPOKES};
-    use stompy_sim::sprawl::{beds, gate_w, on_road, SHACK_BEDS, SPRAWL_OUT, WALL_R, WALL_T};
+    use stompy_sim::sprawl::{beds, gate_w, on_road, SHACK_BEDS, SPRAWL_MAX, WALL_R, WALL_T};
     let g = city_test_game(0, 3);
     let city = &g.cities[0];
     assert!(city.wall);
     let n = city.shacks.len();
-    assert!(n > 80, "a sprawl, not a few: {n}");
+    assert!(n > 400, "a sprawl as big as a city gets, not a few: {n}");
+    // Packed by the wall, thinner far out.
+    let ring = |a: f32, b: f32| {
+        city.shacks
+            .iter()
+            .filter(|s| (a..b).contains(&hypot2(s.pos.x - city.pos.x, s.pos.z - city.pos.z)))
+            .count() as f32
+            / (b * b - a * a)
+    };
+    let (inner, outer) = (
+        ring(WALL_R, WALL_R + 30.),
+        ring(SPRAWL_MAX - 30., SPRAWL_MAX + 2.),
+    );
+    assert!(
+        inner > outer * 1.5,
+        "denser by the wall: {inner} vs {outer}"
+    );
     let o = city.pos;
     let p = g.p();
     for (i, s) in city.shacks.iter().enumerate() {
@@ -396,7 +412,7 @@ fn the_city_test_is_walled_with_a_sprawl_of_shacks_outside() {
             r - s.d.max(s.w) / 2. > WALL_R + WALL_T / 2.,
             "outside the wall: {r}"
         );
-        assert!(r < SPRAWL_OUT + 2., "not far out: {r}");
+        assert!(r < SPRAWL_MAX + 2., "not past the most a city sprawls: {r}");
         assert!(!on_road(r, dx.atan2(dz)), "off the roads out of the gates");
         // On posts: its floor on the highest ground under it, never far over the lowest.
         assert!(s.pos.y >= s.low && s.pos.y - s.low < 3., "on the ground");
