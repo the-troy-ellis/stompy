@@ -98,6 +98,9 @@ pub struct Args {
     pub city_look: bool,
     /// Free play's CITY TEST: one city built out, you in your demigod at its edge (tools).
     pub city_test: bool,
+    /// CITY TEST as a city in play would look built out: no wall or sprawl, its homes plain and
+    /// no taller than play lets them (tools).
+    pub city_plain: bool,
     /// A fixed camera from the first city's furnace's foot, off by (x, y, z), looking at a point
     /// off it by (x, y, z) (tools).
     pub city_cam: Option<[f32; 6]>,
@@ -273,6 +276,15 @@ pub(super) fn apply(app: &mut App, a: Args) {
         }
         if a.city_test {
             city_test(&mut app.g);
+        }
+        if a.city_plain {
+            let c = &mut app.g.cities[0];
+            c.wall = false;
+            c.shacks.clear();
+            for b in c.buildings.iter_mut() {
+                b.storeys = b.storeys.min(stompy_sim::print::MOST[b.ring.min(2)]);
+                b.printed = b.storeys as f32;
+            }
         }
         if a.city {
             city_mode(&mut app.g);

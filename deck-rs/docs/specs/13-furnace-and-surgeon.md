@@ -476,7 +476,9 @@ four one-storey homes (room for the 16 robots), and 20 metal.
 - **Gone**: the crane, its hook, boulder carrying, and DEVELOPER's CRANE
   SHAPE. The boulders lie past the city's edge (66 to 90 m), ore to mine.
 - **Tools**: `--city-look` (BUILD on, homes placed and printing),
-  `--surgeon-close` (the furnace and surgeon from the side).
+  `--surgeon-close` (the furnace and surgeon from the side),
+  `--city-plain` (CITY TEST as a city in play would look built out: no
+  wall or sprawl, plain homes at play's heights).
 
 ### BUILDING: AUTO (2026-12-03)
 

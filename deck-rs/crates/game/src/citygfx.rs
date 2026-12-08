@@ -2093,7 +2093,7 @@ fn class_mass(
     let s0 = finish(seed, 0, class);
     let fz = s0.d * 0.5;
     match class {
-        Class::Plain => {}
+        Class::Plain => plain_mass(b, seed, n),
         Class::Keeper => {
             let side = Dice::new(seed, 21).sign();
             // The tank tower, hooped in brass, a cone on it, a pipe across to the house.
@@ -2345,12 +2345,233 @@ fn class_mass(
         }
     }
 }
+/// What a plain cultists' home has had built on (the owner, 2026-12-08, asked whether homes in
+/// play get shapes too: "yes"): modest and hand-built, not grand.
+#[derive(Clone, Copy, PartialEq)]
+enum Add {
+    /// A lean-to against a side, its roof sloping off the house.
+    LeanTo,
+    /// A tank on legs beside it, piped in.
+    Tank,
+    /// A stair up the outside, a flight a storey, to the roof.
+    Stair,
+    /// A chimney up the side, tied on at each storey.
+    Chimney,
+}
+/// The one or two things built onto a plain home, each on its own side. From the seed alone, so a
+/// home keeps them as it grows.
+fn plain_adds(seed: u32) -> Vec<(Add, f32)> {
+    let mut d = Dice::new(seed, 31);
+    let all = [Add::LeanTo, Add::Tank, Add::Stair, Add::Chimney];
+    let side = d.sign();
+    let first = all[d.pick(all.len())];
+    let mut v = vec![(first, side)];
+    let second = all[d.pick(all.len())];
+    if d.chance(0.4) && second != first {
+        v.push((second, -side));
+    }
+    v
+}
+/// Where storey `k`'s side wall is across (`x`), on side `s`.
+fn wall_x(seed: u32, k: usize, s: f32) -> f32 {
+    let st = storey(seed, k);
+    st.dx + s * st.w * 0.5
+}
+fn plain_mass(b: &mut Builder, seed: u32, n: usize) {
+    let h = n as f32 * STOREY_H;
+    let mut d = Dice::new(seed, 37);
+    for (add, s) in plain_adds(seed) {
+        match add {
+            Add::LeanTo => {
+                let (x0, x1, za, zb) = (s * 3.45, s * 6.0, -1.8, 2.4);
+                let wall = [shade(PLATE, 0.8), [0.45, 0.35, 0.29], shade(STEEL, 1.1)][d.pick(3)];
+                let mid = (x0 + x1) * 0.5;
+                b.bbox(
+                    t(mid, 0.85, (za + zb) * 0.5),
+                    v3(2.55, 1.7, zb - za),
+                    0.05,
+                    1.,
+                    wall,
+                );
+                hexa(
+                    b,
+                    [
+                        v3(x0, 1.7, za),
+                        v3(x1, 1.7, za),
+                        v3(x0, 2.45, za),
+                        v3(x1, 1.7, za),
+                        v3(x0, 1.7, zb),
+                        v3(x1, 1.7, zb),
+                        v3(x0, 2.45, zb),
+                        v3(x1, 1.7, zb),
+                    ],
+                    wall,
+                );
+                let (xr, zr0, zr1) = (x1 + s * 0.3, za - 0.25, zb + 0.25);
+                hexa(
+                    b,
+                    [
+                        v3(x0, 2.45, zr0),
+                        v3(xr, 1.62, zr0),
+                        v3(x0, 2.6, zr0),
+                        v3(xr, 1.77, zr0),
+                        v3(x0, 2.45, zr1),
+                        v3(xr, 1.62, zr1),
+                        v3(x0, 2.6, zr1),
+                        v3(xr, 1.77, zr1),
+                    ],
+                    RUST,
+                );
+                b.bbox(t(mid, 0.65, zb + 0.03), v3(0.9, 1.2, 0.1), 0.02, 1., DARK);
+                eye(
+                    b,
+                    t(x1 + s * 0.02, 1.0, 0.3) * M4::ry(s * FRAC_PI_2),
+                    0.28,
+                    0.12,
+                    8,
+                    STEEL,
+                );
+            }
+            Add::Tank => {
+                let (x, z) = (s * 4.75, -1.2);
+                for (lx, lz) in [(-0.6, -0.6), (0.6, -0.6), (-0.6, 0.6), (0.6, 0.6)] {
+                    b.rod(
+                        v3(x + lx, 0., z + lz),
+                        v3(x + lx, 1.3, z + lz),
+                        0.12,
+                        4,
+                        DARK,
+                    );
+                }
+                b.cyl(
+                    t(x, 2.35, z) * M4::s(2.0, 2.2, 2.0),
+                    shade(STEEL, 1.05),
+                    10,
+                    1.,
+                );
+                b.cyl(t(x, 2.1, z) * M4::s(2.08, 0.3, 2.08), RUST, 10, 1.);
+                b.cyl(
+                    t(x, 3.75, z) * M4::s(2.1, 0.6, 2.1),
+                    shade(STEEL, 0.8),
+                    10,
+                    0.,
+                );
+                b.rod(
+                    v3(x - s * 0.95, 1.6, z),
+                    v3(s * 3.45, 1.6, z),
+                    0.22,
+                    6,
+                    DARK,
+                );
+                for e in [-0.25, 0.25] {
+                    b.rod(
+                        v3(x + e, 0., z + 1.05),
+                        v3(x + e, 3.5, z + 1.05),
+                        0.06,
+                        3,
+                        DARK,
+                    );
+                }
+                for y in [0.8, 1.6, 2.4, 3.2] {
+                    b.cube1(t(x, y, z + 1.05) * M4::s(0.5, 0.06, 0.06), DARK);
+                }
+            }
+            Add::Stair => {
+                let (x, rail) = (s * 5.0, shade(STEEL, 0.75));
+                for k in 1..=n {
+                    let (ya, yb) = ((k - 1) as f32 * STOREY_H, k as f32 * STOREY_H);
+                    let (za, zb) = if k % 2 == 1 { (2.1, -1.3) } else { (-1.3, 2.1) };
+                    let m = 6;
+                    for i in 0..m {
+                        let f = (i as f32 + 0.5) / m as f32;
+                        let y = ya + (yb - ya) * (i + 1) as f32 / m as f32 - 0.08;
+                        b.cube1(t(x, y, za + (zb - za) * f) * M4::s(1.1, 0.12, 0.6), DARK);
+                    }
+                    let o = s * 0.6;
+                    b.rod(v3(x + o, ya, za), v3(x + o, yb, zb), 0.12, 4, rail);
+                    b.rod(
+                        v3(x + o, ya + 0.9, za),
+                        v3(x + o, yb + 0.9, zb),
+                        0.07,
+                        4,
+                        rail,
+                    );
+                    // The landing, across to the wall, a post under it, a door in the wall.
+                    let wx = if k < n {
+                        wall_x(seed, k, s)
+                    } else {
+                        wall_x(seed, n - 1, s)
+                    };
+                    let lz = zb + (zb - za).signum() * 0.6;
+                    let (lx0, lx1) = (wx, x + o);
+                    b.cube1(
+                        t((lx0 + lx1) * 0.5, yb - 0.06, lz)
+                            * M4::s((lx1 - lx0).abs() + 0.1, 0.12, 1.3),
+                        DARK,
+                    );
+                    b.rod(v3(x + o, 0., lz), v3(x + o, yb, lz), 0.1, 4, rail);
+                    if k < n {
+                        b.bbox(
+                            t(wx + s * 0.04, yb + 0.7, lz),
+                            v3(0.1, 1.35, 0.9),
+                            0.02,
+                            1.,
+                            DARK,
+                        );
+                    }
+                }
+            }
+            Add::Chimney => {
+                let (x, z, top) = (s * 3.95, -2.0, h + 1.4);
+                let brick = shade(RUST, 1.15);
+                b.bbox(t(x, top * 0.5, z), v3(0.9, top, 0.9), 0.05, 1., brick);
+                for k in 1..n {
+                    let wx = wall_x(seed, k, s);
+                    let y = k as f32 * STOREY_H + 1.2;
+                    b.cube1(
+                        t((wx + x) * 0.5, y, z) * M4::s((x - wx).abs() + 0.2, 0.18, 0.3),
+                        DARK,
+                    );
+                }
+                b.cube1(t(x, top + 0.08, z) * M4::s(1.2, 0.16, 1.2), DARK);
+                b.cyl(t(x, top + 0.45, z) * M4::s(0.5, 0.6, 0.5), DARK, 6, 0.8);
+            }
+        }
+    }
+}
+fn plain_mass_far(b: &mut Builder, seed: u32, n: usize) {
+    let h = n as f32 * STOREY_H;
+    for (add, s) in plain_adds(seed) {
+        match add {
+            Add::LeanTo => b.cube1(t(s * 4.75, 1.05, 0.3) * M4::s(2.6, 2.1, 4.4), RUST),
+            Add::Tank => {
+                b.cyl(
+                    t(s * 4.75, 2.35, -1.2) * M4::s(2.0, 2.2, 2.0),
+                    shade(STEEL, 1.05),
+                    6,
+                    1.,
+                );
+                b.cyl(
+                    t(s * 4.75, 3.75, -1.2) * M4::s(2.1, 0.6, 2.1),
+                    shade(STEEL, 0.8),
+                    6,
+                    0.,
+                );
+            }
+            Add::Stair => b.cube1(t(s * 5.0, h * 0.5, 0.4) * M4::s(1.3, h, 3.6), DARK),
+            Add::Chimney => b.cube1(
+                t(s * 3.95, (h + 1.4) * 0.5, -2.0) * M4::s(0.9, h + 1.4, 0.9),
+                shade(RUST, 1.15),
+            ),
+        }
+    }
+}
 /// `class_mass` from afar: its big shapes as plain boxes, cones and drums.
 fn class_mass_far(b: &mut Builder, seed: u32, n: usize, class: Class, paint: [f32; 3]) {
     let h = n as f32 * STOREY_H;
     let fz = finish(seed, 0, class).d * 0.5;
     match class {
-        Class::Plain => {}
+        Class::Plain => plain_mass_far(b, seed, n),
         Class::Keeper => {
             let side = Dice::new(seed, 21).sign();
             let (x, z, top) = (side * 5.0, -0.6, h + 2.2);

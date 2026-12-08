@@ -315,7 +315,13 @@ the cultists to walk under the pipes"):
     sometimes boarded up, a rust patch, a balcony or a box on the side;
   - **per home**: one of three kinds of legs, a canopy or a hood over the
     door, one or two pipes up the side, the roof's clutter (a tank, a
-    dish, a stack, crates, a flag) and the head's details.
+    dish, a stack, crates, a flag) and the head's details;
+  - **built on** (the owner, 2026-12-08, asked whether homes in play get
+    shapes too: "yes"; `citygfx::plain_adds`), one thing, sometimes two,
+    each on its own side: a lean-to with its roof sloping off the house, a
+    tank on legs piped in, a stair up the outside with a landing and a door
+    at each storey, or a chimney tied on at each storey. Modest and
+    hand-built, nothing grand. They rise with the print like the storeys.
   Each home is its own mesh, near and far, built when first seen (at most
   six a frame, so a city pops in over a few frames) and kept. A 3-storey
   home is under 4,200 triangles near and 320 far; a 10-storey one under
@@ -554,15 +560,13 @@ its storeys in a way of its own:
 - **Cost:** the wide view is 832k triangles, against 825k before, with the
   same draws. Deck check: open.
 
-**To decide after seeing it:**
-1. Should homes in play get shapes too? For example, plain cultists' homes
-   might lean, get a lean-to or a water tank; nothing grand.
-2. How do the shapes print? For now they rise with the print like the
-   storeys, and what stands over the roof (the tank's cone, the lantern)
-   appears when the print is done. They could print as parts of their own,
-   after the house.
-3. Are any of them too much? The overseers' tower with its turret is the
-   busiest.
+**The owner's answers** (2026-12-08):
+1. Homes in play get shapes too: "yes". Built: see "Every home is copied a
+   little wrong", built on.
+2. How the shapes print: "we can refine this later". For now they rise with
+   the print like the storeys, and what stands over the roof (the tank's
+   cone, the lantern) appears when the print is done.
+3. Whether any is too much: "we'll see how it looks in play testing".
 
 ## Parts
 
