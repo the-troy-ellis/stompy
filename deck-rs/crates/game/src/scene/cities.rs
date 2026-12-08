@@ -7,6 +7,8 @@ use stompy_sim::print::{self, Building, Kind};
 
 /// The molten colours: the furnace's pool and the tubes, dim to bright.
 const MOLTEN: [f32; 3] = [1., 0.42, 0.08];
+/// A statue's gilding (drawn in `Mode::Metal`: its shading kept, its colours gold).
+const GILT: [f32; 3] = [0.85, 0.66, 0.3];
 const HOT: [f32; 3] = [1., 0.86, 0.42];
 /// How fast the pulses run down the tubes (m/s).
 const PULSE: f32 = 9.;
@@ -155,18 +157,26 @@ impl Scene {
         self.draw_pads(gl, g, cm, c);
         let drawing = self.draw_tubes(gl, g, cm, c, city);
         for (b, bd) in city.buildings.iter().enumerate() {
-            self.draw_building(gl, cm, c, t, bd, eye);
+            self.draw_building(gl, cm, c, t, city.wall, bd, eye);
             if bd.kind == Kind::Temple && !bd.waiting() {
                 self.draw_temple(gl, city, bd, drawing.contains(&b), cm);
             }
         }
-        self.draw_sprawl(gl, c, city, eye, fog_far);
+        self.draw_sprawl(gl, c, city, eye, fog_far, g.time);
     }
 
     /// The city's wall and the shacks outside it (CITY TEST's; `sprawlgfx`): built the first time
     /// they're seen, each square of shacks near or far by how far off it is (and none past the
     /// fog), their windows lit only near.
-    fn draw_sprawl(&mut self, gl: &mut Gl, c: usize, city: &City, eye: V3, fog_far: f32) {
+    fn draw_sprawl(
+        &mut self,
+        gl: &mut Gl,
+        c: usize,
+        city: &City,
+        eye: V3,
+        fog_far: f32,
+        g_time: f32,
+    ) {
         if !city.wall && city.shacks.is_empty() {
             return;
         }
@@ -185,10 +195,21 @@ impl Scene {
         };
         let (o, one, lamp) = (city.pos, [1., 1., 1.], [1., 0.8, 0.45]);
         let m = M4::t(o.x, o.y, o.z);
+        // The shacks' few windows, dimmer than the city's.
+        let dim = [0.7, 0.42, 0.2];
         if let Some((w, l)) = &sp.wall {
             gl.draw(w, &m, one, 0.);
             gl.draw(l, &m, lamp, 1.);
         }
+        // Inside, wealth: the lamps and plazas, the basins' molten pools stirring, and a gilded
+        // statue of the city's demigod on each plinth.
+        if let Some((f, l, p)) = &sp.finery {
+            gl.draw(f, &m, one, 0.);
+            gl.draw(l, &m, lamp, 1.);
+            let k = 0.85 + 0.15 * (g_time * 2.3).sin();
+            gl.draw(p, &m, mixc(MOLTEN, HOT, 0.3 * k), 1.);
+        }
+        let statues = sp.finery.is_some();
         for k in 0..sp.near.len() {
             // None past the fog, where the ground under them has gone.
             let d = (o + sp.mid[k] - eye).len();
@@ -198,10 +219,18 @@ impl Scene {
             let near = d < crate::citygfx::HOME_NEAR + 20.;
             if near {
                 gl.draw(&sp.near[k], &m, one, 0.);
-                gl.draw(&sp.lit[k], &m, lamp, 1.);
+                gl.draw(&sp.lit[k], &m, dim, 1.);
             } else {
                 gl.draw(&sp.far[k], &m, one, 0.);
             }
+        }
+        if statues {
+            gl.mode(Mode::Metal);
+            for (at, yaw) in crate::sprawlgfx::plazas() {
+                let top = o + at + v3(0., crate::sprawlgfx::PLINTH_H, 0.);
+                self.draw_figure(gl, city.kind, city.team, top, yaw, GILT);
+            }
+            gl.mode(Mode::Lit);
         }
     }
 
@@ -505,15 +534,20 @@ impl Scene {
     /// The demigod of kind `ch` standing on temple `bd`'s bed, printed `done` of the way up: its
     /// parts in a plain standing pose, drawn only below the print's height.
     fn draw_print(&mut self, gl: &mut Gl, ch: Ch, team: u8, bd: &Building, done: f32) {
-        let k = self.ensure(gl, ch, team);
-        let (geo, sc) = (geo_for(ch), chassis(ch).scale);
         let (h, _) = stompy_sim::factory::demigod_size(ch);
         let bed = print::bed(bd);
-        let yaw = bd.yaw;
-        let base = M4::t(bed.x, bed.y, bed.z) * M4::ry(yaw) * M4::s1(sc);
         gl.print_top(Some((bed.y + done * h, 0.9)));
+        self.draw_figure(gl, ch, team, bed, bd.yaw, [1., 1., 1.]);
+        gl.print_top(None);
+    }
+
+    /// A demigod of kind `ch` standing still at `at` facing `yaw`, its colours times `tint`: one
+    /// being printed, or a statue.
+    fn draw_figure(&mut self, gl: &mut Gl, ch: Ch, team: u8, at: V3, yaw: f32, one: [f32; 3]) {
+        let k = self.ensure(gl, ch, team);
+        let (geo, sc) = (geo_for(ch), chassis(ch).scale);
+        let base = M4::t(at.x, at.y, at.z) * M4::ry(yaw) * M4::s1(sc);
         let p = self.parts[k].as_ref().unwrap();
-        let one = [1., 1., 1.];
         gl.draw(&p.hip, &(base * M4::t(0., geo.hip, 0.)), one, 0.);
         let tb = base * M4::t(0., geo.torso_y, 0.);
         gl.draw(&p.torso, &tb, one, 0.);
@@ -556,38 +590,40 @@ impl Scene {
                 }
             }
         }
-        gl.print_top(None);
     }
 
-    /// Home `seed` with `n` storeys, on side `t`: its meshes, built the first time they're
-    /// needed if this frame still has room for it (`HOME_BUILDS`), else none yet.
+    /// Home `seed` with `n` storeys, on side `t`, rich or not: its meshes, built the first time
+    /// they're needed if this frame still has room for it (`HOME_BUILDS`), else none yet.
     fn home_mesh(
         &mut self,
         gl: &Gl,
         seed: u32,
         n: usize,
         t: usize,
+        rich: bool,
     ) -> Option<&crate::citygfx::HomeMeshes> {
-        let key = (seed, n as u8, t as u8);
+        let key = (seed, n as u8, t as u8, rich);
         if !self.homes.contains_key(&key) {
             if self.home_builds >= HOME_BUILDS {
                 return None;
             }
             self.home_builds += 1;
-            let m = crate::citygfx::home_meshes(gl, seed, n, crate::look::paint(t as u8));
+            let m = crate::citygfx::home_meshes(gl, seed, n, crate::look::paint(t as u8), rich);
             self.homes.insert(key, m);
         }
         self.homes.get(&key)
     }
 
     /// A building as far as it's printed: cut at the print's height with the molten band, a stake
-    /// before it's begun; settling after a storey with a squash and a wobble; lit windows.
+    /// before it's begun; settling after a storey with a squash and a wobble; lit windows (a rich
+    /// home's, inside a wall, from afar too).
     fn draw_building(
         &mut self,
         gl: &mut Gl,
         cm: &crate::citygfx::CityMeshes,
         c: usize,
         t: usize,
+        rich: bool,
         bd: &Building,
         eye: V3,
     ) {
@@ -623,14 +659,16 @@ impl Scene {
             }
             Kind::Home => {
                 let (seed, n) = (seed_of(c, bd), shown(bd));
-                let Some(h) = self.home_mesh(gl, seed, n, t) else {
+                let Some(h) = self.home_mesh(gl, seed, n, t, rich) else {
                     gl.print_top(None);
                     return;
                 };
                 gl.draw(if near { &h.near } else { &h.far }, &base, one, 0.);
                 // Lit windows on the storeys finished: someone's in.
-                if near {
-                    let lit = [1., 0.8, 0.45];
+                let lit = [1., 0.8, 0.45];
+                if !printing && (near || rich) {
+                    gl.draw(&h.lit_all, &base, lit, 1.);
+                } else if near {
                     for k in 0..(bd.printed.floor() as usize).min(h.lit.len()) {
                         gl.draw(&h.lit[k], &base, lit, 1.);
                     }
@@ -733,7 +771,7 @@ impl Scene {
             match home {
                 None => gl.draw(&cm.temple[t], &m, ghost, 1.),
                 Some((seed, n)) => {
-                    if let Some(h) = self.home_mesh(gl, seed, n, t) {
+                    if let Some(h) = self.home_mesh(gl, seed, n, t, city.wall) {
                         gl.draw(&h.near, &m, ghost, 1.);
                     }
                 }

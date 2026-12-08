@@ -122,9 +122,10 @@ the middle ring at 6 storeys and two towers of 10 on the outer ring (only a
 look; a city in play still stops at 3). It also has the proposed wall
 at the surgeon's reach, a gate on each spoke, and a sprawl of hand-built
 shacks outside it with their robots, out to 160 m: as big as a city gets
-(`specs/08-buildings.md`, "The wall and the sprawl"). You start just past
-its edge. You start in your demigod at its edge, facing
-it; ENEMIES sets how many come (0 for a quiet look round). It comes before
+(`specs/08-buildings.md`, "The wall and the sprawl"). Inside the wall it
+looks rich: pale homes with brass, street lamps, and two plazas with a gold
+statue of your demigod (`specs/08-buildings.md`, "Inside, wealth"). You
+start in your demigod past the sprawl's edge, facing it; ENEMIES sets how many come (0 for a quiet look round). It comes before
 CITY and DIGGER, and never ends.
 
 In developer mode the title screen and main menu also show the version and

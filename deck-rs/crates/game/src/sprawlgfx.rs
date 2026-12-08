@@ -10,12 +10,13 @@
 //! the side, now and then a second storey up a ladder, and on some a can on the roof with an eye
 //! painted on it, in their gods' image. Each from its own seed. Merged into one mesh for each
 //! 40 m square of ground, near and far, so the whole sprawl is a few dozen draws.
-use crate::citygfx::{disc, eye, shade, DARK, PLATE, RUST, STEEL, TEAL};
+use crate::citygfx::{disc, eye, shade, BRASS, DARK, PLATE, RUST, STEEL, TEAL};
 use crate::gl::{Gl, Mesh};
 use crate::mesh::Builder;
+use std::f32::consts::{FRAC_PI_2, TAU};
 use stompy_sim::city::City;
 use stompy_sim::math::*;
-use stompy_sim::print::{spoke_a, SPOKES};
+use stompy_sim::print::{spoke_a, temples, SPOKES, STREETS, STREET_W};
 use stompy_sim::sprawl::{gate_w, Shack, WALL_H, WALL_R, WALL_T};
 
 /// A gate's towers: across and high; the great gate's; how high the robots' gates' lintels are
@@ -217,6 +218,162 @@ fn gate(b: &mut Builder, lit: &mut Builder, s: usize, paint: [f32; 3]) {
     }
 }
 
+/// Inside, wealth (`docs/specs/08-buildings.md`): brass lamps along the streets, and two plazas,
+/// one either side of the temple in its precinct, each with a statue of the city's demigod on a
+/// plinth and a basin of molten metal in front of it. Where the plazas are and how far out, how
+/// far either side of the temple's spoke, and how high a plinth stands (the statue on it).
+pub const PLAZA_R: f32 = 49.;
+pub const PLAZA_A: f32 = 0.44;
+pub const PLINTH_H: f32 = 2.6;
+/// The plazas: each one's middle in the city's frame, and which way it faces (out).
+pub fn plazas() -> [(V3, f32); 2] {
+    [-1., 1.].map(|side| {
+        let a = spoke_a((SPOKES / 2) as f32) + side * PLAZA_A;
+        (v3(a.sin(), 0., a.cos()) * PLAZA_R, a)
+    })
+}
+/// A street lamp in frame `f` (its foot at 0), its arm out along +z: a post on a plinth, a brass
+/// collar and finial, the lamp hung from the arm, its light into `lit`.
+fn lamp(b: &mut Builder, lit: &mut Builder, f: M4, paint: [f32; 3]) {
+    cb(b, f * M4::t(0., 0.25, 0.), v3(0.7, 0.5, 0.7), STEEL);
+    b.rod(
+        f.apply(v3(0., 0.4, 0.)),
+        f.apply(v3(0., 4.7, 0.)),
+        0.22,
+        6,
+        shade(DARK, 1.8),
+    );
+    cb(b, f * M4::t(0., 2.2, 0.), v3(0.36, 0.3, 0.36), BRASS);
+    b.sphere(f * M4::t(0., 4.85, 0.) * M4::s1(0.5), BRASS, 6, 3);
+    b.rod(
+        f.apply(v3(0., 4.45, 0.)),
+        f.apply(v3(0., 4.45, 1.4)),
+        0.1,
+        4,
+        BRASS,
+    );
+    cb(b, f * M4::t(0., 4.2, 1.4), v3(0.75, 0.35, 0.75), paint);
+    cb(lit, f * M4::t(0., 3.95, 1.4), v3(0.55, 0.14, 0.55), [1.; 3]);
+}
+/// The walled city's finery, in the city's frame: the lamps and plazas, their lights (drawn
+/// glowing), and the basins' molten pools (drawn glowing, in the metal's colour).
+pub fn finery(paint: [f32; 3]) -> (Builder, Builder, Builder) {
+    let (mut b, mut lit, mut pool) = (Builder::default(), Builder::default(), Builder::default());
+    let step = TAU / SPOKES as f32;
+    let a0 = spoke_a(0.);
+    // Along the ring streets' inner kerbs, the lamps leaning out over them; none at a crossing,
+    // none in the temple's precinct.
+    for &st in &STREETS {
+        let r = st - STREET_W / 2. + 0.4;
+        let n = (TAU * r / 13.).round() as usize;
+        for k in 0..n {
+            let a = a0 + (k as f32 + 0.5) / n as f32 * TAU;
+            let rel = (a - a0).rem_euclid(TAU);
+            let off = rel - (rel / step).round() * step;
+            if temples((rel / step) as usize % SPOKES) || (r * off.sin()).abs() < 4. {
+                continue;
+            }
+            lamp(&mut b, &mut lit, on_ring(a, r, 0.), paint);
+        }
+    }
+    // Down the spokes, between the ring streets, a side each in turn, leaning over the spoke.
+    for s in 0..SPOKES {
+        if s == SPOKES / 2 {
+            continue; // the temple's own
+        }
+        for (j, r) in [30., 40.5, 52.5].into_iter().enumerate() {
+            let side = if (j + s) % 2 == 0 { 1. } else { -1. };
+            let f = on_ring(spoke_a(s as f32), r, 0.)
+                * M4::t(side * 2.2, 0., 0.)
+                * M4::ry(-side * FRAC_PI_2);
+            lamp(&mut b, &mut lit, f, paint);
+        }
+    }
+    // The plazas: a pale floor with a brass edge, the plinth, a lamp at each corner, the basin.
+    let pale = [0.84, 0.81, 0.74];
+    for (at, a) in plazas() {
+        let f = M4::t(at.x, 0., at.z) * M4::ry(a);
+        cb(&mut b, f * M4::t(0., 0.06, 2.), v3(12., 0.12, 15.), pale);
+        for (x, z, w, d) in [(0., -5.5, 12.2, 0.3), (0., 9.5, 12.2, 0.3)] {
+            cb(&mut b, f * M4::t(x, 0.1, z), v3(w, 0.1, d), BRASS);
+        }
+        for x in [-6., 6.] {
+            cb(&mut b, f * M4::t(x, 0.1, 2.), v3(0.3, 0.1, 15.2), BRASS);
+        }
+        b.bbox(f * M4::t(0., 0.3, 0.), v3(8., 0.6, 8.), 0.1, 1., PLATE);
+        b.bbox(
+            f * M4::t(0., 0.6 + (PLINTH_H - 0.9) / 2., 0.),
+            v3(6.2, PLINTH_H - 0.9, 6.2),
+            0.12,
+            1.,
+            pale,
+        );
+        cb(
+            &mut b,
+            f * M4::t(0., PLINTH_H * 0.62, 3.12),
+            v3(3.4, 0.5, 0.1),
+            paint,
+        );
+        b.bbox(
+            f * M4::t(0., PLINTH_H - 0.15, 0.),
+            v3(6.8, 0.3, 6.8),
+            0.06,
+            1.,
+            BRASS,
+        );
+        for (x, z) in [(-5.2, -4.6), (5.2, -4.6), (-5.2, 8.6), (5.2, 8.6)] {
+            let yaw = if x < 0. { FRAC_PI_2 } else { -FRAC_PI_2 };
+            lamp(&mut b, &mut lit, f * M4::t(x, 0., z) * M4::ry(yaw), paint);
+        }
+        // The basin in front: a low brass-rimmed drum, a pool in it, a bowl on a stem, brimming.
+        let bf = f * M4::t(0., 0., 6.6);
+        b.cyl(
+            bf * M4::t(0., 0.35, 0.) * M4::s(4.6, 0.7, 4.6),
+            PLATE,
+            14,
+            1.,
+        );
+        b.cyl(
+            bf * M4::t(0., 0.74, 0.) * M4::s(4.8, 0.1, 4.8),
+            BRASS,
+            14,
+            1.,
+        );
+        b.cyl(
+            bf * M4::t(0., 0.8, 0.) * M4::s(4.0, 0.06, 4.0),
+            DARK,
+            14,
+            1.,
+        );
+        pool.cyl(
+            bf * M4::t(0., 0.82, 0.) * M4::s(3.9, 0.06, 3.9),
+            [1.; 3],
+            14,
+            1.,
+        );
+        b.rod(
+            bf.apply(v3(0., 0.8, 0.)),
+            bf.apply(v3(0., 2.2, 0.)),
+            0.4,
+            8,
+            BRASS,
+        );
+        b.cyl(
+            bf * M4::t(0., 2.35, 0.) * M4::s(1.6, 0.3, 1.6),
+            BRASS,
+            10,
+            1.6,
+        );
+        pool.cyl(
+            bf * M4::t(0., 2.52, 0.) * M4::s(1.9, 0.05, 1.9),
+            [1.; 3],
+            10,
+            1.,
+        );
+    }
+    (b, lit, pool)
+}
+
 /// A small seeded dice for a shack's parts.
 struct Dice(u32);
 impl Dice {
@@ -361,7 +518,7 @@ pub fn shack(b: &mut Builder, lit: &mut Builder, base: M4, s: &Shack, paint: [f3
         v3(1.0, 0.14, 0.1),
         PLANK,
     );
-    if d.chance(0.55) {
+    if d.chance(0.3) {
         cb(
             lit,
             base * M4::t(wx, wy, fz + 0.06),
@@ -464,7 +621,7 @@ pub fn shack(b: &mut Builder, lit: &mut Builder, base: M4, s: &Shack, paint: [f3
             v3(0.6, 0.5, 0.07),
             DARK,
         );
-        if d.chance(0.5) {
+        if d.chance(0.3) {
             cb(
                 lit,
                 base * M4::t(ux, y0 + 1.1, uf + 0.06),
@@ -565,6 +722,8 @@ pub fn shack_far(b: &mut Builder, base: M4, s: &Shack, paint: [f32; 3]) {
 pub struct SprawlMeshes {
     pub n: usize,
     pub wall: Option<(Mesh, Mesh)>,
+    /// The finery inside it (`finery`): itself, its lamps, its pools.
+    pub finery: Option<(Mesh, Mesh, Mesh)>,
     pub near: Vec<Mesh>,
     pub far: Vec<Mesh>,
     pub lit: Vec<Mesh>,
@@ -604,6 +763,10 @@ pub fn sprawl_meshes(gl: &Gl, city: &City, paint: [f32; 3]) -> SprawlMeshes {
         let (mut w, mut l) = wall(paint);
         (w.upload(gl), l.upload(gl))
     });
+    let finery = city.wall.then(|| {
+        let (mut f, mut l, mut p) = finery(paint);
+        (f.upload(gl), l.upload(gl), p.upload(gl))
+    });
     let (chunks, mid) = sprawl_builders(city, paint);
     let (mut near, mut far, mut lit) = (vec![], vec![], vec![]);
     for (mut n, mut f, mut l) in chunks {
@@ -614,6 +777,7 @@ pub fn sprawl_meshes(gl: &Gl, city: &City, paint: [f32; 3]) -> SprawlMeshes {
     SprawlMeshes {
         n: city.shacks.len(),
         wall,
+        finery,
         near,
         far,
         lit,
@@ -648,5 +812,7 @@ mod tests {
             assert!(f.tris() <= 48, "far: {}", f.tris());
         }
         assert!(most < 700, "a shack, near: {most}");
+        let (f, _, _) = finery(paint);
+        assert!(f.tris() < 30000, "the finery: {}", f.tris());
     }
 }

@@ -428,6 +428,47 @@ population to sprawl out more and makes the lore more interesting." Then:
    far apart CITY's cities are. Bigger cities would need them further
    apart, or sprawls that meet and merge.
 
+### Inside, wealth (proposed, 2026-12-08)
+
+The owner (2026-12-08): "What are ways we can make the central city look
+significantly wealthier than the outer buildings?" Of the seven ways
+offered, three were mocked up ("Go ahead"):
+
+1. **Colour and finish.** Homes inside the wall are pale plate with brass
+   trim: brass window frames, slit frames and eye ring, a brass rail on
+   every balcony and roof, a flag where a poor home keeps crates, and a
+   brass spire with a ball on the head. The wear (rust, patches) stays
+   outside, on the shacks.
+2. **Light.** Rich homes show their lit windows from far off, not only up
+   close. Brass street lamps stand along the streets inside, lit warm.
+   Shack windows are lit less often (about a third) and dimmer.
+3. **The plaza.** Two, one either side of the temple's street, between
+   the temple and the wall. Each is a pale paved square edged in brass: a stepped plinth with a gold statue of
+   the city's demigod on it, a molten fountain beside it that glows and
+   pulses, and four lamps.
+
+**How it's built now:**
+- **CITY TEST only.** All of it is gated on the city having a wall, so
+  cities in play look as they did.
+- The statue is the city's own demigod drawn in a new metal shader mode:
+  its colours become a gold sheen, so it reads as cast, not painted.
+- **Cost** (from the wide view on the headless box): 600 draws and 819k
+  triangles, against 530 draws and 784k without it. A rich 3-storey home is
+  under 4,400 triangles; the lamps and plazas under 30,000 for the city.
+  Deck check: open.
+
+**Not yet tried** (the other four ways): order (straight, even rows inside,
+crooked ones out), ornament (carving, columns, crests on the homes), taps
+(pipe taps that bring molten metal to the rich homes only), and robot
+classes (priests and the wealthy look different from the miners).
+
+**To decide after seeing it:**
+1. Is brass the right rich colour, or should the rich wear the city's
+   flame colour?
+2. Does the statue stay, and is it always the city's demigod, or the one
+   that has served longest?
+3. Which of the four left to try, if any?
+
 ## Parts
 
 Each part is its own PR, played before the next:

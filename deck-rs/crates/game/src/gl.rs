@@ -14,6 +14,8 @@ pub enum Mode {
     Emissive = 1,
     Sky = 2,
     Hud = 3,
+    /// Lit, but in one metal: each colour's brightness times the colour given (a statue).
+    Metal = 4,
 }
 pub struct Mesh {
     vao: glow::VertexArray,
@@ -61,14 +63,15 @@ void main() {
   vec4 wp = M * vec4(aPos, 1.0);
   vWp = wp.xyz;
   vec3 n = normalize(mat3(M) * aNrm);
-  vec3 col = aCol * aInst.rgb;
+  vec3 col = uMode == 4 ? vec3(0.35 + 0.9 * dot(aCol, vec3(0.299, 0.587, 0.114))) * aInst.rgb
+                        : aCol * aInst.rgb;
   // The instance's last number packs its glow (0..1) and, above 2, sixteenths still drawn.
   float k = floor(aInst.a / 2.0);
   vCov = k < 1.0 ? 1.0 : k / 16.0;
   float em = max(aInst.a - 2.0 * k, uMode == 1 ? 1.0 : 0.0);
   float diff = max(0.0, dot(n, uLight)) * 0.72 + 0.28 + 0.1 * n.y;
   vCol = uMode == 2 ? normalize(aPos) : col;
-  vDiff = diff; vEm = (uMode == 0) ? em : 1.0;
+  vDiff = diff; vEm = (uMode == 0 || uMode == 4) ? em : 1.0;
   vDist = length(wp.xyz - uEye);
   if (uMode == 2) { gl_Position = uVP * vec4(uEye + normalize(aPos) * 1500.0, 1.0); gl_Position.z = gl_Position.w * 0.9999; }
   else gl_Position = uVP * wp;

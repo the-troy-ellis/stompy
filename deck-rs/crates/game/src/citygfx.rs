@@ -80,6 +80,15 @@ pub(crate) const PLATE: [f32; 3] = [0.42, 0.38, 0.34];
 /// Light steel (an iris's blades, a piston's rod), BARRY's teal (capacitors), an old patch.
 const BRIGHT: [f32; 3] = [0.55, 0.57, 0.62];
 pub(crate) const TEAL: [f32; 3] = [0.3, 0.75, 0.66];
+/// The walled city's finish (`docs/specs/08-buildings.md`, "Inside, wealth"): brass trim, and
+/// the pale plates its homes are printed in.
+pub(crate) const BRASS: [f32; 3] = [0.8, 0.62, 0.3];
+const RICH: [[f32; 3]; 4] = [
+    [0.82, 0.79, 0.71],
+    [0.76, 0.74, 0.68],
+    [0.86, 0.84, 0.78],
+    [0.7, 0.71, 0.72],
+];
 pub(crate) const RUST: [f32; 3] = [0.42, 0.26, 0.17];
 /// The flanges on the tubes.
 pub const FLANGE: [f32; 3] = [0.24, 0.23, 0.25];
@@ -1341,6 +1350,17 @@ pub fn storey(seed: u32, k: usize) -> Storey {
         side_box: (k > 0 && d.chance(0.25)).then(|| d.sign()),
     }
 }
+/// Storey `k` as it's finished: a rich home's (inside a wall) in pale plate, none of its windows
+/// boarded, no rust and nothing hung on its sides; the same size and place either way, so its
+/// head and its tube are where they'd be.
+fn finish(seed: u32, k: usize, rich: bool) -> Storey {
+    let mut s = storey(seed, k);
+    if rich {
+        s.col = RICH[Dice::new(seed, 200 + k as u32).pick(RICH.len())];
+        (s.boarded, s.rust, s.side_box) = (None, None, None);
+    }
+    s
+}
 /// A storey's windows: middle and radius each (a slit's half width as its radius, `true`).
 fn windows(s: &Storey) -> Vec<(V3, f32, bool)> {
     let (y, z) = (s.y0 + s.h * 0.55, s.d * 0.5);
@@ -1396,9 +1416,12 @@ pub fn home_pupil(seed: u32, n: usize) -> M4 {
 /// A home of `n` storeys with seed `seed`: on legs (four jointed ones, two thick ones, or a
 /// plinth of sleepers), riveted storeys narrowing as they rise each a little off true, the
 /// windows of each, the door, a pipe or two, balconies and boxes stuck on, the roof and what's on
-/// it, and the head; storeys `STOREY_H` each, its foot at 0.
-pub fn home(seed: u32, n: usize, paint: [f32; 3]) -> Builder {
+/// it, and the head; storeys `STOREY_H` each, its foot at 0. A `rich` one (inside a wall) is
+/// finished as `finish` says, its trim in brass, a rail all round its roof, no crates, and a
+/// brass spire on its head.
+pub fn home(seed: u32, n: usize, paint: [f32; 3], rich: bool) -> Builder {
     let mut b = Builder::default();
+    let trim = if rich { BRASS } else { STEEL };
     let dark = shade(paint, 0.55);
     let w = HOME_W;
     let mut d = Dice::new(seed, 1);
@@ -1447,7 +1470,8 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3]) -> Builder {
                     } else {
                         t(0., y, o) * M4::s(w * 0.9, 0.28, 0.9)
                     };
-                    b.cube1(m, if i == 1 { shade(STEEL, 0.8) } else { RUST });
+                    let worn = if rich { shade(STEEL, 0.9) } else { RUST };
+                    b.cube1(m, if i == 1 { shade(STEEL, 0.8) } else { worn });
                 }
             }
         }
@@ -1455,7 +1479,7 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3]) -> Builder {
     let pipe_x = d.sign() * w * 0.3;
     let two_pipes = d.chance(0.3);
     for k in 0..n {
-        let s = storey(seed, k);
+        let s = finish(seed, k, rich);
         let (sw, sh, sd, y0, dx) = (s.w, s.h, s.d, s.y0, s.dx);
         b.bbox(t(dx, y0 + sh * 0.5, 0.), v3(sw, sh, sd), 0.2, 1., s.col);
         if let Some(side) = s.rust {
@@ -1492,7 +1516,7 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3]) -> Builder {
                     v3(r * 2. + 0.3, 0.7, 0.12),
                     0.04,
                     1.,
-                    STEEL,
+                    trim,
                 );
                 b.bbox(
                     t(c.x, c.y, c.z + 0.08),
@@ -1502,7 +1526,7 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3]) -> Builder {
                     DARK,
                 );
             } else {
-                eye(&mut b, t(c.x, c.y, c.z), r, 0.2, 8, STEEL);
+                eye(&mut b, t(c.x, c.y, c.z), r, 0.2, 8, trim);
             }
             if s.boarded == Some(i) {
                 b.bbox(
@@ -1538,7 +1562,7 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3]) -> Builder {
                 v3(dx + bw * 0.5, y0 + 1.0, z + 0.4),
                 0.07,
                 4,
-                shade(paint, 0.8),
+                if rich { BRASS } else { shade(paint, 0.8) },
             );
         }
         // A box hung on a side: a tank or a vent unit.
@@ -1640,7 +1664,7 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3]) -> Builder {
         shade(STEEL, 0.75),
     );
     let mut d = Dice::new(seed, 5);
-    if d.chance(0.7) {
+    if d.chance(0.7) || rich {
         let (rx, rz) = (tw * 0.5 + 0.1, td * 0.5 + 0.1);
         let corners = [
             v3(tx - rx, 0., -rz),
@@ -1657,7 +1681,7 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3]) -> Builder {
                 c + y + v3(0., 0.55, 0.),
                 0.07,
                 4,
-                shade(paint, 0.8),
+                if rich { BRASS } else { shade(paint, 0.8) },
             );
         }
     }
@@ -1666,7 +1690,9 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3]) -> Builder {
     for i in 0..1 + d.chance(0.5) as usize {
         let x = tx + side * if i == 0 { 1. } else { -1. } * tw * 0.3;
         let at = v3(x, roof + 0.25, -td * 0.3);
-        match d.pick(5) {
+        // The rich keep no crates on the roof: a flag instead.
+        let pick = d.pick(5);
+        match if rich && pick == 3 { 4 } else { pick } {
             0 => {
                 // A tank on legs.
                 for (lx, lz) in [(-0.4, -0.4), (0.4, -0.4), (-0.4, 0.4), (0.4, 0.4)] {
@@ -1736,7 +1762,13 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3]) -> Builder {
     let mut d = Dice::new(seed, 9);
     b.bbox(hf, hs, 0.2, 1., paint);
     let e = home_eye(seed, n);
-    eye(&mut b, e, er, 0.18, 12, STEEL);
+    eye(&mut b, e, er, 0.18, 12, trim);
+    if rich {
+        // A brass spire on its crown, a ball on top.
+        let at = hf.apply(v3(0., hs.y * 0.5, -0.2));
+        b.rod(at, at + v3(0., 1.0, 0.), 0.14, 6, BRASS);
+        b.sphere(t(at.x, at.y + 1.1, at.z) * M4::s1(0.5), BRASS, 6, 3);
+    }
     b.bbox(
         e * t(0., er + 0.3, 0.12) * M4::rz(d.range(-0.22, 0.22)) * M4::rx(-0.3),
         v3(hs.x * 0.6, 0.18, 0.55),
@@ -1787,13 +1819,13 @@ pub fn home(seed: u32, n: usize, paint: [f32; 3]) -> Builder {
 pub const HOME_NEAR: f32 = 110.;
 /// A home as seen from afar: the same storeys, legs, roof and head as plain boxes, the windows
 /// dark, and its roof clutter as a box, so its outline is still its own.
-pub fn home_far(seed: u32, n: usize, paint: [f32; 3]) -> Builder {
+pub fn home_far(seed: u32, n: usize, paint: [f32; 3], rich: bool) -> Builder {
     let mut b = Builder::default();
     let dark = shade(paint, 0.55);
     let w = HOME_W;
     b.cube1(t(0., 0.45, 0.) * M4::s(w * 0.85, 0.9, w * 0.75), dark);
     for k in 0..n {
-        let s = storey(seed, k);
+        let s = finish(seed, k, rich);
         b.cube1(t(s.dx, s.y0 + s.h * 0.5, 0.) * M4::s(s.w, s.h, s.d), s.col);
         b.cube1(
             t(s.dx, s.y0 + s.h - 0.22, 0.) * M4::s(s.w + 0.16, 0.3, s.d + 0.16),
@@ -1830,9 +1862,9 @@ pub fn home_far(seed: u32, n: usize, paint: [f32; 3]) -> Builder {
 }
 /// The lenses of storey `k` of the home with seed `seed` (the windows not boarded over), white,
 /// to draw glowing when someone's in.
-pub fn home_lit(seed: u32, k: usize) -> Builder {
+pub fn home_lit(seed: u32, k: usize, rich: bool) -> Builder {
     let mut b = Builder::default();
-    let s = storey(seed, k);
+    let s = finish(seed, k, rich);
     for (i, (c, r, slit)) in windows(&s).into_iter().enumerate() {
         if s.boarded == Some(i) {
             continue;
@@ -1986,16 +2018,24 @@ pub fn flame() -> Builder {
 }
 /// One home's meshes, built the first time it's drawn with so many storeys (`home`,
 /// `home_far`, and each storey's lit lenses, `home_lit`).
+/// A home's meshes: near, far, each storey's lit windows (while it's printing), and all of them
+/// at once (one draw when it's standing).
 pub struct HomeMeshes {
     pub near: Mesh,
     pub far: Mesh,
     pub lit: Vec<Mesh>,
+    pub lit_all: Mesh,
 }
-pub fn home_meshes(gl: &Gl, seed: u32, n: usize, paint: [f32; 3]) -> HomeMeshes {
+pub fn home_meshes(gl: &Gl, seed: u32, n: usize, paint: [f32; 3], rich: bool) -> HomeMeshes {
+    let mut all = Builder::default();
+    for k in 0..n {
+        all.d.extend_from_slice(&home_lit(seed, k, rich).d);
+    }
     HomeMeshes {
-        near: home(seed, n, paint).upload(gl),
-        far: home_far(seed, n, paint).upload(gl),
-        lit: (0..n).map(|k| home_lit(seed, k).upload(gl)).collect(),
+        near: home(seed, n, paint, rich).upload(gl),
+        far: home_far(seed, n, paint, rich).upload(gl),
+        lit: (0..n).map(|k| home_lit(seed, k, rich).upload(gl)).collect(),
+        lit_all: all.upload(gl),
     }
 }
 pub fn build(gl: &Gl) -> CityMeshes {
@@ -2104,10 +2144,15 @@ mod tests {
         assert!(temple(p).tris() < 9000, "the temple: {}", temple(p).tris());
         // Dozens of homes a city, each its own: detailed near, plain past `HOME_NEAR`.
         for seed in (0..40).map(|k| home_seed(k % 3, k % 3, k, k % 2)) {
-            let (near, far) = (home(seed, 3, p).tris(), home_far(seed, 3, p).tris());
+            let (near, far) = (
+                home(seed, 3, p, false).tris(),
+                home_far(seed, 3, p, false).tris(),
+            );
+            let rich = home(seed, 3, p, true).tris();
+            assert!(rich < 4400, "a rich home, near: {rich}");
             assert!(near < 4200, "a home: {near}");
             assert!(far < 320, "a far home: {far}");
-            let tall = home(seed, 10, p).tris();
+            let tall = home(seed, 10, p, true).tris();
             assert!(tall < 12000, "a tower: {tall}");
         }
     }
