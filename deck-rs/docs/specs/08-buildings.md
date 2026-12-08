@@ -518,6 +518,52 @@ height (3, 6, 3 with the towers), and the classes follow them.
 4. **A fourth class?** For example, the surgeon's builders, who keep the
    prints.
 
+### Inside, the shapes (proposed, 2026-12-08)
+
+The owner (2026-12-08): "Can we make the shapes of the buildings more
+architecturally interesting?" A home was a stack of boxes, each a little
+narrower, so every class had the same outline. Now each class builds round
+its storeys in a way of its own:
+
+- **The keepers' home is a works.** On one side, a round tank tower taller
+  than the house, hooped in brass, with a cone on top and a copper pipe
+  across. On the other, a shed with a sawtooth roof: three teeth, their
+  lights glowing toward the street, and a big door glowing within.
+- **The priests' home is a temple.**
+  - A portico before the door: four columns with brass caps, a beam, a low
+    pediment edged in brass, and a step.
+  - Flying buttresses up both sides: a stepped pier with a pinnacle, and
+    two arms flying up to the walls.
+  - A pointed arch over each eye window, and pinnacles at the roof's back
+    corners.
+- **The overseers' home is a watch house.**
+  - A round turret on a front corner, banded in the paint each storey, a
+    lit slit in each looking out.
+  - At the turret's top, a lantern, lit all round, under a tall cone.
+  - An arcade of arches along the ground floor, with the first gallery on
+    it.
+  - The turret's lantern replaces the roof searchlight.
+
+**How it's built:**
+- Only in CITY TEST, like the classes.
+- The storeys are untouched: everything is built round them. So the tubes
+  and the head find a home where they did, and the buttresses stop below
+  the side sockets of the tall priests' homes.
+- From afar, each new part is a plain box, cone or drum, so the outlines
+  still read past 110 m.
+- **Cost:** the wide view is 832k triangles, against 825k before, with the
+  same draws. Deck check: open.
+
+**To decide after seeing it:**
+1. Should homes in play get shapes too? For example, plain cultists' homes
+   might lean, get a lean-to or a water tank; nothing grand.
+2. How do the shapes print? For now they rise with the print like the
+   storeys, and what stands over the roof (the tank's cone, the lantern)
+   appears when the print is done. They could print as parts of their own,
+   after the house.
+3. Are any of them too much? The overseers' tower with its turret is the
+   busiest.
+
 ## Parts
 
 Each part is its own PR, played before the next:

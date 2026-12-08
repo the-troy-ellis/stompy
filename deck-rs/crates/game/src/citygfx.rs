@@ -1734,6 +1734,7 @@ fn home_parts(seed: u32, n: usize, paint: [f32; 3], class: Class) -> (Builder, B
             }
         }
     }
+    class_mass(&mut b, &mut g, seed, n, class, paint);
     // The roof: a slab overhanging the top storey, a rail round it (mostly), what's on it.
     let top = storey(seed, n - 1);
     let (tw, td, tx) = (top.w, top.d, top.dx);
@@ -2034,9 +2035,380 @@ fn class_storey(
         }
     }
 }
+/// Which front corner of the roof the telescope (or a plain home's clutter) takes.
+fn roof_side(seed: u32) -> f32 {
+    let mut d = Dice::new(seed, 5);
+    let _ = d.chance(0.7);
+    d.sign()
+}
+/// Stone for the priests' columns and buttresses.
+fn stone() -> [f32; 3] {
+    shade(PRIEST[1], 0.92)
+}
+/// A wedge from `x0` to `x1` across, from `za` to `zb` deep: its foot at `y0`, rising to `y1`
+/// along the `za` edge and to `y2` along the `zb` one.
+#[allow(clippy::too_many_arguments)]
+fn wedge(
+    b: &mut Builder,
+    x0: f32,
+    x1: f32,
+    za: f32,
+    zb: f32,
+    y0: f32,
+    y1: f32,
+    y2: f32,
+    col: [f32; 3],
+) {
+    hexa(
+        b,
+        [
+            v3(x0, y0, za),
+            v3(x1, y0, za),
+            v3(x0, y1, za),
+            v3(x1, y1, za),
+            v3(x0, y0, zb),
+            v3(x1, y0, zb),
+            v3(x0, y2, zb),
+            v3(x1, y2, zb),
+        ],
+        col,
+    );
+}
+/// What a rich class builds round its home's storeys, so its shape is its own (the owner,
+/// 2026-12-08: "Can we make the shapes of the buildings more architecturally interesting?").
+/// The storeys stay as they are, so the tubes and the head find them where they were. The keepers
+/// a works: a round tank tower on one side, a shed with a sawtooth roof on the other. The priests
+/// a temple: a portico of columns before the door, flying buttresses up the sides, pointed arches
+/// over the eyes, pinnacles. The overseers a watch house: a round turret on a front corner with a
+/// lantern under a cone, an arcade along the ground floor the first gallery stands on.
+fn class_mass(
+    b: &mut Builder,
+    g: &mut Builder,
+    seed: u32,
+    n: usize,
+    class: Class,
+    paint: [f32; 3],
+) {
+    let h = n as f32 * STOREY_H;
+    let s0 = finish(seed, 0, class);
+    let fz = s0.d * 0.5;
+    match class {
+        Class::Plain => {}
+        Class::Keeper => {
+            let side = Dice::new(seed, 21).sign();
+            // The tank tower, hooped in brass, a cone on it, a pipe across to the house.
+            let (x, z, top) = (side * 5.0, -0.6, h + 2.2);
+            b.cyl(
+                t(x, top * 0.5, z) * M4::s(3.2, top, 3.2),
+                shade(DARK, 1.6),
+                10,
+                1.,
+            );
+            for y in [top * 0.3, top * 0.62, top - 0.3] {
+                b.cyl(t(x, y, z) * M4::s(3.4, 0.22, 3.4), BRASS, 10, 1.);
+            }
+            b.cyl(t(x, top + 0.6, z) * M4::s(3.3, 1.2, 3.3), DARK, 10, 0.);
+            b.rod(
+                v3(x, h - 0.8, z),
+                v3(side * 3.3, h - 0.8, z),
+                0.45,
+                6,
+                COPPER,
+            );
+            // The shed: one high storey, a door glowing, its roof three teeth with their lights
+            // lit, facing the street.
+            let (sx, sw, sh, sd, sz) = (-side * 5.6, 4.2, 3.0, 5.6, 0.2);
+            b.bbox(t(sx, sh * 0.5, sz), v3(sw, sh, sd), 0.1, 1., KEEPER[1]);
+            b.bbox(
+                t(sx, 1.15, sz + sd * 0.5 + 0.03),
+                v3(2.4, 2.3, 0.1),
+                0.02,
+                1.,
+                DARK,
+            );
+            g.cube1(
+                t(sx, 0.75, sz + sd * 0.5 + 0.09) * M4::s(1.9, 1.2, 0.04),
+                HOT,
+            );
+            for i in 0..3 {
+                let z0 = sz - sd * 0.5 + sd * i as f32 / 3.;
+                let z1 = z0 + sd / 3.;
+                let (x0, x1) = (sx - sw * 0.5, sx + sw * 0.5);
+                wedge(
+                    b,
+                    x0,
+                    x1,
+                    z0,
+                    z1,
+                    sh,
+                    sh + 0.05,
+                    sh + 1.2,
+                    shade(STEEL, 0.7),
+                );
+                g.cube1(
+                    t(sx, sh + 0.6, z1 + 0.03) * M4::s(sw * 0.86, 0.9, 0.04),
+                    HOT,
+                );
+            }
+        }
+        Class::Priest => {
+            let stone = stone();
+            // The portico: four columns, a beam, a low pediment edged in brass, a step.
+            let (pz, ph) = (fz + 1.5, 2.25);
+            for x in [-2.7, -0.9, 0.9, 2.7] {
+                b.cube1(t(x, 0.15, pz) * M4::s(0.6, 0.3, 0.6), stone);
+                b.rod(v3(x, 0.3, pz), v3(x, ph - 0.2, pz), 0.38, 8, stone);
+                b.cube1(t(x, ph - 0.1, pz) * M4::s(0.6, 0.2, 0.6), BRASS);
+            }
+            b.bbox(
+                t(0., ph + 0.15, fz + 0.9),
+                v3(6.4, 0.3, 1.9),
+                0.03,
+                1.,
+                stone,
+            );
+            let (y0, y1, zb) = (ph + 0.3, ph + 0.85, fz + 1.85);
+            hexa(
+                b,
+                [
+                    v3(-3.2, y0, fz),
+                    v3(3.2, y0, fz),
+                    v3(0., y1, fz),
+                    v3(0., y1, fz),
+                    v3(-3.2, y0, zb),
+                    v3(3.2, y0, zb),
+                    v3(0., y1, zb),
+                    v3(0., y1, zb),
+                ],
+                stone,
+            );
+            for x in [-1., 1.] {
+                b.rod(
+                    v3(x * 3.25, y0, zb + 0.06),
+                    v3(0., y1 + 0.05, zb + 0.06),
+                    0.1,
+                    4,
+                    BRASS,
+                );
+            }
+            b.cube1(t(0., 0.08, fz + 2.3) * M4::s(6.6, 0.16, 0.6), stone);
+            // Flying buttresses: a stepped pier each side, a pinnacle on it, arms flying up to
+            // the wall.
+            let ph = if n >= 4 { 8. } else { (h - 1.5).max(2.) };
+            for x in [-1., 1.] {
+                let px = x * 5.0;
+                b.bbox(
+                    t(px, ph * 0.25, 0.),
+                    v3(1.3, ph * 0.5, 1.6),
+                    0.05,
+                    1.,
+                    stone,
+                );
+                b.bbox(
+                    t(px, ph * 0.75, 0.),
+                    v3(0.9, ph * 0.5, 1.2),
+                    0.05,
+                    1.,
+                    stone,
+                );
+                b.cyl(t(px, ph + 0.9, 0.) * M4::s(0.9, 1.8, 0.9), stone, 4, 0.);
+                b.sphere(t(px, ph + 1.85, 0.) * M4::s1(0.28), BRASS, 4, 2);
+                for (k, y) in [(2, 5.6), (3, 8.0)] {
+                    if k >= n {
+                        continue;
+                    }
+                    let s = finish(seed, k, class);
+                    let wall = s.dx + x * s.w * 0.5;
+                    b.rod(
+                        v3(px - x * 0.4, y - 1.6, 0.),
+                        v3(wall, y, 0.),
+                        0.42,
+                        6,
+                        stone,
+                    );
+                }
+            }
+            // A pointed arch over each eye.
+            for k in 1..n {
+                for (c, r, _) in windows(&finish(seed, k, class)) {
+                    for x in [-1., 1.] {
+                        b.rod(
+                            v3(c.x + x * (r + 0.32), c.y - 0.15, c.z + 0.1),
+                            v3(c.x, c.y + r + 0.75, c.z + 0.1),
+                            0.16,
+                            4,
+                            shade(stone, 0.78),
+                        );
+                    }
+                }
+            }
+            // Pinnacles at the roof's back corners.
+            let top = finish(seed, n - 1, class);
+            for x in [-1., 1.] {
+                b.cyl(
+                    t(
+                        top.dx + x * (top.w * 0.5 - 0.35),
+                        h + 1.05,
+                        -(top.d * 0.5 - 0.35),
+                    ) * M4::s(0.6, 1.6, 0.6),
+                    stone,
+                    4,
+                    0.,
+                );
+            }
+        }
+        Class::Overseer => {
+            let top = finish(seed, n - 1, class);
+            let side = -roof_side(seed);
+            let (tx, tz, r) = (top.dx + side * top.w * 0.5, top.d * 0.5, 1.35);
+            let tt = h + 0.3;
+            // The turret, banded in the paint each storey, a lit slit in each looking out.
+            b.cyl(
+                t(tx, (0.3 + tt) * 0.5, tz) * M4::s(r * 2., tt - 0.3, r * 2.),
+                RICH[0],
+                10,
+                1.,
+            );
+            let out = v3(side, 0., 1.).norm();
+            let yaw = out.x.atan2(out.z);
+            for k in 0..n {
+                if k > 0 {
+                    b.cyl(
+                        t(tx, k as f32 * STOREY_H - 0.22, tz)
+                            * M4::s(r * 2. + 0.15, 0.28, r * 2. + 0.15),
+                        paint,
+                        10,
+                        1.,
+                    );
+                }
+                let y = if k == 0 {
+                    1.6
+                } else {
+                    k as f32 * STOREY_H + 1.2
+                };
+                let p = v3(tx, y, tz) + out * (r - 0.02);
+                b.bbox(
+                    t(p.x, p.y, p.z) * M4::ry(yaw),
+                    v3(0.5, 1.0, 0.12),
+                    0.02,
+                    1.,
+                    BRASS,
+                );
+                g.cube1(
+                    t(p.x, p.y, p.z) * M4::ry(yaw) * t(0., 0., 0.07) * M4::s(0.3, 0.78, 0.04),
+                    [1.; 3],
+                );
+            }
+            // The lantern: a brass ledge, the lamp room lit all round, a cone in the paint, a ball.
+            b.cyl(
+                t(tx, tt + 0.08, tz) * M4::s(r * 2. + 0.35, 0.16, r * 2. + 0.35),
+                BRASS,
+                10,
+                1.,
+            );
+            g.cyl(t(tx, tt + 0.62, tz) * M4::s(1.8, 0.95, 1.8), [1.; 3], 8, 1.);
+            for i in 0..4 {
+                let a = (i as f32 + 0.5) / 4. * TAU;
+                let q = v3(tx + a.sin() * 1.0, tt + 0.1, tz + a.cos() * 1.0);
+                b.rod(q, q + v3(0., 1.05, 0.), 0.12, 4, BRASS);
+            }
+            b.cyl(
+                t(tx, tt + 2.25, tz) * M4::s(r * 2. + 0.5, 2.3, r * 2. + 0.5),
+                shade(paint, 0.8),
+                10,
+                0.,
+            );
+            b.sphere(t(tx, tt + 3.5, tz) * M4::s1(0.35), BRASS, 6, 3);
+            // The arcade along the ground floor's front: four piers, arches between, a roof the
+            // first gallery stands on.
+            let az = fz + 0.85;
+            let xs = [-3.3, -1.1, 1.1, 3.3];
+            for x in xs {
+                b.bbox(t(x, 1.2, az), v3(0.45, 2.4, 0.45), 0.04, 1., RICH[2]);
+            }
+            for w in xs.windows(2) {
+                let (x0, x1) = (w[0] + 0.2, w[1] - 0.2);
+                let pts = [
+                    v3(x0, 1.7, az),
+                    v3(x0 + 0.4, 2.15, az),
+                    v3(x1 - 0.4, 2.15, az),
+                    v3(x1, 1.7, az),
+                ];
+                for i in 0..3 {
+                    b.rod(pts[i], pts[i + 1], 0.16, 4, BRASS);
+                }
+            }
+            b.cube1(
+                t(0., 2.38, fz + 0.45) * M4::s(7.2, 0.14, 0.95),
+                shade(STEEL, 0.85),
+            );
+        }
+    }
+}
+/// `class_mass` from afar: its big shapes as plain boxes, cones and drums.
+fn class_mass_far(b: &mut Builder, seed: u32, n: usize, class: Class, paint: [f32; 3]) {
+    let h = n as f32 * STOREY_H;
+    let fz = finish(seed, 0, class).d * 0.5;
+    match class {
+        Class::Plain => {}
+        Class::Keeper => {
+            let side = Dice::new(seed, 21).sign();
+            let (x, z, top) = (side * 5.0, -0.6, h + 2.2);
+            b.cyl(
+                t(x, top * 0.5, z) * M4::s(3.2, top, 3.2),
+                shade(DARK, 1.6),
+                6,
+                1.,
+            );
+            b.cyl(t(x, top + 0.6, z) * M4::s(3.3, 1.2, 3.3), DARK, 6, 0.);
+            let sx = -side * 5.6;
+            b.cube1(t(sx, 1.5, 0.2) * M4::s(4.2, 3.0, 5.6), KEEPER[1]);
+            b.cube1(t(sx, 3.6, 0.2) * M4::s(4.2, 1.2, 5.6), shade(STEEL, 0.7));
+        }
+        Class::Priest => {
+            let stone = stone();
+            b.cube1(t(0., 1.4, fz + 1.2) * M4::s(6.4, 2.8, 2.0), stone);
+            let ph = if n >= 4 { 8. } else { (h - 1.5).max(2.) };
+            for x in [-1., 1.] {
+                b.cube1(t(x * 5.0, ph * 0.5, 0.) * M4::s(1.1, ph, 1.4), stone);
+                b.cyl(
+                    t(x * 5.0, ph + 0.9, 0.) * M4::s(0.9, 1.8, 0.9),
+                    stone,
+                    4,
+                    0.,
+                );
+            }
+        }
+        Class::Overseer => {
+            let top = finish(seed, n - 1, class);
+            let side = -roof_side(seed);
+            let (tx, tz) = (top.dx + side * top.w * 0.5, top.d * 0.5);
+            let tt = h + 0.3;
+            b.cyl(
+                t(tx, (0.3 + tt) * 0.5, tz) * M4::s(2.7, tt - 0.3, 2.7),
+                RICH[0],
+                6,
+                1.,
+            );
+            b.cyl(
+                t(tx, tt + 0.62, tz) * M4::s(1.8, 0.95, 1.8),
+                shade(BRASS, 1.2),
+                6,
+                1.,
+            );
+            b.cyl(
+                t(tx, tt + 2.25, tz) * M4::s(3.2, 2.3, 3.2),
+                shade(paint, 0.8),
+                6,
+                0.,
+            );
+            b.cube1(t(0., 1.25, fz + 0.65) * M4::s(7.2, 2.5, 0.6), RICH[2]);
+        }
+    }
+}
 /// What a rich class keeps on its roof (`at` the roof's middle, `tw` by `td`, `side` the corner
 /// picked): the keepers' stacks and crucible, the priests' braziers, the overseers' telescope
-/// and lamp.
+/// (its lamp is up its turret, `class_mass`).
 fn class_roof(b: &mut Builder, g: &mut Builder, class: Class, at: V3, tw: f32, td: f32, side: f32) {
     let corner = |x: f32, z: f32, k: f32| at + v3(x * (tw * 0.5 - k), 0., z * (td * 0.5 - k));
     match class {
@@ -2120,20 +2492,6 @@ fn class_roof(b: &mut Builder, g: &mut Builder, class: Class, at: V3, tw: f32, t
             b.rod(piv - dir * 0.9, piv + dir * 1.6, 0.34, 8, BRASS);
             b.rod(piv + dir * 1.4, piv + dir * 1.9, 0.5, 8, BRASS);
             b.rod(piv - dir * 1.15, piv - dir * 0.9, 0.18, 6, DARK);
-            // A searchlight on the other, on a post, its lens lit.
-            let p = corner(-side, 1., 0.75);
-            b.rod(p, p + v3(0., 0.95, 0.), 0.18, 6, DARK);
-            let c = p + v3(0., 1.4, 0.);
-            b.bbox(t(c.x, c.y - 0.4, c.z), v3(1.1, 0.12, 0.25), 0.02, 1., DARK);
-            b.rod(
-                c - v3(0., 0., 0.45),
-                c + v3(0., 0., 0.35),
-                0.9,
-                10,
-                shade(STEEL, 1.1),
-            );
-            b.rod(c + v3(0., 0., 0.33), c + v3(0., 0., 0.45), 1.0, 10, BRASS);
-            disc(g, t(c.x, c.y, c.z + 0.4), 0.4, 0., 0.08, 10, [1.; 3]);
         }
     }
 }
@@ -2289,6 +2647,7 @@ pub fn home_far(seed: u32, n: usize, paint: [f32; 3], class: Class) -> Builder {
             );
         }
     }
+    class_mass_far(&mut b, seed, n, class, paint);
     b.cube1(hf * M4::s(hs.x, hs.y, hs.z), paint);
     b.cube1(home_eye(seed, n) * M4::s(er * 2.6, er * 2.6, 0.2), DARK);
     b

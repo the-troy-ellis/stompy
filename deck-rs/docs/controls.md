@@ -127,7 +127,8 @@ looks rich: homes with brass, street lamps, and two plazas with a gold
 statue of your demigod (`specs/08-buildings.md`, "Inside, wealth"). Each
 ring is a class with homes of its own: the keepers of the flame by the
 furnace, the priests round the temple, the overseers by the wall
-(`specs/08-buildings.md`, "Inside, who lives where"). You
+(`specs/08-buildings.md`, "Inside, who lives where"), each its own shape: a
+works, a temple, a watch house ("Inside, the shapes"). You
 start in your demigod past the sprawl's edge, facing it; ENEMIES sets how many come (0 for a quiet look round). It comes before
 CITY and DIGGER, and never ends.
 
