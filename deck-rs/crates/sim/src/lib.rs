@@ -32,6 +32,7 @@ pub mod gait;
 pub mod game;
 pub mod geom;
 pub mod ground;
+pub mod homes;
 pub mod jets;
 pub mod mech;
 pub mod melee;
@@ -46,5 +47,6 @@ pub mod tube;
 pub mod update;
 pub mod voice;
 pub mod wheel;
+pub mod wreck;
 
 pub use game::*;

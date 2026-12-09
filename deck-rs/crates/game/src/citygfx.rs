@@ -1272,49 +1272,10 @@ pub fn temple_glow() -> Builder {
 /// riveted storeys, a roof and the head, but each picks its parts from a kit. Each storey is
 /// decided on its own (its dice from the seed and its number), so a home keeps the storeys it
 /// has as it grows; the legs, roof and head from the seed alone.
-pub fn home_seed(city: usize, ring: usize, gap: usize, slot: usize) -> u32 {
-    let mut h = 0x9E37_79B9u32 ^ (city as u32 + 1).wrapping_mul(0x85EB_CA6B);
-    for v in [ring, gap, slot] {
-        h = (h ^ (v as u32 + 7)).wrapping_mul(0x27D4_EB2D);
-        h ^= h >> 15;
-    }
-    h | 1
-}
-/// A small seeded dice for a home's parts.
-struct Dice(u32);
-impl Dice {
-    fn new(seed: u32, salt: u32) -> Dice {
-        let mut d = Dice((seed ^ salt.wrapping_mul(0x9E37_79B9)) | 1);
-        for _ in 0..3 {
-            d.next();
-        }
-        d
-    }
-    fn next(&mut self) -> f32 {
-        let mut x = self.0;
-        x ^= x << 13;
-        x ^= x >> 17;
-        x ^= x << 5;
-        self.0 = x;
-        (x >> 8) as f32 / (1u32 << 24) as f32
-    }
-    fn pick(&mut self, n: usize) -> usize {
-        ((self.next() * n as f32) as usize).min(n - 1)
-    }
-    fn chance(&mut self, p: f32) -> bool {
-        self.next() < p
-    }
-    fn range(&mut self, a: f32, b: f32) -> f32 {
-        a + (b - a) * self.next()
-    }
-    fn sign(&mut self) -> f32 {
-        if self.chance(0.5) {
-            1.
-        } else {
-            -1.
-        }
-    }
-}
+pub use stompy_sim::homes::home_seed;
+use stompy_sim::homes::Dice;
+#[cfg(test)]
+use stompy_sim::homes::WHOLE;
 /// How a storey's front is lit: portholes (where, how big) and slits (where, how big).
 #[derive(Clone, Copy, PartialEq)]
 enum Win {
@@ -1340,20 +1301,18 @@ pub struct Storey {
     balcony: bool,
     side_box: Option<f32>,
 }
-/// Storey `k` of the home with seed `seed`. They narrow as they rise, a step in every fourth.
-pub fn storey(seed: u32, k: usize) -> Storey {
+/// Storey `k` from the ground of a home with seed `seed` whose storeys are numbered `ids` (from
+/// the ground up). Its size is the sim's (`stompy_sim::homes::storey`: the box a foot or a shot
+/// meets), its looks its own number's, so a storey that drops onto what's left looks as it did.
+/// They narrow as they rise, a step in every fourth.
+pub fn storey(seed: u32, ids: &[u8], k: usize) -> Storey {
+    let at = k;
+    let k = ids[at] as usize;
+    let size = stompy_sim::homes::storey(seed, k, at);
     let mut d = Dice::new(seed, 100 + k as u32);
-    let w = HOME_W;
-    let narrow = if k == 0 {
-        1.
-    } else {
-        (0.93 - 0.022 * (k - 1) as f32 - 0.03 * (k / 4) as f32).max(0.66) + d.range(-0.03, 0.03)
-    };
-    let (h, y0) = if k == 0 {
-        (STOREY_H - 0.8, 0.8)
-    } else {
-        (STOREY_H, k as f32 * STOREY_H)
-    };
+    if k > 0 {
+        d.next(); // its narrowing (the sim's)
+    }
     let cols = [
         PLATE,
         shade(PLATE, 0.86),
@@ -1385,12 +1344,15 @@ pub fn storey(seed: u32, k: usize) -> Storey {
         Win::One(_) | Win::Slit => 1,
         Win::Three => 3,
     };
+    if k > 0 {
+        d.next(); // its offset (the sim's)
+    }
     Storey {
-        w: w * narrow,
-        h,
-        d: w * if k == 0 { 0.9 } else { narrow * 0.92 },
-        y0,
-        dx: if k == 0 { 0. } else { d.range(-0.3, 0.3) },
+        w: size.w,
+        h: size.h,
+        d: size.d,
+        y0: size.y0,
+        dx: size.dx,
         col: cols[d.pick(cols.len())],
         win,
         boarded: (k > 0 && n_win > 1 && d.chance(0.2)).then(|| d.pick(n_win)),
@@ -1400,14 +1362,27 @@ pub fn storey(seed: u32, k: usize) -> Storey {
         side_box: (k > 0 && d.chance(0.25)).then(|| d.sign()),
     }
 }
+/// The plate of rubble from storey number `id` of a home with seed `seed` (or a shack's,
+/// `stompy_sim::wreck::SHACK`: scrap and rust).
+pub fn rubble_col(seed: u32, id: u8) -> [f32; 3] {
+    if id == stompy_sim::wreck::SHACK {
+        return if seed.is_multiple_of(3) {
+            RUST
+        } else {
+            shade(STEEL, 0.85)
+        };
+    }
+    storey(seed, &[id], 0).col
+}
 /// Storey `k` as it's finished: a rich home's (inside a wall) in pale plate, none of its windows
 /// boarded, no rust and nothing hung on its sides; the same size and place either way, so its
 /// head and its tube are where they'd be.
 /// Each class its own windows over the ground floor: the keepers' slits (as their furnace's),
 /// the priests' one big eye a storey (as their god's), the overseers' three to watch from. None has a balcony: the
 /// priests hang banners, the overseers have galleries.
-fn finish(seed: u32, k: usize, class: Class) -> Storey {
-    let mut s = storey(seed, k);
+fn finish(seed: u32, ids: &[u8], k: usize, class: Class) -> Storey {
+    let mut s = storey(seed, ids, k);
+    let k = ids[k] as usize;
     if class.rich() {
         let p = class.plates();
         s.col = p[Dice::new(seed, 200 + k as u32).pick(p.len())];
@@ -1440,9 +1415,10 @@ fn windows(s: &Storey) -> Vec<(V3, f32, bool)> {
 }
 /// The head on top of a home of `n` storeys with seed `seed`: its frame (its middle, turned a
 /// little), its size, and its eye's radius.
-pub fn home_head(seed: u32, n: usize) -> (M4, V3, f32) {
+pub fn home_head(seed: u32, ids: &[u8]) -> (M4, V3, f32) {
+    let n = ids.len();
     let mut d = Dice::new(seed, 7);
-    let top = storey(seed, n - 1);
+    let top = storey(seed, ids, n - 1);
     let k = d.range(0.85, 1.15);
     let size = v3(
         (HOME_W * 0.55 * k).min(top.w - 0.4),
@@ -1461,19 +1437,19 @@ pub fn home_head(seed: u32, n: usize) -> (M4, V3, f32) {
     )
 }
 /// How far over a home's top storey its head reaches.
-pub fn home_head_top(seed: u32, n: usize) -> f32 {
-    let (_, s, _) = home_head(seed, n);
+pub fn home_head_top(seed: u32, ids: &[u8]) -> f32 {
+    let (_, s, _) = home_head(seed, ids);
     0.25 + s.y
 }
 /// The head's eye, facing out of its face.
-fn home_eye(seed: u32, n: usize) -> M4 {
-    let (f, s, _) = home_head(seed, n);
+fn home_eye(seed: u32, ids: &[u8]) -> M4 {
+    let (f, s, _) = home_head(seed, ids);
     f * t(0., 0.08, s.z * 0.5)
 }
 /// The teal pupil of a home of `n` storeys, in its frame.
-pub fn home_pupil(seed: u32, n: usize) -> M4 {
-    let (_, _, r) = home_head(seed, n);
-    home_eye(seed, n) * t(0., 0., 0.06) * M4::rx(FRAC_PI_2) * M4::s(r * 0.62, 1., r * 0.62)
+pub fn home_pupil(seed: u32, ids: &[u8]) -> M4 {
+    let (_, _, r) = home_head(seed, ids);
+    home_eye(seed, ids) * t(0., 0., 0.06) * M4::rx(FRAC_PI_2) * M4::s(r * 0.62, 1., r * 0.62)
 }
 /// A home of `n` storeys with seed `seed`: on legs (four jointed ones, two thick ones, or a
 /// plinth of sleepers), riveted storeys narrowing as they rise each a little off true, the
@@ -1483,12 +1459,13 @@ pub fn home_pupil(seed: u32, n: usize) -> M4 {
 /// brass spire on its head. Each `class` inside adds its own (`class_storey`, `class_roof`,
 /// `class_head`).
 #[cfg(test)]
-pub fn home(seed: u32, n: usize, paint: [f32; 3], class: Class) -> Builder {
-    home_parts(seed, n, paint, class).0
+pub fn home(seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> Builder {
+    home_parts(seed, ids, paint, class).0
 }
 /// A home and what glows on it besides its windows (the keepers' molten, the priests' flames, the
 /// overseers' lamp), white, to draw lit with the windows.
-fn home_parts(seed: u32, n: usize, paint: [f32; 3], class: Class) -> (Builder, Builder) {
+fn home_parts(seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> (Builder, Builder) {
+    let n = ids.len();
     let mut b = Builder::default();
     let mut g = Builder::default();
     let rich = class.rich();
@@ -1560,7 +1537,7 @@ fn home_parts(seed: u32, n: usize, paint: [f32; 3], class: Class) -> (Builder, B
     let pipe_x = d.sign() * w * 0.3;
     let two_pipes = d.chance(0.3);
     for k in 0..n {
-        let s = finish(seed, k, class);
+        let s = finish(seed, ids, k, class);
         let (sw, sh, sd, y0, dx) = (s.w, s.h, s.d, s.y0, s.dx);
         b.bbox(t(dx, y0 + sh * 0.5, 0.), v3(sw, sh, sd), 0.2, 1., s.col);
         class_storey(&mut b, &mut g, &s, k, n, class, paint, seed);
@@ -1734,9 +1711,9 @@ fn home_parts(seed: u32, n: usize, paint: [f32; 3], class: Class) -> (Builder, B
             }
         }
     }
-    class_mass(&mut b, &mut g, seed, n, class, paint);
+    class_mass(&mut b, &mut g, seed, ids, class, paint);
     // The roof: a slab overhanging the top storey, a rail round it (mostly), what's on it.
-    let top = storey(seed, n - 1);
+    let top = storey(seed, ids, n - 1);
     let (tw, td, tx) = (top.w, top.d, top.dx);
     let roof = top.y0 + top.h;
     b.bbox(
@@ -1842,10 +1819,10 @@ fn home_parts(seed: u32, n: usize, paint: [f32; 3], class: Class) -> (Builder, B
     }
     // The head: its shell, the eye, a brow (cocked or not), fins, ears or a stack, an aerial,
     // the tag.
-    let (hf, hs, er) = home_head(seed, n);
+    let (hf, hs, er) = home_head(seed, ids);
     let mut d = Dice::new(seed, 9);
     b.bbox(hf, hs, 0.2, 1., paint);
-    let e = home_eye(seed, n);
+    let e = home_eye(seed, ids);
     eye(&mut b, e, er, 0.18, 12, trim);
     class_head(&mut b, class, hf, hs, e, er);
     b.bbox(
@@ -2085,15 +2062,16 @@ fn class_mass(
     b: &mut Builder,
     g: &mut Builder,
     seed: u32,
-    n: usize,
+    ids: &[u8],
     class: Class,
     paint: [f32; 3],
 ) {
+    let n = ids.len();
     let h = n as f32 * STOREY_H;
-    let s0 = finish(seed, 0, class);
+    let s0 = finish(seed, ids, 0, class);
     let fz = s0.d * 0.5;
     match class {
-        Class::Plain => plain_mass(b, seed, n),
+        Class::Plain => plain_mass(b, seed, ids),
         Class::Keeper => {
             let side = Dice::new(seed, 21).sign();
             // The tank tower, hooped in brass, a cone on it, a pipe across to the house.
@@ -2217,7 +2195,7 @@ fn class_mass(
                     if k >= n {
                         continue;
                     }
-                    let s = finish(seed, k, class);
+                    let s = finish(seed, ids, k, class);
                     let wall = s.dx + x * s.w * 0.5;
                     b.rod(
                         v3(px - x * 0.4, y - 1.6, 0.),
@@ -2230,7 +2208,7 @@ fn class_mass(
             }
             // A pointed arch over each eye.
             for k in 1..n {
-                for (c, r, _) in windows(&finish(seed, k, class)) {
+                for (c, r, _) in windows(&finish(seed, ids, k, class)) {
                     for x in [-1., 1.] {
                         b.rod(
                             v3(c.x + x * (r + 0.32), c.y - 0.15, c.z + 0.1),
@@ -2243,7 +2221,7 @@ fn class_mass(
                 }
             }
             // Pinnacles at the roof's back corners.
-            let top = finish(seed, n - 1, class);
+            let top = finish(seed, ids, n - 1, class);
             for x in [-1., 1.] {
                 b.cyl(
                     t(
@@ -2258,7 +2236,7 @@ fn class_mass(
             }
         }
         Class::Overseer => {
-            let top = finish(seed, n - 1, class);
+            let top = finish(seed, ids, n - 1, class);
             let side = -roof_side(seed);
             let (tx, tz, r) = (top.dx + side * top.w * 0.5, top.d * 0.5, 1.35);
             let tt = h + 0.3;
@@ -2373,11 +2351,12 @@ fn plain_adds(seed: u32) -> Vec<(Add, f32)> {
     v
 }
 /// Where storey `k`'s side wall is across (`x`), on side `s`.
-fn wall_x(seed: u32, k: usize, s: f32) -> f32 {
-    let st = storey(seed, k);
+fn wall_x(seed: u32, ids: &[u8], k: usize, s: f32) -> f32 {
+    let st = storey(seed, ids, k);
     st.dx + s * st.w * 0.5
 }
-fn plain_mass(b: &mut Builder, seed: u32, n: usize) {
+fn plain_mass(b: &mut Builder, seed: u32, ids: &[u8]) {
+    let n = ids.len();
     let h = n as f32 * STOREY_H;
     let mut d = Dice::new(seed, 37);
     for (add, s) in plain_adds(seed) {
@@ -2498,9 +2477,9 @@ fn plain_mass(b: &mut Builder, seed: u32, n: usize) {
                     );
                     // The landing, across to the wall, a post under it, a door in the wall.
                     let wx = if k < n {
-                        wall_x(seed, k, s)
+                        wall_x(seed, ids, k, s)
                     } else {
-                        wall_x(seed, n - 1, s)
+                        wall_x(seed, ids, n - 1, s)
                     };
                     let lz = zb + (zb - za).signum() * 0.6;
                     let (lx0, lx1) = (wx, x + o);
@@ -2526,7 +2505,7 @@ fn plain_mass(b: &mut Builder, seed: u32, n: usize) {
                 let brick = shade(RUST, 1.15);
                 b.bbox(t(x, top * 0.5, z), v3(0.9, top, 0.9), 0.05, 1., brick);
                 for k in 1..n {
-                    let wx = wall_x(seed, k, s);
+                    let wx = wall_x(seed, ids, k, s);
                     let y = k as f32 * STOREY_H + 1.2;
                     b.cube1(
                         t((wx + x) * 0.5, y, z) * M4::s((x - wx).abs() + 0.2, 0.18, 0.3),
@@ -2539,7 +2518,8 @@ fn plain_mass(b: &mut Builder, seed: u32, n: usize) {
         }
     }
 }
-fn plain_mass_far(b: &mut Builder, seed: u32, n: usize) {
+fn plain_mass_far(b: &mut Builder, seed: u32, ids: &[u8]) {
+    let n = ids.len();
     let h = n as f32 * STOREY_H;
     for (add, s) in plain_adds(seed) {
         match add {
@@ -2567,11 +2547,12 @@ fn plain_mass_far(b: &mut Builder, seed: u32, n: usize) {
     }
 }
 /// `class_mass` from afar: its big shapes as plain boxes, cones and drums.
-fn class_mass_far(b: &mut Builder, seed: u32, n: usize, class: Class, paint: [f32; 3]) {
+fn class_mass_far(b: &mut Builder, seed: u32, ids: &[u8], class: Class, paint: [f32; 3]) {
+    let n = ids.len();
     let h = n as f32 * STOREY_H;
-    let fz = finish(seed, 0, class).d * 0.5;
+    let fz = finish(seed, ids, 0, class).d * 0.5;
     match class {
-        Class::Plain => plain_mass_far(b, seed, n),
+        Class::Plain => plain_mass_far(b, seed, ids),
         Class::Keeper => {
             let side = Dice::new(seed, 21).sign();
             let (x, z, top) = (side * 5.0, -0.6, h + 2.2);
@@ -2601,7 +2582,7 @@ fn class_mass_far(b: &mut Builder, seed: u32, n: usize, class: Class, paint: [f3
             }
         }
         Class::Overseer => {
-            let top = finish(seed, n - 1, class);
+            let top = finish(seed, ids, n - 1, class);
             let side = -roof_side(seed);
             let (tx, tz) = (top.dx + side * top.w * 0.5, top.d * 0.5);
             let tt = h + 0.3;
@@ -2784,13 +2765,14 @@ fn class_head(b: &mut Builder, class: Class, hf: M4, hs: V3, e: M4, er: f32) {
 pub const HOME_NEAR: f32 = 110.;
 /// A home as seen from afar: the same storeys, legs, roof and head as plain boxes, the windows
 /// dark, and its roof clutter as a box, so its outline is still its own.
-pub fn home_far(seed: u32, n: usize, paint: [f32; 3], class: Class) -> Builder {
+pub fn home_far(seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> Builder {
+    let n = ids.len();
     let mut b = Builder::default();
     let dark = shade(paint, 0.55);
     let w = HOME_W;
     b.cube1(t(0., 0.45, 0.) * M4::s(w * 0.85, 0.9, w * 0.75), dark);
     for k in 0..n {
-        let s = finish(seed, k, class);
+        let s = finish(seed, ids, k, class);
         b.cube1(t(s.dx, s.y0 + s.h * 0.5, 0.) * M4::s(s.w, s.h, s.d), s.col);
         if class == Class::Overseer && k % 2 == 1 {
             b.cube1(
@@ -2813,7 +2795,7 @@ pub fn home_far(seed: u32, n: usize, paint: [f32; 3], class: Class) -> Builder {
             );
         }
     }
-    let top = storey(seed, n - 1);
+    let top = storey(seed, ids, n - 1);
     let roof = top.y0 + top.h;
     b.cube1(
         t(top.dx, roof + 0.12, 0.) * M4::s(top.w + 0.5, 0.25, top.d + 0.5),
@@ -2822,7 +2804,7 @@ pub fn home_far(seed: u32, n: usize, paint: [f32; 3], class: Class) -> Builder {
     let mut d = Dice::new(seed, 5);
     let _ = d.chance(0.7);
     let side = d.sign();
-    let (hf, hs, er) = home_head(seed, n);
+    let (hf, hs, er) = home_head(seed, ids);
     let at = v3(top.dx, roof + 0.25, 0.);
     let corner = |x: f32, z: f32, k: f32| at + v3(x * (top.w * 0.5 - k), 0., z * (top.d * 0.5 - k));
     match class {
@@ -2868,16 +2850,16 @@ pub fn home_far(seed: u32, n: usize, paint: [f32; 3], class: Class) -> Builder {
             );
         }
     }
-    class_mass_far(&mut b, seed, n, class, paint);
+    class_mass_far(&mut b, seed, ids, class, paint);
     b.cube1(hf * M4::s(hs.x, hs.y, hs.z), paint);
-    b.cube1(home_eye(seed, n) * M4::s(er * 2.6, er * 2.6, 0.2), DARK);
+    b.cube1(home_eye(seed, ids) * M4::s(er * 2.6, er * 2.6, 0.2), DARK);
     b
 }
 /// The lenses of storey `k` of the home with seed `seed` (the windows not boarded over), white,
 /// to draw glowing when someone's in.
-pub fn home_lit(seed: u32, k: usize, class: Class) -> Builder {
+pub fn home_lit(seed: u32, ids: &[u8], k: usize, class: Class) -> Builder {
     let mut b = Builder::default();
-    let s = finish(seed, k, class);
+    let s = finish(seed, ids, k, class);
     let lens = class.glow();
     for (i, (c, r, slit)) in windows(&s).into_iter().enumerate() {
         if s.boarded == Some(i) {
@@ -3040,17 +3022,18 @@ pub struct HomeMeshes {
     pub lit: Vec<Mesh>,
     pub lit_all: Mesh,
 }
-pub fn home_meshes(gl: &Gl, seed: u32, n: usize, paint: [f32; 3], class: Class) -> HomeMeshes {
-    let (mut near, glow) = home_parts(seed, n, paint, class);
+pub fn home_meshes(gl: &Gl, seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> HomeMeshes {
+    let n = ids.len();
+    let (mut near, glow) = home_parts(seed, ids, paint, class);
     let mut all = glow;
     for k in 0..n {
-        all.d.extend_from_slice(&home_lit(seed, k, class).d);
+        all.d.extend_from_slice(&home_lit(seed, ids, k, class).d);
     }
     HomeMeshes {
         near: near.upload(gl),
-        far: home_far(seed, n, paint, class).upload(gl),
+        far: home_far(seed, ids, paint, class).upload(gl),
         lit: (0..n)
-            .map(|k| home_lit(seed, k, class).upload(gl))
+            .map(|k| home_lit(seed, ids, k, class).upload(gl))
             .collect(),
         lit_all: all.upload(gl),
     }
@@ -3162,20 +3145,20 @@ mod tests {
         // Dozens of homes a city, each its own: detailed near, plain past `HOME_NEAR`.
         for seed in (0..40).map(|k| home_seed(k % 3, k % 3, k, k % 2)) {
             let (near, far) = (
-                home(seed, 3, p, Class::Plain).tris(),
-                home_far(seed, 3, p, Class::Plain).tris(),
+                home(seed, &WHOLE[..3], p, Class::Plain).tris(),
+                home_far(seed, &WHOLE[..3], p, Class::Plain).tris(),
             );
             assert!(near < 4200, "a home: {near}");
             assert!(far < 320, "a far home: {far}");
             for class in [Class::Keeper, Class::Priest, Class::Overseer] {
                 let (rich, far) = (
-                    home(seed, 3, p, class).tris(),
-                    home_far(seed, 3, p, class).tris(),
+                    home(seed, &WHOLE[..3], p, class).tris(),
+                    home_far(seed, &WHOLE[..3], p, class).tris(),
                 );
                 assert!(rich < 5000, "a {class:?} home, near: {rich}");
                 assert!(far < 360, "a {class:?} home, far: {far}");
             }
-            let tall = home(seed, 10, p, Class::Overseer).tris();
+            let tall = home(seed, &WHOLE[..10], p, Class::Overseer).tris();
             assert!(tall < 13000, "a tower: {tall}");
         }
     }

@@ -803,6 +803,7 @@ mod tests {
                 d: 5.2,
                 up: seed % 2 == 0,
                 seed: seed.wrapping_mul(0x9E37_79B9) | 1,
+                hp: 1.,
             };
             let (mut b, mut l) = (Builder::default(), Builder::default());
             shack(&mut b, &mut l, M4::ID, &s, paint);

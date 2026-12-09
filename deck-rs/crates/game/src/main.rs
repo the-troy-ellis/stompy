@@ -144,6 +144,7 @@ fn main() {
         city_look: false,
         city_test: false,
         city_plain: false,
+        city_wreck: false,
         city_cam: None,
         city_in: false,
         surgeon_close: false,
@@ -234,6 +235,7 @@ fn main() {
             "--city-look" => (a.city, a.city_look) = (true, true),
             "--city-test" => a.city_test = true,
             "--city-plain" => (a.city_test, a.city_plain) = (true, true),
+            "--city-wreck" => (a.city_test, a.city_wreck) = (true, true),
             "--city-cam" => {
                 let mut v = [0f32; 6];
                 for x in v.iter_mut() {

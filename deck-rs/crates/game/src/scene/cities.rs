@@ -26,8 +26,15 @@ fn seed_of(c: usize, bd: &Building) -> u32 {
     crate::citygfx::home_seed(c, bd.ring, bd.gap, bd.slot)
 }
 /// How many storeys of a home are drawn: as far as it's printed, at least one.
-fn shown(bd: &Building) -> usize {
-    (bd.printed.ceil() as usize).max(1)
+/// The numbers of a home's storeys shown, from the ground up: those printed, or the first while
+/// it's begun; none once it's flattened (`docs/specs/17-breaking-buildings.md`).
+fn shown(bd: &Building) -> Vec<u8> {
+    let n = (bd.printed.ceil() as usize).max(1).min(bd.floors.len());
+    bd.floors[..n].iter().map(|f| f.id).collect()
+}
+/// A home's storeys' numbers as a key (up to 15 storeys).
+fn ids_key(ids: &[u8]) -> u64 {
+    ids.iter().fold(0u64, |k, &id| k * 17 + id as u64 + 1)
 }
 
 /// The bay being printed: its lamp blinking.
@@ -75,6 +82,24 @@ impl Scene {
                 * M4::ry(k as f32 * 1.7)
                 * M4::s(r * 2.2, r * 1.7, r * 2.);
             self.batch.fx(Fx::Rock, false, &m, ore, 0.);
+        }
+        // Rubble from broken homes and shacks (docs/specs/17-breaking-buildings.md): lumps of
+        // their plate, lying where they fell.
+        for (k, p) in g.rubble.iter().enumerate() {
+            if hypot2(p.pos.x - eye.x, p.pos.z - eye.z) > fog_far {
+                continue;
+            }
+            let col = crate::citygfx::rubble_col(p.seed, p.id);
+            let col = if k % 3 == 0 {
+                crate::citygfx::shade(col, 0.7)
+            } else {
+                col
+            };
+            let m = M4::t(p.pos.x, p.pos.y, p.pos.z)
+                * M4::ry(p.yaw)
+                * M4::rx(p.tilt)
+                * M4::s(p.size, p.size * 0.5, p.size * 0.8);
+            self.batch.fx(Fx::Chunk, false, &m, col, 0.);
         }
         // Up at a surgeon: its gaze; BUILD's plan; rings round your demigods in range.
         if let Some(c) = g.surgeon() {
@@ -294,12 +319,13 @@ impl Scene {
                 .filter_map(|b| {
                     let bd = &city.buildings[b];
                     let along = (bd.pos - o).dot(dir);
-                    (bd.kind == Kind::Home && bd.gap == gap).then(|| {
-                        let (seed, n) = (seed_of(c, bd), shown(bd));
-                        let tall = bd.pos.y + bd.height() + crate::citygfx::home_head_top(seed, n)
-                            > high - 0.6;
-                        let k = ((TUBE_H / print::STOREY_H) as usize).min(n - 1);
-                        let s = crate::citygfx::storey(seed, k);
+                    (bd.kind == Kind::Home && bd.gap == gap && !bd.floors.is_empty()).then(|| {
+                        let (seed, ids) = (seed_of(c, bd), shown(bd));
+                        let tall =
+                            bd.pos.y + bd.height() + crate::citygfx::home_head_top(seed, &ids)
+                                > high - 0.6;
+                        let k = ((TUBE_H / print::STOREY_H) as usize).min(ids.len() - 1);
+                        let s = crate::citygfx::storey(seed, &ids, k);
                         (b, along, tall.then_some((s.w * 0.5, s.d * 0.5)))
                     })
                 })
@@ -387,7 +413,7 @@ impl Scene {
                 let roof = if bd.waiting() {
                     bd.height().max(0.6)
                 } else {
-                    bd.height() + crate::citygfx::home_head_top(seed_of(c, bd), shown(bd))
+                    bd.height() + crate::citygfx::home_head_top(seed_of(c, bd), &shown(bd))
                 };
                 let to = if into.is_some() {
                     at
@@ -592,23 +618,24 @@ impl Scene {
         }
     }
 
-    /// Home `seed` with `n` storeys, on side `t`, for `class`: its meshes, built the first time
-    /// they're needed if this frame still has room for it (`HOME_BUILDS`), else none yet.
+    /// Home `seed` with storeys `ids` (their numbers, from the ground up), on side `t`, for
+    /// `class`: its meshes, built the first time they're needed if this frame still has room for
+    /// it (`HOME_BUILDS`), else none yet.
     fn home_mesh(
         &mut self,
         gl: &Gl,
         seed: u32,
-        n: usize,
+        ids: &[u8],
         t: usize,
         class: crate::citygfx::Class,
     ) -> Option<&crate::citygfx::HomeMeshes> {
-        let key = (seed, n as u8, t as u8, class);
+        let key = (seed, ids_key(ids), t as u8, class);
         if !self.homes.contains_key(&key) {
             if self.home_builds >= HOME_BUILDS {
                 return None;
             }
             self.home_builds += 1;
-            let m = crate::citygfx::home_meshes(gl, seed, n, crate::look::paint(t as u8), class);
+            let m = crate::citygfx::home_meshes(gl, seed, ids, crate::look::paint(t as u8), class);
             self.homes.insert(key, m);
         }
         self.homes.get(&key)
@@ -629,6 +656,9 @@ impl Scene {
     ) {
         let one = [1., 1., 1.];
         let p = bd.pos;
+        if bd.kind == Kind::Home && bd.floors.is_empty() {
+            return; // flattened: its rubble is all there is
+        }
         if bd.printed <= 0.01 {
             gl.draw(
                 &cm.stake[t],
@@ -638,13 +668,19 @@ impl Scene {
             );
             return;
         }
-        // Settling: down, up past, and still (`docs/specs/08-buildings.md`'s pop-up, its end).
+        // Settling: down, up past, and still (`docs/specs/08-buildings.md`'s pop-up, its end);
+        // harder when its stack has dropped onto what's left
+        // (`docs/specs/17-breaking-buildings.md`).
         let st = bd.done_t;
-        let sq = if st < 0.9 {
+        let mut sq = if st < 0.9 {
             (st * 14.).sin() * (-st * 5.).exp() * 0.12
         } else {
             0.
         };
+        let dt = bd.drop_t;
+        if dt < 1.2 {
+            sq += (dt * 12.).sin() * (-dt * 4.).exp() * 0.22 * bd.dropped;
+        }
         let base =
             M4::t(p.x, p.y, p.z) * M4::ry(bd.yaw) * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5);
         let printing = bd.waiting();
@@ -658,9 +694,9 @@ impl Scene {
                 crate::citygfx::temple_pupil()
             }
             Kind::Home => {
-                let (seed, n) = (seed_of(c, bd), shown(bd));
+                let (seed, ids) = (seed_of(c, bd), shown(bd));
                 let class = crate::citygfx::Class::of(rich, bd.ring);
-                let Some(h) = self.home_mesh(gl, seed, n, t, class) else {
+                let Some(h) = self.home_mesh(gl, seed, &ids, t, class) else {
                     gl.print_top(None);
                     return;
                 };
@@ -674,7 +710,7 @@ impl Scene {
                         gl.draw(&h.lit[k], &base, lit, 1.);
                     }
                 }
-                crate::citygfx::home_pupil(seed, n)
+                crate::citygfx::home_pupil(seed, &ids)
             }
         };
         if printing {
@@ -753,16 +789,14 @@ impl Scene {
                     let o = city.pos;
                     let yaw = (pos.x - o.x).atan2(pos.z - o.z);
                     let home = (kind == Kind::Home)
-                        .then(|| (crate::citygfx::home_seed(c, ring, gap, slot), 1, ring));
+                        .then(|| (crate::citygfx::home_seed(c, ring, gap, slot), vec![0], ring));
                     (home, pos, yaw)
                 }
                 print::Plan::Storey { b } => {
                     let bd = &city.buildings[b];
-                    (
-                        Some((seed_of(c, bd), bd.storeys as usize + 1, bd.ring)),
-                        bd.pos,
-                        bd.yaw,
-                    )
+                    let mut ids: Vec<u8> = bd.floors.iter().map(|f| f.id).collect();
+                    ids.push(ids.iter().map(|i| i + 1).max().unwrap_or(0));
+                    (Some((seed_of(c, bd), ids, bd.ring)), bd.pos, bd.yaw)
                 }
             };
             gl.mode(Mode::Emissive);
@@ -771,9 +805,9 @@ impl Scene {
             let ghost = [0.45, 0.95, 0.8];
             match home {
                 None => gl.draw(&cm.temple[t], &m, ghost, 1.),
-                Some((seed, n, ring)) => {
+                Some((seed, ids, ring)) => {
                     let class = crate::citygfx::Class::of(city.wall, ring);
-                    if let Some(h) = self.home_mesh(gl, seed, n, t, class) {
+                    if let Some(h) = self.home_mesh(gl, seed, &ids, t, class) {
                         gl.draw(&h.near, &m, ghost, 1.);
                     }
                 }

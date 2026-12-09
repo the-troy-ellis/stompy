@@ -56,6 +56,7 @@ impl Game {
             crowd: Default::default(),
             cities: vec![],
             boulders: vec![],
+            rubble: vec![],
             print_seq: 0,
             up_in: None,
             guide: None,
@@ -276,6 +277,8 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
         melee_cd: 0.,
         flail: None,
         stagger: 0.,
+        careful: false,
+        hitch: 0.,
         thrown: false,
         skid: 0.,
         last_arm: Sec::RA,
@@ -549,7 +552,14 @@ pub fn city_mode(g: &mut Game) {
         (here - l * 30. + f * 10., kind),
         (here + l * 320. + f * 20., other),
     ] {
-        new_mech(g, ch, team, at.x, at.z, yaw);
+        // Clear of the homes, not in one.
+        if let Some(id) = new_mech(g, ch, team, at.x, at.z, yaw) {
+            let p = crate::wreck::clear_spot(g, g.mechs[id].pos(), g.mechs[id].radius());
+            let m = &mut g.mechs[id];
+            (m.x, m.z) = (p.x, p.z);
+            m.y = g.ter.height(p.x, p.z);
+            crate::gait::init_feet(&g.ter, &mut g.mechs[id]);
+        }
     }
     g.seat = Seat::Surgeon(0);
 }
@@ -613,7 +623,7 @@ pub fn tall(g: &mut Game, c: usize) {
         } else {
             continue;
         };
-        b.storeys = n;
+        b.set_storeys(n);
         b.printed = n as f32;
     }
 }

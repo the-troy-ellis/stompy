@@ -178,6 +178,15 @@ fn a_home_makes_robots_only_with_room_and_metal() {
 #[test]
 fn the_temple_makes_its_citys_kind_of_demigod_on_your_side_up_to_the_cap() {
     let mut g = place_game(49);
+    // Your demigods well out of town, so none steps on a robot and frees a bed (a cultist would
+    // take the metal).
+    let o = g.cities[0].pos;
+    for id in 0..g.mechs.len() {
+        let m = &mut g.mechs[id];
+        (m.x, m.z, m.ai.still) = (o.x - 400. - 40. * id as f32, o.z - 400., true);
+        m.y = g.ter.height(m.x, m.z);
+        stompy_sim::gait::init_feet(&g.ter, &mut g.mechs[id]);
+    }
     let kind = g.cities[0].kind;
     let team = g.cities[0].team;
     let (cost, time) = factory::demigod_cost(kind);

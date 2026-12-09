@@ -467,7 +467,8 @@ four one-storey homes (room for the 16 robots), and 20 metal.
   - **Done**: it steps off the bed facing the gate and walks out
     (`factory::door` is now the bed).
   - **Solid**: only the sanctum, a circle 8 m round its middle; the court's
-    walls are stepped over, like homes.
+    walls are stepped over. (Homes, since 2026-12-09: stepped round slowly,
+    crushed at speed, `17-breaking-buildings.md`.)
 - **The HUD**: SURGEON and the city; METAL and ROBOTS n OF room; PRINTING n;
   NO METAL; MAKING BARRY n%; in BUILD, what A would place and its metal.
 - **Measured** (headless, `the_whole_loop_ore_to_a_demigod`): with no metal
@@ -478,7 +479,10 @@ four one-storey homes (room for the 16 robots), and 20 metal.
 - **Tools**: `--city-look` (BUILD on, homes placed and printing),
   `--surgeon-close` (the furnace and surgeon from the side),
   `--city-plain` (CITY TEST as a city in play would look built out: no
-  wall or sprawl, plain homes at play's heights).
+  wall or sprawl, plain homes at play's heights), `--city-wreck` (CITY TEST
+  broken here and there as a fight would leave it: stacks dropped, tops
+  knocked off, homes flattened, shacks broken, the rubble lying;
+  `17-breaking-buildings.md`).
 
 ### BUILDING: AUTO (2026-12-03)
 

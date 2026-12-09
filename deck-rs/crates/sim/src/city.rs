@@ -425,12 +425,17 @@ fn gaze(g: &mut Game, c: usize, dt: f32) {
     s.gaze = v3(t.x, g.ter.height(t.x, t.z), t.z);
 }
 
-/// Demigods don't walk through a furnace (or the temple: `print::solid`).
+/// Demigods don't walk through a furnace, the temple (`print::solid`) or the wall
+/// (`sprawl::wall_push`).
 pub fn solid(g: &mut Game) {
     for c in 0..g.cities.len() {
         let mut posts = vec![(g.cities[c].pos, FURNACE_R)];
         posts.extend(crate::print::solid(g, c));
+        let (o, wall) = (g.cities[c].pos, g.cities[c].wall);
         for m in g.mechs.iter_mut().filter(|m| m.alive) {
+            if wall {
+                (m.x, m.z) = crate::sprawl::wall_push(o, m.x, m.z, m.radius());
+            }
             for &(at, r) in &posts {
                 let (dx, dz) = (m.x - at.x, m.z - at.z);
                 let d = hypot2(dx, dz);

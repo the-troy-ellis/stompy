@@ -8,8 +8,10 @@
 //! The wall stands at the edge of the site, as far as the surgeon prints: a gate on each spoke
 //! for the robots, and a great one on the temple's spoke for the demigods it makes. Outside it,
 //! the robots' own shacks, built by hand where the arms can't reach, in loose rows that thin out
-//! away from the wall, leaving the roads out of the gates clear. A look for now: the wall blocks
-//! nothing, and nothing builds the shacks in play (no city has any but CITY TEST's).
+//! away from the wall, leaving the roads out of the gates clear. The wall stops demigods, its
+//! gates open (`wall_push`; the owner, 2026-12-09: "it should be able to be shot down but not
+//! walked through"); the shacks break like one-storey homes (`wreck.rs`). Nothing builds the
+//! shacks in play (no city has any but CITY TEST's).
 use crate::game::Game;
 use crate::math::*;
 use crate::print::{spoke_a, SITE_R, SPOKES};
@@ -38,7 +40,7 @@ const STEEP: f32 = 2.5;
 
 /// A shack: its floor's middle (on posts, so its floor is level with the highest of the ground
 /// under its corners), the lowest ground under it, which way its door faces (out), its size, a
-/// second storey or not, and the seed its looks come from.
+/// second storey or not, the seed its looks come from, and what it can still take.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shack {
     pub pos: V3,
@@ -48,6 +50,8 @@ pub struct Shack {
     pub d: f32,
     pub up: bool,
     pub seed: u32,
+    /// What it can still take before it breaks (`wreck.rs`).
+    pub hp: f32,
 }
 
 /// Spoke `s`'s gate opening, across.
@@ -67,6 +71,40 @@ pub fn on_road(r: f32, a: f32) -> bool {
     let off = rel - s * step;
     let spoke = (s as i32).rem_euclid(SPOKES as i32) as usize;
     (r * off.sin()).abs() < gate_w(spoke) / 2. + ROAD
+}
+
+/// The wall round `o` stops a body `rad` across at (`x`, `z`): pushed back to the side of it it's
+/// on, or, in a gate, off the gate's sides. Where it ends up.
+pub fn wall_push(o: V3, x: f32, z: f32, rad: f32) -> (f32, f32) {
+    let (dx, dz) = (x - o.x, z - o.z);
+    let r = hypot2(dx, dz);
+    let band = WALL_T / 2. + rad;
+    if (r - WALL_R).abs() >= band || r < 1e-3 {
+        return (x, z);
+    }
+    let step = TAU / SPOKES as f32;
+    let rel = dx.atan2(dz) - spoke_a(0.);
+    let s = (rel / step).round();
+    let along = r * (rel - s * step).sin();
+    let spoke = (s as i32).rem_euclid(SPOKES as i32) as usize;
+    let hw = gate_w(spoke) / 2.;
+    if along.abs() < hw {
+        // In the gate: kept off its sides.
+        let over = along.abs() + rad - hw;
+        if over <= 0. {
+            return (x, z);
+        }
+        let a = spoke_a(s);
+        let across = (a.cos(), -a.sin());
+        let k = -sign(along) * over;
+        return (x + across.0 * k, z + across.1 * k);
+    }
+    let to = if r < WALL_R {
+        WALL_R - band
+    } else {
+        WALL_R + band
+    };
+    (o.x + dx / r * to, o.z + dz / r * to)
 }
 
 /// A small hash for the shacks' layout and looks, so they come out the same every time and take
@@ -155,6 +193,7 @@ pub fn lay(g: &mut Game, c: usize) {
                 d: dep,
                 up,
                 seed,
+                hp: crate::wreck::SHACK_HP,
             });
         }
     }

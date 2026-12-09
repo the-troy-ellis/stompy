@@ -105,6 +105,11 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
         m.dig = (m.dig - dt).max(0.);
         max_s *= DIG_SLOW;
     }
+    // A hitch in its stride, wading through a storey (wreck.rs).
+    if m.hitch > 0. {
+        m.hitch = (m.hitch - dt).max(0.);
+        max_s *= 1. - crate::wreck::HITCH;
+    }
     // A wrecking ball's stagger: the legs won't walk until it passes.
     m.stagger = (m.stagger - dt).max(0.);
     let target = if !m.alive || m.shutdown || m.stagger > 0. || m.down.is_some() {
@@ -175,6 +180,8 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
         );
         particle(g, p, v, life, size, col, PKind::Smoke, 0.);
     }
+    // Among the homes: careful, eased round them; fast, through them.
+    crate::wreck::bodies(g, id, x0, z0, dt);
     let ground = {
         let m = &g.mechs[id];
         g.ter.height(m.x, m.z)
@@ -192,6 +199,7 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
         if g.mechs[id].vy < 0. && melee::try_stomp(g, id, air_t).is_some() {
             g.mechs[id].air_t = 0.; // coming down onto a mech: a stomp, and a bounce back up off it
         }
+        crate::wreck::from_air(g, id); // coming down onto a home: flattened
     }
     let m = &g.mechs[id];
     // Thrown, it comes down only when it meets the ground (no snapping to it from above); a

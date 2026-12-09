@@ -114,6 +114,14 @@ And **DIGGER** (`specs/09-ground.md`, part 4): you play the digger, a
 placeholder ball, instead of a mech. Free play as a sandbox: the enemies
 are there to trip, and it never ends.
 
+In a city (any city, yours or a rival's), walk slowly, under half your top
+speed, and your demigod picks its way round the homes: its feet land clear of
+their pads, it slides round one it walks into, and it breaks nothing; where
+they stand too close for it, it stops. Faster, it wades through them, a
+storey at a time, each one it breaks a hitch in its stride; a dash goes
+through harder. Coming down on a home from the air flattens it whole. The
+temple stops you (`specs/17-breaking-buildings.md`).
+
 And **CITY TEST** (the owner, 2026-12-06: "Lets make a new test map for
 city work"): one city of yours in the middle of the map, built out (every
 plot at its most storeys, the temple up), full of its robots, metal in its
@@ -129,7 +137,9 @@ ring is a class with homes of its own: the keepers of the flame by the
 furnace, the priests round the temple, the overseers by the wall
 (`specs/08-buildings.md`, "Inside, who lives where"), each its own shape: a
 works, a temple, a watch house ("Inside, the shapes"). You
-start in your demigod past the sprawl's edge, facing it; ENEMIES sets how many come (0 for a quiet look round). It comes before
+start in your demigod past the sprawl's edge, facing it; ENEMIES sets how many come (0 for a quiet look round). The
+wall stops you; walk in through a gate (the great one, on the temple's
+spoke, takes any demigod). It comes before
 CITY and DIGGER, and never ends.
 
 In developer mode the title screen and main menu also show the version and

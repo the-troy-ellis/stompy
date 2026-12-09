@@ -411,6 +411,8 @@ impl Audio {
             Sfx::Bonker => 80.,
             Sfx::Wreck => 100.,
             Sfx::Bite(_) | Sfx::Collapse => 140.,
+            Sfx::Crunch(_) => 90.,
+            Sfx::Crumple(_) => 120.,
             Sfx::Settle => 50.,
             _ => 35.,
         };
@@ -791,6 +793,22 @@ impl Audio {
             Sfx::Collapse => {
                 os.push((Sine, 58., 26., 0.6, 0.35, 0.));
                 ns.push((0.6, 0.35, 900., 60., Low, 0.));
+            }
+            // A storey giving way (docs/specs/17-breaking-buildings.md): a crack of plate, a
+            // crunch, then the stack's thud in the sub-bass, deeper for more coming down.
+            Sfx::Crunch(k) => {
+                os.push((Square, 340., 120., 0.07, 0.08 + 0.05 * k, 0.));
+                ns.push((0.22, 0.16 + 0.12 * k, 2400., 300., Low, 0.));
+                os.push((Sine, 70., 30., 0.35 + 0.2 * k, 0.25 + 0.3 * k, 0.09));
+            }
+            // A home flattened from the air: a long crunch, clanks in it, a deep thump.
+            Sfx::Crumple(k) => {
+                ns.push((0.7 + 0.3 * k, 0.3 + 0.15 * k, 2000., 120., Low, 0.));
+                for j in 0..3 {
+                    let d = 0.05 + 0.12 * j as f32;
+                    os.push((Square, 300. - 50. * j as f32, 110., 0.06, 0.07, d));
+                }
+                os.push((Sine, 55., 24., 0.7 + 0.3 * k, 0.4 + 0.25 * k, 0.04));
             }
         }
         self.with(|s| {

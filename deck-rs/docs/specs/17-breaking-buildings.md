@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Spec, not built** (2026-12-09). The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". |
+| Status | **Part 1 built** (2026-12-09), not yet played: see "Part 1, as built". Parts 2 to 5 not built. The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". |
 | Milestone | M2 (the loop, closed): it is how `13-furnace-and-surgeon.md`'s part 4 gets its rubble |
 | Depends on | `08-buildings.md` (homes, storeys, the temple), `13-furnace-and-surgeon.md` (rubble into the furnace, printing, AUTO), `01-thunk.md` (the feel rows), `07-crowd.md` (the cultists) |
 | From the browser | `../../docs/specs/38-buildings.md` (concrete in the voxels, rigid falls, `BUILDING DOWN.`): see Kept and Changed |
@@ -38,6 +38,72 @@ And the second round:
 | 2. Does a lost storey stay lost on AUTO? | "no on auto it rebuilds" | On AUTO the city puts lost storeys back; on PLACE it waits for you (9). |
 | 3. `TEMPLE DOWN.`? | "keep" | Kept (7). |
 | 4. CITY TEST's wall? | "it should be able to be shot down but not walked through" | The wall stops demigods and breaks only to weapons, a panel at a time (12). |
+
+## Part 1, as built (2026-12-09)
+
+The owner: "start part 1". What's in, and what it decided along the way.
+
+- **The shape in the sim** (`sim/homes.rs`): a storey's box comes from its
+  own number (its width, depth and how far off true it sits, off the same
+  dice the look always used) and its place in the stack (its floor). The
+  look (`game/citygfx.rs`) takes its sizes from there, so the box is the
+  storey you see. Homes look exactly as they did.
+- **Which storeys stand** (`print::Floor`): a home keeps a list of its
+  storeys from the ground up, each with its number and its hit points (30;
+  the temple's 400). A storey that drops keeps its number, so it looks as it
+  did, only lower; a new storey on top takes the number after the highest it
+  has had.
+- **Giving way** (`sim/wreck.rs`): a storey with storeys over it breaks into
+  four pieces of rubble and the stack drops a storey onto what's left, with
+  a squash and wobble about twice a print's settle, dust out of every side,
+  and `storeyDown`. The top one's rubble falls round the home, away from
+  what hit it. Drawn as the home with the storeys that stand (a mesh for
+  each set); the drop is the squash only, there's no fall to see yet.
+- **The crumple**: coming down faster than 3 m/s onto a home, below its
+  roof, flattens it whole: every storey to rubble on its pad, a big ring of
+  dust, `crumple`. A flattened home is drawn as nothing but its rubble; its
+  plot can take a storey again.
+- **Careful or fast**: careful is moving less than half the demigod's
+  walking top speed (measured from how far it went that frame); a dash is
+  never careful.
+  - Careful, a home it walks into eases it out (a tenth of the way a
+    frame) and turns what it was walking into the home along the home's
+    side, so it **slides round** rather than stopping at a face: "step
+    around". Where homes stand closer than it fits, the two ease against
+    each other and it stops. Its feet land at least 0.5 m clear of every
+    pad (the swing's target moved off; feet still never slide).
+  - Fast, every storey its body reaches (from its feet to its top) takes
+    0.3 hit points a second for each tonne and m/s (twice that in a dash):
+    BARRY (45 t) at its top speed (15 m/s) breaks a storey in about a sixth
+    of a second, so it goes through a home and out the other side. Each
+    break costs a hitch (a third of its speed, a quarter of a second) and
+    `wade`. Nothing tips over.
+- **Solid**: the temple's sanctum as before (it isn't hurt). CITY TEST's wall
+  stops a demigod except in a gate's opening, where it's kept off the
+  gate's sides (a robots' gate is 6 m: only the great gate, 16 m, takes the
+  bigger demigods).
+- **Shacks** break like one-storey homes: 15 hit points, two pieces of
+  rubble. A broken shack is gone, and the sprawl's meshes are rebuilt, all
+  of them, which may hitch on the Deck (CITY TEST only).
+- **Rubble** falls, bounces once and lies where it lands: lumps in the
+  storey's plate (a shack's scrap), up to 800 at once (the oldest goes). It
+  isn't carried yet (part 3).
+- **Your demigods in a city game start clear of the homes**: two of them
+  used to stand inside first-ring homes (it didn't matter while homes
+  weren't solid).
+- **AUTO**: a city that loses storeys has less room, so AUTO prints storeys
+  again as it always does for room (lost ones first is part 4).
+- **The AI** has the same rule: walking about a city slowly, it slides round
+  homes; at a run, or dashing, it wrecks them, its own included.
+- **Not in part 1**: damage looks, melt, weapons, sight and cover, the
+  temple and wall panels falling (part 2); room, the flattened, carrying
+  rubble, the cut tube drop and fear (part 3); mending (part 4); the ground
+  under (part 5).
+- **Tests**: `crates/sim/tests/sim/breaking.rs`.
+- **Tools**: `--city-wreck` (CITY TEST broken here and there as a fight
+  would leave it).
+- **Cost**: the sim at 0.13 ms a frame in CITY TEST, as before; CITY TEST's
+  wide view draws fewer triangles wrecked than whole. Deck check: open.
 
 ## Kept and changed (from the browser's spec 38)
 
@@ -211,6 +277,9 @@ And the second round:
 | Mending | a storey in 6 s, a tenth of its print's metal | Quick, but not free. |
 | Careful speed | half the demigod's walking top speed | Under it, step round; over it, crush. |
 | A wall panel's hit points | 60 | Twice a storey: the wall is meant to hold. |
+| A shack's hit points | 15 | Half a storey (part 1). |
+| Foot clear of a pad | 0.5 m | Part 1. |
+| Falling onto a home to flatten it | faster than 3 m/s | Part 1: a jump or the jets coming down, not a step. |
 
 ### 12. CITY TEST's wall and shacks (the second 4)
 
@@ -289,5 +358,10 @@ play it before the next system.
 
 ## Ask
 
-All answered (2026-12-09); see the answers above. New questions go here as
-they come up in play.
+The first two rounds are answered (2026-12-09); see the answers above.
+
+1. Part 1 makes a demigod moving slowly **slide round** a home it walks
+   into, rather than stopping at it. Is that the "step around" you meant?
+2. The AI follows the same rule, so a rival running through your city
+   wrecks it, and so does your own AI at a run in its own city. Should the
+   AI walk carefully in its own city?

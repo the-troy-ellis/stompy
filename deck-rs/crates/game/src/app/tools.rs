@@ -101,6 +101,9 @@ pub struct Args {
     /// CITY TEST as a city in play would look built out: no wall or sprawl, its homes plain and
     /// no taller than play lets them (tools).
     pub city_plain: bool,
+    /// CITY TEST with homes broken as a fight would leave them (docs/specs/17-breaking-buildings.md):
+    /// stacks dropped, tops knocked off, homes flattened, shacks broken, the rubble lying (tools).
+    pub city_wreck: bool,
     /// A fixed camera from the first city's furnace's foot, off by (x, y, z), looking at a point
     /// off it by (x, y, z) (tools).
     pub city_cam: Option<[f32; 6]>,
@@ -282,9 +285,12 @@ pub(super) fn apply(app: &mut App, a: Args) {
             c.wall = false;
             c.shacks.clear();
             for b in c.buildings.iter_mut() {
-                b.storeys = b.storeys.min(stompy_sim::print::MOST[b.ring.min(2)]);
+                b.set_storeys(b.storeys.min(stompy_sim::print::MOST[b.ring.min(2)]));
                 b.printed = b.storeys as f32;
             }
+        }
+        if a.city_wreck {
+            wreck_test(&mut app.g);
         }
         if a.city {
             city_mode(&mut app.g);
@@ -716,4 +722,50 @@ fn crowd_lineup(g: &mut stompy_sim::Game, scene: &mut Scene, round: f32) -> Cam 
         fov: 1.0,
         roll: 0.,
     }
+}
+
+/// CITY TEST's first city broken here and there as a fight would leave it (`--city-wreck`):
+/// on the middle ring, stacks dropped onto what's left and tops knocked off; on the outer, the
+/// towers cut at their foot and homes flattened; shacks broken by the wall; the rubble left to
+/// land.
+fn wreck_test(g: &mut stompy_sim::Game) {
+    use stompy_sim::wreck;
+    let c = 0;
+    for b in 0..g.cities[c].buildings.len() {
+        let bd = &g.cities[c].buildings[b];
+        if bd.kind != stompy_sim::print::Kind::Home {
+            continue;
+        }
+        let (ring, gap, slot, n) = (bd.ring, bd.gap, bd.slot, bd.floors.len());
+        match (ring, (gap + slot) % 3) {
+            (0, 0) => wreck::give_way(g, c, b, n - 1, Some(bd.pos + v3(9., 4., 0.))),
+            (1, 0) => {
+                wreck::give_way(g, c, b, 0, None);
+                wreck::give_way(g, c, b, 0, None);
+            }
+            (1, 1) => wreck::give_way(g, c, b, 2.min(n - 1), None),
+            (2, _) if n > 4 => {
+                for _ in 0..3 {
+                    wreck::give_way(g, c, b, 0, None);
+                }
+            }
+            (2, 0) => wreck::crumple(g, c, b),
+            _ => {}
+        }
+    }
+    let mut s = 0;
+    while s < g.cities[c].shacks.len() {
+        if g.cities[c].shacks[s].seed.is_multiple_of(5) {
+            wreck::break_shack(g, c, s, None);
+        } else {
+            s += 1;
+        }
+    }
+    for _ in 0..240 {
+        wreck::step(g, 1. / 60.);
+    }
+    for b in g.cities[c].buildings.iter_mut() {
+        b.drop_t = 1e3;
+    }
+    g.events.clear();
 }

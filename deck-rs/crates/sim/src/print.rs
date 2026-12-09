@@ -61,6 +61,10 @@ pub const SANCTUM_Z: f32 = -8.;
 pub const SANCTUM_R: f32 = 8.;
 /// A home's footprint, square, this wide.
 pub const HOME_W: f32 = 7.;
+/// What a storey takes before it gives way (docs/specs/17-breaking-buildings.md: about a light
+/// demigod's torso), and the temple (many storeys' worth). Balance-relevant: starting values.
+pub const STOREY_HP: f32 = 30.;
+pub const TEMPLE_HP: f32 = 400.;
 /// Layers a storey prints in (a tick each).
 pub const LAYERS: f32 = 8.;
 /// An arm's tip: how quickly it gets where it's going (a spring, rad/s), and how near it must be
@@ -128,8 +132,67 @@ pub struct Building {
     pub done_t: f32,
     /// What it's making (`factory.rs`): seconds into it.
     pub making: f32,
+    /// Its storeys from the ground up, each with its own number (its looks) and what it can
+    /// still take (docs/specs/17-breaking-buildings.md): as many as `storeys`, the printed ones
+    /// and those still to print. The temple has one.
+    pub floors: Vec<Floor>,
+    /// Seconds since its stack last dropped onto what's left (a storey under it gave way),
+    /// large when long ago, and how far it dropped (storeys).
+    pub drop_t: f32,
+    pub dropped: f32,
+}
+/// A storey: its number (its looks: `homes::storey`), and what it can still take.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Floor {
+    pub id: u8,
+    pub hp: f32,
 }
 impl Building {
+    /// A new building on a plot, waiting for its first storey.
+    pub fn new(kind: Kind, ring: usize, gap: usize, slot: usize, pos: V3, yaw: f32) -> Building {
+        let mut b = Building {
+            kind,
+            ring,
+            gap,
+            slot,
+            pos,
+            yaw,
+            storeys: 0,
+            printed: 0.,
+            queued: 0,
+            done_t: 1e3,
+            making: 0.,
+            floors: vec![],
+            drop_t: 1e3,
+            dropped: 0.,
+        };
+        b.set_storeys(1);
+        b
+    }
+    /// It's to have `n` storeys: new ones on top (numbered after the highest it has had), or
+    /// those over `n` gone.
+    pub fn set_storeys(&mut self, n: u8) {
+        let hp = match self.kind {
+            Kind::Home => STOREY_HP,
+            Kind::Temple => TEMPLE_HP,
+        };
+        self.floors.truncate(n as usize);
+        while self.floors.len() < n as usize {
+            let id = self.floors.iter().map(|f| f.id + 1).max().unwrap_or(0);
+            self.floors.push(Floor { id, hp });
+        }
+        self.storeys = n;
+        self.printed = self.printed.min(n as f32);
+    }
+    /// Its storeys' numbers from the ground up, as many as are printed or printing.
+    pub fn ids(&self) -> Vec<u8> {
+        let shown = (self.printed.ceil() as usize).min(self.floors.len());
+        self.floors[..shown].iter().map(|f| f.id).collect()
+    }
+    /// The storeys that stand: those printed, or partly.
+    pub fn standing(&self) -> usize {
+        (self.printed.ceil() as usize).min(self.floors.len())
+    }
     pub fn waiting(&self) -> bool {
         self.printed < self.storeys as f32
     }
@@ -318,26 +381,16 @@ pub fn place(g: &mut Game, c: usize, p: Plan) {
             pos,
         } => {
             let o = g.cities[c].pos;
-            g.cities[c].buildings.push(Building {
-                kind,
-                ring,
-                gap,
-                slot,
-                pos,
-                yaw: (pos.x - o.x).atan2(pos.z - o.z),
-                storeys: 1,
-                printed: 0.,
-                queued: seq,
-                done_t: 1e3,
-                making: 0.,
-            });
+            let mut b = Building::new(kind, ring, gap, slot, pos, (pos.x - o.x).atan2(pos.z - o.z));
+            b.queued = seq;
+            g.cities[c].buildings.push(b);
         }
         Plan::Storey { b } => {
             let bd = &mut g.cities[c].buildings[b];
             if !bd.waiting() {
                 bd.queued = seq;
             }
-            bd.storeys += 1;
+            bd.set_storeys(bd.storeys + 1);
         }
     }
 }
@@ -448,7 +501,7 @@ pub fn fill(g: &mut Game, c: usize) {
         if let Some(b) = taken(g, c, ring, gap, slot) {
             let bd = &mut g.cities[c].buildings[b];
             if bd.kind == Kind::Home {
-                bd.storeys = MOST[ring];
+                bd.set_storeys(MOST[ring]);
             }
         }
     }
@@ -463,6 +516,7 @@ pub fn step(g: &mut Game, dt: f32) {
     for c in 0..g.cities.len() {
         for b in g.cities[c].buildings.iter_mut() {
             b.done_t += dt;
+            b.drop_t += dt;
         }
         if g.build == Build::Auto {
             auto(g, c);
