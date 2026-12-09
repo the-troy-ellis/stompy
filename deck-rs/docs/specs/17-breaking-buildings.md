@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Spec, not built** (2026-12-09). The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". |
+| Status | **Spec, not built** (2026-12-09). The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". |
 | Milestone | M2 (the loop, closed): it is how `13-furnace-and-surgeon.md`'s part 4 gets its rubble |
 | Depends on | `08-buildings.md` (homes, storeys, the temple), `13-furnace-and-surgeon.md` (rubble into the furnace, printing, AUTO), `01-thunk.md` (the feel rows), `07-crowd.md` (the cultists) |
 | From the browser | `../../docs/specs/38-buildings.md` (concrete in the voxels, rigid falls, `BUILDING DOWN.`): see Kept and Changed |
@@ -10,12 +10,13 @@
 ## Summary
 
 Homes break the way they're built: a storey at a time. Every weapon hurts
-them; a demigod wades through them and crushes them; a foot coming down
-from the air flattens one. A storey that gives way drops the ones above it
-onto what's left, with a thunk. Nothing tips over. The temple breaks too,
-but only under heavy fire. Homes stop shots and sight, so they're cover
-from now on. The surgeon mends what's damaged but doesn't put back what's
-lost: a city grows back only the way it grows.
+them; a demigod moving carefully steps round them, but one moving fast
+wades through and crushes them; a foot coming down from the air flattens
+one. A storey that gives way drops the ones above it onto what's left, with
+a thunk. Nothing tips over. The temple breaks too, but only under heavy
+fire. Homes stop shots and sight, so they're cover from now on. The surgeon
+mends what's damaged; on AUTO the city rebuilds what's lost, on PLACE you
+do.
 
 ## The owner's answers (2026-12-09)
 
@@ -28,6 +29,15 @@ lost: a city grows back only the way it grows.
 | 5. The temple unbreakable? | "no but hard to break" | It breaks, under a lot of fire; feet and wading don't hurt it. |
 | 6. Reprint by itself? | "repair yes reprint no" | The surgeon mends damage on what stands. A lost storey isn't put back on purpose (see 9 for how a city grows back). |
 | 7. Block sight and shots now? | "now" | Homes and the temple stop shots and the AI's sight from the start. |
+
+And the second round:
+
+| Question | Answer | What it means |
+|---|---|---|
+| 1. Your own city underfoot? | "if they are carefully moving it should step around, but move too fast and it crushes" | Any demigod moving slowly picks its way round homes and breaks nothing; above a speed, it wades and crushes (5). |
+| 2. Does a lost storey stay lost on AUTO? | "no on auto it rebuilds" | On AUTO the city puts lost storeys back; on PLACE it waits for you (9). |
+| 3. `TEMPLE DOWN.`? | "keep" | Kept (7). |
+| 4. CITY TEST's wall? | "it should be able to be shot down but not walked through" | The wall stops demigods and breaks only to weapons, a panel at a time (12). |
 
 ## Kept and changed (from the browser's spec 38)
 
@@ -102,13 +112,25 @@ lost: a city grows back only the way it grows.
   moved down. Rubble is lumps in the home's colours, a batch for the whole
   city.
 
-### 5. Wading through
+### 5. Careful or fast: stepping round, or wading through
 
-- Legs and body push through storeys; each storey they meet takes a blow
-  by mass and speed, and a storey that gives way costs a hitch in the
-  stride (a short loss of speed, a camera bump, a crunch).
-- A light demigod walking takes a storey or two off; a heavy one, or a
-  dash, goes through a home and out the other side.
+- **Careful** (the owner: "if they are carefully moving it should step
+  around"): a demigod moving slower than its careful speed (Numbers) breaks
+  nothing. Its feet land clear of the homes' pads (the gait picks a spot
+  off them; feet still never slide), and its body is eased round a home it
+  meets, as round a soft wall, with no damage. So you can walk home through
+  your own city slowly and leave it standing.
+- **Fast** ("but move too fast and it crushes"): above that speed, legs
+  and body push through storeys; each storey they meet takes a blow by
+  mass and speed, and a storey that gives way costs a hitch in the stride
+  (a short loss of speed, a camera bump, a crunch). A light demigod at a
+  run takes a storey or two off; a heavy one, or a dash, goes through a
+  home and out the other side.
+- **The same for everyone**: yours and the rivals', in any city. A raid at
+  speed wrecks; a careful walk doesn't.
+- **Where it can't fit** (homes closer than its stride, the sprawl's
+  shacks), a careful demigod slows to a stop at the gap rather than break
+  anything; push faster to go through.
 - **The temple stops a demigod** (as `08-buildings.md` already says): it
   is solid to feet and bodies, and only weapons hurt it.
 
@@ -135,8 +157,8 @@ lost: a city grows back only the way it grows.
   metal. A demigod it was printing is lost, its metal in the pile. The city
   makes no demigods until a temple stands again. The flame is in the
   furnace, so the city is still whoever's it was.
-- **Its line**: when yours falls, a flat line: `TEMPLE DOWN.` (a
-  placeholder; the joke, if any, after the fact).
+- **Its line**: when yours falls, a flat line: `TEMPLE DOWN.` (the owner:
+  "keep").
 
 ### 8. What a lost storey costs
 
@@ -153,16 +175,19 @@ lost: a city grows back only the way it grows.
   storey reprinted joins it again. (Breaking the tubes themselves stays
   M4.)
 
-### 9. Repair, not reprint (answer 6)
+### 9. Repair, and rebuilding on AUTO (answers 6 and the second 2)
 
 - **Repair:** a storey that's damaged but standing (and the temple) is
   mended by the surgeon's idle arms: a short print over the damage, its
   glow and hiss, and a little metal. The arms take mending after the
   printing jobs, oldest damage first.
-- **No reprint:** nothing puts a lost storey back on purpose. A city grows
-  back only the way it grows: on AUTO, its growth rule adds storeys when
-  its robots are short of room (so a city that lost homes but kept its
-  robots builds back, as its metal allows); on PLACE, when you place them.
+- **On AUTO it rebuilds** (the owner: "no on auto it rebuilds"): a home
+  that lost storeys gets them back, each a print job like any storey, as
+  the metal allows; lost storeys come before new growth in AUTO's queue,
+  nearest the furnace first. A fallen temple is queued again, as AUTO
+  already does for a city with none.
+- **On PLACE nothing rebuilds by itself:** a lost storey stays lost until
+  you place it, as you'd place any storey.
 
 ### 10. Feel and sound (new rows in `01-thunk.md`)
 
@@ -184,6 +209,18 @@ lost: a city grows back only the way it grows.
 | Wading blow | mass × speed, so a walking light demigod breaks a storey in a step or two | It should be faster to go round, satisfying to go through. |
 | Hitch | a third of the stride's speed for a quarter of a second, a storey | Felt, not a stop. |
 | Mending | a storey in 6 s, a tenth of its print's metal | Quick, but not free. |
+| Careful speed | half the demigod's walking top speed | Under it, step round; over it, crush. |
+| A wall panel's hit points | 60 | Twice a storey: the wall is meant to hold. |
+
+### 12. CITY TEST's wall and shacks (the second 4)
+
+- **The wall** (the owner: "it should be able to be shot down but not
+  walked through"): solid to demigods, as the temple is, and hurt only by
+  weapons. It breaks a panel at a time (the stretch between two posts):
+  a panel with no hit points left falls in with dust, leaving a gap a
+  demigod can walk through. Gates stay open.
+- **The shacks** break like one-storey homes, with less in them: half a
+  storey's hit points, two pieces of rubble.
 
 ## Code touchpoints
 
@@ -193,8 +230,11 @@ lost: a city grows back only the way it grows.
 - `sim/geom.rs`: `ray_hit` and `blocked` test buildings.
 - `sim/combat.rs`, `beams.rs`, `missiles.rs`, `fusion.rs`, `melee.rs`,
   `dash.rs`, `digger.rs`, `dig.rs`: each hit hurts the storey it reaches.
-- `sim/gait.rs` or `drive.rs`: wading and its hitch; the temple stops a
-  demigod.
+- `sim/gait.rs` and `drive.rs`: careful stepping (feet off the pads, the
+  body eased round), wading and its hitch above the careful speed; the
+  temple and the wall stop a demigod.
+- `sim/print.rs` (`auto`): lost storeys rebuilt first on AUTO.
+- `sim/sprawl.rs`: wall panels' hit points and gaps; shacks break.
 - `sim/crowd.rs`, `factory.rs`: room lost, cultists out of house, the
   flattened; rubble jobs (with part 4).
 - `sim/city.rs`: the arms' mending.
@@ -204,14 +244,16 @@ lost: a city grows back only the way it grows.
 
 ## Parts, in order
 
-1. **The shape in the sim, and wading:** storey boxes, hit points,
-   pancake and off the top, the crumple from the air, wading and its hitch,
-   the temple solid; rubble lies where it falls.
+1. **The shape in the sim, careful and fast:** storey boxes, hit points,
+   pancake and off the top, the crumple from the air, stepping round when
+   careful, wading and its hitch when fast, the temple and the wall solid;
+   rubble lies where it falls.
 2. **Every weapon, and sight:** shots, beams, blasts and punches hurt
    storeys and the temple; homes stop shots and sight; the temple can fall.
 3. **What it costs:** room, the flattened, rubble carried to the furnace
    (with `13-furnace-and-surgeon.md` part 4), the cut tube drop, fear.
-4. **Repair:** the arms mend damage.
+4. **Repair and rebuilding:** the arms mend damage; AUTO rebuilds lost
+   storeys and a fallen temple.
 5. **The ground under:** craters and tunnels drop homes.
 
 Each part ends playable, with its feel rows, and waits for the owner to
@@ -226,32 +268,26 @@ play it before the next system.
     you;
   - a storey that gives way drops the ones above it by one storey, and
     they keep their looks;
-  - a foot from the air flattens a home whole; wading breaks storeys and
-    slows the demigod; the temple stops it;
+  - a foot from the air flattens a home whole;
+  - a demigod under its careful speed walks through a city and breaks
+    nothing, its feet never on a pad; over it, wading breaks storeys and
+    slows it; the temple and the wall stop it;
   - nothing tips over;
   - the temple falls only to weapons, and stops making demigods until a
     temple stands again;
   - a lost storey costs its room and leaves four pieces of rubble;
-  - the arms mend damage and never put a lost storey back;
+  - the arms mend damage; on AUTO lost storeys and a fallen temple are
+    rebuilt, before new growth; on PLACE nothing comes back by itself;
+  - the wall falls a panel at a time, to weapons only;
   - the same hits always break the same way.
 - Screenshots and a clip: a home shot to pieces storey by storey, a
-  demigod wading through a street, a jump landing on a home, the temple
-  falling.
+  demigod picking its way through a street and then running through it, a
+  jump landing on a home, the temple falling, a gap shot in the wall.
 - On the Deck: breaking a home is felt, wading through a city is fun and
   not a slog, and a fight in a city costs nothing you can see in the frame
   rate. **Deck check: open.**
 
 ## Ask
 
-1. **Your own city underfoot.** Wading crushes homes, so walking home
-   through your own city would wreck it (and scare it). Should your own
-   demigods step round their homes, or crush them like anyone's? The
-   streets between homes are narrower than a demigod's stride.
-2. **Did I read answer 6 right?** Repair mends what's standing; nothing
-   rebuilds a lost storey on purpose; on AUTO the city grows back by its
-   usual rule. Or should a lost storey stay lost even on AUTO, until you
-   build there?
-3. **`TEMPLE DOWN.`** Its line when yours falls. A placeholder for now:
-   keep it, change it, or none?
-4. **CITY TEST's wall and shacks.** Shacks break like one-storey homes;
-   should the wall break too, and stop demigods?
+All answered (2026-12-09); see the answers above. New questions go here as
+they come up in play.
