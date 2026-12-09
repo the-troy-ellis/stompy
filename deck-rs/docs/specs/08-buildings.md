@@ -178,6 +178,10 @@ thunk is the top pillar. From the mockup:
 
 ### Stomping
 
+Superseded by `17-breaking-buildings.md` (2026-12-09): homes break storey
+by storey under every weapon, wading and a foot from the air; nothing tips
+over; the temple stops a demigod and breaks only under heavy fire.
+
 - **A foot that lands on a home flattens what's under it**: the storeys
   crumple into a pile of plate with a puff of dust. Cultists inside come
   out running (theirs) or are honoured (yours). Walking into one knocks its
@@ -599,7 +603,8 @@ Each part is its own PR, played before the next:
 5. **The temple's tiers.** By the count (100 and 400 cultists), or raised
    by the builder when there's ore for it?
 6. **Stomping homes.** Proposed: a foot flattens a home and the temple is
-   solid. Yes?
+   solid. Yes? *Answered (2026-12-09) in `17-breaking-buildings.md`: homes
+   crush and break storey by storey; the temple breaks, but hard.*
 7. **The word.** Is "cultists" their name in the game too? This also
    answers `07-crowd.md`'s last question.
 

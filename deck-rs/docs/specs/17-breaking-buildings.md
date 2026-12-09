@@ -1,0 +1,257 @@
+# Breaking buildings: storey by storey
+
+| | |
+|---|---|
+| Status | **Spec, not built** (2026-12-09). The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". |
+| Milestone | M2 (the loop, closed): it is how `13-furnace-and-surgeon.md`'s part 4 gets its rubble |
+| Depends on | `08-buildings.md` (homes, storeys, the temple), `13-furnace-and-surgeon.md` (rubble into the furnace, printing, AUTO), `01-thunk.md` (the feel rows), `07-crowd.md` (the cultists) |
+| From the browser | `../../docs/specs/38-buildings.md` (concrete in the voxels, rigid falls, `BUILDING DOWN.`): see Kept and Changed |
+
+## Summary
+
+Homes break the way they're built: a storey at a time. Every weapon hurts
+them; a demigod wades through them and crushes them; a foot coming down
+from the air flattens one. A storey that gives way drops the ones above it
+onto what's left, with a thunk. Nothing tips over. The temple breaks too,
+but only under heavy fire. Homes stop shots and sight, so they're cover
+from now on. The surgeon mends what's damaged but doesn't put back what's
+lost: a city grows back only the way it grows.
+
+## The owner's answers (2026-12-09)
+
+| Question | Answer | What it means |
+|---|---|---|
+| 1. Crush, stop, or walk through? | "yes" (crush) | A demigod wades through homes, crushing them, with a hitch in its stride. The temple stops it. |
+| 2. The storey, or the whole home? | "storey" | Each storey takes damage and gives way on its own. |
+| 3. Which weapons? | "every weapon" | Shots, beams, missiles, blasts, punches, stomps, the dash, BIG SCOOPER's ram, craters. |
+| 4. Toppling and dominoes? | "no" | Storeys only drop straight down (pancake) or flatten in place (crumple). |
+| 5. The temple unbreakable? | "no but hard to break" | It breaks, under a lot of fire; feet and wading don't hurt it. |
+| 6. Reprint by itself? | "repair yes reprint no" | The surgeon mends damage on what stands. A lost storey isn't put back on purpose (see 9 for how a city grows back). |
+| 7. Block sight and shots now? | "now" | Homes and the temple stop shots and the AI's sight from the start. |
+
+## Kept and changed (from the browser's spec 38)
+
+**Kept:**
+- Floors that lose their support drop onto the ones below: a pancake, not
+  a crumble.
+- The thunk scales with what falls, with dust.
+- The AI's cover picking needs no change: it already tests sight against
+  the world, so buildings count as soon as the test sees them.
+
+**Changed:**
+- **Storeys, not voxels.** Homes here are printed storey by storey and are
+  meshes, not ground. Putting them in the ground grid was the riskiest part
+  of spec 38 and too heavy for the Deck.
+- **No rigid pieces tipping over** (answer 4).
+- **No `BUILDING DOWN.` for homes.** A city has dozens; only the temple
+  gets a line.
+
+## Design
+
+### 1. The sim knows a home's shape
+
+- Each storey is a box in the sim: its width, depth, height and how far
+  off centre it sits. These come from the same dice the look uses today
+  (`citygfx::storey`), moved into the sim (`print.rs`), so **the box a shot
+  hits is the storey you see**.
+- Hit tests go through a city's ring first (its reach), then its
+  buildings, each turned into its own frame: a few dozen box tests at most
+  per ray.
+- What's built round the storeys (lean-tos, tanks, stairs, turrets,
+  porticos) isn't hit: shots pass through it. It goes when the storey it
+  stands by goes.
+- A home remembers which of its storeys still stand, so storeys that drop
+  keep their looks (the look is still by the storey's own number).
+
+### 2. Each storey takes damage
+
+- **A storey has hit points** (Numbers), and shows its damage:
+  - under half: dents and a hole or two (dark boxes on its faces), a window
+    gone dark, sparks where it's hit;
+  - under a quarter: it sags a little, and smokes.
+- **Energy melts it**, as it does a demigod's armour ("melt belongs to the
+  target"): the glow is the storey's, and it cools on the storey.
+- At no hit points left, it **gives way** (4).
+
+### 3. What hurts them
+
+| Source | What it does |
+|---|---|
+| Shots and beams (every weapon) | Damage to the storey hit, as they'd do to armour. |
+| Blasts (ANGRY BEES, FIRECRACKERS, the OOPS BUTTON) | Damage to every storey in the blast, less further out. |
+| A punch (PURPLE PUNCHER's balls, any fist) | Big damage to the storey at the fist's height; a top storey punched out throws its rubble away from the punch. |
+| A foot coming down from the air (a jump, the jets, landing a dash) | The home under it is flattened whole: crumple (4). |
+| Wading (walking or running into one) | The storeys the legs and body push through take a blow by the demigod's mass and speed (5). |
+| The dash and BIG SCOOPER's ram | As wading, harder. |
+| The ground going (a crater, a tunnel under it) | The storey on the ground gives way, and the rest pancake into the hole. |
+
+### 4. How a storey gives way
+
+- **Pancake:** a storey with storeys above it breaks into rubble, and
+  everything above drops one storey onto what's left, landing with the
+  squash and wobble a home does when a storey finishes printing, but
+  bigger. Then dust and a thunk.
+- **Off the top:** the top storey breaks and its rubble falls round the
+  home (away from a punch).
+- **Crumple:** a foot from the air flattens the home whole: every storey
+  to rubble in a pile on its pad, with a big puff of dust.
+- **Nothing tips over** (answer 4). A tall CITY TEST tower cut at its foot
+  pancakes straight down, storey after storey.
+- **Drawn cheaply:** a dropping stack is the home's own mesh, cut at the
+  break (the renderer already cuts a home at a height while it prints) and
+  moved down. Rubble is lumps in the home's colours, a batch for the whole
+  city.
+
+### 5. Wading through
+
+- Legs and body push through storeys; each storey they meet takes a blow
+  by mass and speed, and a storey that gives way costs a hitch in the
+  stride (a short loss of speed, a camera bump, a crunch).
+- A light demigod walking takes a storey or two off; a heavy one, or a
+  dash, goes through a home and out the other side.
+- **The temple stops a demigod** (as `08-buildings.md` already says): it
+  is solid to feet and bodies, and only weapons hurt it.
+
+### 6. Homes stop shots and sight, now (answer 7)
+
+- **Shots:** every weapon's ray and every shell's step tests homes and
+  the temple along with the ground and the mechs (`geom::ray_hit`). A shot
+  stops at a storey and hurts it.
+- **Sight:** the AI's line-of-sight test tests them too (`geom::blocked`).
+  So a demigod behind a home is hidden, and the AI's cover picking uses
+  homes as cover without any change.
+- **Lock-ons:** a missile lock needs sight, so homes break locks; missiles
+  in flight that meet a home hit it.
+- **Your aim:** the crosshair's point stops on a home, as it does on the
+  ground.
+
+### 7. The temple: hard to break (answer 5)
+
+- **One piece**, with many times a storey's hit points (Numbers). Only
+  weapons hurt it; it stops feet and bodies.
+- Its damage shows in stages: dents, then holes and a dark eye, then fire
+  and smoke at its gates.
+- **When it falls** it crumples into a big pile: a lot of rubble, a lot of
+  metal. A demigod it was printing is lost, its metal in the pile. The city
+  makes no demigods until a temple stands again. The flame is in the
+  furnace, so the city is still whoever's it was.
+- **Its line**: when yours falls, a flat line: `TEMPLE DOWN.` (a
+  placeholder; the joke, if any, after the fact).
+
+### 8. What a lost storey costs
+
+- **Room:** four cultists a storey. Those inside when it goes are some
+  flattened, the rest out of house: they keep working, and the city makes
+  no cultists until it has room again (`13-furnace-and-surgeon.md`).
+- **Rubble:** four pieces a storey, for the cultists to carry to the
+  furnace inside the city's reach (2 metal each, `13-furnace-and-surgeon.md`).
+  Outside the reach it lies and fades. Feet press through rubble: it's low,
+  and not ground you stand on (feet never slide).
+- **Mood:** wrecking earns fear (`../vision.md`). Your own homes,
+  wrecked by your own demigod while you're in it, scare your city.
+- **Tubes:** the drop into a broken home is cut; the main run stays. A
+  storey reprinted joins it again. (Breaking the tubes themselves stays
+  M4.)
+
+### 9. Repair, not reprint (answer 6)
+
+- **Repair:** a storey that's damaged but standing (and the temple) is
+  mended by the surgeon's idle arms: a short print over the damage, its
+  glow and hiss, and a little metal. The arms take mending after the
+  printing jobs, oldest damage first.
+- **No reprint:** nothing puts a lost storey back on purpose. A city grows
+  back only the way it grows: on AUTO, its growth rule adds storeys when
+  its robots are short of room (so a city that lost homes but kept its
+  robots builds back, as its metal allows); on PLACE, when you place them.
+
+### 10. Feel and sound (new rows in `01-thunk.md`)
+
+| Row | When | Camera | Body | Sound | Rumble |
+|---|---|---|---|---|---|
+| `storey_hit` | A shot or blow on a storey | (none) | sparks, a few chips of plate | a clank, a crack | only a punch's |
+| `storey_down` | A storey gives way (pancake or off the top) | a kick, by distance | the stack drops and squashes, dust out of every side | a crunch, then the stack's thud and sub-bass | a heavy pulse, near |
+| `crumple` | A foot from the air flattens a home | the landing's, bigger | the home folds into its pile, a big ring of dust | a long crunch, sub-bass | the landing's, longer |
+| `wade` | A demigod's body breaks a storey | a bump | a hitch in the stride | a crunch | a short thud |
+| `temple_down` | The temple falls | a long shake, by distance | it folds in from the top, dust and fire | a deep collapse | long and heavy, even far |
+| `mend` | An arm mends a storey | (none) | the patch glows and cools | the print's hiss | (none) |
+
+### 11. Numbers (starting values, tuned in a balance issue after play)
+
+| What | Start | Why |
+|---|---|---|
+| A storey's hit points | 30 | About a light demigod's torso: a punch and a half, a couple of missiles. |
+| The temple's | 400 | Many storeys' worth: a few heavy demigods' torsos. |
+| Wading blow | mass × speed, so a walking light demigod breaks a storey in a step or two | It should be faster to go round, satisfying to go through. |
+| Hitch | a third of the stride's speed for a quarter of a second, a storey | Felt, not a stop. |
+| Mending | a storey in 6 s, a tenth of its print's metal | Quick, but not free. |
+
+## Code touchpoints
+
+- `sim/print.rs`: storey boxes (the size dice moved in), hit points a
+  storey, which storeys stand, the temple's hit points; giving way; the
+  pancake.
+- `sim/geom.rs`: `ray_hit` and `blocked` test buildings.
+- `sim/combat.rs`, `beams.rs`, `missiles.rs`, `fusion.rs`, `melee.rs`,
+  `dash.rs`, `digger.rs`, `dig.rs`: each hit hurts the storey it reaches.
+- `sim/gait.rs` or `drive.rs`: wading and its hitch; the temple stops a
+  demigod.
+- `sim/crowd.rs`, `factory.rs`: room lost, cultists out of house, the
+  flattened; rubble jobs (with part 4).
+- `sim/city.rs`: the arms' mending.
+- `game/citygfx.rs`, `scene/cities.rs`: damage looks, the dropping stack
+  (cut and moved), rubble lumps, the cut tube drop.
+- `game/audio`, the effects sink: the new rows.
+
+## Parts, in order
+
+1. **The shape in the sim, and wading:** storey boxes, hit points,
+   pancake and off the top, the crumple from the air, wading and its hitch,
+   the temple solid; rubble lies where it falls.
+2. **Every weapon, and sight:** shots, beams, blasts and punches hurt
+   storeys and the temple; homes stop shots and sight; the temple can fall.
+3. **What it costs:** room, the flattened, rubble carried to the furnace
+   (with `13-furnace-and-surgeon.md` part 4), the cut tube drop, fear.
+4. **Repair:** the arms mend damage.
+5. **The ground under:** craters and tunnels drop homes.
+
+Each part ends playable, with its feel rows, and waits for the owner to
+play it before the next system.
+
+## Acceptance criteria
+
+- Headless tests:
+  - a storey's box is where its look is;
+  - a shot stops at a home and hurts the storey it hit;
+  - sight through a home is blocked, and an AI behind a home can't see
+    you;
+  - a storey that gives way drops the ones above it by one storey, and
+    they keep their looks;
+  - a foot from the air flattens a home whole; wading breaks storeys and
+    slows the demigod; the temple stops it;
+  - nothing tips over;
+  - the temple falls only to weapons, and stops making demigods until a
+    temple stands again;
+  - a lost storey costs its room and leaves four pieces of rubble;
+  - the arms mend damage and never put a lost storey back;
+  - the same hits always break the same way.
+- Screenshots and a clip: a home shot to pieces storey by storey, a
+  demigod wading through a street, a jump landing on a home, the temple
+  falling.
+- On the Deck: breaking a home is felt, wading through a city is fun and
+  not a slog, and a fight in a city costs nothing you can see in the frame
+  rate. **Deck check: open.**
+
+## Ask
+
+1. **Your own city underfoot.** Wading crushes homes, so walking home
+   through your own city would wreck it (and scare it). Should your own
+   demigods step round their homes, or crush them like anyone's? The
+   streets between homes are narrower than a demigod's stride.
+2. **Did I read answer 6 right?** Repair mends what's standing; nothing
+   rebuilds a lost storey on purpose; on AUTO the city grows back by its
+   usual rule. Or should a lost storey stay lost even on AUTO, until you
+   build there?
+3. **`TEMPLE DOWN.`** Its line when yours falls. A placeholder for now:
+   keep it, change it, or none?
+4. **CITY TEST's wall and shacks.** Shacks break like one-storey homes;
+   should the wall break too, and stop demigods?

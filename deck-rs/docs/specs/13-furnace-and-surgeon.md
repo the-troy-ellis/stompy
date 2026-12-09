@@ -184,7 +184,7 @@ furnace's mouth, and there's more to get.
   little first: 3 s). Outside the reach they lie and vanish, as now. Ore to
   ore.
 - **Rubble**: a home a foot flattens (`08-buildings.md`'s stomping, built
-  here) crumples into a pile: one piece a storey's worth (four pieces a
+  here; how homes break is now `17-breaking-buildings.md`) crumples into a pile: one piece a storey's worth (four pieces a
   storey) for the cultists to carry in. A home flattened loses its storeys,
   and its cultists go out of house (they keep working; the city stops
   making cultists until it has room again).
