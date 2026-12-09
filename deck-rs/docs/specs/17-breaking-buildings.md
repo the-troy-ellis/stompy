@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Part 1 built** (2026-12-09), not yet played: see "Part 1, as built". Parts 2 to 5 not built. The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". Then: "I want the buildings to be destructible in a way that feels satisfying like the ground but makes sense for buildings being destroyed": **plate and frame**, mocked up in `--city-wreck`, proposed for part 2. |
+| Status | **Part 1 built** (2026-12-09), not yet played: see "Part 1, as built". Parts 2 to 5 not built. The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". Then: "I want the buildings to be destructible in a way that feels satisfying like the ground but makes sense for buildings being destroyed": **plate and frame**, mocked up in `--city-wreck`, proposed for part 2. Asked about it: "1 what are the other options? 2 yes 3 yes that would be funny" (shots go through holes; robots fall out). |
 | Milestone | M2 (the loop, closed): it is how `13-furnace-and-surgeon.md`'s part 4 gets its rubble |
 | Depends on | `08-buildings.md` (homes, storeys, the temple), `13-furnace-and-surgeon.md` (rubble into the furnace, printing, AUTO), `01-thunk.md` (the feel rows), `07-crowd.md` (the cultists) |
 | From the browser | `../../docs/specs/38-buildings.md` (concrete in the voxels, rigid falls, `BUILDING DOWN.`): see Kept and Changed |
@@ -151,6 +151,14 @@ a home would.
   surgeon's idle arms put plates back and push dents out, a plate at a
   time, cheaply. A storey that gave way is gone; on AUTO it comes back
   as a print, on PLACE when you place it (9).
+- **Shots and sight go through a hole** (the owner, 2026-12-09: "yes"): a
+  knocked-out plate lets a shot, a beam and the AI's sight through, to
+  hit the room's far wall, or out the other side if that plate's gone
+  too. A shot-up home stops being cover.
+- **Robots fall out** (the owner: "yes that would be funny"): when a lit
+  room's plate is knocked out, the robots in it tumble out of the hole,
+  land in a heap, get up dazed and run home (or are flattened if it's high
+  enough to hurt). A room with nobody in stays dark and drops nobody.
 - **Nothing tips over,** and the storey stays the unit that falls
   (answers 2 and 4). Plates are only how a storey shows its damage and
   where it's weak.
@@ -167,6 +175,19 @@ nothing in play bites plates yet.
   plates change, like when it loses a storey. A hurt storey costs about
   800 triangles more than a whole one, and only near: far off, a home is
   drawn whole.
+
+### Other ways to break a home
+
+The owner asked what else there is (2026-12-09). Each takes a bite where
+the hit lands, except the last.
+
+| Way | What you'd see | Cost and risk |
+|---|---|---|
+| **Plate and frame** (mocked up) | Plates pushed in or knocked out, the lit room behind, the storey giving way with most of its walls gone. | Cheap: a few bits a storey. Bites come in plate-sized steps (about 2 m). |
+| **Crumpled metal** | The wall dimpled in where it's hit, like a kicked can, deeper with each hit; a hard enough hit tears it open. The home's own mesh bent round each hit. | The most "thunk" for a metal home. Bending a mesh round hits is new code, and a tear is harder to show than a gap. Could be added to plate and frame later: plates dimple instead of folding. |
+| **Pre-broken chunks** | Each storey built from a dozen jagged pieces that fit together. A hit knocks out the piece it lands on, and it falls whole, tumbling. Looks like concrete or cast iron breaking. | More pieces to draw and keep. The jagged look fits stone better than plate. |
+| **Fine voxels, just for homes** | Bites of any shape, right where they land, like the ground but finer (0.5 m). | The most like the ground, the most memory and remeshing, and the risk the owner named in the browser's spec 38: "ground that looks like buildings". |
+| **Damage stages** | Each storey has a few looks (whole, battered, gutted), swapped as it's hurt. | The cheapest, but the damage isn't where you hit, so it isn't like the ground. |
 
 **Why not the ground's own voxels?** The ground's cells are 4 m, about
 half a home: a bite would take half a storey and leave blocks, which is
@@ -439,8 +460,6 @@ The first two rounds are answered (2026-12-09); see the answers above.
    wrecks it, and so does your own AI at a run in its own city. Should the
    AI walk carefully in its own city?
 3. **Plate and frame** (see the mockup screenshots): is this the kind of
-   breaking you meant? If so, it goes into part 2.
-4. Should a shot go through a hole? A knocked-out plate could let shots
-   and sight through, so a shot-up home stops being cover. That's more
-   satisfying, and costs a little more to work out.
-5. Should robots fall out of a lit room when its wall goes?
+   breaking you meant? If so, it goes into part 2. The owner asked what
+   the other options are (2026-12-09); they're listed under "Other ways to
+   break a home", for them to pick from.
