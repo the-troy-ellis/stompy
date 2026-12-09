@@ -1403,6 +1403,79 @@ fn finish(seed: u32, ids: &[u8], k: usize, class: Class) -> Storey {
 fn window_panel(s: &Storey, c: V3) -> usize {
     (((c.x - s.dx) / s.w + 0.5) * 3.).clamp(0., 2.) as usize
 }
+/// A storey's box, as the sim's `homes::panel` takes it.
+fn body_box(s: &Storey) -> stompy_sim::homes::Storey {
+    stompy_sim::homes::Storey {
+        w: s.w,
+        h: s.h,
+        d: s.d,
+        y0: s.y0,
+        dx: s.dx,
+    }
+}
+/// Where plate `p` of storey number `id` was hit and pushed in: one to three dimples, each its
+/// middle across and up from the plate's middle, how deep and how wide.
+fn dimples(seed: u32, id: u8, p: usize, pw: f32, ph: f32) -> Vec<[f32; 4]> {
+    let mut d = Dice::new(seed, 2000 + id as u32 * 16 + p as u32);
+    let n = 1 + d.pick(3);
+    (0..n)
+        .map(|i| {
+            let k = if i == 0 { 1. } else { 0.6 };
+            [
+                d.range(-0.3, 0.3) * pw,
+                d.range(-0.3, 0.3) * ph,
+                d.range(0.28, 0.5) * k,
+                d.range(0.5, 0.85) * k.sqrt(),
+            ]
+        })
+        .collect()
+}
+/// How far in a pushed-in plate is at `x`, `y` from its middle: each dimple's dip, held at the
+/// plate's edges where it's riveted to the frame.
+fn dent_at(dd: &[[f32; 4]], x: f32, y: f32, pw: f32, ph: f32) -> f32 {
+    let edge = |u: f32, l: f32| (1. - (2. * u / l).abs().powi(4)).max(0.);
+    let sum: f32 = dd
+        .iter()
+        .map(|&[cx, cy, depth, r]| {
+            let q = ((x - cx).powi(2) + (y - cy).powi(2)) / (r * r);
+            depth * (-q).exp()
+        })
+        .sum();
+    sum.min(0.65) * edge(x, pw) * edge(y, ph)
+}
+/// A plate `pw` by `ph` through `m` (its face at z 0, out to +z), crumpled in at `dd`
+/// (`dimples`) like a kicked can: a grid bent round each dent, creased where the metal buckled.
+fn crumpled(b: &mut Builder, m: M4, pw: f32, ph: f32, dd: &[[f32; 4]], col: [f32; 3]) {
+    const N: usize = 6;
+    let mut crease = Dice::new(dd.len() as u32, (dd[0][0] * 997.) as u32);
+    let mut v = [[V3::ZERO; N + 1]; N + 1];
+    for (i, row) in v.iter_mut().enumerate() {
+        for (j, p) in row.iter_mut().enumerate() {
+            let (x, y) = (
+                (i as f32 / N as f32 - 0.5) * pw,
+                (j as f32 / N as f32 - 0.5) * ph,
+            );
+            let mut z = dent_at(dd, x, y, pw, ph);
+            if (1..N).contains(&i) && (1..N).contains(&j) {
+                z *= crease.range(0.7, 1.3);
+            }
+            *p = m.apply(v3(x, y, -z));
+        }
+    }
+    let inside = m.apply(v3(0., 0., -3.));
+    for i in 0..N {
+        for j in 0..N {
+            b.quad(
+                v[i][j],
+                v[i + 1][j],
+                v[i + 1][j + 1],
+                v[i][j + 1],
+                col,
+                inside,
+            );
+        }
+    }
+}
 /// Inside a storey: the walls of its room, its floor, the bunk the robots sleep on.
 const ROOM: [f32; 3] = [0.36, 0.28, 0.22];
 /// A storey's body. Whole, one box. Hurt (docs/specs/17-breaking-buildings.md, "Plate and
@@ -1475,13 +1548,7 @@ fn storey_body(b: &mut Builder, s: &Storey, holes: u16, dents: u16, seed: u32, i
             );
         }
     }
-    let hs = stompy_sim::homes::Storey {
-        w: sw,
-        h: sh,
-        d: sd,
-        y0,
-        dx,
-    };
+    let hs = body_box(s);
     let inner = sh - slab * 2.;
     for p in 0..stompy_sim::homes::PANELS {
         let (c, out, pw) = stompy_sim::homes::panel(&hs, p);
@@ -1522,19 +1589,7 @@ fn storey_body(b: &mut Builder, s: &Storey, holes: u16, dents: u16, seed: u32, i
             continue;
         }
         if dents & bit != 0 {
-            // Folded in at its middle, each half hinged at its edge.
-            let a = d.range(0.22, 0.42);
-            for h in [-1., 1.] {
-                b.cube(
-                    m * t(h * pw * 0.25 * a.cos(), 0., -0.1 - pw * 0.25 * a.sin())
-                        * M4::ry(-h * a)
-                        * M4::rx(d.range(-0.08, 0.08))
-                        * M4::s(pw * 0.5, sh - 0.06, 0.16),
-                    shade(s.col, 0.72),
-                    1.,
-                    1.,
-                );
-            }
+            crumpled(b, m, pw, sh - 0.04, &dimples(seed, id, p, pw, sh), s.col);
         } else {
             b.cube(
                 m * t(0., 0., -0.09) * M4::s(pw - 0.02, sh - 0.04, 0.18),
@@ -1736,9 +1791,12 @@ fn home_parts(
             if holes & p != 0 {
                 continue;
             }
-            // Pushed in with its panel, its glass gone dark.
+            // Pushed in with its plate, its glass gone dark.
             let c = if dents & p != 0 {
-                c - v3(0., 0., 0.3)
+                let q = window_panel(&s, c);
+                let (mid, _, pw) = stompy_sim::homes::panel(&body_box(&s), q);
+                let dd = dimples(seed, ids[k], q, pw, sh);
+                c - v3(0., 0., dent_at(&dd, c.x - mid.x, c.y - mid.y, pw, sh))
             } else {
                 c
             };

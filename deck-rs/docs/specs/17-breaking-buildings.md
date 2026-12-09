@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Part 1 built** (2026-12-09), not yet played: see "Part 1, as built". Parts 2 to 5 not built. The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". Then: "I want the buildings to be destructible in a way that feels satisfying like the ground but makes sense for buildings being destroyed": **plate and frame**, mocked up in `--city-wreck`, proposed for part 2. Asked about it: "1 what are the other options? 2 yes 3 yes that would be funny" (shots go through holes; robots fall out). |
+| Status | **Part 1 built** (2026-12-09), not yet played: see "Part 1, as built". Parts 2 to 5 not built. The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". Then: "I want the buildings to be destructible in a way that feels satisfying like the ground but makes sense for buildings being destroyed": **plate and frame**, mocked up in `--city-wreck`, proposed for part 2. Asked about it: "1 what are the other options? 2 yes 3 yes that would be funny" (shots go through holes; robots fall out). Then "Do a mock up": plate and frame with crumpled metal, in `--city-wreck`. |
 | Milestone | M2 (the loop, closed): it is how `13-furnace-and-surgeon.md`'s part 4 gets its rubble |
 | Depends on | `08-buildings.md` (homes, storeys, the temple), `13-furnace-and-surgeon.md` (rubble into the furnace, printing, AUTO), `01-thunk.md` (the feel rows), `07-crowd.md` (the cultists) |
 | From the browser | `../../docs/specs/38-buildings.md` (concrete in the voxels, rigid falls, `BUILDING DOWN.`): see Kept and Changed |
@@ -123,8 +123,9 @@ a home would.
   now; once hurt, as its frame and plates.
 - **A hit bites the plate it lands on** (`homes::panel_at`), the way a
   shot bites the ground where it lands:
-  - a small hit **pushes the plate in**: it folds at its middle, darker,
-    its window dark;
+  - a small hit **crumples the plate in** where it lands, like a kicked
+    can: a dimple bent into it, creased where the metal buckled, deeper
+    with each hit; its window pushed in with it and dark;
   - a big hit, or a second hit on a pushed-in plate, **knocks it out**: it
     flies off as a piece of rubble in its colour, spinning away from the
     hit, with dust, a crunch and a small rumble;
@@ -171,10 +172,16 @@ nothing in play bites plates yet.
   `dents`, a bit a plate) and knows where they are (`homes::panel`,
   `homes::panel_at`). Nothing sets them in play.
 - **The look** (`citygfx::storey_body`) draws a hurt storey as its frame,
-  its plates, the room behind and the tears. A home is rebuilt when its
-  plates change, like when it loses a storey. A hurt storey costs about
-  800 triangles more than a whole one, and only near: far off, a home is
-  drawn whole.
+  its plates, the room behind and the tears. A crumpled plate is a grid
+  bent in round one to three dimples (`citygfx::crumpled`); in the mockup
+  the dimples' places come from the home's dice, and in play each dent
+  would keep where it was hit. A home is rebuilt when its plates change,
+  like when it loses a storey. A hurt storey costs about 1,000 triangles
+  more than a whole one, and only near: far off, a home is drawn whole.
+- **First mocked up with folded plates** (a dent folded each plate in at
+  its middle). The owner asked for the other options, and the
+  recommendation (plate and frame, with crumpled metal for the dents) was
+  mocked up in its place, 2026-12-09.
 
 ### Other ways to break a home
 
@@ -184,7 +191,7 @@ the hit lands, except the last.
 | Way | What you'd see | Cost and risk |
 |---|---|---|
 | **Plate and frame** (mocked up) | Plates pushed in or knocked out, the lit room behind, the storey giving way with most of its walls gone. | Cheap: a few bits a storey. Bites come in plate-sized steps (about 2 m). |
-| **Crumpled metal** | The wall dimpled in where it's hit, like a kicked can, deeper with each hit; a hard enough hit tears it open. The home's own mesh bent round each hit. | The most "thunk" for a metal home. Bending a mesh round hits is new code, and a tear is harder to show than a gap. Could be added to plate and frame later: plates dimple instead of folding. |
+| **Crumpled metal** | The wall dimpled in where it's hit, like a kicked can, deeper with each hit; a hard enough hit tears it open. The home's own mesh bent round each hit. | The most "thunk" for a metal home. Bending a mesh round hits is new code, and a tear is harder to show than a gap. **Recommended with plate and frame, and mocked up that way:** plates dimple where hit instead of folding, and a big hit still knocks the plate out. |
 | **Pre-broken chunks** | Each storey built from a dozen jagged pieces that fit together. A hit knocks out the piece it lands on, and it falls whole, tumbling. Looks like concrete or cast iron breaking. | More pieces to draw and keep. The jagged look fits stone better than plate. |
 | **Fine voxels, just for homes** | Bites of any shape, right where they land, like the ground but finer (0.5 m). | The most like the ground, the most memory and remeshing, and the risk the owner named in the browser's spec 38: "ground that looks like buildings". |
 | **Damage stages** | Each storey has a few looks (whole, battered, gutted), swapped as it's hurt. | The cheapest, but the damage isn't where you hit, so it isn't like the ground. |
@@ -459,7 +466,6 @@ The first two rounds are answered (2026-12-09); see the answers above.
 2. The AI follows the same rule, so a rival running through your city
    wrecks it, and so does your own AI at a run in its own city. Should the
    AI walk carefully in its own city?
-3. **Plate and frame** (see the mockup screenshots): is this the kind of
-   breaking you meant? If so, it goes into part 2. The owner asked what
-   the other options are (2026-12-09); they're listed under "Other ways to
-   break a home", for them to pick from.
+3. **Plate and frame, with crumpled metal** (see the mockup screenshots):
+   is this the kind of breaking you meant? If so, it goes into part 2. The
+   other options are under "Other ways to break a home".
