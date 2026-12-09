@@ -32,9 +32,19 @@ fn shown(bd: &Building) -> Vec<u8> {
     let n = (bd.printed.ceil() as usize).max(1).min(bd.floors.len());
     bd.floors[..n].iter().map(|f| f.id).collect()
 }
-/// A home's storeys' numbers as a key (up to 15 storeys).
-fn ids_key(ids: &[u8]) -> u64 {
-    ids.iter().fold(0u64, |k, &id| k * 17 + id as u64 + 1)
+/// Each shown storey's panels knocked out and pushed in (`print::Floor`), from the ground up.
+fn hurt(bd: &Building) -> Vec<(u16, u16)> {
+    let n = (bd.printed.ceil() as usize).max(1).min(bd.floors.len());
+    bd.floors[..n].iter().map(|f| (f.holes, f.dents)).collect()
+}
+/// A home's storeys' numbers and what's knocked out of them, as a key.
+fn ids_key(ids: &[u8], hurt: &[(u16, u16)]) -> u64 {
+    let k = ids.iter().fold(0u64, |k, &id| {
+        k.wrapping_mul(17).wrapping_add(id as u64 + 1)
+    });
+    hurt.iter().fold(k, |k, &(h, d)| {
+        (k ^ ((h as u64) << 16 | d as u64)).wrapping_mul(0x100_0000_01B3)
+    })
 }
 
 /// The bay being printed: its lamp blinking.
@@ -626,16 +636,24 @@ impl Scene {
         gl: &Gl,
         seed: u32,
         ids: &[u8],
+        hurt: &[(u16, u16)],
         t: usize,
         class: crate::citygfx::Class,
     ) -> Option<&crate::citygfx::HomeMeshes> {
-        let key = (seed, ids_key(ids), t as u8, class);
+        let key = (seed, ids_key(ids, hurt), t as u8, class);
         if !self.homes.contains_key(&key) {
             if self.home_builds >= HOME_BUILDS {
                 return None;
             }
             self.home_builds += 1;
-            let m = crate::citygfx::home_meshes(gl, seed, ids, crate::look::paint(t as u8), class);
+            let m = crate::citygfx::home_meshes(
+                gl,
+                seed,
+                ids,
+                hurt,
+                crate::look::paint(t as u8),
+                class,
+            );
             self.homes.insert(key, m);
         }
         self.homes.get(&key)
@@ -696,7 +714,7 @@ impl Scene {
             Kind::Home => {
                 let (seed, ids) = (seed_of(c, bd), shown(bd));
                 let class = crate::citygfx::Class::of(rich, bd.ring);
-                let Some(h) = self.home_mesh(gl, seed, &ids, t, class) else {
+                let Some(h) = self.home_mesh(gl, seed, &ids, &hurt(bd), t, class) else {
                     gl.print_top(None);
                     return;
                 };
@@ -807,7 +825,7 @@ impl Scene {
                 None => gl.draw(&cm.temple[t], &m, ghost, 1.),
                 Some((seed, ids, ring)) => {
                     let class = crate::citygfx::Class::of(city.wall, ring);
-                    if let Some(h) = self.home_mesh(gl, seed, &ids, t, class) {
+                    if let Some(h) = self.home_mesh(gl, seed, &ids, &[], t, class) {
                         gl.draw(&h.near, &m, ghost, 1.);
                     }
                 }

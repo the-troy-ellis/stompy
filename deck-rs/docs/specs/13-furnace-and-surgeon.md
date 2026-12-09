@@ -481,7 +481,8 @@ four one-storey homes (room for the 16 robots), and 20 metal.
   `--city-plain` (CITY TEST as a city in play would look built out: no
   wall or sprawl, plain homes at play's heights), `--city-wreck` (CITY TEST
   broken here and there as a fight would leave it: stacks dropped, tops
-  knocked off, homes flattened, shacks broken, the rubble lying;
+  knocked off, homes flattened, shacks broken, the rubble lying, and
+  homes shot up, their plates knocked out and pushed in;
   `17-breaking-buildings.md`).
 
 ### BUILDING: AUTO (2026-12-03)

@@ -146,6 +146,9 @@ pub struct Building {
 pub struct Floor {
     pub id: u8,
     pub hp: f32,
+    /// Its wall panels knocked out and pushed in, a bit each (`homes::panel`).
+    pub holes: u16,
+    pub dents: u16,
 }
 impl Building {
     /// A new building on a plot, waiting for its first storey.
@@ -179,7 +182,12 @@ impl Building {
         self.floors.truncate(n as usize);
         while self.floors.len() < n as usize {
             let id = self.floors.iter().map(|f| f.id + 1).max().unwrap_or(0);
-            self.floors.push(Floor { id, hp });
+            self.floors.push(Floor {
+                id,
+                hp,
+                holes: 0,
+                dents: 0,
+            });
         }
         self.storeys = n;
         self.printed = self.printed.min(n as f32);

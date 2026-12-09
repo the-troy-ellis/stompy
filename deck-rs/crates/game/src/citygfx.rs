@@ -1399,6 +1399,156 @@ fn finish(seed: u32, ids: &[u8], k: usize, class: Class) -> Storey {
     s
 }
 /// A storey's windows: middle and radius each (a slit's half width as its radius, `true`).
+/// The panel (`homes::panel`) a window at `c` sits in: the door's side, a third across.
+fn window_panel(s: &Storey, c: V3) -> usize {
+    (((c.x - s.dx) / s.w + 0.5) * 3.).clamp(0., 2.) as usize
+}
+/// Inside a storey: the walls of its room, its floor, the bunk the robots sleep on.
+const ROOM: [f32; 3] = [0.36, 0.28, 0.22];
+/// A storey's body. Whole, one box. Hurt (docs/specs/17-breaking-buildings.md, "Plate and
+/// frame"): a frame (a slab under and over, a post at each corner) with its twelve plates hung on
+/// it (`homes::panel`). A plate pushed in folds at its middle, darker; one knocked out is gone,
+/// torn plate round the hole and the rods that held it bent out, and the room behind it shows.
+/// `id` is the storey's own number, so its tears are its own.
+fn storey_body(b: &mut Builder, s: &Storey, holes: u16, dents: u16, seed: u32, id: u8) {
+    let (sw, sh, sd, y0, dx) = (s.w, s.h, s.d, s.y0, s.dx);
+    if holes | dents == 0 {
+        b.bbox(t(dx, y0 + sh * 0.5, 0.), v3(sw, sh, sd), 0.2, 1., s.col);
+        return;
+    }
+    let mut d = Dice::new(seed, 900 + id as u32);
+    let frame = shade(s.col, 0.7);
+    let slab = 0.3;
+    for y in [y0 + slab * 0.5, y0 + sh - slab * 0.5] {
+        b.bbox(
+            t(dx, y, 0.),
+            v3(sw + 0.08, slab, sd + 0.08),
+            0.06,
+            1.,
+            frame,
+        );
+    }
+    for (x, z) in [(-1., -1.), (1., -1.), (-1., 1.), (1., 1.)] {
+        b.cube(
+            t(
+                dx + x * (sw * 0.5 - 0.2),
+                y0 + sh * 0.5,
+                z * (sd * 0.5 - 0.2),
+            ) * M4::s(0.46, sh - 0.04, 0.46),
+            frame,
+            1.,
+            1.,
+        );
+    }
+    let open = holes != 0;
+    if open {
+        // The room: its floor, and a bunk against the back.
+        b.cube(
+            t(dx, y0 + slab + 0.02, 0.) * M4::s(sw - 0.6, 0.04, sd - 0.6),
+            shade(STEEL, 0.55),
+            1.,
+            1.,
+        );
+        b.rod(
+            v3(dx, y0 + sh - slab, 0.),
+            v3(dx, y0 + sh - 0.7, 0.),
+            0.04,
+            3,
+            DARK,
+        );
+        let bz = -sd * 0.5 + 1.1;
+        for y in [0.55, 1.35] {
+            b.cube(
+                t(dx - sw * 0.12, y0 + y, bz) * M4::s(sw * 0.42, 0.14, 1.1),
+                shade(STEEL, 0.7),
+                1.,
+                1.,
+            );
+        }
+        for x in [-1., 1.] {
+            b.rod(
+                v3(dx - sw * 0.12 + x * sw * 0.2, y0 + slab, bz + 0.45),
+                v3(dx - sw * 0.12 + x * sw * 0.2, y0 + 1.45, bz + 0.45),
+                0.06,
+                4,
+                DARK,
+            );
+        }
+    }
+    let hs = stompy_sim::homes::Storey {
+        w: sw,
+        h: sh,
+        d: sd,
+        y0,
+        dx,
+    };
+    let inner = sh - slab * 2.;
+    for p in 0..stompy_sim::homes::PANELS {
+        let (c, out, pw) = stompy_sim::homes::panel(&hs, p);
+        let m = t(c.x, c.y, c.z) * M4::ry(out.x.atan2(out.z));
+        let bit = 1 << p;
+        if holes & bit != 0 {
+            // Torn plate round the hole, hanging off the slabs and the posts.
+            for _ in 0..3 {
+                let e = d.sign();
+                let y = if d.chance(0.6) {
+                    inner * 0.5 - d.range(0.1, 0.35)
+                } else {
+                    -inner * 0.5 + d.range(0.1, 0.3)
+                };
+                b.cube(
+                    m * t(e * (pw * 0.5 - d.range(0.2, 0.45)), y, -0.08)
+                        * M4::rz(d.range(-0.9, 0.9))
+                        * M4::rx(d.range(-0.4, 0.7))
+                        * M4::s(d.range(0.4, 0.8), d.range(0.35, 0.7), 0.08),
+                    shade(s.col, 1.25),
+                    0.6,
+                    0.6,
+                );
+            }
+            // The rods that held it, bent out of the slab over it.
+            for _ in 0..2 {
+                let x = d.range(-0.35, 0.35) * pw;
+                let top = v3(x, inner * 0.5, -0.1);
+                let knee = v3(
+                    x + d.range(-0.25, 0.25),
+                    inner * 0.5 - d.range(0.4, 0.8),
+                    0.05,
+                );
+                let end = knee + v3(d.range(-0.2, 0.2), d.range(-0.3, 0.1), d.range(0.4, 0.8));
+                b.rod(m.apply(top), m.apply(knee), 0.05, 4, RUST);
+                b.rod(m.apply(knee), m.apply(end), 0.05, 4, RUST);
+            }
+            continue;
+        }
+        if dents & bit != 0 {
+            // Folded in at its middle, each half hinged at its edge.
+            let a = d.range(0.22, 0.42);
+            for h in [-1., 1.] {
+                b.cube(
+                    m * t(h * pw * 0.25 * a.cos(), 0., -0.1 - pw * 0.25 * a.sin())
+                        * M4::ry(-h * a)
+                        * M4::rx(d.range(-0.08, 0.08))
+                        * M4::s(pw * 0.5, sh - 0.06, 0.16),
+                    shade(s.col, 0.72),
+                    1.,
+                    1.,
+                );
+            }
+        } else {
+            b.cube(
+                m * t(0., 0., -0.09) * M4::s(pw - 0.02, sh - 0.04, 0.18),
+                s.col,
+                1.,
+                1.,
+            );
+        }
+        if open {
+            // Its inside, the room's wall.
+            b.cube(m * t(0., 0., -0.7) * M4::s(pw, inner, 0.06), ROOM, 1., 1.);
+        }
+    }
+}
 fn windows(s: &Storey) -> Vec<(V3, f32, bool)> {
     let (y, z) = (s.y0 + s.h * 0.55, s.d * 0.5);
     let at = |x: f32, r: f32, slit: bool| (v3(s.dx + x, y, z), r, slit);
@@ -1460,11 +1610,20 @@ pub fn home_pupil(seed: u32, ids: &[u8]) -> M4 {
 /// `class_head`).
 #[cfg(test)]
 pub fn home(seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> Builder {
-    home_parts(seed, ids, paint, class).0
+    home_parts(seed, ids, &[], paint, class).0
 }
 /// A home and what glows on it besides its windows (the keepers' molten, the priests' flames, the
 /// overseers' lamp), white, to draw lit with the windows.
-fn home_parts(seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> (Builder, Builder) {
+///
+/// `hurt` is each storey's panels knocked out and pushed in (`print::Floor`), from the ground up;
+/// a storey past its end is whole.
+fn home_parts(
+    seed: u32,
+    ids: &[u8],
+    hurt: &[(u16, u16)],
+    paint: [f32; 3],
+    class: Class,
+) -> (Builder, Builder) {
     let n = ids.len();
     let mut b = Builder::default();
     let mut g = Builder::default();
@@ -1539,9 +1698,13 @@ fn home_parts(seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> (Builder,
     for k in 0..n {
         let s = finish(seed, ids, k, class);
         let (sw, sh, sd, y0, dx) = (s.w, s.h, s.d, s.y0, s.dx);
-        b.bbox(t(dx, y0 + sh * 0.5, 0.), v3(sw, sh, sd), 0.2, 1., s.col);
+        let (holes, dents) = hurt.get(k).copied().unwrap_or((0, 0));
+        storey_body(&mut b, &s, holes, dents, seed, ids[k]);
         class_storey(&mut b, &mut g, &s, k, n, class, paint, seed);
-        if let Some(side) = s.rust {
+        if let Some(side) = s
+            .rust
+            .filter(|&x| holes & (7 << if x > 0. { 3 } else { 9 }) == 0)
+        {
             b.bbox(
                 t(dx + side * (sw * 0.5 + 0.03), y0 + sh * 0.45, -sd * 0.15),
                 v3(0.1, sh * 0.6, sd * 0.4),
@@ -1569,6 +1732,16 @@ fn home_parts(seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> (Builder,
         }
         // The windows, framed (lit when someone's in: `home_lit`); one boarded over.
         for (i, (c, r, slit)) in windows(&s).into_iter().enumerate() {
+            let p = 1 << window_panel(&s, c);
+            if holes & p != 0 {
+                continue;
+            }
+            // Pushed in with its panel, its glass gone dark.
+            let c = if dents & p != 0 {
+                c - v3(0., 0., 0.3)
+            } else {
+                c
+            };
             if slit {
                 b.bbox(
                     t(c.x, c.y, c.z + 0.04),
@@ -2857,12 +3030,23 @@ pub fn home_far(seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> Builder
 }
 /// The lenses of storey `k` of the home with seed `seed` (the windows not boarded over), white,
 /// to draw glowing when someone's in.
-pub fn home_lit(seed: u32, ids: &[u8], k: usize, class: Class) -> Builder {
+pub fn home_lit(seed: u32, ids: &[u8], hurt: &[(u16, u16)], k: usize, class: Class) -> Builder {
     let mut b = Builder::default();
     let s = finish(seed, ids, k, class);
     let lens = class.glow();
+    let (holes, dents) = hurt.get(k).copied().unwrap_or((0, 0));
+    if holes != 0 {
+        // The room's lamp, hanging in the middle: a hole glows like a window.
+        b.bbox(
+            t(s.dx, s.y0 + s.h - 0.85, 0.),
+            v3(0.55, 0.3, 0.55),
+            0.06,
+            0.7,
+            lens,
+        );
+    }
     for (i, (c, r, slit)) in windows(&s).into_iter().enumerate() {
-        if s.boarded == Some(i) {
+        if s.boarded == Some(i) || (holes | dents) & (1 << window_panel(&s, c)) != 0 {
             continue;
         }
         if slit {
@@ -3022,18 +3206,26 @@ pub struct HomeMeshes {
     pub lit: Vec<Mesh>,
     pub lit_all: Mesh,
 }
-pub fn home_meshes(gl: &Gl, seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> HomeMeshes {
+pub fn home_meshes(
+    gl: &Gl,
+    seed: u32,
+    ids: &[u8],
+    hurt: &[(u16, u16)],
+    paint: [f32; 3],
+    class: Class,
+) -> HomeMeshes {
     let n = ids.len();
-    let (mut near, glow) = home_parts(seed, ids, paint, class);
+    let (mut near, glow) = home_parts(seed, ids, hurt, paint, class);
     let mut all = glow;
     for k in 0..n {
-        all.d.extend_from_slice(&home_lit(seed, ids, k, class).d);
+        all.d
+            .extend_from_slice(&home_lit(seed, ids, hurt, k, class).d);
     }
     HomeMeshes {
         near: near.upload(gl),
         far: home_far(seed, ids, paint, class).upload(gl),
         lit: (0..n)
-            .map(|k| home_lit(seed, ids, k, class).upload(gl))
+            .map(|k| home_lit(seed, ids, hurt, k, class).upload(gl))
             .collect(),
         lit_all: all.upload(gl),
     }
@@ -3160,6 +3352,20 @@ mod tests {
             }
             let tall = home(seed, &WHOLE[..10], p, Class::Overseer).tris();
             assert!(tall < 13000, "a tower: {tall}");
+        }
+    }
+    #[test]
+    fn a_hurt_home_stays_in_budget() {
+        // Every storey shot up: its frame, its plates, its room, the tears.
+        let p = crate::look::paint(0);
+        let hurt = [(0b0000_0101_0010_0010, 0b0000_0010_0100_0101); 3];
+        for seed in (0..20).map(|k| home_seed(0, k % 3, k, 0)) {
+            let whole = home(seed, &WHOLE[..3], p, Class::Plain).tris();
+            let shot = home_parts(seed, &WHOLE[..3], &hurt, p, Class::Plain)
+                .0
+                .tris();
+            assert!(shot > whole, "a hurt home shows it");
+            assert!(shot < 7000, "a hurt home: {shot} (whole, {whole})");
         }
     }
     #[test]

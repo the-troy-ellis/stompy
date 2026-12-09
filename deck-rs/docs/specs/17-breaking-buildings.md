@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Part 1 built** (2026-12-09), not yet played: see "Part 1, as built". Parts 2 to 5 not built. The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". |
+| Status | **Part 1 built** (2026-12-09), not yet played: see "Part 1, as built". Parts 2 to 5 not built. The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". Then: "I want the buildings to be destructible in a way that feels satisfying like the ground but makes sense for buildings being destroyed": **plate and frame**, mocked up in `--city-wreck`, proposed for part 2. |
 | Milestone | M2 (the loop, closed): it is how `13-furnace-and-surgeon.md`'s part 4 gets its rubble |
 | Depends on | `08-buildings.md` (homes, storeys, the temple), `13-furnace-and-surgeon.md` (rubble into the furnace, printing, AUTO), `01-thunk.md` (the feel rows), `07-crowd.md` (the cultists) |
 | From the browser | `../../docs/specs/38-buildings.md` (concrete in the voxels, rigid falls, `BUILDING DOWN.`): see Kept and Changed |
@@ -105,6 +105,76 @@ The owner: "start part 1". What's in, and what it decided along the way.
 - **Cost**: the sim at 0.13 ms a frame in CITY TEST, as before; CITY TEST's
   wide view draws fewer triangles wrecked than whole. Deck check: open.
 
+## Plate and frame: how a home breaks (proposed, mocked up 2026-12-09)
+
+The owner asked why homes don't break like the ground, then: "I want the
+buildings to be destructible in a way that feels satisfying like the
+ground but makes sense for buildings being destroyed."
+
+**What makes the ground satisfying:** a hit takes a bite exactly where it
+lands, the bite stays, the bits fly and fall, and enough bites bring down
+what stood on them. **What makes sense for a home:** it isn't solid. It's
+a frame with plates hung on it and rooms inside. So a home bites the way
+a home would.
+
+- **A storey is a frame and twelve plates.** The frame is a slab under it,
+  a slab over it and a post at each corner. The plates are its walls,
+  three a side (`homes::panel`). Whole, a storey is drawn as one box, as
+  now; once hurt, as its frame and plates.
+- **A hit bites the plate it lands on** (`homes::panel_at`), the way a
+  shot bites the ground where it lands:
+  - a small hit **pushes the plate in**: it folds at its middle, darker,
+    its window dark;
+  - a big hit, or a second hit on a pushed-in plate, **knocks it out**: it
+    flies off as a piece of rubble in its colour, spinning away from the
+    hit, with dust, a crunch and a small rumble;
+  - a blast knocks out the plate it lands on and pushes in the ones beside
+    it and over and under it: a bigger weapon takes a bigger bite, as it
+    makes a bigger crater.
+- **The hole shows what's inside:** torn plate round its edge, the rods
+  that held it bent out, and the room behind: its floor, a bunk, and its
+  lamp, lit when someone's in, so a hole glows like a window. From across
+  the city, a shot-up home is dark gaps and lit rooms.
+- **The bites add up, and the storey gives way.** A storey still has its
+  hit points (Numbers), and a plate knocked out takes its share. It gives
+  way (pancake, as part 1 builds it) when its hit points are gone, or
+  sooner, when **seven of its twelve plates are out**: a storey with no
+  walls can't hold up what's over it. So you can chew through a home's
+  middle and watch the top come down.
+- **Wading bites too:** a demigod going through fast knocks out the plates
+  it hits on the side it comes in, before the storey goes. Its shape is
+  left in the wall.
+- **The same everywhere:** the temple and CITY TEST's wall are plates on a
+  frame as well, with harder plates (the temple's hit points). The shacks
+  stay one piece: too small to bite.
+- **Repair is re-plating** (the owner: "repair yes reprint no"): the
+  surgeon's idle arms put plates back and push dents out, a plate at a
+  time, cheaply. A storey that gave way is gone; on AUTO it comes back
+  as a print, on PLACE when you place it (9).
+- **Nothing tips over,** and the storey stays the unit that falls
+  (answers 2 and 4). Plates are only how a storey shows its damage and
+  where it's weak.
+
+**The mockup.** `--city-wreck` now also shoots up some of CITY TEST's
+homes: holes, dents, a tower bitten on four storeys. It's only the look:
+nothing in play bites plates yet.
+
+- **The sim** keeps each storey's plates on `print::Floor` (`holes` and
+  `dents`, a bit a plate) and knows where they are (`homes::panel`,
+  `homes::panel_at`). Nothing sets them in play.
+- **The look** (`citygfx::storey_body`) draws a hurt storey as its frame,
+  its plates, the room behind and the tears. A home is rebuilt when its
+  plates change, like when it loses a storey. A hurt storey costs about
+  800 triangles more than a whole one, and only near: far off, a home is
+  drawn whole.
+
+**Why not the ground's own voxels?** The ground's cells are 4 m, about
+half a home: a bite would take half a storey and leave blocks, which is
+"ground that looks like buildings", the thing the owner warned against
+in the browser's spec 38. Finer cells just for homes would cost memory
+and remeshing for every home in a city, and still wouldn't look like
+plates on a frame.
+
 ## Kept and changed (from the browser's spec 38)
 
 **Kept:**
@@ -141,10 +211,9 @@ The owner: "start part 1". What's in, and what it decided along the way.
 
 ### 2. Each storey takes damage
 
-- **A storey has hit points** (Numbers), and shows its damage:
-  - under half: dents and a hole or two (dark boxes on its faces), a window
-    gone dark, sparks where it's hit;
-  - under a quarter: it sags a little, and smokes.
+- **A storey has hit points** (Numbers), and shows its damage on its
+  plates: pushed in, knocked out, the room behind showing ("Plate and
+  frame"). Sparks where it's hit; smoke from a storey under a quarter.
 - **Energy melts it**, as it does a demigod's armour ("melt belongs to the
   target"): the glow is the storey's, and it cools on the storey.
 - At no hit points left, it **gives way** (4).
@@ -280,6 +349,8 @@ The owner: "start part 1". What's in, and what it decided along the way.
 | A shack's hit points | 15 | Half a storey (part 1). |
 | Foot clear of a pad | 0.5 m | Part 1. |
 | Falling onto a home to flatten it | faster than 3 m/s | Part 1: a jump or the jets coming down, not a step. |
+| Plates out before a storey gives way | 7 of 12 | More than half its walls. |
+| Re-plating | a plate in 1 s, a fiftieth of a storey's print metal | Mending is putting plates back. |
 
 ### 12. CITY TEST's wall and shacks (the second 4)
 
@@ -317,8 +388,10 @@ The owner: "start part 1". What's in, and what it decided along the way.
    pancake and off the top, the crumple from the air, stepping round when
    careful, wading and its hitch when fast, the temple and the wall solid;
    rubble lies where it falls.
-2. **Every weapon, and sight:** shots, beams, blasts and punches hurt
-   storeys and the temple; homes stop shots and sight; the temple can fall.
+2. **Every weapon, and sight:** shots, beams, blasts and punches bite
+   plates and hurt storeys and the temple ("Plate and frame"); a storey
+   gives way with seven plates out; wading knocks plates out; homes stop
+   shots and sight; the temple can fall.
 3. **What it costs:** room, the flattened, rubble carried to the furnace
    (with `13-furnace-and-surgeon.md` part 4), the cut tube drop, fear.
 4. **Repair and rebuilding:** the arms mend damage; AUTO rebuilds lost
@@ -365,3 +438,9 @@ The first two rounds are answered (2026-12-09); see the answers above.
 2. The AI follows the same rule, so a rival running through your city
    wrecks it, and so does your own AI at a run in its own city. Should the
    AI walk carefully in its own city?
+3. **Plate and frame** (see the mockup screenshots): is this the kind of
+   breaking you meant? If so, it goes into part 2.
+4. Should a shot go through a hole? A knocked-out plate could let shots
+   and sight through, so a shot-up home stops being cover. That's more
+   satisfying, and costs a little more to work out.
+5. Should robots fall out of a lit room when its wall goes?

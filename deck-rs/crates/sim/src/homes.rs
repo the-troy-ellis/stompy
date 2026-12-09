@@ -100,6 +100,51 @@ pub fn storey(seed: u32, id: usize, at: usize) -> Storey {
     }
 }
 /// The storeys a home has had in order, numbered from the ground: what an unbroken home of `n`
+/// A storey's walls are twelve panels, three a side (docs/specs/17-breaking-buildings.md, "Plate
+/// and frame"): panel `side * 3 + i`, the sides the door's (+z), the right (+x), the back (-z)
+/// and the left (-x), and `i` counted from -x or -z.
+pub const PANELS: usize = 12;
+/// Panel `p` of storey `s`: its middle on the wall's face (halfway up), the way out of the wall,
+/// and its width.
+pub fn panel(s: &Storey, p: usize) -> (V3, V3, f32) {
+    let (side, i) = (p / 3, (p % 3) as f32 - 1.);
+    let y = s.y0 + s.h * 0.5;
+    match side {
+        0 => (
+            v3(s.dx + i * s.w / 3., y, s.d * 0.5),
+            v3(0., 0., 1.),
+            s.w / 3.,
+        ),
+        1 => (
+            v3(s.dx + s.w * 0.5, y, i * s.d / 3.),
+            v3(1., 0., 0.),
+            s.d / 3.,
+        ),
+        2 => (
+            v3(s.dx + i * s.w / 3., y, -s.d * 0.5),
+            v3(0., 0., -1.),
+            s.w / 3.,
+        ),
+        _ => (
+            v3(s.dx - s.w * 0.5, y, i * s.d / 3.),
+            v3(-1., 0., 0.),
+            s.d / 3.,
+        ),
+    }
+}
+/// The panel of storey `s` nearest point `l` (in the home's frame).
+pub fn panel_at(s: &Storey, l: V3) -> usize {
+    (0..PANELS)
+        .min_by(|&a, &b| {
+            let d = |p| {
+                let (c, _, _) = panel(s, p);
+                hypot2(l.x - c.x, l.z - c.z)
+            };
+            d(a).total_cmp(&d(b))
+        })
+        .unwrap_or(0)
+}
+
 /// storeys stands on.
 pub const WHOLE: [u8; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 

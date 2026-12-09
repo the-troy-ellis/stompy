@@ -728,6 +728,29 @@ fn crowd_lineup(g: &mut stompy_sim::Game, scene: &mut Scene, round: f32) -> Cam 
 /// on the middle ring, stacks dropped onto what's left and tops knocked off; on the outer, the
 /// towers cut at their foot and homes flattened; shacks broken by the wall; the rubble left to
 /// land.
+/// A shot at panel `p` of storey `k`: knocked out (`hole`) or only pushed in, the panels beside it
+/// and over and under it pushed in.
+fn blast(floors: &mut [stompy_sim::print::Floor], k: usize, p: usize, hole: bool) {
+    let side = p / 3 * 3;
+    let next = [side + (p + 1) % 3, side + (p + 2) % 3];
+    let f = &mut floors[k];
+    if hole {
+        f.holes |= 1 << p;
+        for q in next {
+            f.dents |= 1 << q;
+        }
+    } else {
+        f.dents |= 1 << p;
+    }
+    for k in [k.wrapping_sub(1), k + 1] {
+        if let Some(f) = floors.get_mut(k) {
+            f.dents |= 1 << p;
+        }
+    }
+    for f in floors.iter_mut() {
+        f.dents &= !f.holes;
+    }
+}
 fn wreck_test(g: &mut stompy_sim::Game) {
     use stompy_sim::wreck;
     let c = 0;
@@ -751,6 +774,43 @@ fn wreck_test(g: &mut stompy_sim::Game) {
             }
             (2, 0) => wreck::crumple(g, c, b),
             _ => {}
+        }
+    }
+    // Shot up: panels knocked out and pushed in round where the shots landed (the look for
+    // part 2, "Plate and frame"; nothing in play does this yet).
+    for b in 0..g.cities[c].buildings.len() {
+        let bd = &mut g.cities[c].buildings[b];
+        if bd.kind != stompy_sim::print::Kind::Home {
+            continue;
+        }
+        let n = bd.floors.len();
+        let hits: &[(usize, usize, bool)] = match (bd.ring, (bd.gap + bd.slot) % 3, n) {
+            (0, 1, _) => &[(1, 1, true), (0, 5, false)],
+            (0, 2, _) => &[(2, 0, false), (1, 4, false)],
+            (1, 2, _) => &[
+                (1, 1, true),
+                (1, 4, true),
+                (2, 2, true),
+                (2, 3, true),
+                (0, 6, false),
+            ],
+            (2, _, 5..) => &[
+                (1, 1, true),
+                (2, 0, true),
+                (2, 1, true),
+                (2, 3, true),
+                (3, 2, false),
+                (4, 1, true),
+                (4, 2, true),
+                (4, 9, true),
+            ],
+            (2, 1 | 2, _) => &[(1, 2, true), (0, 1, false)],
+            _ => &[],
+        };
+        for &(k, p, hole) in hits {
+            if k < n {
+                blast(&mut bd.floors, k, p, hole);
+            }
         }
     }
     let mut s = 0;

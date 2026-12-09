@@ -343,3 +343,21 @@ fn a_careful_foot_lands_clear_of_a_pad() {
     let far = v3(9., 0., 0.);
     assert_eq!(wreck::clear_of(&pads, far), far, "a foot off it stays put");
 }
+
+#[test]
+fn a_storey_is_twelve_plates_round_it() {
+    use stompy_sim::homes::{home_seed, panel, panel_at, storey, PANELS};
+    let s = storey(home_seed(0, 1, 2, 1), 2, 2);
+    let mut across = [0.; 4];
+    for p in 0..PANELS {
+        let (c, out, w) = panel(&s, p);
+        // Each plate's middle is its own, out on its side's face.
+        assert_eq!(panel_at(&s, c), p, "plate {p}");
+        assert_eq!(panel_at(&s, c + out * 0.5), p, "plate {p}, just outside");
+        assert!((c.y - (s.y0 + s.h * 0.5)).abs() < 1e-4);
+        across[p / 3] += w;
+    }
+    // Three a side, the whole side between them.
+    assert!((across[0] - s.w).abs() < 1e-4 && (across[2] - s.w).abs() < 1e-4);
+    assert!((across[1] - s.d).abs() < 1e-4 && (across[3] - s.d).abs() < 1e-4);
+}
