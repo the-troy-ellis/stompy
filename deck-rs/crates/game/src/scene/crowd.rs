@@ -27,6 +27,8 @@ impl Scene {
         let rock = PALS[g.biome.i()].rock;
         let ore = [0, 1, 2].map(|k| (rock[k] * 1.4 + 0.12).min(1.));
         const H: f32 = 1.6;
+        // Gathered by shape, side and frame, and drawn a batch each (a city can have thousands).
+        let mut each: Vec<Vec<f32>> = vec![vec![]; bots.len()];
         let mut draw = |s: &mut Scene, m: M4, shape: usize, team: u8, frame: usize, eyes: bool| {
             if eyes {
                 for p in crate::models::cultist_pupils(shape) {
@@ -34,7 +36,7 @@ impl Scene {
                 }
             }
             let k = (team.min(1) as usize * N + shape % N) * F + frame;
-            gl.draw(&bots[k], &m, [1., 1., 1.], 0.);
+            super::push(&mut each[k], &m, [1., 1., 1.], 0.);
         };
         for &(at, yaw, shape, team, h) in &self.mock_crowd.clone() {
             let m = M4::t(at.x, at.y, at.z) * M4::ry(yaw) * M4::s1(h);
@@ -81,6 +83,9 @@ impl Scene {
                     }
                 }
             }
+        }
+        for (k, l) in each.iter().enumerate() {
+            gl.draw_inst(&bots[k], l);
         }
         // A camp's ore: a pile that grows with what's been brought home.
         for c in &crowd.camps {

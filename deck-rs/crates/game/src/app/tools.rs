@@ -96,6 +96,20 @@ pub struct Args {
     /// printing, in BUILD (tools).
     pub city: bool,
     pub city_look: bool,
+    /// Free play's CITY TEST: one city built out, you in your demigod at its edge (tools).
+    pub city_test: bool,
+    /// Free play's STRESS TEST (`stompy_sim::stress`), and the frames' timings printed at the end.
+    pub stress: bool,
+    pub report: bool,
+    /// CITY TEST as a city in play would look built out: no wall or sprawl, its homes plain and
+    /// no taller than play lets them (tools).
+    pub city_plain: bool,
+    /// CITY TEST with homes broken as a fight would leave them (docs/specs/17-breaking-buildings.md):
+    /// stacks dropped, tops knocked off, homes flattened, shacks broken, the rubble lying (tools).
+    pub city_wreck: bool,
+    /// A fixed camera from the first city's furnace's foot, off by (x, y, z), looking at a point
+    /// off it by (x, y, z) (tools).
+    pub city_cam: Option<[f32; 6]>,
     /// And stepped into the demigod nearest the gaze (tools).
     pub city_in: bool,
     /// A close look at the furnace and the surgeon from the side (tools).
@@ -266,6 +280,33 @@ pub(super) fn apply(app: &mut App, a: Args) {
             app.dig_rev = a.dig_rev;
             app.dig_open = a.dig_open;
         }
+        if a.city_test {
+            city_test(&mut app.g);
+        }
+        if a.city_plain {
+            let c = &mut app.g.cities[0];
+            c.wall = false;
+            c.shacks.clear();
+            for b in c.buildings.iter_mut() {
+                b.set_storeys(b.storeys.min(stompy_sim::print::MOST[b.ring.min(2)]));
+                b.printed = b.storeys as f32;
+            }
+        }
+        if a.city_wreck {
+            wreck_test(&mut app.g);
+        }
+        if a.stress {
+            stompy_sim::stress::start(
+                &mut app.g,
+                app.prefs.biome,
+                app.prefs.time,
+                seed,
+                app.prefs.chassis,
+                app.prefs.diff,
+            );
+            // The free camera, unless a fixed one is asked for.
+            app.cam = a.city_cam.is_none().then(|| FreeCam::new(&app.g));
+        }
         if a.city {
             city_mode(&mut app.g);
             if a.city_look {
@@ -301,6 +342,15 @@ pub(super) fn apply(app: &mut App, a: Args) {
         }
         if let Some(a) = a.crowd_look {
             app.crowd_cam = Some(crowd_lineup(&mut app.g, &mut app.scene, a));
+        }
+        if let (Some(v), Some(city)) = (a.city_cam, app.g.cities.first()) {
+            let o = city.pos;
+            app.crowd_cam = Some(Cam {
+                eye: o + v3(v[0], v[1], v[2]),
+                at: o + v3(v[3], v[4], v[5]),
+                fov: 0.9,
+                roll: 0.,
+            });
         }
         if let Some((k, d)) = a.foe_near {
             place_foe(&mut app.g, k, d);
@@ -476,7 +526,7 @@ fn city_look(g: &mut stompy_sim::Game) {
     g.cities[0].furnace.metal += 60.;
     let o = g.cities[0].pos;
     for (ring, gap) in [(1, 0), (1, 7), (1, 2)] {
-        let pos = print::plot_pos(g, 0, ring, gap);
+        let pos = print::plot_pos(g, 0, ring, gap, 0);
         print::place(
             g,
             0,
@@ -484,6 +534,7 @@ fn city_look(g: &mut stompy_sim::Game) {
                 kind: Kind::Home,
                 ring,
                 gap,
+                slot: 0,
                 pos,
             },
         );
@@ -686,4 +737,121 @@ fn crowd_lineup(g: &mut stompy_sim::Game, scene: &mut Scene, round: f32) -> Cam 
         fov: 1.0,
         roll: 0.,
     }
+}
+
+/// CITY TEST's first city broken here and there as a fight would leave it (`--city-wreck`):
+/// on the middle ring, stacks dropped onto what's left and tops knocked off; on the outer, the
+/// towers cut at their foot and homes flattened; shacks broken by the wall; the rubble left to
+/// land.
+/// A shot at panel `p` of storey `k`: knocked out (`hole`) or only pushed in, the panels beside it
+/// and over and under it pushed in.
+fn blast(floors: &mut [stompy_sim::print::Floor], k: usize, p: usize, hole: bool) {
+    let side = p / 3 * 3;
+    let next = [side + (p + 1) % 3, side + (p + 2) % 3];
+    let f = &mut floors[k];
+    if hole {
+        f.holes |= 1 << p;
+        for q in next {
+            f.dents |= 1 << q;
+        }
+    } else {
+        f.dents |= 1 << p;
+    }
+    for k in [k.wrapping_sub(1), k + 1] {
+        if let Some(f) = floors.get_mut(k) {
+            f.dents |= 1 << p;
+        }
+    }
+    for f in floors.iter_mut() {
+        f.dents &= !f.holes;
+    }
+}
+fn wreck_test(g: &mut stompy_sim::Game) {
+    use stompy_sim::wreck;
+    let c = 0;
+    for b in 0..g.cities[c].buildings.len() {
+        let bd = &g.cities[c].buildings[b];
+        if bd.kind != stompy_sim::print::Kind::Home {
+            continue;
+        }
+        let (ring, gap, slot, n) = (bd.ring, bd.gap, bd.slot, bd.floors.len());
+        match (ring, (gap + slot) % 3) {
+            (0, 0) => wreck::give_way(g, c, b, n - 1, Some(bd.pos + v3(9., 4., 0.))),
+            (1, 0) => {
+                wreck::give_way(g, c, b, 0, None);
+                wreck::give_way(g, c, b, 0, None);
+            }
+            (1, 1) => wreck::give_way(g, c, b, 2.min(n - 1), None),
+            (2, _) if n > 4 => {
+                for _ in 0..3 {
+                    wreck::give_way(g, c, b, 0, None);
+                }
+            }
+            (2, 0) => wreck::crumple(g, c, b),
+            _ => {}
+        }
+    }
+    // Shot up: panels knocked out and pushed in round where the shots landed (the look for
+    // part 2, "Plate and frame"; nothing in play does this yet).
+    for b in 0..g.cities[c].buildings.len() {
+        let bd = &mut g.cities[c].buildings[b];
+        if bd.kind != stompy_sim::print::Kind::Home {
+            continue;
+        }
+        let n = bd.floors.len();
+        let hits: &[(usize, usize, bool)] = match (bd.ring, (bd.gap + bd.slot) % 3, n) {
+            (0, 1, _) => &[(1, 1, true), (0, 5, false)],
+            (0, 2, _) => &[(2, 0, false), (1, 4, false)],
+            (1, 2, _) => &[
+                (1, 1, true),
+                (1, 4, true),
+                (2, 2, true),
+                (2, 3, true),
+                (0, 6, false),
+            ],
+            (2, _, 5..) => &[
+                (1, 1, true),
+                (2, 0, true),
+                (2, 1, true),
+                (2, 3, true),
+                (3, 2, false),
+                (4, 1, true),
+                (4, 2, true),
+                (4, 9, true),
+            ],
+            (2, 1 | 2, _) => &[(1, 2, true), (0, 1, false)],
+            _ => &[],
+        };
+        for &(k, p, hole) in hits {
+            if k < n {
+                blast(&mut bd.floors, k, p, hole);
+            }
+        }
+        // Most of them burning still, the rest smouldering.
+        let burning = bd.slot % 3 != 2;
+        for f in bd.floors.iter_mut().filter(|f| f.holes != 0) {
+            f.burn = if burning { 1e3 } else { 0. };
+        }
+    }
+    let mut s = 0;
+    while s < g.cities[c].shacks.len() {
+        if g.cities[c].shacks[s].seed.is_multiple_of(5) {
+            wreck::break_shack(g, c, s, None);
+        } else {
+            s += 1;
+        }
+    }
+    for _ in 0..240 {
+        wreck::step(g, 1. / 60.);
+    }
+    for b in g.cities[c].buildings.iter_mut() {
+        b.drop_t = 1e3;
+    }
+    // Long enough for the smoke to have built up.
+    for _ in 0..300 {
+        wreck::smoulder(g, 1. / 60.);
+        stompy_sim::effects::step_particles(g, 1. / 60.);
+        g.time += 1. / 60.;
+    }
+    g.events.clear();
 }

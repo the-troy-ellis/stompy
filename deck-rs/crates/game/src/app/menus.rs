@@ -220,6 +220,8 @@ impl App {
                     ));
                     rows.push(("DIGGER", if p.digger { "ON" } else { "OFF" }.into()));
                     rows.push(("CITY", if p.city { "ON" } else { "OFF" }.into()));
+                    rows.push(("CITY TEST", if p.city_test { "ON" } else { "OFF" }.into()));
+                    rows.push(("STRESS TEST", if p.stress { "ON" } else { "OFF" }.into()));
                 }
                 rows.push(("GO", String::new()));
                 let go = rows.len() - 1;
@@ -228,6 +230,8 @@ impl App {
                     70. * s,
                     3. * s,
                     match (p.watch, battle, self.punchers_only()) {
+                        _ if self.stress_testing() => "FREE PLAY  STRESS TEST",
+                        _ if self.city_testing() => "FREE PLAY  CITY TEST",
                         _ if self.digging() => "FREE PLAY  DIGGER",
                         _ if self.city_on() => "FREE PLAY  CITY",
                         (_, _, true) => "FREE PLAY  PUNCHERS ONLY",
@@ -254,13 +258,19 @@ impl App {
                         6 if p.dev => p.punchers = !p.punchers,
                         7 if p.dev => p.digger = !p.digger,
                         8 if p.dev => p.city = !p.city,
+                        9 if p.dev => p.city_test = !p.city_test,
+                        10 if p.dev => p.stress = !p.stress,
                         _ => {}
                     }
                 }
                 if m.accept && self.sel == go {
                     self.click();
                     self.prefs.mission = None;
-                    if self.prefs.watch || self.punchers_only() || self.digging() {
+                    if self.prefs.watch
+                        || self.punchers_only()
+                        || self.digging()
+                        || self.stress_testing()
+                    {
                         // Nobody to pick: you are only watching, a PURPLE PUNCHER or the digger.
                         self.start();
                     } else {

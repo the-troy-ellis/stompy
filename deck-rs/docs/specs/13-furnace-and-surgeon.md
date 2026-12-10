@@ -27,7 +27,7 @@ So a city becomes one machine with one currency, **metal**:
         ▼
     THE FURNACE ──── metal ────┬──► the surgeon's arms print buildings
      (the city's middle)       │
-                               └──► tubes, out along the spokes
+                               └──► tubes, out over the plots
                                       ├──► homes: make cultists
                                       └──► the temple: makes the city's demigod
 ```
@@ -60,16 +60,20 @@ Ore BIG SCOOPER turns up ends as a new demigod walking out of the temple
   and **rings** of plots across them at 28, 40 and 52 m, as far as the
   surgeon reaches (60 m).
 - **A plot** is where a ring crosses the gap between two spokes: 8 a ring,
-  24 in all. The inner two rings take homes up to 3 storeys, the third up
+  24 in all. (As built: the outer rings have more, 1, 2 and 3 a gap, and
+  the temple's two gaps have none, 36 in all; `08-buildings.md`, "Streets".) The inner two rings take homes up to 3 storeys, the third up
   to 2 (the mound of `08-buildings.md`).
 - **The reach grows later, as an upgrade to the furnace** (the owner: "the
   reach should grow as an upgrade down the road, the furnace can be
   upgraded"): each upgrade adds a ring (at 64 m, then 76 m, and on), the
   outer rings one storey. Not in this pass.
 - **The temple** takes a double plot on the first ring, its door facing out
-  down a spoke, so a new demigod walks straight out of the city.
-- **The spokes are its streets**: the cultists walk out and home along them,
-  and the tubes run beside them.
+  down a spoke, so a new demigod walks straight out of the city. (As built,
+  2026-12-07: its two gaps are all its own, a paved precinct out to the
+  edge.)
+- **The spokes are its streets**: the cultists walk out and home along them.
+  The tubes run overhead, over the middle of the plots between them
+  (`08-buildings.md`, "Streets").
 
 ### The furnace
 
@@ -132,15 +136,21 @@ Ore BIG SCOOPER turns up ends as a new demigod walking out of the temple
 - **Done**, the arm lifts away; the building settles with a squash and a
   wobble (`08-buildings.md`'s pop-up from its 0.5 s: the panels clack,
   the roof drops, the lamp comes on, the cultists cheer).
-- **A tube is laid with it**: a building's first storey connects it to its
-  spoke's tube, which runs from the furnace out to the outermost building on
-  that spoke. A tube is a pipe on low posts, glowing where it carries metal.
+- **A tube is laid with it**: a building connects it to its gap's tube,
+  which runs from the furnace's top out over the middle of the gap between
+  two spokes to the outermost building in it, high on posts, with a drop
+  down into each roof. Glowing where it carries metal.
 
 ### The tubes
 
 - **They show the city working**: metal runs along them as a bright pulse
   wherever a building is drawing, from the furnace to the door. A city
   making a demigod has a fat pulse down the temple's spoke.
+- **A home taller than the tubes is fed through its side** (2026-12-07):
+  the tubes run at 11.5 m, so a home that tops that (CITY TEST's tall
+  homes) takes its tube into a socket on its side, not a drop to its roof:
+  the main run stops at the back face of a home on it, a branch at the
+  side of one off it.
 - **For now they are only shown**: the metal comes from the furnace's one
   number, whatever the distance. Breaking a tube (raids, a foot on it) is
   M4.
@@ -174,7 +184,7 @@ furnace's mouth, and there's more to get.
   little first: 3 s). Outside the reach they lie and vanish, as now. Ore to
   ore.
 - **Rubble**: a home a foot flattens (`08-buildings.md`'s stomping, built
-  here) crumples into a pile: one piece a storey's worth (four pieces a
+  here; how homes break is now `17-breaking-buildings.md`) crumples into a pile: one piece a storey's worth (four pieces a
   storey) for the cultists to carry in. A home flattened loses its storeys,
   and its cultists go out of house (they keep working; the city stops
   making cultists until it has room again).
@@ -250,7 +260,7 @@ it was:
 
 | What | Value | From |
 |---|---|---|
-| Plots | 8 spokes; rings at 28, 40, 52 m | new |
+| Plots | 8 spokes; rings at 28, 40, 52 m; 1, 2, 3 a gap | new |
 | The surgeon's reach | 60 m; each furnace upgrade (later) a ring more | the crane's 60 |
 | A storey | 8 metal, 6 s | the browser's `buildTime` |
 | The temple | 60 metal, 15 s | the browser's `factory` 60 ore |
@@ -398,6 +408,23 @@ four one-storey homes (room for the 16 robots), and 20 metal.
 - **The tubes**: along each spoke with a building on it, from the furnace to
   the last one, a branch to each, glowing more the fuller the furnace, with a
   bright pulse running out to any building drawing metal.
+- **The tubes, raised (2026-12-06)**. The owner: "The tubes run over the
+  center of the building's in its segment. This gives space for the
+  cultists to walk under the pipes".
+  - Each gap between two spokes with a building in it has a tube.
+  - It rises out of an outlet on the furnace's top, then runs level at
+    11.5 m over the middle of the gap, out to the last building in it.
+  - 11.5 m clears a home of three storeys and its head, so the cultists
+    walk under, and so do the spokes' streets.
+  - A post holds it up at the back of each plot's pad, with a saddle under
+    the tube.
+  - A drop comes down from it into each home's roof (into the print while
+    it's printing). A home off the gap's middle (the outer rings have 2 or
+    3 a gap) gets a level branch across to over its roof first. The temple
+    is fed from the outlets of its two gaps: a tube from each, across to a
+    socket on its sanctum's first roof (below).
+  - The pulse runs up out of the furnace, along, and down into the building
+    drawing.
 - **The factories** (`factory.rs`): each home with a printed storey makes a
   robot every 8 s for 5 metal while the city has room (four a printed
   storey, the city's homes all told), so a new storey's room fills four at
@@ -407,6 +434,41 @@ four one-storey homes (room for the 16 robots), and 20 metal.
   `raise` clank at each bay's part; done, the demigod walks out of the door
   on its city's side (`birth`, the robots cheer) and thinks for itself.
   Arms take their metal before the factories each frame.
+- **The temple is where the surgeon prints the demigods (2026-12-07)**. The
+  owner: "Lets make the temple bigger and more elaborate, remember it is
+  also a factory", then "the 3d printer robot will be printing the demigods
+  in the temple so design the temple around that concept".
+  - **What it is**: a court open to the sky with a round print bed in it,
+    walled either side (9 m, waist high to a demigod, gantry rails and a
+    parked trolley on top, buttresses, slits glowing down the outside). A
+    gate in front: two 16 m pylons with banners and lamps, a lintel with
+    teeth, 17 m wide and 14 m clear, so PURPLE PUNCHER (10.8 m) walks out
+    under it. Behind the court, the sanctum: three stepped tiers, ribbed and
+    vented, two ringed stacks at its back, the tubes' two sockets on its
+    first roof, four bay lamps on its front over the bed, and the patron's
+    head on top looking out over the bed.
+  - **How big**: 28 m wide and 28 m deep (the old one 18 by 16), 25 m to the
+    stacks' tops. Its middle stands 38 m from the furnace's (was 30), so the
+    gate opens 52 m out and its forecourt runs on to the city's edge, a
+    darker way down its middle. About 6,800 triangles, and 470 for what
+    glows.
+  - **Printing a demigod**: while the city wants one, the first free arm
+    takes it before any building, swings over the bed and prints it there,
+    bottom up, sweeping across it just above what's printed, the same metal
+    and time as before (`factory::print_demigod`). Nothing is printed until
+    an arm is over the bed; with no metal it waits there, half made. A tick
+    every 24th of it, a `raise` clank at each bay's part.
+  - **Seen**: the demigod on the bed as far as it's printed, cut at the
+    print's height with the molten band (the city's own kind, in a plain
+    standing pose, its eyes dark); the bay lamps lit one by one (legs, body,
+    core, arms), the one being printed blinking; the bed's ring and the
+    walls' slits bright while it prints; the pulses run up the temple's
+    tubes.
+  - **Done**: it steps off the bed facing the gate and walks out
+    (`factory::door` is now the bed).
+  - **Solid**: only the sanctum, a circle 8 m round its middle; the court's
+    walls are stepped over. (Homes, since 2026-12-09: stepped round slowly,
+    crushed at speed, `17-breaking-buildings.md`.)
 - **The HUD**: SURGEON and the city; METAL and ROBOTS n OF room; PRINTING n;
   NO METAL; MAKING BARRY n%; in BUILD, what A would place and its metal.
 - **Measured** (headless, `the_whole_loop_ore_to_a_demigod`): with no metal
@@ -415,7 +477,13 @@ four one-storey homes (room for the 16 robots), and 20 metal.
 - **Gone**: the crane, its hook, boulder carrying, and DEVELOPER's CRANE
   SHAPE. The boulders lie past the city's edge (66 to 90 m), ore to mine.
 - **Tools**: `--city-look` (BUILD on, homes placed and printing),
-  `--surgeon-close` (the furnace and surgeon from the side).
+  `--surgeon-close` (the furnace and surgeon from the side),
+  `--city-plain` (CITY TEST as a city in play would look built out: no
+  wall or sprawl, plain homes at play's heights), `--city-wreck` (CITY TEST
+  broken here and there as a fight would leave it: stacks dropped, tops
+  knocked off, homes flattened, shacks broken, the rubble lying, and
+  homes shot up, their plates knocked out and pushed in;
+  `17-breaking-buildings.md`).
 
 ### BUILDING: AUTO (2026-12-03)
 
@@ -450,16 +518,15 @@ building stands. So, to compare, "Add the auto switch".
 
 - **Part 4**: the flattened, rubble from stomped homes, demigods' parts and
   wrecks into the furnace. A foot on a home doesn't flatten it yet.
-- **The making seen through the temple's door**, bay by bay (only heard, and
-  shown as MAKING n%).
 - **Rival cities** place nothing on PLACE, but their robots mine and their
   temples make their demigods like yours. On AUTO they build like yours.
 
 ### Found on the way
 
 - The temple starts making a demigod with a city's first metal, so early on
-  it competes with printing (the arms draw first). A balance question for
-  play.
+  it competes with printing. Since 2026-12-07 it takes an arm to print it,
+  and it gets the first free one, so the buildings print with two arms
+  while it does. A balance question for play.
 - Every city's yard faces the same way (world -z), so the temple, opposite
   it, does too.
 
@@ -496,7 +563,8 @@ plate, capped joints, pistons, vents, rivets, eyes in raised rings):
   ears, a vented jaw and two aerials. Each bone is an armoured beam with side
   plates, bolts, a piston on lugs and a hose; the print head has an eye,
   cooling rings and a cone to its point.
-- **The temple**: ribs and vents on the tiers; the mouth under a lintel with
+- **The temple** (rebuilt 2026-12-07 as the print hall, above; this was the
+  first one): ribs and vents on the tiers; the mouth under a lintel with
   teeth; stairs up either side with a rail; banners on bars; on top the
   patron's head with one great eye, a six-blade iris round a teal pupil,
   coil fins, teal capacitors, ringed stacks for ears, an aerial with a

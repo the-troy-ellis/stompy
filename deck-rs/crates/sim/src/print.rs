@@ -3,8 +3,9 @@
 //! Y for BUILD, snapping, A to place: "lets start with this".
 //!
 //! A city fans out round its furnace in rings and spokes: 8 spokes, and rings of plots across them
-//! (`RINGS`), as far as the surgeon reaches. A plot is where a ring crosses the gap between two
-//! spokes. The temple stands on the first ring, on the spoke opposite the yard, its door facing
+//! (`RINGS`), as far as the surgeon reaches. The plots are where a ring crosses the gap between two
+//! spokes: one in each gap on the first ring, two on the second, three on the third (`PER_GAP`).
+//! The temple stands on the first ring, on the spoke opposite the yard, its door facing
 //! out. Homes go on the plots, up to 3 storeys on the inner rings and 2 on the outer
 //! (`docs/specs/08-buildings.md`'s mound).
 //!
@@ -28,21 +29,42 @@ use crate::math::*;
 /// The rings' radii (m) from the furnace's middle, and the most storeys a home has on each.
 pub const RINGS: [f32; 3] = [28., 40., 52.];
 pub const MOST: [u8; 3] = [3, 3, 2];
-/// Spokes, and so plots a ring.
+/// Spokes, and the plots on each ring in each gap between two: more further out, where the gap is
+/// wider (the owner, 2026-12-06: "There should be more buildings in each spoke as we get to the
+/// outer rings").
 pub const SPOKES: usize = 8;
+pub const PER_GAP: [usize; 3] = [1, 2, 3];
 /// A home's storey: its height (a cultist is 1.6 m), what it costs and how long it prints
 /// (the browser's `buildTime`). The temple likewise (the browser's factory: 60 ore). Balance-
 /// relevant: placeholders.
 pub const STOREY_H: f32 = 2.4;
 pub const STOREY_METAL: f32 = 8.;
 pub const STOREY_T: f32 = 6.;
-pub const TEMPLE_H: f32 = 12.;
 pub const TEMPLE_METAL: f32 = 60.;
 pub const TEMPLE_T: f32 = 15.;
-/// The temple's footprint, a circle this wide for what walks round it.
-pub const TEMPLE_R: f32 = 9.;
+/// The temple is where the surgeon prints the demigods (the owner, 2026-12-07: "the 3d printer
+/// robot will be printing the demigods in the temple so design the temple around that concept"):
+/// a court open to the sky with the print bed in it, a sanctum behind with the patron's head
+/// looking over the bed, and a gate in front the new demigod walks out of. Its half width and
+/// half depth, its height as printed (its stacks' tops), how far its middle stands from the
+/// furnace's, and where the bed is (its middle, this far in front of the temple's, and its top).
+pub const TEMPLE_R: f32 = 14.;
+pub const TEMPLE_HD: f32 = 14.;
+pub const TEMPLE_H: f32 = 25.;
+pub const TEMPLE_AT: f32 = 38.;
+pub const BED_Z: f32 = 4.;
+pub const BED_R: f32 = 5.5;
+pub const BED_H: f32 = 1.3;
+/// The sanctum: what a demigod walks round (a circle this far behind the temple's middle, this
+/// wide). The court's walls are not solid: they're only waist high to a demigod.
+pub const SANCTUM_Z: f32 = -8.;
+pub const SANCTUM_R: f32 = 8.;
 /// A home's footprint, square, this wide.
 pub const HOME_W: f32 = 7.;
+/// What a storey takes before it gives way (docs/specs/17-breaking-buildings.md: about a light
+/// demigod's torso), and the temple (many storeys' worth). Balance-relevant: starting values.
+pub const STOREY_HP: f32 = 30.;
+pub const TEMPLE_HP: f32 = 400.;
 /// Layers a storey prints in (a tick each).
 pub const LAYERS: f32 = 8.;
 /// An arm's tip: how quickly it gets where it's going (a spring, rad/s), and how near it must be
@@ -92,9 +114,11 @@ impl Kind {
 #[derive(Clone, Debug)]
 pub struct Building {
     pub kind: Kind,
-    /// Its plot: the ring, and the gap between spokes (the temple: the first of its two).
+    /// Its plot: the ring, the gap between spokes (the temple: the first of its two), and which
+    /// of the gap's plots on that ring, from the gap's spoke round.
     pub ring: usize,
     pub gap: usize,
+    pub slot: usize,
     /// Its middle on the ground, and which way its door faces (out from the furnace).
     pub pos: V3,
     pub yaw: f32,
@@ -108,8 +132,79 @@ pub struct Building {
     pub done_t: f32,
     /// What it's making (`factory.rs`): seconds into it.
     pub making: f32,
+    /// Its storeys from the ground up, each with its own number (its looks) and what it can
+    /// still take (docs/specs/17-breaking-buildings.md): as many as `storeys`, the printed ones
+    /// and those still to print. The temple has one.
+    pub floors: Vec<Floor>,
+    /// Seconds since its stack last dropped onto what's left (a storey under it gave way),
+    /// large when long ago, and how far it dropped (storeys).
+    pub drop_t: f32,
+    pub dropped: f32,
+}
+/// A storey: its number (its looks: `homes::storey`), and what it can still take.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Floor {
+    pub id: u8,
+    pub hp: f32,
+    /// Its wall panels knocked out and pushed in, a bit each (`homes::panel`).
+    pub holes: u16,
+    pub dents: u16,
+    /// How much longer it burns (s): flames and thick smoke out of its holes; after, it
+    /// smoulders (`wreck::smoulder`).
+    pub burn: f32,
 }
 impl Building {
+    /// A new building on a plot, waiting for its first storey.
+    pub fn new(kind: Kind, ring: usize, gap: usize, slot: usize, pos: V3, yaw: f32) -> Building {
+        let mut b = Building {
+            kind,
+            ring,
+            gap,
+            slot,
+            pos,
+            yaw,
+            storeys: 0,
+            printed: 0.,
+            queued: 0,
+            done_t: 1e3,
+            making: 0.,
+            floors: vec![],
+            drop_t: 1e3,
+            dropped: 0.,
+        };
+        b.set_storeys(1);
+        b
+    }
+    /// It's to have `n` storeys: new ones on top (numbered after the highest it has had), or
+    /// those over `n` gone.
+    pub fn set_storeys(&mut self, n: u8) {
+        let hp = match self.kind {
+            Kind::Home => STOREY_HP,
+            Kind::Temple => TEMPLE_HP,
+        };
+        self.floors.truncate(n as usize);
+        while self.floors.len() < n as usize {
+            let id = self.floors.iter().map(|f| f.id + 1).max().unwrap_or(0);
+            self.floors.push(Floor {
+                id,
+                hp,
+                holes: 0,
+                dents: 0,
+                burn: 0.,
+            });
+        }
+        self.storeys = n;
+        self.printed = self.printed.min(n as f32);
+    }
+    /// Its storeys' numbers from the ground up, as many as are printed or printing.
+    pub fn ids(&self) -> Vec<u8> {
+        let shown = (self.printed.ceil() as usize).min(self.floors.len());
+        self.floors[..shown].iter().map(|f| f.id).collect()
+    }
+    /// The storeys that stand: those printed, or partly.
+    pub fn standing(&self) -> usize {
+        (self.printed.ceil() as usize).min(self.floors.len())
+    }
     pub fn waiting(&self) -> bool {
         self.printed < self.storeys as f32
     }
@@ -155,36 +250,65 @@ pub fn shoulder(base: V3, k: usize) -> V3 {
     base + v3(a.sin() * 2.2, MAST_H - SHOULDER_DOWN, a.cos() * 2.2)
 }
 
+/// The streets (docs/specs/08-buildings.md, "Streets"): paving laid in the ground along the
+/// spokes and in rings between the plots' rings, in front of each ring's doors, this wide.
+pub const STREETS: [f32; 3] = [34., 46., 58.];
+pub const STREET_W: f32 = 4.;
+/// A plot's pad (drawn round it): square, this wide. The temple's is stepped, round its plot.
+pub const PAD_W: f32 = 8.;
 /// The angle of the gap `gap` (between spoke `gap` and the next), and of spoke `s`.
-fn spoke_a(s: f32) -> f32 {
+pub fn spoke_a(s: f32) -> f32 {
     let d = city::yard_dir();
     d.x.atan2(d.z) + s * TAU / SPOKES as f32
 }
+/// Every plot: (ring, gap, slot). None in the temple's two gaps: that wedge is all the temple's.
+pub fn plots() -> impl Iterator<Item = (usize, usize, usize)> {
+    (0..RINGS.len()).flat_map(|ring| {
+        (0..SPOKES)
+            .filter(|&gap| !temples(gap))
+            .flat_map(move |gap| (0..PER_GAP[ring]).map(move |slot| (ring, gap, slot)))
+    })
+}
+/// The angle of plot (`ring`, `gap`, `slot`): the gap shared out evenly between its plots.
+pub fn plot_a(ring: usize, gap: usize, slot: usize) -> f32 {
+    spoke_a(gap as f32 + (slot as f32 + 0.5) / PER_GAP[ring] as f32)
+}
 /// A plot's middle on the ground.
-pub fn plot_pos(g: &Game, c: usize, ring: usize, gap: usize) -> V3 {
-    let a = spoke_a(gap as f32 + 0.5);
+pub fn plot_pos(g: &Game, c: usize, ring: usize, gap: usize, slot: usize) -> V3 {
+    let a = plot_a(ring, gap, slot);
     let at = g.cities[c].pos + v3(a.sin(), 0., a.cos()) * RINGS[ring];
     v3(at.x, g.ter.height(at.x, at.z), at.z)
 }
 /// The temple's plot: the first ring, the two gaps either side of the spoke opposite the yard.
+/// Those two gaps are its precinct, out to the edge (the owner, 2026-12-07: "This section that I
+/// outlined in blue should just be the temple"): no homes, paved all over.
 pub const TEMPLE_GAP: usize = SPOKES / 2 - 1;
-fn temple_pos(g: &Game, c: usize) -> V3 {
+/// Whether gap `gap` is the temple's.
+pub fn temples(gap: usize) -> bool {
+    gap == TEMPLE_GAP || gap == TEMPLE_GAP + 1
+}
+pub fn temple_pos(g: &Game, c: usize) -> V3 {
     let a = spoke_a((SPOKES / 2) as f32);
-    let at = g.cities[c].pos + v3(a.sin(), 0., a.cos()) * (RINGS[0] + 2.);
+    let at = g.cities[c].pos + v3(a.sin(), 0., a.cos()) * TEMPLE_AT;
     v3(at.x, g.ter.height(at.x, at.z), at.z)
 }
-/// Whether plot (`ring`, `gap`) is taken: a home on it, or the temple across it.
-fn taken(g: &Game, c: usize, ring: usize, gap: usize) -> Option<usize> {
-    g.cities[c].buildings.iter().position(|b| match b.kind {
-        Kind::Home => b.ring == ring && b.gap == gap,
-        Kind::Temple => ring == 0 && (gap == TEMPLE_GAP || gap == TEMPLE_GAP + 1),
-    })
+/// The top of the temple `bd`'s print bed, in its middle: where a demigod is printed.
+pub fn bed(bd: &Building) -> V3 {
+    bd.pos + v3(bd.yaw.sin(), 0., bd.yaw.cos()) * BED_Z + v3(0., BED_H, 0.)
 }
-pub fn temple(g: &Game, c: usize) -> Option<usize> {
+/// Whether plot (`ring`, `gap`, `slot`) has a home on it.
+fn taken(g: &Game, c: usize, ring: usize, gap: usize, slot: usize) -> Option<usize> {
     g.cities[c]
         .buildings
         .iter()
-        .position(|b| b.kind == Kind::Temple)
+        .position(|b| b.kind == Kind::Home && (b.ring, b.gap, b.slot) == (ring, gap, slot))
+}
+pub fn temple(g: &Game, c: usize) -> Option<usize> {
+    temple_of(&g.cities[c])
+}
+/// The temple in `city`, if it has one.
+pub fn temple_of(city: &crate::city::City) -> Option<usize> {
+    city.buildings.iter().position(|b| b.kind == Kind::Temple)
 }
 
 /// What A would place, where: a new building on a plot, or a storey on a home.
@@ -194,6 +318,7 @@ pub enum Plan {
         kind: Kind,
         ring: usize,
         gap: usize,
+        slot: usize,
         pos: V3,
     },
     Storey {
@@ -204,41 +329,36 @@ pub enum Plan {
 /// storey more; the temple only on its own plot, and only if the city has none.
 pub fn plan(g: &Game, c: usize, kind: Kind, at: V3) -> Option<Plan> {
     match kind {
-        Kind::Temple => {
-            let free = temple(g, c).is_none()
-                && taken(g, c, 0, TEMPLE_GAP).is_none()
-                && taken(g, c, 0, TEMPLE_GAP + 1).is_none();
-            free.then(|| Plan::New {
-                kind,
-                ring: 0,
-                gap: TEMPLE_GAP,
-                pos: temple_pos(g, c),
-            })
-        }
+        Kind::Temple => temple(g, c).is_none().then(|| Plan::New {
+            kind,
+            ring: 0,
+            gap: TEMPLE_GAP,
+            slot: 0,
+            pos: temple_pos(g, c),
+        }),
         Kind::Home => {
             let mut best: Option<(Plan, f32)> = None;
-            for (ring, &most) in MOST.iter().enumerate() {
-                for gap in 0..SPOKES {
-                    let pos = plot_pos(g, c, ring, gap);
-                    let p = match taken(g, c, ring, gap) {
-                        None => Plan::New {
-                            kind,
-                            ring,
-                            gap,
-                            pos,
-                        },
-                        Some(b) => {
-                            let bd = &g.cities[c].buildings[b];
-                            if bd.kind != Kind::Home || bd.storeys >= most {
-                                continue;
-                            }
-                            Plan::Storey { b }
+            for (ring, gap, slot) in plots() {
+                let pos = plot_pos(g, c, ring, gap, slot);
+                let p = match taken(g, c, ring, gap, slot) {
+                    None => Plan::New {
+                        kind,
+                        ring,
+                        gap,
+                        slot,
+                        pos,
+                    },
+                    Some(b) => {
+                        let bd = &g.cities[c].buildings[b];
+                        if bd.kind != Kind::Home || bd.storeys >= MOST[ring] {
+                            continue;
                         }
-                    };
-                    let d = hypot2(pos.x - at.x, pos.z - at.z);
-                    if best.as_ref().is_none_or(|x| d < x.1) {
-                        best = Some((p, d));
+                        Plan::Storey { b }
                     }
+                };
+                let d = hypot2(pos.x - at.x, pos.z - at.z);
+                if best.as_ref().is_none_or(|x| d < x.1) {
+                    best = Some((p, d));
                 }
             }
             best.map(|x| x.0)
@@ -269,30 +389,87 @@ pub fn place(g: &mut Game, c: usize, p: Plan) {
             kind,
             ring,
             gap,
+            slot,
             pos,
         } => {
             let o = g.cities[c].pos;
-            g.cities[c].buildings.push(Building {
-                kind,
-                ring,
-                gap,
-                pos,
-                yaw: (pos.x - o.x).atan2(pos.z - o.z),
-                storeys: 1,
-                printed: 0.,
-                queued: seq,
-                done_t: 1e3,
-                making: 0.,
-            });
+            let mut b = Building::new(kind, ring, gap, slot, pos, (pos.x - o.x).atan2(pos.z - o.z));
+            b.queued = seq;
+            g.cities[c].buildings.push(b);
         }
         Plan::Storey { b } => {
             let bd = &mut g.cities[c].buildings[b];
             if !bd.waiting() {
                 bd.queued = seq;
             }
-            bd.storeys += 1;
+            bd.set_storeys(bd.storeys + 1);
         }
     }
+}
+/// Whether (`x`, `z`) is on a street of the city round `o`: along a spoke from the furnace out
+/// past the last ring, on a ring, or in the temple's precinct.
+pub fn street(o: V3, x: f32, z: f32) -> bool {
+    let (dx, dz) = (x - o.x, z - o.z);
+    let r = hypot2(dx, dz);
+    let half = STREET_W / 2.;
+    let out = STREETS[STREETS.len() - 1] + half;
+    if r < city::FURNACE_R + 1. || r > out {
+        return false;
+    }
+    if STREETS.iter().any(|&s| (r - s).abs() < half) {
+        return true;
+    }
+    // In the temple's gaps, or across from the nearest spoke.
+    let step = TAU / SPOKES as f32;
+    let a = dx.atan2(dz) - spoke_a(0.);
+    if temples((a.rem_euclid(TAU) / step) as usize % SPOKES) {
+        return true;
+    }
+    let off = a - (a / step).round() * step;
+    (r * off.sin()).abs() < half
+}
+/// A city's site: level out to this far from the furnace's middle (past the last street), then
+/// graded back to the ground round it over at least this far, further where the land is higher or
+/// lower, so the grade is never steeper than `SITE_SLOPE` (a smooth grade is steepest halfway, at
+/// one and a half times that), and at most `SITE_GRADE_MAX`.
+pub const SITE_R: f32 = 62.;
+pub const SITE_GRADE: f32 = 30.;
+pub const SITE_SLOPE: f32 = 0.3;
+pub const SITE_GRADE_MAX: f32 = 120.;
+/// How high a city's site is levelled, at `at`: the land's height on average over it, so as much
+/// is cut as is filled.
+pub fn site_height(g: &Game, at: V3) -> f32 {
+    let (mut sum, mut n) = (0., 0.);
+    for k in 0..8 {
+        let r = SITE_R * (k as f32 + 0.5) / 8.;
+        let m = 6 + k * 4;
+        for j in 0..m {
+            let a = j as f32 * TAU / m as f32;
+            // Weighted by the ring's share of the site.
+            sum += g.ter.undug(at.x + a.sin() * r, at.z + a.cos() * r) * r / m as f32;
+            n += r / m as f32;
+        }
+    }
+    sum / n
+}
+/// Levels the site of a city whose furnace stands at `o` in the ground (`Terrain::level`), flat at
+/// the furnace's foot and graded back to the land round it, and lays its streets in paving.
+pub fn lay_site(g: &mut Game, o: V3) {
+    let out = SITE_R + SITE_GRADE_MAX;
+    g.ter.level(
+        (o.x - out, o.z - out),
+        (o.x + out, o.z + out),
+        |x, z, undug| {
+            let r = hypot2(x - o.x, z - o.z);
+            let grade = ((undug - o.y).abs() / SITE_SLOPE).clamp(SITE_GRADE, SITE_GRADE_MAX);
+            if r > SITE_R + grade {
+                return None;
+            }
+            let t = smooth(((r - SITE_R) / grade).clamp(0., 1.));
+            let paving = street(o, x, z).then_some(crate::ground::Mat::Paving);
+            Some((lerp(o.y, undug, t), paving))
+        },
+    );
 }
 /// A city's first buildings, already standing: the temple, and four one-storey homes on the first
 /// ring either side of the yard's spoke and the temple's (16 robots' room, `crowd::START`).
@@ -303,11 +480,42 @@ pub fn first(g: &mut Game, c: usize) {
             kind: Kind::Home,
             ring: 0,
             gap,
-            pos: plot_pos(g, c, 0, gap),
+            slot: 0,
+            pos: plot_pos(g, c, 0, gap, 0),
         }));
     }
     for p in plans.into_iter().flatten() {
         place(g, c, p);
+    }
+    for b in g.cities[c].buildings.iter_mut() {
+        b.printed = b.storeys as f32;
+    }
+}
+
+/// City `c` built out, already standing: the temple, and a home on every plot at its ring's most
+/// storeys (the city test, `state::city_test`).
+pub fn fill(g: &mut Game, c: usize) {
+    if let Some(p) = plan(g, c, Kind::Temple, V3::ZERO) {
+        place(g, c, p);
+    }
+    for (ring, gap, slot) in plots() {
+        if taken(g, c, ring, gap, slot).is_none() {
+            let pos = plot_pos(g, c, ring, gap, slot);
+            let p = Plan::New {
+                kind: Kind::Home,
+                ring,
+                gap,
+                slot,
+                pos,
+            };
+            place(g, c, p);
+        }
+        if let Some(b) = taken(g, c, ring, gap, slot) {
+            let bd = &mut g.cities[c].buildings[b];
+            if bd.kind == Kind::Home {
+                bd.set_storeys(MOST[ring]);
+            }
+        }
     }
     for b in g.cities[c].buildings.iter_mut() {
         b.printed = b.storeys as f32;
@@ -320,6 +528,7 @@ pub fn step(g: &mut Game, dt: f32) {
     for c in 0..g.cities.len() {
         for b in g.cities[c].buildings.iter_mut() {
             b.done_t += dt;
+            b.drop_t += dt;
         }
         if g.build == Build::Auto {
             auto(g, c);
@@ -354,25 +563,44 @@ pub fn auto(g: &mut Game, c: usize) {
     }
 }
 fn arm(g: &mut Game, c: usize, k: usize, dt: f32) {
+    // The temple, if it wants a demigod printed.
+    let demigod = temple(g, c).filter(|&t| crate::factory::wants(g, c, t));
     let city = &g.cities[c];
-    // A job: the oldest waiting building no other arm has.
+    // A job: a demigod in the temple first, if no other arm is on it; else the oldest waiting
+    // building no other arm has.
     let job = match city.surgeon.arms[k].job {
-        Some(b) if city.buildings.get(b).is_some_and(|b| b.waiting()) => Some(b),
+        Some(b) if city.buildings.get(b).is_some_and(|b| b.waiting()) || Some(b) == demigod => {
+            Some(b)
+        }
         _ => {
             let mine: Vec<usize> = (0..ARMS)
                 .filter(|&j| j != k)
                 .filter_map(|j| city.surgeon.arms[j].job)
                 .collect();
-            (0..city.buildings.len())
-                .filter(|&b| city.buildings[b].waiting() && !mine.contains(&b))
-                .min_by_key(|&b| city.buildings[b].queued)
+            demigod.filter(|t| !mine.contains(t)).or_else(|| {
+                (0..city.buildings.len())
+                    .filter(|&b| city.buildings[b].waiting() && !mine.contains(&b))
+                    .min_by_key(|&b| city.buildings[b].queued)
+            })
         }
     };
     let base = city.pos;
     // Where its tip goes: over the plot, sweeping across it just above what's printed; or home.
     let a = &mut g.cities[c].surgeon.arms[k];
     a.job = job;
+    let kind = g.cities[c].kind;
     let target = match job {
+        // A demigod on the temple's bed: across it, just above what's printed of it.
+        Some(b) if Some(b) == demigod => {
+            let bd = &g.cities[c].buildings[b];
+            let (h, w) = crate::factory::demigod_size(kind);
+            let (_, time) = crate::factory::demigod_cost(kind);
+            let a = &g.cities[c].surgeon.arms[k];
+            let (s, co) = (bd.yaw.sin(), bd.yaw.cos());
+            let across = v3(co, 0., -s) * (a.sweep.sin() * w);
+            let along = v3(s, 0., co) * ((a.sweep * 0.37).cos() * w * 0.5);
+            bed(bd) + across + along + v3(0., bd.making / time * h + 1.2, 0.)
+        }
         Some(b) => {
             let bd = &g.cities[c].buildings[b];
             let w = match bd.kind {
@@ -398,6 +626,15 @@ fn arm(g: &mut Game, c: usize, k: usize, dt: f32) {
         return;
     };
     if !near {
+        return;
+    }
+    if Some(b) == demigod {
+        let dry = crate::factory::print_demigod(g, c, b, dt);
+        let a = &mut g.cities[c].surgeon.arms[k];
+        a.dry = dry;
+        if !dry {
+            a.sweep += dt * 9.;
+        }
         return;
     }
     // Printing: a share of a storey a frame, and its share of the metal, if the furnace has it.
@@ -442,12 +679,16 @@ fn finished(g: &mut Game, c: usize, b: usize) {
     }
 }
 
-/// The solid things in city `c` a demigod walks round: the temple (homes are stepped on).
+/// The solid things in city `c` a demigod walks round: the temple's sanctum (homes are stepped
+/// on, and the court's walls stepped over).
 pub fn solid(g: &Game, c: usize) -> Vec<(V3, f32)> {
     g.cities[c]
         .buildings
         .iter()
         .filter(|b| b.kind == Kind::Temple && b.printed > 0.2)
-        .map(|b| (b.pos, TEMPLE_R))
+        .map(|b| {
+            let f = v3(b.yaw.sin(), 0., b.yaw.cos());
+            (b.pos + f * SANCTUM_Z, SANCTUM_R)
+        })
         .collect()
 }

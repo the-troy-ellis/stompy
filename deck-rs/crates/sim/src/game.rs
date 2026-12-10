@@ -148,6 +148,10 @@ pub enum Sfx {
     Settle,
     /// Ground cut free falling.
     Collapse,
+    /// A storey (or a shack) giving way, k by what drops on it; a home flattened whole from the
+    /// air, k by how tall it was (docs/specs/17-breaking-buildings.md).
+    Crunch(f32),
+    Crumple(f32),
 }
 impl Sfx {
     pub fn kind(&self) -> &'static str {
@@ -203,6 +207,8 @@ impl Sfx {
             Sfx::Chirp(_) => "chirp",
             Sfx::Settle => "settle",
             Sfx::Collapse => "collapse",
+            Sfx::Crunch(_) => "crunch",
+            Sfx::Crumple(_) => "crumple",
         }
     }
 }
@@ -488,6 +494,10 @@ pub struct Mech {
     pub flail: Option<Flail>,
     /// Seconds left staggering from a wrecking ball: legs buckled, no walking, slow turns.
     pub stagger: f32,
+    /// Moving slowly enough to step round homes (`wreck::CAREFUL`), and what's left of the hitch
+    /// in its stride after wading through a storey (s).
+    pub careful: bool,
+    pub hitch: f32,
     /// Thrown off its feet by a wrecking ball: in the air until it meets the ground itself (not
     /// the terrain-following snap), then a skid.
     pub thrown: bool,
@@ -756,6 +766,13 @@ pub struct Game {
     pub build: crate::print::Build,
     /// No dashing (docs/specs/15-dash.md; DEVELOPER's DASH OFF). Kept the same way.
     pub no_dash: bool,
+    /// The stress test is on (`stress`): it keeps itself at its worst; when it next tops itself
+    /// up (s), and which way out from its city each side comes from.
+    pub stress: bool,
+    pub stress_t: f32,
+    pub stress_side: [V3; 2],
+    /// How many robots the stress test keeps (as many as it started with).
+    pub stress_bots: usize,
     /// What you're controlling (`Seat`): the controls, the camera and the HUD follow it.
     pub seat: Seat,
     /// The digger (docs/specs/09-ground.md, part 4), if there is one in the world; you drive it
@@ -768,6 +785,8 @@ pub struct Game {
     /// The cities, each with its crane, and the ore boulders the cranes carry (`city.rs`).
     pub cities: Vec<crate::city::City>,
     pub boulders: Vec<crate::city::Boulder>,
+    /// Rubble from broken homes and shacks, lying where it fell (`wreck.rs`).
+    pub rubble: Vec<crate::wreck::Rubble>,
     /// Places in the cities' print queues, counted (`print.rs`).
     pub print_seq: u32,
     /// Your demigod destroyed: seconds until you're back up at a crane.

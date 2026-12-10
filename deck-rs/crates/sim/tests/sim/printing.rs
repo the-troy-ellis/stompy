@@ -49,15 +49,19 @@ fn place_at(g: &mut Game, at: V3) {
 fn placing_snaps_to_the_nearest_free_plot_or_a_storey_on_a_home() {
     let mut g = place_game(41);
     let n = g.cities[0].buildings.len();
-    let want = print::plot_pos(&g, 0, 1, 5);
+    let want = print::plot_pos(&g, 0, 1, 5, 1);
     place_at(&mut g, want + v3(2., 0., -1.5));
     assert_eq!(g.cities[0].buildings.len(), n + 1);
     let b = g.cities[0].buildings.last().unwrap();
-    assert_eq!((b.kind, b.ring, b.gap), (Kind::Home, 1, 5), "snapped");
+    assert_eq!(
+        (b.kind, b.ring, b.gap, b.slot),
+        (Kind::Home, 1, 5, 1),
+        "snapped"
+    );
     assert!(b.waiting() && b.printed == 0.);
     assert_eq!(sfx_count(&g, "place"), 1);
     // On a home with room: a storey on it, not a new one.
-    let first = print::plot_pos(&g, 0, 0, 0);
+    let first = print::plot_pos(&g, 0, 0, 0, 0);
     let home = g.cities[0]
         .buildings
         .iter()
@@ -98,7 +102,7 @@ fn printing_takes_its_time_and_its_metal_and_waits_for_metal() {
     cap_temple(&mut g, 0);
     g.cities[0].furnace.metal = 100.;
     let people = factory::people(&g, 0);
-    let at = print::plot_pos(&g, 0, 2, 3);
+    let at = print::plot_pos(&g, 0, 2, 2, 2);
     place_at(&mut g, at);
     let b = g.cities[0].buildings.len() - 1;
     // An arm swings out to it, then prints over STOREY_T.
@@ -138,7 +142,7 @@ fn a_home_makes_robots_only_with_room_and_metal() {
     let mut g = place_game(47);
     cap_temple(&mut g, 0);
     g.cities[0].furnace.metal = 0.;
-    let at = print::plot_pos(&g, 0, 1, 1);
+    let at = print::plot_pos(&g, 0, 1, 1, 0);
     let people = factory::people(&g, 0);
     print::place(
         &mut g,
@@ -147,6 +151,7 @@ fn a_home_makes_robots_only_with_room_and_metal() {
             kind: Kind::Home,
             ring: 1,
             gap: 1,
+            slot: 0,
             pos: at,
         },
     );
@@ -173,18 +178,39 @@ fn a_home_makes_robots_only_with_room_and_metal() {
 #[test]
 fn the_temple_makes_its_citys_kind_of_demigod_on_your_side_up_to_the_cap() {
     let mut g = place_game(49);
+    // Your demigods well out of town, so none steps on a robot and frees a bed (a cultist would
+    // take the metal).
+    let o = g.cities[0].pos;
+    for id in 0..g.mechs.len() {
+        let m = &mut g.mechs[id];
+        (m.x, m.z, m.ai.still) = (o.x - 400. - 40. * id as f32, o.z - 400., true);
+        m.y = g.ter.height(m.x, m.z);
+        stompy_sim::gait::init_feet(&g.ter, &mut g.mechs[id]);
+    }
     let kind = g.cities[0].kind;
     let team = g.cities[0].team;
     let (cost, time) = factory::demigod_cost(kind);
     g.cities[0].furnace.metal = cost + 1.;
     let n = g.mechs.len();
+    // An arm swings over the temple's bed and prints it there: nothing before it's over it.
+    update(&mut g, &input(), DT);
+    let t = print::temple(&g, 0).unwrap();
+    assert_eq!(g.cities[0].buildings[t].making, 0.);
+    steps(&mut g, &input(), 60 * 4);
+    let arm = g.cities[0].surgeon.arms.iter().find(|a| a.job == Some(t));
+    let bed = print::bed(&g.cities[0].buildings[t]);
+    let tip = arm.expect("an arm on it").tip;
+    assert!(hypot2(tip.x - bed.x, tip.z - bed.z) < 8., "over the bed");
+    assert!(g.cities[0].buildings[t].making > 0.);
     steps(&mut g, &input(), (time * 60.) as usize + 10);
     assert_eq!(g.mechs.len(), n + 1, "one walked out");
     let m = g.mechs.last().unwrap();
     assert_eq!((m.key(), m.team, m.alive), (kind, team, true));
-    let t = print::temple(&g, 0).unwrap();
     let (door, _) = factory::door(&g, 0, t);
-    assert!(hypot2(m.x - door.x, m.z - door.z) < 12., "out of its door");
+    assert!(
+        hypot2(m.x - door.x, m.z - door.z) < 30.,
+        "off the bed, out of the gate"
+    );
     assert!(g.cities[0].furnace.metal < 1.5, "for its metal");
     assert_eq!(sfx_count(&g, "birth"), 1);
     // At the cap it makes no more, whatever the metal.
@@ -267,11 +293,12 @@ fn on_auto_a_city_with_no_temple_prints_one_first_and_the_wheel_still_places() {
     let t = print::temple(&g, 0).expect("the temple queued");
     assert!(g.cities[0].buildings[t].waiting());
     // The wheel places on AUTO too: yours go in the queue after it.
-    let n = g.cities[0].buildings.len();
+    let storeys = |g: &Game| g.cities[0].buildings.iter().map(|b| b.storeys).sum::<u8>();
+    let n = storeys(&g);
     take(&mut g, 0);
     update(&mut g, &press(|i| i.place = true), DT);
     assert!(surgeon(&g).build, "still in hand");
-    assert_eq!(g.cities[0].buildings.len(), n + 1);
+    assert_eq!(storeys(&g), n + 1, "a home or a storey placed");
 }
 
 #[test]
@@ -287,4 +314,32 @@ fn on_auto_the_rivals_build_too() {
         update(&mut g, &input(), DT);
     }
     assert!(factory::room(&g, rival) > before);
+}
+
+#[test]
+fn the_outer_rings_have_more_plots_in_each_gap_none_on_another() {
+    use stompy_sim::print::{plots, PAD_W, PER_GAP, RINGS, SPOKES};
+    let g = place_game(48);
+    assert!(PER_GAP.windows(2).all(|w| w[1] > w[0]), "more further out");
+    let all: Vec<(usize, V3)> = plots()
+        .map(|(ring, gap, slot)| (ring, print::plot_pos(&g, 0, ring, gap, slot)))
+        .collect();
+    assert_eq!(all.len(), PER_GAP.iter().sum::<usize>() * (SPOKES - 2));
+    let o = g.cities[0].pos;
+    for (i, &(ring, p)) in all.iter().enumerate() {
+        assert!((hypot2(p.x - o.x, p.z - o.z) - RINGS[ring]).abs() < 0.01);
+        // Pads (square, turned to face out) never touch: their middles a pad's diagonal apart.
+        for &(_, q) in &all[i + 1..] {
+            let d = hypot2(p.x - q.x, p.z - q.z);
+            assert!(d > PAD_W * 1.2, "plots {d} m apart");
+        }
+        // Off the streets: a pad meets its rings' streets at its edges (the homes front onto
+        // them), but no more of it is on one.
+        let yaw = (p.x - o.x).atan2(p.z - o.z);
+        let (f, r) = (v3(yaw.sin(), 0., yaw.cos()), v3(yaw.cos(), 0., -yaw.sin()));
+        for (a, b) in [(1., 1.), (1., -1.), (-1., 1.), (-1., -1.)] {
+            let c = p + (f * a + r * b) * (PAD_W * 0.5 - 0.5);
+            assert!(!print::street(o, c.x, c.z), "a pad's corner on a street");
+        }
+    }
 }

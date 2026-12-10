@@ -50,12 +50,17 @@ impl Game {
             dig_opts: Default::default(),
             build: Default::default(),
             no_dash: false,
+            stress: false,
+            stress_t: 0.,
+            stress_side: [V3::ZERO; 2],
+            stress_bots: 0,
             seat: Seat::Mech,
             digger: None,
             tubes: Default::default(),
             crowd: Default::default(),
             cities: vec![],
             boulders: vec![],
+            rubble: vec![],
             print_seq: 0,
             up_in: None,
             guide: None,
@@ -276,6 +281,8 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
         melee_cd: 0.,
         flail: None,
         stagger: 0.,
+        careful: false,
+        hitch: 0.,
         thrown: false,
         skid: 0.,
         last_arm: Sec::RA,
@@ -376,7 +383,7 @@ pub fn start_mission(g: &mut Game, mission: usize, ch: Ch, diff: Diff, flat: boo
     }
 }
 /// Free Play's mix of foes: lighter ones more often.
-const FREE_POOL: [Ch; 9] = [
+pub const FREE_POOL: [Ch; 9] = [
     Ch::Jackal,
     Ch::Jackal,
     Ch::Kestrel,
@@ -549,10 +556,90 @@ pub fn city_mode(g: &mut Game) {
         (here - l * 30. + f * 10., kind),
         (here + l * 320. + f * 20., other),
     ] {
-        new_mech(g, ch, team, at.x, at.z, yaw);
+        // Clear of the homes, not in one.
+        if let Some(id) = new_mech(g, ch, team, at.x, at.z, yaw) {
+            let p = crate::wreck::clear_spot(g, g.mechs[id].pos(), g.mechs[id].radius());
+            let m = &mut g.mechs[id];
+            (m.x, m.z) = (p.x, p.z);
+            m.y = g.ter.height(p.x, p.z);
+            crate::gait::init_feet(&g.ter, &mut g.mechs[id]);
+        }
     }
     g.seat = Seat::Surgeon(0);
 }
+/// Free Play's CITY TEST, for working on the cities (the owner, 2026-12-06: "Lets make a new test
+/// map for city work"): one city of yours, built out (`print::fill`), where you'd start in the
+/// map's middle (flat), full of its robots, metal in its furnace, and no other city; you in your demigod at its edge,
+/// facing it. Taller than play makes it (`tall`), walled, with a sprawl of shacks outside
+/// (`sprawl::lay`). The free play's foes come as they always do. A sandbox: it never ends.
+pub fn city_test(g: &mut Game) {
+    let p = g.p();
+    let (x, z, yaw, team, kind) = (p.x, p.z, p.yaw, p.team, p.key());
+    let c = crate::city::found(g, v3(x, 0., z), team, kind);
+    crate::print::fill(g, c);
+    tall(g, c);
+    g.cities[c].furnace.metal = TEST_METAL;
+    // You, back at its edge, facing it.
+    let (px, pz) = (x - yaw.sin() * TEST_CITY, z - yaw.cos() * TEST_CITY);
+    // Its wall and the sprawl outside it, none where you stand.
+    crate::sprawl::lay(g, c);
+    g.cities[c]
+        .shacks
+        .retain(|s| hypot2(s.pos.x - px, s.pos.z - pz) > TEST_CLEAR);
+    let camp = g.cities[c].camp;
+    let shacks: Vec<V3> = g.cities[c].shacks.iter().map(|s| s.pos).collect();
+    let in_homes = crate::factory::room(g, c) - crate::sprawl::beds(g, c);
+    let homes: Vec<V3> = g.cities[c]
+        .buildings
+        .iter()
+        .filter(|b| b.kind == crate::print::Kind::Home)
+        .map(|b| b.pos)
+        .collect();
+    for k in 0..in_homes.saturating_sub(crate::factory::people(g, c)) {
+        crate::crowd::born(g, camp, homes[k % homes.len()]);
+    }
+    for at in shacks {
+        for k in 0..crate::sprawl::SHACK_BEDS {
+            let a = k as f32 * 2.4 + at.x;
+            crate::crowd::settle(g, camp, at + v3(a.sin(), 0., a.cos()) * 3.2);
+        }
+    }
+    let py = g.ter.height(px, pz);
+    let p = g.pm();
+    (p.x, p.y, p.z) = (px, py, pz);
+    gait::init_feet(&g.ter, &mut g.mechs[g.player]);
+}
+/// The city test, taller than play makes it (the owner, 2026-12-07: "Yes do the mockup"): the
+/// middle ring's homes at `TEST_MIDDLE` storeys and two towers of `TEST_TOWER` on the outer ring,
+/// each in the middle plot of its gap (`TEST_TOWERS`). A look at a tall city, nothing more: the
+/// homes still don't block or break, and play's `MOST` is as it was.
+pub fn tall(g: &mut Game, c: usize) {
+    use crate::print::Kind;
+    for b in g.cities[c]
+        .buildings
+        .iter_mut()
+        .filter(|b| b.kind == Kind::Home)
+    {
+        let n = if b.ring == 2 && b.slot == 1 && TEST_TOWERS.contains(&b.gap) {
+            TEST_TOWER
+        } else if b.ring == 1 {
+            TEST_MIDDLE
+        } else {
+            continue;
+        };
+        b.set_storeys(n);
+        b.printed = n as f32;
+    }
+}
+pub const TEST_MIDDLE: u8 = 6;
+pub const TEST_TOWER: u8 = 10;
+pub const TEST_TOWERS: [usize; 2] = [1, 6];
+/// How far from the city test's furnace you start (just past its sprawl), and the metal in its
+/// furnace: enough for the temple to make its demigods, so nothing waits for metal.
+pub const TEST_CITY: f32 = crate::sprawl::SPRAWL_MAX + 14.;
+pub const TEST_METAL: f32 = 200.;
+/// No shack this near where you start.
+pub const TEST_CLEAR: f32 = 10.;
 pub fn spectate(g: &mut Game) {
     g.seat = Seat::Watch;
     let (x, z) = (g.ter.bx - 20., -g.ter.bz + 20.);

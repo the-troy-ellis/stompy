@@ -73,6 +73,9 @@ pub struct City {
     pub buildings: Vec<crate::print::Building>,
     /// The demigods its temple has made (`factory.rs`).
     pub made: Vec<MechId>,
+    /// Its wall, and the robots' shacks outside it (`sprawl.rs`): only CITY TEST's has them.
+    pub wall: bool,
+    pub shacks: Vec<crate::sprawl::Shack>,
 }
 #[derive(Clone, Debug, Default)]
 pub struct Furnace {
@@ -152,7 +155,8 @@ impl Boulder {
 /// A city of `team` with its furnace at `pos`: the furnace, the surgeon on it, the robots' yard
 /// beside it, and its first buildings (`print::first`).
 pub fn found(g: &mut Game, pos: V3, team: u8, kind: Ch) -> usize {
-    let base = v3(pos.x, g.ter.height(pos.x, pos.z), pos.z);
+    let base = v3(pos.x, crate::print::site_height(g, pos), pos.z);
+    crate::print::lay_site(g, base);
     let c = g.cities.len();
     let yard = base + yard_dir() * YARD;
     let camp = crate::crowd::found_camp(g, yard, team);
@@ -169,6 +173,8 @@ pub fn found(g: &mut Game, pos: V3, team: u8, kind: Ch) -> usize {
         surgeon: Surgeon::new(base),
         buildings: vec![],
         made: vec![],
+        wall: false,
+        shacks: vec![],
     });
     crate::print::first(g, c);
     c
@@ -419,12 +425,17 @@ fn gaze(g: &mut Game, c: usize, dt: f32) {
     s.gaze = v3(t.x, g.ter.height(t.x, t.z), t.z);
 }
 
-/// Demigods don't walk through a furnace (or the temple: `print::solid`).
+/// Demigods don't walk through a furnace, the temple (`print::solid`) or the wall
+/// (`sprawl::wall_push`).
 pub fn solid(g: &mut Game) {
     for c in 0..g.cities.len() {
         let mut posts = vec![(g.cities[c].pos, FURNACE_R)];
         posts.extend(crate::print::solid(g, c));
+        let (o, wall) = (g.cities[c].pos, g.cities[c].wall);
         for m in g.mechs.iter_mut().filter(|m| m.alive) {
+            if wall {
+                (m.x, m.z) = crate::sprawl::wall_push(o, m.x, m.z, m.radius());
+            }
             for &(at, r) in &posts {
                 let (dx, dz) = (m.x - at.x, m.z - at.z);
                 let d = hypot2(dx, dz);

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | parts 1 to 3 built (2026-11-28): sides fight sides, drawing in batches with less detail far off, a battle in Free Play with a readout. **Deck check: done** (2026-11-30): 256 mechs hold 90 fps on the Deck, so part 4 waits. |
+| Status | parts 1 to 3 built (2026-11-28): sides fight sides, drawing in batches with less detail far off, a battle in Free Play with a readout. **Deck check: done** (2026-11-30): 256 mechs hold 90 fps on the Deck, so part 4 waits. The stress test built (2026-12-10): see "The stress test". |
 | Milestone | P2, the engine (`../parity.md`) |
 | Depends on | the browser version's `specs/34-big-fights.md` and `35-bigger-maps.md` for what it learned |
 
@@ -126,6 +126,64 @@ A battle of **256 mechs**, on the diggable ground (`09-ground.md`, part 2):
 to 1.5 ms a frame (the readout's DRAW, the CPU's share). The display runs
 at 90 Hz, so the frame follows it; the sim still steps at a fixed 1/60.
 That is the cap (`MAX_MECHS`), so part 4 isn't needed yet.
+
+## The stress test (2026-12-10)
+
+The owner: "For the worst case city test can you have a scenario with a
+full city on max fire with max number of units fighting and cultists maxed
+as well, i want to always have a perf stress test scenario."
+
+**STRESS TEST** (Free Play, developer mode; `--stress` for the tools;
+`stompy_sim::stress`) is the worst the game can show, and it stays that way
+for as long as it runs:
+
+- **The city:** CITY TEST's, walled and tall, with its sprawl of shacks
+  (`08-buildings.md`).
+- **The fire:** every storey of every home is shot up (two to four plates
+  knocked out, more pushed in) and burning for good, with flames and smoke
+  out of every hole (`17-breaking-buildings.md`, "Plate and frame").
+- **The demigods:** as many as the game holds (`MAX_MECHS`, 256). Two
+  armies of 127 and 128 start 70 m out on either side of the city and meet
+  in it, aware of each other from the start.
+- **The robots:** every bed full, about 1,800 cultists in the city and its
+  sprawl.
+- **You watch** with the free camera (VIEW: WATCH), so the fight never ends
+  for you.
+- **It keeps itself full:** each second, a demigod that has fallen comes
+  back at its side's edge, a new one in the same slot. The furnace gets its
+  metal back, so storeys knocked down are printed again. The robots go back
+  to as many as it started with, even with shacks broken. And a storey
+  printed since is shot up and set burning too.
+
+**Reading it:** the debug readout (View held + Y, or F3) shows the frame
+rate, draws, particles, shots, demigods, robots, the sim's and the
+drawing's ms and triangles. For the tools, `--stress --report` with
+`--shot` prints the frames' timings at the end (mean and worst, past the
+first second) and what was in the world.
+
+**Measured on the build machine** (not the Deck):
+
+| | |
+|---|---|
+| The sim, headless (`cargo test --release -p stompy-sim --test crowd stress -- --ignored --nocapture`) | 4.0 ms a frame 10 s in (worst 7.5), 2.8 ms 40 s in (worst 4.5); 240 or more demigods standing, the 4,000 particles full |
+| The game, 8 s in, from where the camera starts | 705 draws, 1.34 million triangles |
+| The game, 10 s in, over the city (`--city-cam -70 45 -95 0 4 0`) | 738 draws, 2.16 million triangles |
+
+The drawing's time on the build machine is software GL and means nothing
+for the Deck. Over the city is the heavier view: every burning home near.
+
+**On the Deck: to measure** (Deck check: open). The owner runs STRESS TEST
+and reads the readout: fps, sim ms, draw ms, draws, triangles, from where
+the camera starts and from over the city.
+
+| where | fps | sim ms | draw ms | draws | triangles |
+|---|---|---|---|---|---|
+| where the camera starts | | | | | |
+| over the city (fly in) | | | | | |
+
+Test: `the_stress_test_starts_full_and_stays_full` (every demigod, both
+sides, every bed, every storey burning; twelve seconds on, still full, a
+fallen demigod back, you still watching).
 
 ## Acceptance criteria
 

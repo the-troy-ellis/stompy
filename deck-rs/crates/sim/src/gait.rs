@@ -12,6 +12,7 @@ use crate::game::*;
 use crate::math::*;
 use crate::spring::Spring;
 use crate::terrain::Terrain;
+use crate::wreck::{clear_of, Pad};
 
 /// Walking sideways (`Mech::walk`, docs/specs/14-aim-and-walk.md), a stride goes no further across
 /// than this many times the gap between the feet, so they never cross: short, quick side-steps.
@@ -94,6 +95,8 @@ pub fn init_feet(ter: &Terrain, m: &mut Mech) {
     m.cyc = rest_cyc(&m.geo);
     still_body(m);
 }
+/// Where a swinging foot is headed, `u` of the way through its swing; a careful demigod's lands
+/// clear of the pads in `pads` (docs/specs/17-breaking-buildings.md).
 fn swing_target(
     ter: &Terrain,
     m: &Mech,
@@ -103,13 +106,19 @@ fn swing_target(
     dir: f32,
     sw: f32,
     back: f32,
+    pads: &[Pad],
 ) -> V3 {
-    rest_foot(
+    let t = rest_foot(
         ter,
         m,
         i,
         dir * ((1. - u) * sw * d + ((1. - sw) / 2.) * d - back),
-    )
+    );
+    if pads.is_empty() {
+        return t;
+    }
+    let c = clear_of(pads, t);
+    v3(c.x, ter.height(c.x, c.z), c.z)
 }
 /// How far into its run a mech is at this pace, 0 to 1 (a heavy one walks).
 pub fn run_of(m: &Mech, pace: f32) -> f32 {
@@ -253,7 +262,7 @@ fn pendulum_body(m: &mut Mech, pace: f32, v: f32, dt: f32, lame: f32) {
 }
 
 /// One mech's legs, one frame. Returns the feet that came down (index, pace) for `foot_down`.
-fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32) -> Vec<(usize, f32)> {
+fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32, pads: &[Pad]) -> Vec<(usize, f32)> {
     let mut down = vec![];
     let v = if m.walled() { m.slide } else { m.speed };
     let (gp, g, s) = (gait_of(m), m.geo, m.ch.scale);
@@ -407,7 +416,7 @@ fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32) -> Vec<(usize, f32
         let Some(u) = u else {
             if m.feet[i].lifted {
                 // The swing just ended: put it down exactly on target.
-                m.feet[i].pos = swing_target(ter, m, i, 1., d, dir, sw, back);
+                m.feet[i].pos = swing_target(ter, m, i, 1., d, dir, sw, back, pads);
                 m.feet[i].yaw = m.yaw;
                 m.feet[i].lifted = false;
                 down.push((i, pace));
@@ -419,7 +428,7 @@ fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32) -> Vec<(usize, f32
             m.feet[i].lifted = true;
         }
         // The leg swings as a pendulum does: quickest through the middle; its lift peaks early.
-        let t = swing_target(ter, m, i, u, d, dir, sw, back);
+        let t = swing_target(ter, m, i, u, d, dir, sw, back, pads);
         let e = (1. - (PI * u).cos()) / 2.;
         let f = &mut m.feet[i];
         if hypot2(f.from.x - t.x, f.from.z - t.z) > 1.5 * d + 3. * s {
@@ -476,7 +485,14 @@ impl Mech {
 }
 pub fn gait(g: &mut Game, id: MechId, dt: f32) {
     let time = g.time;
-    let down = step_legs(&g.ter, &mut g.mechs[id], dt, time);
+    // Careful, its feet keep off the homes' pads.
+    let pads = if g.mechs[id].careful {
+        let m = &g.mechs[id];
+        crate::wreck::pads(g, m.pos(), m.radius() * 3.)
+    } else {
+        vec![]
+    };
+    let down = step_legs(&g.ter, &mut g.mechs[id], dt, time, &pads);
     for (i, pace) in down {
         // The footfall pushes, and a push thumps harder.
         let push = crate::drive::footfall(&mut g.mechs[id]);

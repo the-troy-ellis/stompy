@@ -114,6 +114,42 @@ And **DIGGER** (`specs/09-ground.md`, part 4): you play the digger, a
 placeholder ball, instead of a mech. Free play as a sandbox: the enemies
 are there to trip, and it never ends.
 
+In a city (any city, yours or a rival's), walk slowly, under half your top
+speed, and your demigod picks its way round the homes: its feet land clear of
+their pads, it slides round one it walks into, and it breaks nothing; where
+they stand too close for it, it stops. Faster, it wades through them, a
+storey at a time, each one it breaks a hitch in its stride; a dash goes
+through harder. Coming down on a home from the air flattens it whole. The
+temple stops you (`specs/17-breaking-buildings.md`).
+
+And **CITY TEST** (the owner, 2026-12-06: "Lets make a new test map for
+city work"): one city of yours in the middle of the map, built out (every
+plot at its most storeys, the temple up), full of its robots, metal in its
+furnace, and no other city. Since 2026-12-07 it is a tall city, to see one:
+the middle ring at 6 storeys and two towers of 10 on the outer ring (only a
+look; a city in play still stops at 3). It also has the proposed wall
+at the surgeon's reach, a gate on each spoke, and a sprawl of hand-built
+shacks outside it with their robots, out to 160 m: as big as a city gets
+(`specs/08-buildings.md`, "The wall and the sprawl"). Inside the wall it
+looks rich: homes with brass, street lamps, and two plazas with a gold
+statue of your demigod (`specs/08-buildings.md`, "Inside, wealth"). Each
+ring is a class with homes of its own: the keepers of the flame by the
+furnace, the priests round the temple, the overseers by the wall
+(`specs/08-buildings.md`, "Inside, who lives where"), each its own shape: a
+works, a temple, a watch house ("Inside, the shapes"). You
+start in your demigod past the sprawl's edge, facing it; ENEMIES sets how many come (0 for a quiet look round). The
+wall stops you; walk in through a gate (the great one, on the temple's
+spoke, takes any demigod). It comes before
+CITY and DIGGER, and never ends.
+
+And **STRESS TEST** (the owner, 2026-12-10: "i want to always have a perf
+stress test scenario"): the worst case, to measure. CITY TEST's city with
+every home burning and every bed full, and as many demigods as the game
+holds fighting through it, topped up as they fall. You watch it with the
+free camera; hold View and press Y (or F3) for the readout. It comes before
+everything else on that page (`specs/04-big-battles.md`, "The stress
+test").
+
 In developer mode the title screen and main menu also show the version and
 which build it is, bottom right: the CI run's number and its commit (`0.2.0  BUILD 57
 1A2B3C4`), or LOCAL for a build of your own.

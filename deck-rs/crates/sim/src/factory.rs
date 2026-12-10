@@ -1,14 +1,15 @@
 //! Every building is a factory (docs/specs/13-furnace-and-surgeon.md; the owner, 2026-12-03:
 //! "the buildings that arent temples are factories that produce the population of cultists for
 //! the city"). A home makes cultists while the city has room for them (four a storey) and the
-//! furnace has the metal; the temple makes the city's kind of demigod, bay by bay (legs, body,
-//! core, arms), drawing its metal as it goes, up to `DEMIGODS` a city. A new one walks out of
-//! the door on its city's side and thinks for itself.
+//! furnace has the metal; in the temple, the surgeon prints the city's kind of demigod on the
+//! bed, bottom up, a bay at a time (legs, body, core, arms), drawing its metal as it goes, up to
+//! `DEMIGODS` a city. A new one steps off the bed and walks out of the gate on its city's side,
+//! and thinks for itself.
 use crate::data::*;
 use crate::feel::feel;
 use crate::game::*;
 use crate::math::*;
-use crate::print::{Kind, TEMPLE_R};
+use crate::print::Kind;
 
 /// A storey houses this many (`docs/specs/08-buildings.md`).
 pub const PER_STOREY: usize = 4;
@@ -31,14 +32,15 @@ pub fn demigod_cost(ch: Ch) -> (f32, f32) {
     let t = chassis(ch).tons;
     (t * DEMIGOD_METAL_T, DEMIGOD_T * t / 50.)
 }
-/// The room city `c` has: four a printed storey of its homes.
+/// The room city `c` has: four a printed storey of its homes, and its shacks' beds (`sprawl.rs`).
 pub fn room(g: &Game, c: usize) -> usize {
     g.cities[c]
         .buildings
         .iter()
         .filter(|b| b.kind == Kind::Home)
         .map(|b| b.printed.floor() as usize * PER_STOREY)
-        .sum()
+        .sum::<usize>()
+        + crate::sprawl::beds(g, c)
 }
 /// City `c`'s robots, standing.
 pub fn people(g: &Game, c: usize) -> usize {
@@ -57,11 +59,45 @@ pub fn standing(g: &Game, c: usize) -> usize {
         .filter(|&&id| g.mechs[id].alive)
         .count()
 }
-/// Where the temple's door is, and which way it faces.
+/// How tall a demigod of kind `ch` stands, and how wide it is (its radius).
+pub fn demigod_size(ch: Ch) -> (f32, f32) {
+    let (geo, sc) = (geo_for(ch), chassis(ch).scale);
+    (geo.height * sc, geo.radius * sc)
+}
+/// Where a new demigod stands in the temple (the bed's middle, on the ground), and which way it
+/// faces: out of the gate.
 pub fn door(g: &Game, c: usize, b: usize) -> (V3, f32) {
     let bd = &g.cities[c].buildings[b];
-    let f = v3(bd.yaw.sin(), 0., bd.yaw.cos());
-    (bd.pos + f * TEMPLE_R, bd.yaw)
+    let at = crate::print::bed(bd);
+    (v3(at.x, bd.pos.y, at.z), bd.yaw)
+}
+/// Whether the temple `b` wants a demigod printed: it's finished, and the city has fewer than
+/// `DEMIGODS` standing.
+pub fn wants(g: &Game, c: usize, b: usize) -> bool {
+    !g.cities[c].buildings[b].waiting() && standing(g, c) < DEMIGODS
+}
+/// An arm over the temple's bed prints a frame's share of its demigod, if the furnace has the
+/// metal: a tick each layer, a thunk as each bay's part is done. Whether it waits for metal.
+pub fn print_demigod(g: &mut Game, c: usize, b: usize, dt: f32) -> bool {
+    let kind = g.cities[c].kind;
+    let (cost, time) = demigod_cost(kind);
+    let need = cost * dt / time;
+    if g.cities[c].furnace.metal < need {
+        return true; // it waits, half made
+    }
+    g.cities[c].furnace.metal -= need;
+    let bd = &mut g.cities[c].buildings[b];
+    let was = bd.making;
+    bd.making = (bd.making + dt).min(time);
+    let (now, at) = (bd.making, crate::print::bed(bd));
+    let h = demigod_size(kind).0;
+    let step = |t: f32, n: f32| (t / time * n).floor();
+    if step(now, BAYS as f32) > step(was, BAYS as f32) && now < time {
+        g.sfx(Sfx::Raise(0.7), Some(at + v3(0., now / time * h, 0.)));
+    } else if step(now, 24.) > step(was, 24.) {
+        g.sfx(Sfx::Print, Some(at + v3(0., now / time * h, 0.)));
+    }
+    false
 }
 
 pub fn step(g: &mut Game, dt: f32) {
@@ -99,33 +135,19 @@ fn homes(g: &mut Game, c: usize, dt: f32) {
     }
 }
 
-/// The temple makes the city's kind of demigod while it has fewer than `DEMIGODS` standing,
-/// drawing the metal as it goes; done, it walks out of the door.
-fn temple(g: &mut Game, c: usize, dt: f32) {
+/// The temple's demigod, printed by the surgeon (`print_demigod`) while the city has fewer than
+/// `DEMIGODS` standing; done, it steps off the bed and walks out of the gate.
+fn temple(g: &mut Game, c: usize, _dt: f32) {
     let Some(b) = crate::print::temple(g, c) else {
         return;
     };
-    if g.cities[c].buildings[b].waiting() || standing(g, c) >= DEMIGODS {
+    if !wants(g, c, b) {
         g.cities[c].buildings[b].making = 0.;
         return;
     }
     let kind = g.cities[c].kind;
-    let (cost, time) = demigod_cost(kind);
-    let need = cost * dt / time;
-    if g.cities[c].furnace.metal < need {
-        return; // it waits for metal, half made
-    }
-    g.cities[c].furnace.metal -= need;
-    let bd = &mut g.cities[c].buildings[b];
-    let was = bd.making;
-    bd.making += dt;
-    // A thunk as each bay's part goes on.
-    let bay = |t: f32| (t / time * BAYS as f32).floor() as usize;
-    let (now, pos) = (bd.making, bd.pos);
-    if bay(now) > bay(was) && bay(now) < BAYS {
-        g.sfx(Sfx::Raise(0.7), Some(pos));
-    }
-    if now < time {
+    let (_, time) = demigod_cost(kind);
+    if g.cities[c].buildings[b].making < time {
         return;
     }
     g.cities[c].buildings[b].making = 0.;

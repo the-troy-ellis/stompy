@@ -53,7 +53,10 @@ over the ground and airier in a tunnel, not a tick a grain: the owner,
 uses land, a ram uses punch (with its own boom, and the clang on the demigod
 it hits); its footfalls use step; and climbing a
 wall, climb (a bucket biting every 0.12 s: a small jolt and a tick in the
-hands, with a gritty scrape); and a fork in its tunnel coming into sight, fork
+hands, with a gritty scrape); boring, bore (each bucket's bite, many a second,
+by how hard the ground is: a thud in the seat and the hands and a little shake,
+its own row since 2026-12-05 because the ground's bite rows shook too much at
+that rate); and a fork in its tunnel coming into sight, fork
 (a firm tick in the hands with two rising notes, nothing in the view). The cities'
 (`13-furnace-and-surgeon.md`): stepIn (into a demigod from the surgeon: a dip
 into the seat and a thump), smelt (something big tipped into a furnace, by how
@@ -63,7 +66,15 @@ storey or the temple printed and settling, by how big, less the further away:
 a nudge, a soft thump, a puff of dust; the building squashes and wobbles as it
 settles), birth (a demigod walking out of its temple, less the further away:
 the ground shaken, a long low pulse). The crane's grab and drop went with the
-hook. The dash's (`15-dash.md`): dash (off on the jets: a drop
+hook. Breaking buildings (`17-breaking-buildings.md`, part 1): storeyDown (a
+storey giving way, by what drops on it, less the further away: a kick, a crack
+and a crunch, the stack's thud in the sub-bass, a heavy pulse near; the home
+squashes and wobbles harder than a print's settle, dust out of every side),
+crumple (a foot from the air flattening a home, by how tall it was: a bigger
+kick than the landing's, a long crunch with clanks in it, a deep thump, a big
+ring of dust, a long rumble), wade (your body breaking a storey at speed: a
+bump of the view, the body jolted, a short thud in the hands, and a hitch in
+the stride: a third of its speed for a quarter of a second). The dash's (`15-dash.md`): dash (off on the jets: a drop
 of the eye, a sharp shake, the body crouching and springing, the torso rolling
 away from the way it goes, a short low cough, a puff, a strong buzz in the
 hands; it comes down with land, light; into a demigod, punch, with the

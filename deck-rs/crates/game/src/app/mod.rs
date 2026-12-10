@@ -76,6 +76,8 @@ pub struct App {
     /// The sim's and the drawing's share of a frame, in ms, smoothed (the debug readout).
     sim_ms: f32,
     draw_ms: f32,
+    /// `--report`: every frame's sim and drawing ms, and their worst, printed at the end.
+    report: Option<Report>,
     debug: bool,
     demo: bool,
     shot: Option<(u64, String)>,
@@ -236,11 +238,28 @@ impl App {
     }
     /// Free Play's DIGGER, developer mode's too: you play the digger, not a mech.
     fn digging(&self) -> bool {
-        self.prefs.dev && self.prefs.digger && !self.prefs.watch
+        self.prefs.dev
+            && self.prefs.digger
+            && !self.prefs.watch
+            && !self.city_testing()
+            && !self.stress_testing()
     }
     /// Free Play's CITY, developer mode's too: your cities and their surgeons.
     fn city_on(&self) -> bool {
-        self.prefs.dev && self.prefs.city && !self.prefs.watch && !self.digging()
+        self.prefs.dev
+            && self.prefs.city
+            && !self.prefs.watch
+            && !self.digging()
+            && !self.city_testing()
+            && !self.stress_testing()
+    }
+    /// Free Play's CITY TEST, developer mode's: one city built out, you at its edge.
+    fn city_testing(&self) -> bool {
+        self.prefs.dev && self.prefs.city_test && !self.prefs.watch && !self.stress_testing()
+    }
+    /// Free Play's STRESS TEST, developer mode's: the worst case, watched (`stompy_sim::stress`).
+    fn stress_testing(&self) -> bool {
+        self.prefs.dev && self.prefs.stress
     }
     /// Developer mode's options, applied to this run (never to a tools run, whose flags rule).
     fn apply_dev(&mut self) {
@@ -291,6 +310,14 @@ impl App {
         self.g.reduced_motion = self.prefs.reduced_motion;
         match self.prefs.mission {
             Some(m) => start_mission(&mut self.g, m, self.prefs.chassis, self.prefs.diff, false),
+            None if self.stress_testing() => stompy_sim::stress::start(
+                &mut self.g,
+                self.prefs.biome,
+                self.prefs.time,
+                seed,
+                self.prefs.chassis,
+                self.prefs.diff,
+            ),
             None if self.punchers_only() => {
                 let allies = if self.prefs.watch && self.prefs.allies == 0 {
                     self.prefs.foes
@@ -350,6 +377,9 @@ impl App {
         }
         if self.prefs.mission.is_none() && self.city_on() {
             city_mode(&mut self.g);
+        }
+        if self.prefs.mission.is_none() && self.city_testing() {
+            city_test(&mut self.g);
         }
         self.god_cam.reset();
         if self.prefs.dev && !self.g.watching() {
@@ -467,6 +497,7 @@ impl App {
             fps: 60.,
             sim_ms: 0.,
             draw_ms: 0.,
+            report: a.report.then(Report::default),
             debug: a.debug,
             demo: a.demo,
             tool_run: a.shot.is_some() || a.record.is_some(),
@@ -598,6 +629,9 @@ impl App {
                 if n > 0 {
                     let ms = ((self.plat.now() - t_sim) * 1e3 / n as f64) as f32;
                     self.sim_ms += (ms - self.sim_ms) * 0.1;
+                    if let Some(r) = self.report.as_mut() {
+                        r.sim.push(ms);
+                    }
                 }
                 self.follow_seat(dt as f32);
                 let p = self.g.p();
@@ -671,6 +705,10 @@ impl App {
                         .render(&mut self.gl, &self.g, self.prefs.fov, w, h, cam.as_ref());
                 let ms = ((self.plat.now() - t_draw) * 1e3) as f32;
                 self.draw_ms += (ms - self.draw_ms) * 0.1;
+                if let Some(r) = self.report.as_mut() {
+                    r.draw.push(ms);
+                    (r.draws, r.tris) = (self.gl.draws, self.gl.tris);
+                }
                 let o = HudOpts {
                     scale: self.prefs.hud_scale,
                     debug: self.debug,
@@ -743,6 +781,9 @@ impl App {
                 if self.frame >= *n {
                     let px = self.gl.read_pixels(w, h);
                     save_ppm(path, w, h, &px);
+                    if let Some(r) = &self.report {
+                        println!("{}", r.line(&self.g));
+                    }
                     break;
                 }
             }
@@ -839,5 +880,45 @@ mod tests {
             "",
             "nothing seen yet"
         );
+    }
+}
+
+/// The frames' timings for `--report`: each frame's sim and drawing ms, and the last frame's
+/// draws and triangles.
+#[derive(Default)]
+struct Report {
+    sim: Vec<f32>,
+    draw: Vec<f32>,
+    draws: usize,
+    tris: usize,
+}
+impl Report {
+    /// One line: the mean and the worst of each, past the first second (building meshes), and
+    /// what was in the world at the end.
+    fn line(&self, g: &Game) -> String {
+        let stat = |v: &[f32]| {
+            let v = if v.len() > 90 { &v[60..] } else { v };
+            let mean = v.iter().sum::<f32>() / v.len().max(1) as f32;
+            (mean, v.iter().cloned().fold(0., f32::max))
+        };
+        let ((sm, sw), (dm, dw)) = (stat(&self.sim), stat(&self.draw));
+        let burning: usize = g
+            .cities
+            .iter()
+            .flat_map(|c| c.buildings.iter())
+            .flat_map(|b| b.floors.iter())
+            .filter(|f| f.burn > 0. && f.holes != 0)
+            .count();
+        format!(
+            "report: {} frames  sim {sm:.2} ms (worst {sw:.2})  draw {dm:.2} ms (worst {dw:.2})  \
+             {} draws  {}k tris  {} demigods  {} robots  {} particles  {} storeys burning",
+            self.draw.len(),
+            self.draws,
+            self.tris / 1000,
+            g.mechs.iter().filter(|m| m.alive).count(),
+            g.crowd.bots.len(),
+            g.parts.len(),
+            burning,
+        )
     }
 }

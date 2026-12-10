@@ -1075,7 +1075,8 @@ keyed!(/// Every event that is felt.
     Feel { Step, NearStep, Blastoff, Land, FireAc, FireGauss, FireMg, FireBolt, Bolt, FireLrm, Hit, Shutdown, Restart,
         SectionLost, Death, Explosion, Punch, Punched, Stomp, Whiff, Blast, FusionFire, Wrecked,
         Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteOre, BiteBedrock, BiteScrap, Collapse,
-        Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Smelt, Place, Raise, Birth, Climb, Fork, Dash, DashBack });
+        Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Smelt, Place, Raise, Birth, Climb, Fork, Dash, DashBack, Bore,
+        StoreyDown, Crumple, Wade });
 /// One row: each column multiplied by the event's intensity.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeelRow {
@@ -1242,6 +1243,21 @@ pub static FEEL: [FeelRow; Feel::N] = [
     fr(0.5, 0., 0.5, 0., 0., 0.3, 0.7, 0.8, 0.2, 2., 90., 0.),
     // dashBack: fuel enough for a dash again: a light tick in the hands, nothing in the view.
     fr(0., 0., 0., 0., 0., 0., 0., 0.04, 0., 0., 10., 0.),
+    // bore: each bucket's bite boring through the ground, many a second (eight a turn of the
+    // wheel), k = how hard the ground is (0.25 loose to 0.5 bedrock): a thud in the seat and the
+    // hands, a little shake (it adds up over a bore: the owner, 2026-12-05, "Tone down the
+    // shaking a bit with the boring").
+    fr(0.25, 0., 0.22, 0., 0., 0., 0.15, 0.55, 0., 1., 40., 0.),
+    // Breaking buildings (docs/specs/17-breaking-buildings.md). storeyDown: a storey giving way,
+    // k by what drops on it (0.5 for the top one, more under a stack), less the further away: a
+    // kick, a crunch and the stack's thud in the sub-bass, a heavy pulse near.
+    fr(0.35, 0., 0.45, 0., 0., 0., 0., 0.9, 0.2, 3., 70., 0.),
+    // crumple: a foot from the air flattening a home whole, k by how tall it was: the landing's
+    // kick and more, a long crunch and a deep thump, a big ring of dust, a long rumble.
+    fr(0.8, 0., 0.8, 0., 0., 0.3, 0.4, 1.4, 0.5, 6., 180., 0.),
+    // wade: a demigod's body breaking a storey at speed, k by how many: a bump of the view, the
+    // body jolted (the hitch in its stride), a short thud in the hands.
+    fr(0.45, 0., 0.3, 0., 0., 0.2, 0.5, 0.7, 0.1, 2., 60., 0.),
 ];
 pub fn feel_row(e: Feel) -> &'static FeelRow {
     &FEEL[e.i()]

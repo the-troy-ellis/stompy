@@ -37,9 +37,10 @@ fn ore_carried_home_goes_up_the_ramp_and_into_the_furnace() {
     let f = &g.cities[0].furnace;
     assert!(f.fed >= 5., "ore went in, as metal: {}", f.fed);
     assert!(sfx_count(&g, "smelt") > 0);
-    // In a city, ore doesn't grow the camp: the homes do (and they're full).
+    // In a city, ore doesn't grow the camp: the homes do (and they're full; fewer, if a
+    // demigod wandering by stepped on some).
     assert_eq!(g.crowd.camps[camp].grown, 0);
-    assert_eq!(stompy_sim::factory::people(&g, 0), people);
+    assert!(stompy_sim::factory::people(&g, 0) <= people);
 }
 
 #[test]

@@ -151,6 +151,11 @@ pub fn born(g: &mut Game, c: usize, at: V3) {
     (bt.job, bt.step) = (Job::Home, 0);
     g.sfx(Sfx::Grow, Some(at));
 }
+/// A robot of camp `c` that lives at `at` (a shack outside the wall, `sprawl.rs`): standing about
+/// there, idle, till there's ore to fetch.
+pub fn settle(g: &mut Game, c: usize, at: V3) {
+    spawn_at(g, c, at);
+}
 fn spawn_at(g: &mut Game, c: usize, at: V3) {
     let team = g.crowd.camps[c].team;
     let r = &mut g.rng;
