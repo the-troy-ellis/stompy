@@ -812,6 +812,11 @@ fn wreck_test(g: &mut stompy_sim::Game) {
                 blast(&mut bd.floors, k, p, hole);
             }
         }
+        // Most of them burning still, the rest smouldering.
+        let burning = bd.slot % 3 != 2;
+        for f in bd.floors.iter_mut().filter(|f| f.holes != 0) {
+            f.burn = if burning { 1e3 } else { 0. };
+        }
     }
     let mut s = 0;
     while s < g.cities[c].shacks.len() {
@@ -826,6 +831,12 @@ fn wreck_test(g: &mut stompy_sim::Game) {
     }
     for b in g.cities[c].buildings.iter_mut() {
         b.drop_t = 1e3;
+    }
+    // Long enough for the smoke to have built up.
+    for _ in 0..300 {
+        wreck::smoulder(g, 1. / 60.);
+        stompy_sim::effects::step_particles(g, 1. / 60.);
+        g.time += 1. / 60.;
     }
     g.events.clear();
 }

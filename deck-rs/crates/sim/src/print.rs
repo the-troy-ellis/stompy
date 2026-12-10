@@ -149,6 +149,9 @@ pub struct Floor {
     /// Its wall panels knocked out and pushed in, a bit each (`homes::panel`).
     pub holes: u16,
     pub dents: u16,
+    /// How much longer it burns (s): flames and thick smoke out of its holes; after, it
+    /// smoulders (`wreck::smoulder`).
+    pub burn: f32,
 }
 impl Building {
     /// A new building on a plot, waiting for its first storey.
@@ -187,6 +190,7 @@ impl Building {
                 hp,
                 holes: 0,
                 dents: 0,
+                burn: 0.,
             });
         }
         self.storeys = n;

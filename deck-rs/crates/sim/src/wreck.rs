@@ -21,6 +21,11 @@ use crate::homes::{self, circle_box};
 use crate::math::*;
 use crate::print::{Kind, HOME_W, PAD_W, STOREY_HP};
 
+/// How long a storey burns once a plate is knocked out of it (s). A starting value.
+pub const BURN: f32 = 25.;
+/// Past this far from the eye, a burning home sends nothing up: too far to see.
+pub const SMOKE_FAR: f32 = 240.;
+
 /// Under this share of its walking top speed a demigod is careful: it steps round homes.
 pub const CAREFUL: f32 = 0.5;
 /// A storey's blow from a body wading through it: this much a second for each tonne and m/s.
@@ -506,4 +511,81 @@ pub fn clear_of(pads: &[Pad], mut at: V3) -> V3 {
         }
     }
     at
+}
+
+/// Fire and smoke out of the holes (docs/specs/17-breaking-buildings.md, "Plate and frame"). A
+/// storey that's burning (`print::Floor::burn`) puts flames out of the top of each hole, licking
+/// up the wall over it, fire on the room's floor behind, and thick dark smoke pouring out and up;
+/// once it's done burning it smoulders, a thin grey thread from each hole. Drawn from the home's
+/// own dice, not the game's: what you see of it changes nothing.
+pub fn smoulder(g: &mut Game, dt: f32) {
+    let frame = (g.time * 60.).round() as u32;
+    let eye = g.eye;
+    let mut out: Vec<(V3, V3, f32, f32, [f32; 3], PKind)> = Vec::new();
+    for (ci, c) in g.cities.iter_mut().enumerate() {
+        for (bi, bd) in c.buildings.iter_mut().enumerate() {
+            if bd.kind != Kind::Home || bd.floors.iter().all(|f| f.holes == 0) {
+                continue;
+            }
+            let near = (bd.pos - eye).len() < SMOKE_FAR;
+            let seed = homes::home_seed(ci, bd.ring, bd.gap, bd.slot);
+            let standing = bd.standing();
+            for k in 0..standing {
+                let f = bd.floors[k];
+                bd.floors[k].burn = (f.burn - dt).max(0.);
+                if f.holes == 0 || !near {
+                    continue;
+                }
+                let s = homes::storey(seed, f.id as usize, k);
+                let burning = f.burn > 0.;
+                for p in (0..homes::PANELS).filter(|p| f.holes & (1 << p) != 0) {
+                    let mut d =
+                        homes::Dice::new(frame ^ seed, (bi as u32 * 31 + k as u32) * 16 + p as u32);
+                    let (mid, n, pw) = homes::panel(&s, p);
+                    let along = v3(n.z, 0., -n.x);
+                    let top = s.y0 + s.h - 0.5;
+                    let at = |x: f32, y: f32, inward: f32| {
+                        homes::world(bd, v3(mid.x, y, mid.z) + along * x - n * inward)
+                    };
+                    let (wn, up) = (homes::world_dir(bd, n), v3(0., 1., 0.));
+                    if burning {
+                        // Flames out of the top of the hole, curling up the wall.
+                        for _ in 0..2 {
+                            if d.chance(14. * dt) {
+                                let x = d.range(-0.4, 0.4) * pw;
+                                let pp = at(x, top - d.range(0., 1.1), 0.2);
+                                let v = wn * d.range(1., 2.5) + up * d.range(1.5, 3.);
+                                let col = [1., d.range(0.4, 0.85), 0.1];
+                                let (life, size) = (d.range(0.45, 0.9), d.range(0.8, 1.4));
+                                out.push((pp, v, life, size, col, PKind::Flame));
+                            }
+                        }
+                        // Fire on the room's floor, seen through the hole.
+                        if d.chance(8. * dt) {
+                            let pp = at(d.range(-0.4, 0.4) * pw, s.y0 + 0.6, d.range(0.6, 1.6));
+                            let v = up * d.range(0.8, 1.6);
+                            let col = [1., d.range(0.35, 0.6), 0.08];
+                            let (life, size) = (d.range(0.4, 0.7), d.range(0.7, 1.2));
+                            out.push((pp, v, life, size, col, PKind::Flame));
+                        }
+                    }
+                    // Smoke pouring out of the top of the hole and up: thick and dark while it
+                    // burns, a thin grey thread after.
+                    let (rate, col, size, life) = if burning {
+                        (4., [0.1, 0.09, 0.09], d.range(0.4, 0.7), d.range(3.5, 5.))
+                    } else {
+                        (1.2, [0.42, 0.4, 0.38], d.range(0.3, 0.5), d.range(1.8, 2.6))
+                    };
+                    if d.chance(rate * dt) {
+                        let pp = at(d.range(-0.3, 0.3) * pw, top + 0.3, -0.4);
+                        let v = wn * d.range(1., 2.) + up * d.range(3., 5.);
+                        out.push((pp, v, life, size, col, PKind::Smoke));
+                    }
+                }
+            }
+        }
+    }
+    for (p, v, life, size, col, kind) in out {
+        particle(g, p, v, life, size, col, kind, 0.);
+    }
 }

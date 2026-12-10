@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Part 1 built** (2026-12-09), not yet played: see "Part 1, as built". Parts 2 to 5 not built. The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". Then: "I want the buildings to be destructible in a way that feels satisfying like the ground but makes sense for buildings being destroyed": **plate and frame**, mocked up in `--city-wreck`, proposed for part 2. Asked about it: "1 what are the other options? 2 yes 3 yes that would be funny" (shots go through holes; robots fall out). Then "Do a mock up": plate and frame with crumpled metal, in `--city-wreck`. |
+| Status | **Part 1 built** (2026-12-09), not yet played: see "Part 1, as built". Parts 2 to 5 not built. The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". Then: "I want the buildings to be destructible in a way that feels satisfying like the ground but makes sense for buildings being destroyed": **plate and frame**, mocked up in `--city-wreck`, proposed for part 2. Asked about it: "1 what are the other options? 2 yes 3 yes that would be funny" (shots go through holes; robots fall out). Then "Do a mock up": plate and frame with crumpled metal, in `--city-wreck`. Then: "I think what would sell it is fire and smoke spilling out of the holes": mocked up. |
 | Milestone | M2 (the loop, closed): it is how `13-furnace-and-surgeon.md`'s part 4 gets its rubble |
 | Depends on | `08-buildings.md` (homes, storeys, the temple), `13-furnace-and-surgeon.md` (rubble into the furnace, printing, AUTO), `01-thunk.md` (the feel rows), `07-crowd.md` (the cultists) |
 | From the browser | `../../docs/specs/38-buildings.md` (concrete in the voxels, rigid falls, `BUILDING DOWN.`): see Kept and Changed |
@@ -152,6 +152,24 @@ a home would.
   surgeon's idle arms put plates back and push dents out, a plate at a
   time, cheaply. A storey that gave way is gone; on AUTO it comes back
   as a print, on PLACE when you place it (9).
+- **Fire and smoke spill out of the holes** (the owner, 2026-12-10: "I
+  think what would sell it is fire and smoke spilling out of the holes"):
+  - a plate knocked out sets its storey **burning** (`BURN`, a starting
+    25 s): flames lick out of the top of each of its holes and curl up the
+    wall over it, fire burns on the room's floor behind, and thick black
+    smoke pours out and climbs, so a burning home stands under its own
+    column of smoke from across the city;
+  - once it's burnt out, the storey **smoulders**: a thin grey thread from
+    each hole, for as long as the hole is there;
+  - re-plating a hole puts its fire out; a storey that gives way takes its
+    fire with it, into the rubble;
+  - flames and smoke are the game's own (the blasts' and the jets'):
+    polygons, dithered away, never blended;
+  - nothing goes up from a home too far to see (`SMOKE_FAR`, 240 m), and
+    the flicker comes from the home's own dice, not the game's;
+  - **its sound and feel are still to come** (part 2): a crackle by
+    distance, louder close, and a whoomp when a plate goes and the storey
+    catches.
 - **Shots and sight go through a hole** (the owner, 2026-12-09: "yes"): a
   knocked-out plate lets a shot, a beam and the AI's sight through, to
   hit the room's far wall, or out the other side if that plate's gone
@@ -165,12 +183,15 @@ a home would.
   where it's weak.
 
 **The mockup.** `--city-wreck` now also shoots up some of CITY TEST's
-homes: holes, dents, a tower bitten on four storeys. It's only the look:
-nothing in play bites plates yet.
+homes: holes, dents, a tower bitten on four storeys, most of them burning
+and the rest smouldering (the smoke run for five seconds first, so it has
+built up). Nothing in play bites plates or starts fires yet.
 
 - **The sim** keeps each storey's plates on `print::Floor` (`holes` and
-  `dents`, a bit a plate) and knows where they are (`homes::panel`,
-  `homes::panel_at`). Nothing sets them in play.
+  `dents`, a bit a plate, and `burn`, how much longer it burns) and knows
+  where they are (`homes::panel`, `homes::panel_at`). `wreck::smoulder`
+  sends the fire and smoke up out of the holes every frame, and counts
+  the burning down. Nothing sets them in play.
 - **The look** (`citygfx::storey_body`) draws a hurt storey as its frame,
   its plates, the room behind and the tears. A crumpled plate is a grid
   bent in round one to three dimples (`citygfx::crumpled`); in the mockup
@@ -379,6 +400,7 @@ plates on a frame.
 | Falling onto a home to flatten it | faster than 3 m/s | Part 1: a jump or the jets coming down, not a step. |
 | Plates out before a storey gives way | 7 of 12 | More than half its walls. |
 | Re-plating | a plate in 1 s, a fiftieth of a storey's print metal | Mending is putting plates back. |
+| A storey burns, once a plate is knocked out | 25 s, then it smoulders | Long enough to see the column across the city; not a city on fire for good. |
 
 ### 12. CITY TEST's wall and shacks (the second 4)
 

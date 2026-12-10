@@ -361,3 +361,56 @@ fn a_storey_is_twelve_plates_round_it() {
     assert!((across[0] - s.w).abs() < 1e-4 && (across[2] - s.w).abs() < 1e-4);
     assert!((across[1] - s.d).abs() < 1e-4 && (across[3] - s.d).abs() < 1e-4);
 }
+
+#[test]
+fn a_hole_burns_then_smoulders() {
+    use stompy_sim::game::PKind;
+    let (mut g, c) = town(41);
+    let b = home_on(&g, c, 1);
+    let count = |g: &Game, k: PKind| g.parts.iter().filter(|p| p.kind == k).count();
+    g.eye = g.cities[c].buildings[b].pos + v3(0., 10., 30.);
+    g.parts.clear();
+    // Whole, it sends nothing up.
+    for _ in 0..120 {
+        wreck::smoulder(&mut g, DT);
+    }
+    assert!(g.parts.is_empty(), "a whole home doesn't burn");
+    // A plate knocked out of a burning storey: flames and smoke out of the hole.
+    let f = &mut g.cities[c].buildings[b].floors[0];
+    (f.holes, f.burn) = (1 << 1, 1.);
+    for _ in 0..30 {
+        wreck::smoulder(&mut g, DT);
+        g.time += DT;
+    }
+    assert!(count(&g, PKind::Flame) > 0, "flames out of the hole");
+    assert!(count(&g, PKind::Smoke) > 0, "smoke out of the hole");
+    // Out of the hole: every flame starts near the home.
+    let home = g.cities[c].buildings[b].pos;
+    for p in &g.parts {
+        assert!(
+            hypot2(p.p.x - home.x, p.p.z - home.z) < HOME_W + 4.,
+            "from the hole"
+        );
+    }
+    // Its fire burns out; then it only smoulders.
+    for _ in 0..120 {
+        wreck::smoulder(&mut g, DT);
+        g.time += DT;
+    }
+    assert_eq!(g.cities[c].buildings[b].floors[0].burn, 0.);
+    g.parts.clear();
+    for _ in 0..240 {
+        wreck::smoulder(&mut g, DT);
+        g.time += DT;
+    }
+    assert_eq!(count(&g, PKind::Flame), 0, "burnt out");
+    assert!(count(&g, PKind::Smoke) > 0, "still smouldering");
+    // Too far to see: nothing goes up.
+    g.parts.clear();
+    g.eye = home + v3(0., 10., wreck::SMOKE_FAR + 50.);
+    for _ in 0..240 {
+        wreck::smoulder(&mut g, DT);
+        g.time += DT;
+    }
+    assert!(g.parts.is_empty(), "nothing far off");
+}
