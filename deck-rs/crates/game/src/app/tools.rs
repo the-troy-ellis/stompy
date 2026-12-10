@@ -98,6 +98,9 @@ pub struct Args {
     pub city_look: bool,
     /// Free play's CITY TEST: one city built out, you in your demigod at its edge (tools).
     pub city_test: bool,
+    /// Free play's STRESS TEST (`stompy_sim::stress`), and the frames' timings printed at the end.
+    pub stress: bool,
+    pub report: bool,
     /// CITY TEST as a city in play would look built out: no wall or sprawl, its homes plain and
     /// no taller than play lets them (tools).
     pub city_plain: bool,
@@ -291,6 +294,18 @@ pub(super) fn apply(app: &mut App, a: Args) {
         }
         if a.city_wreck {
             wreck_test(&mut app.g);
+        }
+        if a.stress {
+            stompy_sim::stress::start(
+                &mut app.g,
+                app.prefs.biome,
+                app.prefs.time,
+                seed,
+                app.prefs.chassis,
+                app.prefs.diff,
+            );
+            // The free camera, unless a fixed one is asked for.
+            app.cam = a.city_cam.is_none().then(|| FreeCam::new(&app.g));
         }
         if a.city {
             city_mode(&mut app.g);

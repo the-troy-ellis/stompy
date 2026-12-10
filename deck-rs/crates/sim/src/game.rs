@@ -766,6 +766,13 @@ pub struct Game {
     pub build: crate::print::Build,
     /// No dashing (docs/specs/15-dash.md; DEVELOPER's DASH OFF). Kept the same way.
     pub no_dash: bool,
+    /// The stress test is on (`stress`): it keeps itself at its worst; when it next tops itself
+    /// up (s), and which way out from its city each side comes from.
+    pub stress: bool,
+    pub stress_t: f32,
+    pub stress_side: [V3; 2],
+    /// How many robots the stress test keeps (as many as it started with).
+    pub stress_bots: usize,
     /// What you're controlling (`Seat`): the controls, the camera and the HUD follow it.
     pub seat: Seat,
     /// The digger (docs/specs/09-ground.md, part 4), if there is one in the world; you drive it

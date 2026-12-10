@@ -50,6 +50,10 @@ impl Game {
             dig_opts: Default::default(),
             build: Default::default(),
             no_dash: false,
+            stress: false,
+            stress_t: 0.,
+            stress_side: [V3::ZERO; 2],
+            stress_bots: 0,
             seat: Seat::Mech,
             digger: None,
             tubes: Default::default(),
@@ -379,7 +383,7 @@ pub fn start_mission(g: &mut Game, mission: usize, ch: Ch, diff: Diff, flat: boo
     }
 }
 /// Free Play's mix of foes: lighter ones more often.
-const FREE_POOL: [Ch; 9] = [
+pub const FREE_POOL: [Ch; 9] = [
     Ch::Jackal,
     Ch::Jackal,
     Ch::Kestrel,

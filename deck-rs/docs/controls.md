@@ -142,6 +142,14 @@ wall stops you; walk in through a gate (the great one, on the temple's
 spoke, takes any demigod). It comes before
 CITY and DIGGER, and never ends.
 
+And **STRESS TEST** (the owner, 2026-12-10: "i want to always have a perf
+stress test scenario"): the worst case, to measure. CITY TEST's city with
+every home burning and every bed full, and as many demigods as the game
+holds fighting through it, topped up as they fall. You watch it with the
+free camera; hold View and press Y (or F3) for the readout. It comes before
+everything else on that page (`specs/04-big-battles.md`, "The stress
+test").
+
 In developer mode the title screen and main menu also show the version and
 which build it is, bottom right: the CI run's number and its commit (`0.2.0  BUILD 57
 1A2B3C4`), or LOCAL for a build of your own.

@@ -704,9 +704,11 @@ fn readout(h: &mut Hud, g: &Game, o: &HudOpts, s: f32) {
         );
         h.text(16. * s, 70. * s, 1.5 * s, &t, DIM);
         let alive = g.mechs.iter().filter(|m| m.alive).count();
+        let robots = g.crowd.bots.len();
         let t = format!(
-            "{} MECHS  SIM {:.2} MS  DRAW {:.2} MS  {}K TRIS",
+            "{} MECHS  {} ROBOTS  SIM {:.2} MS  DRAW {:.2} MS  {}K TRIS",
             alive,
+            robots,
             o.sim_ms,
             o.draw_ms,
             o.tris / 1000

@@ -41,6 +41,9 @@
 //!                        --wheel K the wheel held open on slice K; --city-full X held (the city's menus);
 //!                        --build auto|place how the cities' buildings come (DEVELOPER's BUILDING)
 //!   --city-test          free play's CITY TEST: one city of yours built out, you at its edge
+//!   --stress             free play's STRESS TEST: the worst case (stompy_sim::stress), watched;
+//!                        --report prints the frames' timings at the end (with --shot);
+//!                        with --city-cam, a fixed camera instead of the free one
 //!   --city-cam EX EY EZ AX AY AZ  a fixed camera from the first city's furnace's foot, at
 //!                        (EX, EY, EZ) from it, looking at (AX, AY, AZ) from it
 //!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
@@ -143,6 +146,8 @@ fn main() {
         city: false,
         city_look: false,
         city_test: false,
+        stress: false,
+        report: false,
         city_plain: false,
         city_wreck: false,
         city_cam: None,
@@ -234,6 +239,8 @@ fn main() {
             "--city" => a.city = true,
             "--city-look" => (a.city, a.city_look) = (true, true),
             "--city-test" => a.city_test = true,
+            "--stress" => (a.free, a.stress) = (true, true),
+            "--report" => a.report = true,
             "--city-plain" => (a.city_test, a.city_plain) = (true, true),
             "--city-wreck" => (a.city_test, a.city_wreck) = (true, true),
             "--city-cam" => {

@@ -49,3 +49,45 @@ fn crowd() {
         );
     }
 }
+
+/// The stress test (`stress::start`): what the sim costs a frame at the worst the game shows.
+/// `cargo test --release -p stompy-sim --test crowd stress -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn stress() {
+    let mut g = Game::new(1);
+    stompy_sim::stress::start(
+        &mut g,
+        Biome::Dusk,
+        TimeOfDay::Dusk,
+        7,
+        Ch::Kestrel,
+        Diff::Hard,
+    );
+    let i = Input::default();
+    let count = |g: &Game| {
+        let alive = g.mechs.iter().filter(|m| m.alive).count();
+        (alive, g.crowd.bots.len(), g.parts.len())
+    };
+    println!("start: demigods, robots, particles {:?}", count(&g));
+    for secs in [10, 20, 40] {
+        while g.time < secs as f32 - 5. {
+            update(&mut g, &i, 1. / 60.);
+            g.events.clear();
+        }
+        let (mut total, mut worst, frames) = (0f64, 0f64, 300);
+        for _ in 0..frames {
+            let t = std::time::Instant::now();
+            update(&mut g, &i, 1. / 60.);
+            let ms = t.elapsed().as_secs_f64() * 1e3;
+            g.events.clear();
+            total += ms;
+            worst = worst.max(ms);
+        }
+        println!(
+            "{secs:>3} s in: {:.2} ms a frame (worst {worst:.2}); demigods, robots, particles {:?}",
+            total / frames as f64,
+            count(&g)
+        );
+    }
+}

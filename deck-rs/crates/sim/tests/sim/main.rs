@@ -23,5 +23,6 @@ mod knockdown;
 mod ore_loop;
 mod printing;
 mod sticks;
+mod stress;
 use digging::*;
 use dug_ground::*;
