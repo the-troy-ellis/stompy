@@ -387,7 +387,17 @@ fn weapons(h: &mut Hud, g: &Game, x: f32, mut y: f32, s: f32) {
                 if w.def.ammo > 0 {
                     h.text(x + 150. * s, y, px, &w.ammo.to_string(), c);
                 }
-                if w.def.kind != WKind::Beam && w.def.cd > 0. && w.cd > 0. {
+                if w.def.charge > 0. && p.charge > 0. && !w.dead {
+                    // A laser charging (docs/specs/18-lasers.md): white when full.
+                    let k = clamp(p.charge / w.def.charge, 0., 1.);
+                    h.rect(
+                        x,
+                        y + 12. * s,
+                        180. * s * k,
+                        3. * s,
+                        if k >= 1. { WHITE } else { c },
+                    );
+                } else if w.def.kind != WKind::Beam && w.def.cd > 0. && w.cd > 0. {
                     h.rect(
                         x,
                         y + 12. * s,

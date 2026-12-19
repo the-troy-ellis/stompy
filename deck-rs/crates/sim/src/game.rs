@@ -60,9 +60,12 @@ pub struct Input {
 /// A sound the sim asks for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sfx {
+    /// A laser's lance: the crack (docs/specs/18-lasers.md).
     Laser {
         small: bool,
     },
+    /// A laser let go before the least charge: a tick, nothing fired.
+    Fizzle,
     Cannon,
     Thunderclap,
     Bonker,
@@ -157,6 +160,7 @@ impl Sfx {
     pub fn kind(&self) -> &'static str {
         match self {
             Sfx::Laser { .. } => "laser",
+            Sfx::Fizzle => "fizzle",
             Sfx::Cannon => "cannon",
             Sfx::Thunderclap => "thunderclap",
             Sfx::Bonker => "bonker",
@@ -487,6 +491,11 @@ pub struct Mech {
     pub beam_on: bool,
     pub beaming: bool,
     pub beam_mech: Option<MechId>,
+    /// Seconds its lasers have charged (docs/specs/18-lasers.md), the next grain of the charge's
+    /// feel, and the spots lances have left glowing on it.
+    pub charge: f32,
+    pub charge_grain: f32,
+    pub hot: Vec<HotSpot>,
     pub fusion: FusionScan,
     pub melee: Option<Swing>,
     pub melee_cd: f32,
@@ -640,6 +649,33 @@ pub struct Pulse {
     pub hit: bool,
     pub seed: f32,
 }
+/// A laser's lance, drawn as it thins away (docs/specs/18-lasers.md).
+#[derive(Clone, Copy, Debug)]
+pub struct Lance {
+    pub a: V3,
+    pub b: V3,
+    pub col: [f32; 3],
+    pub w: f32,
+    pub t: f32,
+    pub stutter: f32,
+}
+/// Where a lance hit, glowing on the armour: in the torso's frame, unscaled (`at`), how old (s),
+/// and how big a charge made it (0 to 1).
+#[derive(Clone, Copy, Debug)]
+pub struct HotSpot {
+    pub at: V3,
+    pub t: f32,
+    pub k: f32,
+}
+/// A glow drawn this frame: a charging muzzle, a hot spot.
+#[derive(Clone, Copy, Debug)]
+pub struct Glow {
+    pub p: V3,
+    pub r: f32,
+    pub col: [f32; 3],
+    /// At a muzzle (the renderer moves your own to the barrels you see).
+    pub muzzle: bool,
+}
 #[derive(Clone, Copy, Debug)]
 pub struct CBeam {
     pub a: V3,
@@ -731,6 +767,9 @@ pub struct Game {
     pub pulses: Vec<Pulse>,
     /// Continuous beams, redrawn every frame they're on.
     pub cbeams: Vec<CBeam>,
+    pub lances: Vec<Lance>,
+    /// Glows, redrawn every frame they're on.
+    pub glows: Vec<Glow>,
     pub msgs: Vec<Msg>,
     pub scorch: Vec<Scorch>,
     pub scorch_at: usize,

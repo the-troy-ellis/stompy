@@ -51,7 +51,7 @@ deck-rs/
 | `mech.rs` | `step_mech`: speed and the slope, the push and its decay, jets, gravity, the landing (dig-in, stomp), heat and the 100/45 shutdown, cooldowns, the springs, then the gait. |
 | `feel.rs` | The body springs (squash, wobble, sag, inertia tilt), the camera bob, and `feel(g, event, ...)`: one call per event, one row of the table. |
 | `combat.rs` | `damage` (sections, overflow to the torso, sparks, the clang, the AI's alert), `lose_section`, the death in beats, wrecks, `fire`, shells and bursts, volleys, `step_shots`. |
-| `beams.rs` | Lasers: the target's melt (shared by every beam on it), the flamer's cone and heat, `cool_armour`. |
+| `beams.rs` | Lasers charged and fired (`18-lasers.md`): the charge and its heat, the lance, the hot spots that glow and cool. TOASTER held: the target's melt (shared by every beam on it), its cone and heat, `cool_armour`. |
 | `missiles.rs` | Tap to fire, hold to guide, let go to detonate; the blast's falloff and shove; `fire_cat`, `cycle_target`. |
 | `fusion.rs` | The OOPS BUTTON: the scan (slack, grace, assist), the discharge (heat to 140, shutdown, feedback), the pulse that kills on arrival. |
 | `melee.rs` | The punch (wind-up, hit frame, recovery), the stomp, `knock` (mass-scaled, with the aim jolt), the drawn pose. |
@@ -175,7 +175,7 @@ on its own: a Windows failure never holds back the Deck's build.
   cell (a test walks on it).
 - **Mechs are vertical cylinders** for hits. Sections are routed by height
   and lateral offset in torso space.
-- **Melt belongs to the target**, shared by every beam on it.
+- **Melt belongs to the target**, shared by every beam on it (only TOASTER melts; lasers are charged and fired, `18-lasers.md`).
 - **Heat 100 shuts the reactor down, 45 restarts it.** The fusion cannon
   deliberately jumps heat to 140.
 - **The sim has no dependencies.** Adding one to `crates/sim/Cargo.toml` is

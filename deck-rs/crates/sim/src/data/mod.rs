@@ -129,6 +129,8 @@ pub struct WeaponDef {
     pub assist: f32,
     pub feedback: f32,
     pub pulse_speed: f32,
+    /// A laser's seconds to full charge (`18-lasers.md`); 0 for anything that isn't charged.
+    pub charge: f32,
 }
 const W0: WeaponDef = WeaponDef {
     key: Wpn::Laser,
@@ -173,9 +175,10 @@ const W0: WeaponDef = WeaponDef {
     assist: 0.,
     feedback: 0.,
     pulse_speed: 0.,
+    charge: 0.,
 };
-/// Lasers are continuous beams whose damage climbs the longer they stay on one mech (its armour
-/// melts, beams.rs); heat per second is the price. Shells are big hits, little heat, ammo.
+/// Lasers are charged and fired (beams.rs, `18-lasers.md`): heat a second while charging is the
+/// price, and a shot deals `dps` a second charged times `LANCE_K`. TOASTER is still held. Shells are big hits, little heat, ammo.
 /// Missiles home with a lock (FIRECRACKERS don't). The fusion cannon is a whole decision.
 pub static WEAPONS: [WeaponDef; Wpn::N] = [
     WeaponDef {
@@ -190,6 +193,7 @@ pub static WEAPONS: [WeaponDef; Wpn::N] = [
         cd: 1.,
         tons: 5.,
         fp: 3.5,
+        charge: 2.,
         ..W0
     },
     WeaponDef {
@@ -204,9 +208,11 @@ pub static WEAPONS: [WeaponDef; Wpn::N] = [
         cd: 1.,
         tons: 2.,
         fp: 2.,
+        charge: 1.2,
         ..W0
     },
-    // Short-range melt specialist: armour under it melts 1.5 times as fast, and the beam stutters at 12 Hz.
+    // Short-range and quick: a full charge in two-thirds the time (its melt was 1.5 times as fast),
+    // and the lance stutters at 12 Hz.
     WeaponDef {
         key: Wpn::Plaser,
         kind: WKind::Beam,
@@ -219,7 +225,7 @@ pub static WEAPONS: [WeaponDef; Wpn::N] = [
         cd: 1.,
         tons: 3.,
         fp: 2.6,
-        melt_rate: 1.5,
+        charge: 2. / 1.5,
         stutter: 12.,
         ..W0
     },
@@ -786,6 +792,8 @@ pub const STAGGER_SAG: f32 = 0.6;
 /// The AI's taste for punching: the chance per second of opportunity, by difficulty, and how far outside the player's reach it keeps.
 pub const AI_PUNCH_CHANCE: [f32; Diff::N] = [0.3, 0.6, 0.9];
 pub const AI_PUNCH_KEEP_OUT: f32 = 1.3;
+/// How much of a full charge the AI holds before letting a laser go, by difficulty.
+pub const AI_CHARGE: [f32; Diff::N] = [0.5, 0.75, 1.];
 
 // --- chassis -------------------------------------------------------------------------------------
 #[derive(Clone, Copy, Debug)]
@@ -1076,7 +1084,7 @@ keyed!(/// Every event that is felt.
         SectionLost, Death, Explosion, Punch, Punched, Stomp, Whiff, Blast, FusionFire, Wrecked,
         Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteOre, BiteBedrock, BiteScrap, Collapse,
         Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Smelt, Place, Raise, Birth, Climb, Fork, Dash, DashBack, Bore,
-        StoreyDown, Crumple, Wade });
+        StoreyDown, Crumple, Wade, Charge, Lance });
 /// One row: each column multiplied by the event's intensity.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeelRow {
@@ -1258,6 +1266,12 @@ pub static FEEL: [FeelRow; Feel::N] = [
     // wade: a demigod's body breaking a storey at speed, k by how many: a bump of the view, the
     // body jolted (the hitch in its stride), a short thud in the hands.
     fr(0.45, 0., 0.3, 0., 0., 0.2, 0.5, 0.7, 0.1, 2., 60., 0.),
+    // Lasers (docs/specs/18-lasers.md). charge: a grain every 0.1 s while a laser charges, k by
+    // how full: no view, a shiver in the hands.
+    fr(0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 8., 0.),
+    // lance: a laser let go, k by its charge, on the shooter only: a small kick, a light shake, a
+    // short bass, a buzz in the hands.
+    fr(0.3, 0., 0.25, 0., 0.08, 0., 0.15, 0.45, 0.1, 0., 35., 0.),
 ];
 pub fn feel_row(e: Feel) -> &'static FeelRow {
     &FEEL[e.i()]

@@ -5,7 +5,7 @@
 //! impacts. Positioned sounds pan by bearing and fade with distance.
 //! No samples yet: they layer under this synthesis later (docs/issues.md, item 19).
 use sdl2::audio::{AudioCallback, AudioDevice, AudioSpecDesired};
-use stompy_sim::beams::{beam_mult, melt_frac, MELT_MAX};
+use stompy_sim::beams::{beam_mult, charge_frac, melt_frac, MELT_MAX};
 use stompy_sim::data::*;
 use stompy_sim::ground::Bite;
 use stompy_sim::math::*;
@@ -109,6 +109,9 @@ struct Loops {
     servo_rate: f32,
     beam: f32,
     beam_k: f32,
+    /// Your lasers charging (docs/specs/18-lasers.md): how loud, and how full.
+    charge: f32,
+    charge_k: f32,
     sizzle: f32,
     sizzle_k: f32,
     fusion: f32,
@@ -129,8 +132,9 @@ impl Loops {
     fn ease(&mut self, to: &Loops, k: f32) {
         macro_rules! e { ($($f:ident),*) => { $(self.$f += (to.$f - self.$f) * k;)* } }
         e!(
-            hum, hum_rate, jet, jet_rate, servo, servo_rate, beam, beam_k, sizzle, sizzle_k,
-            fusion, fusion_p, bed, roll, roll_k, roll_tube, bore, bore_rate, bore_hard
+            hum, hum_rate, jet, jet_rate, servo, servo_rate, beam, beam_k, charge, charge_k,
+            sizzle, sizzle_k, fusion, fusion_p, bed, roll, roll_k, roll_tube, bore, bore_rate,
+            bore_hard
         );
     }
 }
@@ -142,10 +146,11 @@ pub struct Synth {
     duck: (f32, f32),                 // level, time since
     want: Loops,
     lp: Loops,
-    ph: [f32; 10],
+    ph: [f32; 12],
     jet: Biquad,
     siz: Biquad,
     beam: Biquad,
+    charge: Biquad,
     bed: Biquad,
     roll: Biquad,
     bore: Biquad,
@@ -266,6 +271,18 @@ impl AudioCallback for Synth {
                 let x = wave(Wave::Saw, self.ph[3]) + wave(Wave::Square, self.ph[4]);
                 loops += self.beam.run(x) * lp.beam * 0.5;
             }
+            if lp.charge > 0.001 {
+                // The charge: a saw and a sine a fifth up, rising as it fills, through a lowpass
+                // that opens with it; a steady note when full.
+                let base = 110. + 330. * lp.charge_k;
+                self.ph[10] += base * dt;
+                self.ph[11] += base * 1.5 * dt;
+                if tick {
+                    self.charge.set(Filt::Low, 500. + 2500. * lp.charge_k, 3.);
+                }
+                let x = wave(Wave::Saw, self.ph[10]) + wave(Wave::Sine, self.ph[11]);
+                loops += self.charge.run(x) * lp.charge * 0.5;
+            }
             if lp.sizzle > 0.001 {
                 // Being melted: gritty filtered noise over a low saw.
                 if tick {
@@ -343,10 +360,11 @@ impl Audio {
             duck: (1., 1.),
             want: Loops::default(),
             lp: Loops::default(),
-            ph: [0.; 10],
+            ph: [0.; 12],
             jet: Biquad::default(),
             siz: Biquad::default(),
             beam: Biquad::default(),
+            charge: Biquad::default(),
             bed: Biquad::default(),
             roll: Biquad::default(),
             bore: Biquad::default(),
@@ -424,14 +442,21 @@ impl Audio {
         let mut os: Vec<(Wave, f32, f32, f32, f32, f32)> = vec![];
         let mut ns: Vec<(f32, f32, f32, f32, Filt, f32)> = vec![];
         match sfx {
-            Sfx::Laser { small: true } => os.extend([
-                (Saw, 2400., 260., 0.2, 0.035, 0.),
-                (Sine, 1100., 160., 0.22, 0.035, 0.),
-            ]),
-            Sfx::Laser { small: false } => os.extend([
-                (Saw, 1900., 180., 0.28, 0.05, 0.),
-                (Sine, 900., 120., 0.3, 0.05, 0.),
-            ]),
+            // A lance: a crack (a burst of bright noise and a falling sine) with a sizzle in its tail.
+            Sfx::Laser { small } => {
+                let k = if small { 0.65 } else { 1. };
+                ns.push((0.05, 0.3 * k, 5200., 2500., High, 0.));
+                ns.push((0.22 * k, 0.07 * k, 3200., 1400., Band, 0.03));
+                os.extend([
+                    (Sine, 1500. / k, 140., 0.12, 0.22 * k, 0.),
+                    (Saw, 900. / k, 90., 0.08, 0.08 * k, 0.),
+                ]);
+            }
+            // Let go too soon: a short dull tick.
+            Sfx::Fizzle => {
+                os.push((Square, 260., 200., 0.03, 0.04, 0.));
+                ns.push((0.06, 0.03, 1800., 900., Band, 0.));
+            }
             Sfx::Cannon => {
                 os.push((Sine, 110., 32., 0.32, 0.3, 0.)); // a thunk first and a bang second
                 ns.push((0.35, 0.3, 900., 80., Low, 0.));
@@ -962,6 +987,8 @@ impl Audio {
             w.servo_rate = 0.75 + (g.twist_rate * 0.25).min(0.6);
             let k = (beam_mult(g, p) - 1.) / (MELT_MAX - 1.);
             (w.beam, w.beam_k) = (if p.beaming { 0.03 + 0.025 * k } else { 0. }, k);
+            let ck = if live { charge_frac(p) } else { 0. };
+            (w.charge, w.charge_k) = (if ck > 0. { 0.03 + 0.04 * ck } else { 0. }, ck);
             let on_you = p.alive && g.beam_on_at.is_some_and(|t| g.time - t < 0.2);
             (w.sizzle, w.sizzle_k) = (
                 if on_you {
@@ -1012,10 +1039,11 @@ mod tests {
             duck: (1., 1.),
             want: Loops::default(),
             lp: Loops::default(),
-            ph: [0.; 10],
+            ph: [0.; 12],
             jet: Biquad::default(),
             siz: Biquad::default(),
             beam: Biquad::default(),
+            charge: Biquad::default(),
             bed: Biquad::default(),
             roll: Biquad::default(),
             bore: Biquad::default(),

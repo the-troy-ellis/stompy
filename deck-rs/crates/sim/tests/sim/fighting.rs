@@ -112,10 +112,11 @@ fn the_gait_clock_is_distance_not_time() {
 fn heat_shuts_down_at_100_and_restarts_at_45() {
     let mut g = flat_game(Ch::Kestrel, 5);
     let mut i = input();
-    i.energy = true;
     i.thr = 1.;
     let (mut shut_at, mut back_at, mut peak) = (None, None, 0f32);
     for f in 0..60 * 40 {
+        // The lasers charged to full and let go, over and over.
+        i.energy = f % 125 < 123;
         update(&mut g, &i, DT);
         let p = g.p();
         peak = peak.max(p.heat);
@@ -143,10 +144,14 @@ fn heat_shuts_down_at_100_and_restarts_at_45() {
     );
 }
 
-/// Melt belongs to the target: shared by every beam on it; the shooter does not melt.
+/// Melt belongs to the target: shared by every beam on it; the shooter does not melt. Only TOASTER
+/// melts now (docs/specs/18-lasers.md).
 #[test]
 fn beams_melt_the_target_not_the_shooter() {
     let mut g = flat_game(Ch::Kestrel, 7);
+    for w in 0..2 {
+        (g.pm().w[w].key, g.pm().w[w].def) = (Wpn::Flamer, weapon(Wpn::Flamer));
+    }
     let e = foe(&mut g, Ch::Warden, 0., 60., PI);
     let mut i = input();
     i.energy = true;
@@ -157,7 +162,7 @@ fn beams_melt_the_target_not_the_shooter() {
     assert_eq!(g.p().beam_mech, Some(e));
     let dealt = hp0 - total_hp(&g.mechs[e]);
     assert!(
-        dealt > 2. * 3.5 * 3. * 1.3 && dealt < 2. * 3.5 * 3. * 3.5,
+        dealt > 2. * 0.8 * 3. * 1.3 && dealt < 2. * 0.8 * 3. * 3.5,
         "dealt {dealt} over 3 s: between cold and full melt"
     );
     i.energy = false;

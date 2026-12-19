@@ -41,7 +41,7 @@ feet are the same under any of it.
 
 ### Heat (`sim/mech.rs`)
 
-Firing adds heat (beams per second, shells and volleys per shot, the jets at
+Firing adds heat (a laser per second charged, TOASTER per second on, shells and volleys per shot, the jets at
 blast-off, a punch). Sinks take it off per second. At 100 the reactor shuts
 down: no movement, no firing, the sag, `Reactor shutdown.`; it restarts under
 45 with `Reactor online.`. `Warning. Heat critical.` over 80, flat.
@@ -54,9 +54,11 @@ part comes off, the overflow goes to the torso. The torso at zero: the death.
 
 ### Weapons (`sim/combat.rs`, `beams.rs`, `missiles.rs`, `fusion.rs`)
 
-By category, each on its own control: energy (beams whose damage ramps with
-the target's melt, shared by every beam on it, cooling when nothing is on
-it; ANGRY ZAPPER's bolt scrambles the HUD; TOASTER pours heat in), ballistic
+By category, each on its own control: energy (lasers charged while held and
+fired as one lance when let go, harder the longer they charged, the spot
+they hit glowing as it cools, `18-lasers.md`; TOASTER held, its damage
+ramping with the target's melt, shared by every beam on it, cooling when
+nothing is on it, pouring heat in; ANGRY ZAPPER's bolt scrambles the HUD), ballistic
 (ammo, cooldowns, RATATAT's bursts, BIG BONKER's recoil and shove), missiles
 (ANGRY BEES home with a lock, FIRECRACKERS fly straight; tap fires, hold
 guides from the nose camera, let go detonates; blasts fall off with distance
@@ -147,10 +149,11 @@ All of `crates/`. The tests in `crates/sim/tests/`.
 
 1. Every chassis walks 12 s at full throttle with no planted foot moving, its
    feet lifting, its legs within reach, a step sound per footfall (test).
-2. Held beams on a BARRY reach 100, shut down, restart under 45, with the
-   three lines once each (test).
-3. Three seconds of beams on a SLOWPOKE melt it fully; the shooter does not
-   melt; the beams off, it is cold in two seconds (test).
+2. A BARRY's lasers charged and let go, over and over, reach 100, shut
+   down, restart under 45, with the three lines once each (test).
+3. Three seconds of TOASTER on a SLOWPOKE melt it fully; the shooter does
+   not melt; off it, it is cold in two seconds (test). Lasers don't melt
+   (`18-lasers.md`).
 4. An arm at zero kills its weapon and sheds debris; both legs sit the mech;
    the torso at zero gives the beat, the blast, the wreck, the win (test).
 5. PURPLE PUNCHER punches a SKEDADDLE 6 m in a second and a SLOWPOKE under

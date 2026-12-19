@@ -11,7 +11,7 @@ here is in `crates/game/src/controls.rs` (pure, with unit tests) and
 | Left stick | Where to walk, as the view faces: up ahead, sideways a strafe, back a backpedal, and between, a little slower off ahead. A biped's legs swing round to walk that way, the torso holding the aim; pointed back, it backpedals. SLOWPOKE keeps facing the aim and side-steps (`specs/14-aim-and-walk.md`). |
 | Right stick | Turns the aim, as far round as you like and as fast for every demigod, and pitches it; past the torso's twist it drags the legs round. Fine control near the centre, speed at the edge. Steers a guided volley. |
 | Gyro | Fine aim, added to the aim, while a finger rests on the **right trackpad** (GYRO: RIGHT PAD, the default). GYRO: ALWAYS and OFF are in SETTINGS. |
-| RT | Energy weapons, held (beams stay on; bolts refire). |
+| RT | Energy weapons: lasers charge while held and fire when let go; TOASTER stays on while held; bolts refire. |
 | RB | Ballistic weapons, held. |
 | LT | Missiles. Tap to fire a volley; hold to fly it from the nose camera; let go to detonate. |
 | LB | OOPS BUTTON (the fusion cannon): hold the scan on one mech for three seconds. |

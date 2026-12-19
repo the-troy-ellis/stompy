@@ -144,6 +144,25 @@ impl Scene {
             }
             b.fx(Fx::Beam, true, &beam_mat(a, cb.b, w), cb.col, 1.);
         }
+        for gl in &g.glows {
+            // A charging muzzle, or a hot spot on armour. Your own muzzles glow at the barrels you
+            // see, smaller, as your beams leave them.
+            let (mut p, mut r) = (gl.p, gl.r);
+            let own = self
+                .cockpit_guns
+                .iter()
+                .min_by(|q, s| (q.0 - p).len().total_cmp(&(s.0 - p).len()));
+            if let Some(&(_, tip)) = own.filter(|q| gl.muzzle && (q.0 - p).len() < 4.) {
+                (p, r) = (tip, r * 0.5);
+            }
+            b.fx(
+                Fx::Bolt,
+                true,
+                &(M4::t(p.x, p.y, p.z) * M4::s1(r)),
+                gl.col,
+                1.,
+            );
+        }
         for p in &g.pulses {
             // The fusion pulse: a bright knot travelling the beam.
             let at = p.a.mix(p.b, clamp(p.t / p.dur, 0., 1.));
