@@ -6,6 +6,11 @@
 | Milestone | P2, the engine, part 2 (`../parity.md`) |
 | Depends on | `../world.md` (the tiny robots, the honour of the foot), `04-big-battles.md` (batches, distance detail, how to measure), `01-thunk.md`, `06-knockdown.md` (bodies that fall on them) |
 
+> **2026-12-21:** cheering, kneeling, scattering and the honour are now in
+> [20-the-crowd-answers.md](20-the-crowd-answers.md), and ore as chunks in
+> [19-ore-and-the-third-body.md](19-ore-and-the-third-body.md). Where they
+> differ from this, they win.
+
 ## Summary
 
 The world (`world.md`, decided): the cities' people are **tiny robots**,

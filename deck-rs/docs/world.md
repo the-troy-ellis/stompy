@@ -181,6 +181,9 @@ and the few words on screen keep the board-book voice.
   "There is a fixed number of dead furnaces on a map and your rivals are
   going for them too. Do you build out your existing cities to get more out
   of them or expand and try to capture more?").
+- **A raid can take a city for good** (the owner, 2026-12-21: "Take a city
+  for good if the right conditions are reached"). The conditions are open
+  (`vision.md`).
 - **You win a map when every furnace on it is yours** (the owner: "That
   also has a win condition: all the furnaces are captured"). What happens
   after, and losing, are open.
