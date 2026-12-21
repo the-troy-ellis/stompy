@@ -12,6 +12,7 @@ under the entry, marked as a note, but changes no code for it.
 
 | # | What happened | Where | Found |
 |---|---|---|---|
+| 15 | Robots get stuck behind their city's furnace for good. When the furnace is between the yard and the ore they're off to, they're turned round it the longer way instead of the shorter, so they end up pinned at the point of its wall furthest from the ore, walking on the spot. Each keeps its place at that ore, so when enough are stuck nobody else can mine it: ore coming in drops from about 8 a minute to 1 or less with ore still lying there. (Found by an agent, not the owner. Note: the turn's sign in `crowd::walk`, since 2026-12-03; flipped as a trial, none got stuck; not changed.) | CITY, every city, from about 9 minutes in, every run | 2026-12-21, measuring a city for 24 minutes |
 
 ## Fixed
 
