@@ -458,6 +458,10 @@ default.
 
 ## Part 3, as built: materials and layers
 
+> **2026-12-22:** the ore seams below are gone, with their glints and the
+> `biteOre` row. Ore is chunks buried in the ground
+> ([19-ore-and-the-third-body.md](19-ore-and-the-third-body.md)).
+
 The owner: "Go ahead and do different materials next."
 
 - **Each place has its own layers** (`ground::layer`), all with bedrock

@@ -22,6 +22,8 @@ impl Game {
             wrecks: vec![],
             pulses: vec![],
             cbeams: vec![],
+            lances: vec![],
+            glows: vec![],
             msgs: vec![],
             scorch: vec![],
             scorch_at: 0,
@@ -60,6 +62,7 @@ impl Game {
             crowd: Default::default(),
             cities: vec![],
             boulders: vec![],
+            chunks: vec![],
             rubble: vec![],
             print_seq: 0,
             up_in: None,
@@ -276,6 +279,9 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
         beam_on: false,
         beaming: false,
         beam_mech: None,
+        charge: 0.,
+        charge_grain: 0.,
+        hot: vec![],
         fusion: FusionScan::default(),
         melee: None,
         melee_cd: 0.,
@@ -504,6 +510,11 @@ pub fn dig_mode(g: &mut Game) {
     let camp = v3(x - yaw.sin() * 30., 0., z - yaw.cos() * 30.);
     let team = g.mechs[g.player].team;
     crate::crowd::found_camp(g, camp, team);
+    // Ore in the ground (docs/specs/19-ore-and-the-third-body.md): a field of it ahead and to the
+    // right, in sight, and more all over the map.
+    let (f, l) = (v3(yaw.sin(), 0., yaw.cos()), v3(yaw.cos(), 0., -yaw.sin()));
+    let start = v3(x, 0., z);
+    crate::ore::fields(g, start + f * 60. - l * 30., start);
     let (px, pz) = (g.ter.bx - 20., -g.ter.bz + 20.);
     let py = g.ter.height(px, pz);
     let p = g.pm();

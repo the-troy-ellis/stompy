@@ -5,8 +5,8 @@ impl Scene {
     /// The tiny robots (`crowd.rs`; the tools' line-up too): the six shapes in their side's paint
     /// with their teal pupils, bobbing a step every 0.7 m as they walk, leaning in to mine, a
     /// lump of ore held up on the way home, flattened into a pancake of their paint under the
-    /// digger. And the ore: a pile at each camp that grows with its count, and a few lumps at
-    /// each face the digger cut.
+    /// digger. And a camp's ore: a pile that grows with its count. (The chunks they mine it from:
+    /// `ore.rs`.)
     pub(super) fn draw_bots(&mut self, gl: &mut Gl, g: &Game, eye: V3, fog_far: f32) {
         use stompy_sim::crowd::Job;
         let crowd = &g.crowd;
@@ -97,26 +97,6 @@ impl Scene {
                 let m = M4::t(c.pos.x + a.cos() * rr, y, c.pos.z + a.sin() * rr)
                     * M4::ry(a)
                     * M4::s1(0.55);
-                self.batch.fx(Fx::Rock, false, &m, ore, 0.);
-            }
-        }
-        // A face the digger cut: a few lumps of ore on the floor by it, while there's ore left.
-        // (A boulder's is the boulder, drawn with the cities.)
-        let boulder: Vec<usize> = g.boulders.iter().map(|b| b.spot).collect();
-        for (_, sp) in crowd
-            .spots
-            .iter()
-            .enumerate()
-            .filter(|(k, s)| s.left > 0 && !boulder.contains(k))
-        {
-            for k in 0..3 {
-                let a = k as f32 * 2.1;
-                let m = M4::t(
-                    sp.pos.x + a.cos() * 0.8,
-                    sp.pos.y + 0.2,
-                    sp.pos.z + a.sin() * 0.8,
-                ) * M4::ry(a)
-                    * M4::s1(0.6);
                 self.batch.fx(Fx::Rock, false, &m, ore, 0.);
             }
         }

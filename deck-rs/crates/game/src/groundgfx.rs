@@ -38,10 +38,10 @@ fn workers() -> usize {
         .saturating_sub(2)
         .clamp(1, 4)
 }
-/// A chunk built: its id, the version it was built from, its surface and its ore glints.
-type Done = (usize, u32, Vec<f32>, Vec<[f32; 6]>);
-/// A chunk's last build: its version, surface and glints.
-type Built = (u32, Vec<f32>, Vec<[f32; 6]>);
+/// A chunk built: its id, the version it was built from and its surface.
+type Done = (usize, u32, Vec<f32>);
+/// A chunk's last build: its version and surface.
+type Built = (u32, Vec<f32>);
 
 struct Square {
     /// The chunks in it (all its layers).
@@ -131,12 +131,7 @@ impl GridGfx {
                         };
                         m.mesh_job(&job, &paint, &mut s);
                         if tx
-                            .send((
-                                job.id,
-                                job.ver,
-                                std::mem::take(&mut s.data),
-                                std::mem::take(&mut s.glints),
-                            ))
+                            .send((job.id, job.ver, std::mem::take(&mut s.data)))
                             .is_err()
                         {
                             return;
@@ -212,12 +207,7 @@ impl GridGfx {
                             .map(|&id| {
                                 let job = grid.job(id);
                                 m.mesh_job(&job, &paint, &mut s);
-                                (
-                                    id,
-                                    job.ver,
-                                    std::mem::take(&mut s.data),
-                                    std::mem::take(&mut s.glints),
-                                )
+                                (id, job.ver, std::mem::take(&mut s.data))
                             })
                             .collect::<Vec<_>>()
                     })
@@ -228,8 +218,8 @@ impl GridGfx {
                 .flat_map(|p| p.join().expect("a ground thread"))
                 .collect()
         });
-        for (id, ver, d, gl) in built {
-            gfx.data.insert(id, (ver, d, gl));
+        for (id, ver, d) in built {
+            gfx.data.insert(id, (ver, d));
         }
         gfx.update(gl, grid, paint, eye);
         gfx
@@ -249,13 +239,13 @@ impl GridGfx {
     pub fn update(&mut self, gl: &Gl, grid: &Grid, paint: Paint, eye: V3) {
         let t = std::time::Instant::now();
         // What the workers have finished.
-        while let Ok((id, ver, d, glints)) = self.done.try_recv() {
+        while let Ok((id, ver, d)) = self.done.try_recv() {
             if self.asked[id] == Some(ver) {
                 self.asked[id] = None;
             }
             let sq = self.square_of(id);
             if self.squares[sq].want {
-                self.data.insert(id, (ver, d, glints));
+                self.data.insert(id, (ver, d));
                 self.squares[sq].near_stale = true;
                 self.rebuilt += 1;
             }
@@ -311,7 +301,7 @@ impl GridGfx {
             if (sq.near.is_none() || sq.near_stale) && self.ready(grid, sq) {
                 let mut all = vec![];
                 for id in &sq.chunks {
-                    if let Some((_, d, _)) = self.data.get(id) {
+                    if let Some((_, d)) = self.data.get(id) {
                         all.extend_from_slice(d);
                     }
                 }
@@ -342,10 +332,6 @@ impl GridGfx {
                 s.far.as_ref()
             }
         })
-    }
-    /// Where the drawn ground near the eye cuts ore seams: a point and normal on each face of ore.
-    pub fn glints(&self) -> impl Iterator<Item = &[f32; 6]> {
-        self.data.values().flat_map(|(_, _, g)| g.iter())
     }
     /// Frees the meshes and lets the workers go.
     pub fn free(mut self, gl: &Gl) {

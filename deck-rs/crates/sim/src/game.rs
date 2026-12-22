@@ -60,9 +60,12 @@ pub struct Input {
 /// A sound the sim asks for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sfx {
+    /// A laser's lance: the crack (docs/specs/18-lasers.md).
     Laser {
         small: bool,
     },
+    /// A laser let go before the least charge: a tick, nothing fired.
+    Fizzle,
     Cannon,
     Thunderclap,
     Bonker,
@@ -119,6 +122,12 @@ pub enum Sfx {
     /// The digger landing clean after this many whole turns in the air.
     /// The digger ramming a demigod, 0 to 1 of a knockdown's speed.
     Ram(f32),
+    /// The digger hitting a chunk of ore, 0 to 1 by how fast; a chunk cut free landing, by its
+    /// size and its fall (docs/specs/19-ore-and-the-third-body.md).
+    Clonk(f32),
+    Drop(f32),
+    /// A chunk of ore dug out enough to work: a chime.
+    Bare,
     /// Tiny robots flattened under the digger (how many), a piece of ore mined, one more
     /// joining a camp.
     Squish(u8),
@@ -157,6 +166,7 @@ impl Sfx {
     pub fn kind(&self) -> &'static str {
         match self {
             Sfx::Laser { .. } => "laser",
+            Sfx::Fizzle => "fizzle",
             Sfx::Cannon => "cannon",
             Sfx::Thunderclap => "thunderclap",
             Sfx::Bonker => "bonker",
@@ -198,6 +208,9 @@ impl Sfx {
             Sfx::Birth => "birth",
             Sfx::Pick => "pick",
             Sfx::Climb(_) => "climb",
+            Sfx::Clonk(_) => "clonk",
+            Sfx::Drop(_) => "drop",
+            Sfx::Bare => "bare",
             Sfx::StepIn => "stepin",
             Sfx::StepOut => "stepout",
             Sfx::Mined => "mined",
@@ -487,6 +500,11 @@ pub struct Mech {
     pub beam_on: bool,
     pub beaming: bool,
     pub beam_mech: Option<MechId>,
+    /// Seconds its lasers have charged (docs/specs/18-lasers.md), the next grain of the charge's
+    /// feel, and the spots lances have left glowing on it.
+    pub charge: f32,
+    pub charge_grain: f32,
+    pub hot: Vec<HotSpot>,
     pub fusion: FusionScan,
     pub melee: Option<Swing>,
     pub melee_cd: f32,
@@ -640,6 +658,33 @@ pub struct Pulse {
     pub hit: bool,
     pub seed: f32,
 }
+/// A laser's lance, drawn as it thins away (docs/specs/18-lasers.md).
+#[derive(Clone, Copy, Debug)]
+pub struct Lance {
+    pub a: V3,
+    pub b: V3,
+    pub col: [f32; 3],
+    pub w: f32,
+    pub t: f32,
+    pub stutter: f32,
+}
+/// Where a lance hit, glowing on the armour: in the torso's frame, unscaled (`at`), how old (s),
+/// and how big a charge made it (0 to 1).
+#[derive(Clone, Copy, Debug)]
+pub struct HotSpot {
+    pub at: V3,
+    pub t: f32,
+    pub k: f32,
+}
+/// A glow drawn this frame: a charging muzzle, a hot spot.
+#[derive(Clone, Copy, Debug)]
+pub struct Glow {
+    pub p: V3,
+    pub r: f32,
+    pub col: [f32; 3],
+    /// At a muzzle (the renderer moves your own to the barrels you see).
+    pub muzzle: bool,
+}
 #[derive(Clone, Copy, Debug)]
 pub struct CBeam {
     pub a: V3,
@@ -731,6 +776,9 @@ pub struct Game {
     pub pulses: Vec<Pulse>,
     /// Continuous beams, redrawn every frame they're on.
     pub cbeams: Vec<CBeam>,
+    pub lances: Vec<Lance>,
+    /// Glows, redrawn every frame they're on.
+    pub glows: Vec<Glow>,
     pub msgs: Vec<Msg>,
     pub scorch: Vec<Scorch>,
     pub scorch_at: usize,
@@ -785,6 +833,8 @@ pub struct Game {
     /// The cities, each with its crane, and the ore boulders the cranes carry (`city.rs`).
     pub cities: Vec<crate::city::City>,
     pub boulders: Vec<crate::city::Boulder>,
+    /// The chunks of ore in the ground, and dug out of it (`ore.rs`).
+    pub chunks: Vec<crate::ore::Chunk>,
     /// Rubble from broken homes and shacks, lying where it fell (`wreck.rs`).
     pub rubble: Vec<crate::wreck::Rubble>,
     /// Places in the cities' print queues, counted (`print.rs`).

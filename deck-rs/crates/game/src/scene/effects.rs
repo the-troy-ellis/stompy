@@ -1,4 +1,4 @@
-//! Drawing what flies and fades: particles, debris, shots and beams, the ore's glints.
+//! Drawing what flies and fades: particles, debris, shots and beams.
 use super::*;
 
 impl Scene {
@@ -144,6 +144,25 @@ impl Scene {
             }
             b.fx(Fx::Beam, true, &beam_mat(a, cb.b, w), cb.col, 1.);
         }
+        for gl in &g.glows {
+            // A charging muzzle, or a hot spot on armour. Your own muzzles glow at the barrels you
+            // see, smaller, as your beams leave them.
+            let (mut p, mut r) = (gl.p, gl.r);
+            let own = self
+                .cockpit_guns
+                .iter()
+                .min_by(|q, s| (q.0 - p).len().total_cmp(&(s.0 - p).len()));
+            if let Some(&(_, tip)) = own.filter(|q| gl.muzzle && (q.0 - p).len() < 4.) {
+                (p, r) = (tip, r * 0.5);
+            }
+            b.fx(
+                Fx::Bolt,
+                true,
+                &(M4::t(p.x, p.y, p.z) * M4::s1(r)),
+                gl.col,
+                1.,
+            );
+        }
         for p in &g.pulses {
             // The fusion pulse: a bright knot travelling the beam.
             let at = p.a.mix(p.b, clamp(p.t / p.dur, 0., 1.));
@@ -161,41 +180,6 @@ impl Scene {
                 weapon(Wpn::Fusion).col,
                 1.,
             );
-        }
-    }
-    /// Ore seams glinting where the ground cuts them (docs/specs/09-ground.md): small stars in the
-    /// ore's own colour, near the eye, on faces turned to it, each twinkling now and then.
-    pub(super) fn draw_glints(&mut self, g: &Game, eye: V3) {
-        let Some(gfx) = &self.grid_gfx else {
-            return;
-        };
-        let rock = PALS[g.biome.i()].rock;
-        let col = [0, 1, 2].map(|k| (rock[k] * 1.8 + 0.3).min(1.));
-        let mut n = 0;
-        for gl in gfx.glints() {
-            let p = v3(gl[0], gl[1], gl[2]);
-            let to = eye - p;
-            let d = to.len();
-            if d > 140. || v3(gl[3], gl[4], gl[5]).dot(to) <= 0. {
-                continue;
-            }
-            // Each its own beat: out most of the time, a quick flare now and then.
-            let h = (p.x * 12.9898 + p.y * 4.1 + p.z * 78.233).sin() * 43758.547;
-            let h = h - h.floor();
-            let s = (g.time * (2. + h * 3.) + h * 40.).sin();
-            if s < 0.75 {
-                continue;
-            }
-            let k = (s - 0.75) * 4. * (0.25 + d * 0.004);
-            let (r, u) = (self.right * k, self.up * k);
-            let mm = M4([
-                r.x, r.y, r.z, 0., u.x, u.y, u.z, 0., 0., 0., 1., 0., p.x, p.y, p.z, 1.,
-            ]);
-            self.batch.fx(Fx::Star, true, &mm, col, 1.);
-            n += 1;
-            if n >= 400 {
-                break;
-            }
         }
     }
 }

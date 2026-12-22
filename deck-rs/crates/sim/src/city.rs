@@ -457,10 +457,9 @@ pub fn boulder(g: &mut Game, at: V3, ore: u32) -> usize {
         spot: g.crowd.spots.len(),
     };
     let r = b.r(ore);
-    g.crowd.spots.push(crate::crowd::Spot {
-        pos: v3(at.x, y, at.z),
-        left: ore,
-    });
+    g.crowd
+        .spots
+        .push(crate::crowd::Spot::at(v3(at.x, y, at.z), ore));
     g.boulders.push(Boulder {
         pos: v3(at.x, y + r * 0.8, at.z),
         ..b

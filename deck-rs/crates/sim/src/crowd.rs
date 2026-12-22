@@ -2,8 +2,8 @@
 //! (the owner, 2026-12-01: "Lets do more tuning later after i test out tunnels that have a
 //! purpose"; "Lets move onto the ore loop").
 //!
-//! A camp of your tiny robots by where the digger starts. When the digger cuts into an ore seam
-//! (boring, scooping) the face it cut is ore they can gather (a `Spot`). Each goes out, mines a
+//! A camp of your tiny robots by where the digger starts. A chunk of ore the digger has dug out
+//! (`ore.rs`) is ore they can gather (a `Spot`). Each goes out, mines a
 //! piece, carries it home, and goes again. Ore under the sky (a pit) they walk to over the
 //! ground; ore underground they can reach only through the digger's tunnels: over the ground to
 //! a tunnel's mouth, then along the tunnels (across forks) to it. So a tunnel to a seam is the way
@@ -21,13 +21,12 @@ use crate::math::*;
 pub const START: usize = 16;
 pub const CAP: usize = 120;
 pub const GROW: u32 = 5;
-/// Their walking pace (m/s), how long a piece of ore takes to mine (s), how much ore a cut face
-/// holds, and how many work one face at once.
+/// Their walking pace (m/s), how long a piece of ore takes to mine (s), and how many work one
+/// boulder at once.
 pub const WALK: f32 = 2.5;
 pub const MINE_T: f32 = 3.;
-pub const SPOT_ORE: u32 = 12;
-const PER_SPOT: usize = 4;
-/// Two cut faces nearer than this are one.
+pub const PER_SPOT: usize = 4;
+/// A tunnel this near ore (past its floor's depth) gets to it.
 const SPOT_MERGE: f32 = 4.;
 /// Tunnel points this near each other (of two tunnels) join: a fork or a crossing.
 const JOIN: f32 = 3.5;
@@ -47,11 +46,30 @@ pub struct Camp {
     /// ramp and into it, and they don't grow by ore (homes make them: `factory.rs`).
     pub furnace: Option<usize>,
 }
-/// A face of ore the digger cut, and how much is left in it.
+/// Ore they can mine: a chunk come bare (`ore.rs`), or a boulder. Where they go to for it, how
+/// much is left in it, and how many can have a place at it at once (each keeps its own till it's
+/// home with its piece).
 #[derive(Clone, Debug)]
 pub struct Spot {
     pub pos: V3,
     pub left: u32,
+    pub places: usize,
+    /// Where they stand round a chunk to work it, in order along its floor (`pos` is the middle
+    /// one); none, all at `pos`. And its middle, which they face.
+    pub stands: Vec<V3>,
+    pub face: Option<V3>,
+}
+impl Spot {
+    /// Ore lying at `pos` with nothing to stand round: a boulder.
+    pub fn at(pos: V3, left: u32) -> Spot {
+        Spot {
+            pos,
+            left,
+            places: PER_SPOT,
+            stands: vec![],
+            face: None,
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Job {
@@ -180,22 +198,6 @@ fn spawn_at(g: &mut Game, c: usize, at: V3) {
     });
 }
 
-/// The digger cut into ore at `at` (the floor of where it bored or scooped): a face they can
-/// mine, unless there's one here already.
-pub fn reveal(g: &mut Game, at: V3) {
-    if g.crowd
-        .spots
-        .iter()
-        .any(|s| (s.pos - at).len() < SPOT_MERGE)
-    {
-        return;
-    }
-    g.crowd.spots.push(Spot {
-        pos: at,
-        left: SPOT_ORE,
-    });
-}
-
 /// Whether a point on a floor is under the open sky (reachable over the ground).
 fn open(g: &Game, p: V3) -> bool {
     g.ter.height(p.x, p.z) < p.y + 1.5
@@ -294,6 +296,37 @@ pub fn route(g: &Game, from: V3, to: V3) -> Option<Vec<Way>> {
         .position(|s| (s.pos - to).len() < 0.5)?;
     plan(g, from).swap_remove(s)
 }
+/// Along the floor by chunk `s` from where they come to it to a place of their own: the one the
+/// fewest are at or going to, the nearest of those.
+fn round(g: &Game, s: usize) -> Vec<Way> {
+    let st = &g.crowd.spots[s].stands;
+    if st.len() < 2 {
+        return vec![];
+    }
+    let mid = st.len() / 2;
+    let used = |k: usize| {
+        let near = |w: &Way| (w.at - st[k]).len() < 0.3;
+        let at = |o: &&Bot| o.spot == Some(s) && o.job != Job::Flat && !o.carry;
+        g.crowd
+            .bots
+            .iter()
+            .filter(at)
+            .filter(|o| o.route.last().is_some_and(near))
+            .count()
+    };
+    let to = (0..st.len())
+        .min_by_key(|&k| (used(k), k.abs_diff(mid)))
+        .unwrap_or(mid);
+    let way = |k: usize| Way {
+        at: st[k],
+        under: !open(g, st[k]),
+    };
+    if to > mid {
+        (mid + 1..=to).map(way).collect()
+    } else {
+        (to..mid).rev().map(way).collect()
+    }
+}
 /// The same way back.
 fn back(route: &[Way], home: V3) -> Vec<Way> {
     let mut w: Vec<Way> = route.iter().rev().skip(1).copied().collect();
@@ -391,7 +424,7 @@ fn bot(g: &mut Game, b: usize, dt: f32) {
                     .iter()
                     .filter(|o| o.spot == Some(s) && o.job != Job::Flat)
                     .count();
-                if spot.left == 0 || busy >= PER_SPOT {
+                if spot.left == 0 || busy >= spot.places {
                     continue;
                 }
                 let Some(r) = g
@@ -409,8 +442,9 @@ fn bot(g: &mut Game, b: usize, dt: f32) {
                     best = Some((s, r, len));
                 }
             }
-            let bt = &mut g.crowd.bots[b];
-            if let Some((s, r, _)) = best {
+            if let Some((s, mut r, _)) = best {
+                r.extend(round(g, s));
+                let bt = &mut g.crowd.bots[b];
                 (bt.job, bt.spot, bt.route, bt.step) = (Job::Out, Some(s), r, 0);
             }
         }
@@ -470,9 +504,10 @@ fn walk(g: &mut Game, b: usize, dt: f32) {
             let (ox, oz) = (x - o.x, z - o.z);
             let od = hypot2(ox, oz);
             if od < r && od > 1e-3 {
-                // Out to its edge, and on round it the shorter way.
+                // Out to its edge, and on round it the shorter way: the way that has some of where
+                // it's going in it (bug 15: it was the other).
                 let (nx, nz) = (ox / od, oz / od);
-                let turn = if nx * dir.z - nz * dir.x > 0. {
+                let turn = if nz * dir.x - nx * dir.z >= 0. {
                     1.
                 } else {
                     -1.
@@ -498,6 +533,11 @@ fn arrive(g: &mut Game, b: usize) {
     match bt.job {
         Job::Out => {
             (bt.job, bt.t) = (Job::Mining, MINE_T);
+            let face = bt.spot.and_then(|s| g.crowd.spots[s].face);
+            if let Some(f) = face {
+                let bt = &mut g.crowd.bots[b];
+                bt.heading = (f.x - bt.pos.x).atan2(f.z - bt.pos.z);
+            }
         }
         Job::Home => {
             let c = bt.camp;

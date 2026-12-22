@@ -20,7 +20,7 @@ deck-rs/
     sim/                stompy-sim: the simulation, no dependencies
       src/data/         every tuned number, ported from the reference's src/data; names.rs (display names, voice pools)
       tests/            sim/ (the invariants and acceptance criteria, one test program, a file per
-                        area: fighting, dug_ground, knockdown, digging, ore_loop, cities), tone.rs (the tone guide)
+                        area: fighting, dug_ground, knockdown, digging, ore_chunks, ore_loop, cities), tone.rs (the tone guide)
     game/               stompy: the binary
   tools/shot.sh         a screenshot under a virtual screen, for boxes with no display
   tools/build-release.sh  the release build and its package (CI runs it in the Steam Runtime)
@@ -40,6 +40,7 @@ deck-rs/
 | `terrain.rs` | The ground: a 96 by 96 grid of 24 m cells with value-noise heights and a flat zone round the start. `height` samples the same triangle split the mesh is built from. `ray` marches and bisects. |
 | `state.rs` | `Game::new`, `new_mech` (the stock loadout, the AI, the feet, the springs), `start_mission`, `start_free_play`, palettes by time of day, the fog. |
 | `city.rs` | Cities (`specs/13-furnace-and-surgeon.md`): the furnace and its metal, the ramp the robots climb to tip things in, the surgeon's gaze, ore boulders the robots mine, stepping into a demigod within range and going back up, mending near home, the furnace solid. |
+| `ore.rs` | Ore in chunks (`specs/19-ore-and-the-third-body.md`): the fields they lie in, how bare each one is and so how many robots can work it, where they stand round it, the drop when it's undermined, the nearest one still hidden. |
 | `print.rs` | Placing and printing (`specs/13-furnace-and-surgeon.md`): the rings and spokes of plots, BUILD, the queue, the surgeon's arms printing layer by layer as the metal lets them, the temple solid; on `Build::Auto` (the default, DEVELOPER's BUILDING) each city queues what it needs itself (`auto`). |
 | `homes.rs` | A home's shape as the sim knows it (`specs/17-breaking-buildings.md`): its seed, a box for each storey by the storey's own number and its place in the stack (the look takes its sizes from here), its twelve plates round each storey, the dice they're thrown with. |
 | `wreck.rs` | Homes breaking a storey at a time (`specs/17-breaking-buildings.md`): a storey giving way (the pancake, off the top), a home flattened from the air, shacks broken; careful demigods eased round homes and their feet kept off the pads, fast ones wading through with a hitch; rubble falling and lying; fire and smoke out of a storey's holes (`smoulder`). |
@@ -51,7 +52,7 @@ deck-rs/
 | `mech.rs` | `step_mech`: speed and the slope, the push and its decay, jets, gravity, the landing (dig-in, stomp), heat and the 100/45 shutdown, cooldowns, the springs, then the gait. |
 | `feel.rs` | The body springs (squash, wobble, sag, inertia tilt), the camera bob, and `feel(g, event, ...)`: one call per event, one row of the table. |
 | `combat.rs` | `damage` (sections, overflow to the torso, sparks, the clang, the AI's alert), `lose_section`, the death in beats, wrecks, `fire`, shells and bursts, volleys, `step_shots`. |
-| `beams.rs` | Lasers: the target's melt (shared by every beam on it), the flamer's cone and heat, `cool_armour`. |
+| `beams.rs` | Lasers charged and fired (`18-lasers.md`): the charge and its heat, the lance, the hot spots that glow and cool. TOASTER held: the target's melt (shared by every beam on it), its cone and heat, `cool_armour`. |
 | `missiles.rs` | Tap to fire, hold to guide, let go to detonate; the blast's falloff and shove; `fire_cat`, `cycle_target`. |
 | `fusion.rs` | The OOPS BUTTON: the scan (slack, grace, assist), the discharge (heat to 140, shutdown, feedback), the pulse that kills on arrival. |
 | `melee.rs` | The punch (wind-up, hit frame, recovery), the stomp, `knock` (mass-scaled, with the aim jolt), the drawn pose. |
@@ -175,7 +176,7 @@ on its own: a Windows failure never holds back the Deck's build.
   cell (a test walks on it).
 - **Mechs are vertical cylinders** for hits. Sections are routed by height
   and lateral offset in torso space.
-- **Melt belongs to the target**, shared by every beam on it.
+- **Melt belongs to the target**, shared by every beam on it (only TOASTER melts; lasers are charged and fired, `18-lasers.md`).
 - **Heat 100 shuts the reactor down, 45 restarts it.** The fusion cannon
   deliberately jumps heat to 140.
 - **The sim has no dependencies.** Adding one to `crates/sim/Cargo.toml` is

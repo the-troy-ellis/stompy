@@ -11,7 +11,7 @@ here is in `crates/game/src/controls.rs` (pure, with unit tests) and
 | Left stick | Where to walk, as the view faces: up ahead, sideways a strafe, back a backpedal, and between, a little slower off ahead. A biped's legs swing round to walk that way, the torso holding the aim; pointed back, it backpedals. SLOWPOKE keeps facing the aim and side-steps (`specs/14-aim-and-walk.md`). |
 | Right stick | Turns the aim, as far round as you like and as fast for every demigod, and pitches it; past the torso's twist it drags the legs round. Fine control near the centre, speed at the edge. Steers a guided volley. |
 | Gyro | Fine aim, added to the aim, while a finger rests on the **right trackpad** (GYRO: RIGHT PAD, the default). GYRO: ALWAYS and OFF are in SETTINGS. |
-| RT | Energy weapons, held (beams stay on; bolts refire). |
+| RT | Energy weapons: lasers charge while held and fire when let go; TOASTER stays on while held; bolts refire. |
 | RB | Ballistic weapons, held. |
 | LT | Missiles. Tap to fire a volley; hold to fly it from the nose camera; let go to detonate. |
 | LB | OOPS BUTTON (the fusion cannon): hold the scan on one mech for three seconds. |
@@ -201,6 +201,12 @@ up into a ball to roll, dig and ride its tunnels.
 | (rolling into a demigod) | | Curled and fast, a ram: over 36 km/h an enemy is shoved and staggered, over 86 km/h knocked down. It bounces off, dazed a moment. Slower, it just stops. | |
 | R4, L4, right stick click | E, Shift | Scoop: a bite ahead and down, or straight down standing still. Pressed in rhythm they chain, bigger each time, up to four. | |
 | Right stick sideways, or the gyro | The mouse sideways | Swing the camera round; it stays there a moment, then lazily follows the way it's going (not when it's coming back toward it). | Underground and in a tube it looks down from above and behind, through the ground (but steered as the camera faces there, spinning the gyro up or standing, it stays put as it does on the surface). |
+
+Ore lies in the ground in chunks. The arrow and the pings lead to the nearest
+one you haven't found, and close by its shape shows through the ground. It
+can't be bored: dig round it. Once enough of it is bare it chimes, and your
+robots come for it, more of them the more you clear
+(`specs/19-ore-and-the-third-body.md`).
 
 A pit or a caved-in tunnel under a demigod knocks it down.
 

@@ -107,6 +107,8 @@ to a faster build and pay for it in fear.
   dead cities. Your rivals are racing for them too.
 - **Build out or spread out** (the owner): "Do you build out your existing
   cities to get more out of them or expand and try to capture more?"
+- **A raid can take a city for good**, if the right conditions are reached
+  (the owner, 2026-12-21). What they are is open; see *Open*.
 - **You win a map when every furnace on it burns your flame.**
 
 ## Three bodies
@@ -206,6 +208,11 @@ surgeon (guard here, go there), and fight on their own at full strength.
   it? The owner: "if the building and expansion is fun enough on its own i
   could see leaving it open." Leaning toward thriving cities over a final
   victory.
+- **What it takes to capture a city.** The owner: "Take a city for good if
+  the right conditions are reached". Proposed: its defenders are down or
+  gone, the raider stands at the furnace long enough to put the flame out
+  (longer in a devoted city), and an ember is brought and lit before the
+  flame comes back. Miss any of them and the city is only knocked back.
 - **A thunkier way to build** than place-and-print. Ideas so far: the forge
   (pour a layer, hammer it on the beat), the stamp (swing a hot section over
   and slam it home), drop and stack, rivets. The pattern they share: line it

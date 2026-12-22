@@ -17,6 +17,7 @@ mod crowd;
 mod digger;
 mod effects;
 mod mechs;
+mod ore;
 
 /// How far round the line of sight to the digger the ground is dithered away, at the digger's
 /// end (half that at the camera's).
@@ -96,6 +97,8 @@ pub struct Scene {
     /// drawn; and a line-up of them for the tools' look at them (`--crowd-look`): where, facing,
     /// which shape, which side, how tall.
     bots: Option<Vec<Mesh>>,
+    /// The chunks of ore's shapes (`ore.rs`).
+    chunks: Option<Vec<Mesh>>,
     /// The cities' furnaces, surgeons and buildings, built on first use.
     cities: Option<crate::citygfx::CityMeshes>,
     pub mock_crowd: Vec<(V3, f32, usize, u8, f32)>,
@@ -427,6 +430,7 @@ impl Scene {
             streak_rng: 0x9e37_79b9,
             streak_carry: 0.,
             bots: None,
+            chunks: None,
             cities: None,
             mock_crowd: vec![],
             faces: vec![],
@@ -743,6 +747,7 @@ impl Scene {
             self.draw_digger(gl, d, blur);
             self.draw_streaks(gl, g, d, blur, &vp);
         }
+        self.draw_ore(gl, g, eye, fog[1]);
         self.draw_bots(gl, g, eye, fog[1]);
         self.draw_cities(gl, g, eye, fog[1]);
         self.draw_debris(gl, g);

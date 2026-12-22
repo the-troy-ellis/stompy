@@ -34,7 +34,6 @@ pub enum Mat {
     Sand = 1,
     Earth = 2,
     Rock = 3,
-    Ore = 4,
     Bedrock = 5,
     Paving = 6,
     /// The glacier's top layer, loose like sand.
@@ -54,7 +53,6 @@ impl Mat {
             1 => Mat::Sand,
             2 => Mat::Earth,
             3 => Mat::Rock,
-            4 => Mat::Ore,
             5 => Mat::Bedrock,
             6 => Mat::Paving,
             7 => Mat::Snow,
@@ -70,13 +68,12 @@ impl Mat {
         matches!(self, Mat::Sand | Mat::Snow | Mat::Ash)
     }
     /// How a bite into it sounds and feels: loose ground hisses, earth thuds, rock and its kin
-    /// crack, ore chimes, bedrock clanks, scrap clangs.
+    /// crack, bedrock clanks, scrap clangs.
     pub fn bite(self) -> Bite {
         match self {
             Mat::Sand | Mat::Snow | Mat::Ash | Mat::Air => Bite::Loose,
             Mat::Earth => Bite::Earth,
             Mat::Rock | Mat::Ice | Mat::Basalt | Mat::Paving => Bite::Rock,
-            Mat::Ore => Bite::Ore,
             Mat::Bedrock => Bite::Bedrock,
             Mat::Scrap => Bite::Scrap,
         }
@@ -95,14 +92,13 @@ pub enum Bite {
     Loose,
     Earth,
     Rock,
-    Ore,
     Bedrock,
     Scrap,
 }
 /// A material's colour, from the place's ground colours: `top` is the surface's own colour there
 /// (by height and slope), `rock` and `mid` the place's. On the place's ramp a material is told by
 /// how light or dark it is: loose ground is the surface's own, earth darker, rock darker still,
-/// bedrock darkest, ore a little brighter than its rock, paving light. `band` is the stratum it is
+/// bedrock darkest, paving light. `band` is the stratum it is
 /// in, so a cut face shows bands.
 pub fn tint(mat: Mat, top: [f32; 3], rock: [f32; 3], mid: [f32; 3], band: i32) -> [f32; 3] {
     let mix = |a: [f32; 3], b: [f32; 3], t: f32| [0, 1, 2].map(|k| lerp(a[k], b[k], t));
@@ -113,7 +109,6 @@ pub fn tint(mat: Mat, top: [f32; 3], rock: [f32; 3], mid: [f32; 3], band: i32) -
         Mat::Scrap => mix(top, rock, 0.6).map(|v| v * 0.55),
         Mat::Rock => rock.map(|v| v * 0.9),
         Mat::Basalt => rock.map(|v| v * 0.62),
-        Mat::Ore => rock.map(|v| v * 1.3),
         Mat::Bedrock => rock.map(|v| v * 0.4),
         Mat::Paving => mix(top, mid, 0.6),
     };
@@ -247,22 +242,21 @@ impl MeshJob {
 }
 /// The natural layer `depth` metres under the undug surface at `p`, by the place's recipe, with
 /// bedrock from 60 m down everywhere:
-/// - the desert: sand, then earth, then rock, ore seams through the earth and rock;
-/// - the glacier: snow, then ice, then rock, fewer seams and only in the rock;
-/// - the volcanic plain: ash, then basalt, then rock, rich seams;
+/// - the desert: sand, then earth, then rock;
+/// - the glacier: snow, then ice, then rock;
+/// - the volcanic plain: ash, then basalt, then rock;
 /// - the forest: earth, a layer of old scrap, earth again, then rock.
+///
+/// Ore isn't one of them: it lies in the ground in chunks of its own (`ore.rs`).
 pub fn layer(depth: f32, p: V3, seed: u32, place: Biome) -> Mat {
     if depth >= DIG_DEPTH {
         return Mat::Bedrock;
     }
     let wobble = (noise3(p.x / 37., 0., p.z / 37., seed) - 0.5) * 4.;
-    let seam = noise3(p.x / 40., p.y / 11., p.z / 40., seed ^ 0x5eed);
     match place {
         Biome::Dusk => {
             if depth < 3. + wobble * 0.5 {
                 Mat::Sand
-            } else if depth > 8. && seam > 0.78 {
-                Mat::Ore
             } else if depth < 22. + wobble {
                 Mat::Earth
             } else {
@@ -274,8 +268,6 @@ pub fn layer(depth: f32, p: V3, seed: u32, place: Biome) -> Mat {
                 Mat::Snow
             } else if depth < 18. + wobble {
                 Mat::Ice
-            } else if seam > 0.81 {
-                Mat::Ore
             } else {
                 Mat::Rock
             }
@@ -283,8 +275,6 @@ pub fn layer(depth: f32, p: V3, seed: u32, place: Biome) -> Mat {
         Biome::Volcanic => {
             if depth < 2. + wobble * 0.4 {
                 Mat::Ash
-            } else if depth > 5. && seam > 0.72 {
-                Mat::Ore
             } else if depth < 30. + wobble {
                 Mat::Basalt
             } else {
@@ -295,8 +285,6 @@ pub fn layer(depth: f32, p: V3, seed: u32, place: Biome) -> Mat {
             let scrap = 7. + wobble * 0.7;
             if depth > scrap && depth < scrap + 3. {
                 Mat::Scrap
-            } else if depth > 10. && seam > 0.78 {
-                Mat::Ore
             } else if depth < 22. + wobble {
                 Mat::Earth
             } else {
@@ -1328,8 +1316,8 @@ mod tests {
             g.material_at(i, j, k)
         };
         assert_eq!(at(0.5), Mat::Sand);
-        assert!(matches!(at(14.), Mat::Earth | Mat::Ore));
-        assert!(matches!(at(40.), Mat::Rock | Mat::Ore));
+        assert_eq!(at(14.), Mat::Earth);
+        assert_eq!(at(40.), Mat::Rock);
         assert_eq!(at(62.), Mat::Bedrock);
     }
     #[test]
@@ -1418,7 +1406,7 @@ mod tests {
         assert_eq!(at(Biome::Ice, 0.5), Mat::Snow);
         assert_eq!(at(Biome::Ice, 10.), Mat::Ice);
         assert_eq!(at(Biome::Volcanic, 0.5), Mat::Ash);
-        assert!(matches!(at(Biome::Volcanic, 14.), Mat::Basalt | Mat::Ore));
+        assert_eq!(at(Biome::Volcanic, 14.), Mat::Basalt);
         assert_eq!(at(Biome::Forest, 0.5), Mat::Earth);
         for place in [Biome::Dusk, Biome::Ice, Biome::Volcanic, Biome::Forest] {
             assert_eq!(at(place, 62.), Mat::Bedrock);
@@ -1431,22 +1419,6 @@ mod tests {
             g.material_at(64, j, 64) == Mat::Scrap
         });
         assert!(scrap);
-        // The volcanic plain's seams are richer than the glacier's.
-        let ore = |place: Biome| {
-            let g = Grid::from_terrain(&ter, 4., 256., 40.).in_place(place);
-            let mut n = 0;
-            for k in (0..64).step_by(2) {
-                for i in (0..64).step_by(2) {
-                    let s = g.surface_at(i, k);
-                    for d in [20., 26., 32., 38., 44.] {
-                        let j = ((s - d - g.origin.y) / g.cell).round() as usize;
-                        n += (g.material_at(i, j, k) == Mat::Ore) as usize;
-                    }
-                }
-            }
-            n
-        };
-        assert!(ore(Biome::Volcanic) > ore(Biome::Ice) * 2, "rich seams");
     }
     /// Settles until nothing moves (or `n` steps).
     fn settle_all(g: &mut Grid, n: usize) -> usize {

@@ -1,5 +1,5 @@
 //! One frame of the whole simulation.
-use crate::beams::{beam_tick, cool_armour};
+use crate::beams::{beam_tick, cool_armour, laser_glows, laser_tick};
 use crate::combat::{step_bursts, step_dying, step_shots, step_wrecks};
 use crate::data::names::Vo;
 use crate::data::*;
@@ -116,6 +116,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
         g.pal = blend_pal(&a, &b, (g.time / secs).min(1.)); // dusk into night
     }
     g.cbeams.clear();
+    g.glows.clear();
     g.frame += 1;
     g.input = *i;
     match g.seat {
@@ -144,6 +145,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
             };
         }
     }
+    crate::ore::step(g, dt);
     if g.city_game() {
         crate::city::step(g, dt);
         crate::crowd::step(g, dt);
@@ -229,17 +231,20 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
             melee_tick(g, id, dt);
             crate::down::down_tick(g, id, dt);
         }
+        let aim = if !ai { g.aim } else { g.mechs[id].ai.beam_aim };
         if g.mechs[id].alive && g.mechs[id].beam_on {
-            let aim = if !ai { g.aim } else { g.mechs[id].ai.beam_aim };
             beam_tick(g, id, dt, aim);
         } else {
             g.mechs[id].beaming = false;
         }
+        let hold = g.mechs[id].beam_on;
+        laser_tick(g, id, dt, hold, aim);
         if ai {
             g.mechs[id].beam_on = false;
         }
     }
     cool_armour(g, dt);
+    laser_glows(g, dt);
     apart(g);
     crate::city::solid(g);
     tick_objectives(g);

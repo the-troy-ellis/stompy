@@ -20,6 +20,8 @@ mod dug_ground;
 mod fighting;
 mod furnace;
 mod knockdown;
+mod lasers;
+mod ore_chunks;
 mod ore_loop;
 mod printing;
 mod sticks;

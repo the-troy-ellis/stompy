@@ -479,6 +479,7 @@ pub fn aim_error(g: &Game, e: &Mech, dist: f32) -> f32 {
 }
 fn decide_fire(g: &mut Game, id: MechId, dist: f32, to_yaw: f32, dt: f32) {
     let (cap, time, tid) = (diff(g).heat_cap, g.time, foe(g, id));
+    let hold = AI_CHARGE[g.diff.i()];
     let palive = g.mechs[tid].alive;
     let pc = aim_point(g, tid);
     let err = aim_error(g, &g.mechs[id], dist);
@@ -498,11 +499,16 @@ fn decide_fire(g: &mut Game, id: MechId, dist: f32, to_yaw: f32, dt: f32) {
         a.hot = false;
     }
     let may = !a.hot && !e.shutdown && palive;
-    // Lasers: in bursts while on target and cool enough, with an aim error that drifts.
+    // Lasers: charged while on target and cool enough, with an aim error that drifts, and let go
+    // at its share of a full charge (docs/specs/18-lasers.md); TOASTER in bursts.
     let beam =
         e.w.iter()
             .find(|w| w.def.kind == WKind::Beam && !w.dead)
             .map(|w| w.def.range);
+    let full =
+        e.w.iter()
+            .filter(|w| w.def.kind == WKind::Beam && w.def.charge > 0. && !w.dead)
+            .fold(0f32, |f, w| f.max(w.def.charge));
     if let (Some(range), true) = (beam, may && off < 0.3) {
         if dist < range * 0.95 {
             if e.heat > cap - 2. {
@@ -518,7 +524,8 @@ fn decide_fire(g: &mut Game, id: MechId, dist: f32, to_yaw: f32, dt: f32) {
                         (k * 1.7).sin() * err * 0.5,
                         (k * 1.1).cos() * err,
                     );
-                e.beam_on = true;
+                // Let go once charged enough; a frame off fires (a flamer pauses for it).
+                e.beam_on = full == 0. || e.charge < full * hold;
             }
         }
     }

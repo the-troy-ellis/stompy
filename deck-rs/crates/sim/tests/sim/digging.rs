@@ -22,6 +22,7 @@ pub(crate) fn tunnel_game(seed: u32) -> Game {
         false,
     );
     dig_mode(&mut g);
+    ore_loop::no_ore(&mut g); // (clean ground: a test lays its own)
     steps(&mut g, &input(), 30); // dropped onto the ground
     g
 }
@@ -40,6 +41,7 @@ pub(crate) fn dig_game(seed: u32) -> Game {
         false,
     );
     dig_mode(&mut g);
+    ore_loop::no_ore(&mut g); // (clean ground: a test lays its own)
     steps(&mut g, &input(), 30); // dropped onto the ground
     g
 }
@@ -315,8 +317,9 @@ fn with_the_buckets_in_it_rolls_along_its_tunnel_without_digging() {
     assert_ne!(dg(&g).phase, Phase::Under);
     assert!(dg(&g).roofed(&g), "still in its tunnel");
     assert_eq!(sfx_count(&g, "bore"), 0, "nothing dug");
+    // (the round end of the tunnel, 4 m, less the ball, 2.2 m)
     assert!(
-        (dg(&g).pos - end).dot(fwd) < 1.5,
+        (dg(&g).pos - end).dot(fwd) < 1.8,
         "it stops at the tunnel's end: {}",
         (dg(&g).pos - end).dot(fwd)
     );
