@@ -24,11 +24,10 @@ pub fn death_radius(scale: f32) -> f32 {
 /// How often loose ground settles: every this many frames (fifteen times a second).
 pub const SETTLE_EVERY: u64 = 4;
 
-/// What a bite at `at`, `r` across, takes: the material most of it is made of, and whether it
-/// cuts an ore seam. Sampled before it is dug.
-fn bitten(g: &Game, at: V3, r: f32) -> Option<(Mat, bool)> {
+/// What a bite at `at`, `r` across, takes: the material most of it is made of. Sampled before it
+/// is dug.
+fn bitten(g: &Game, at: V3, r: f32) -> Option<Mat> {
     let mut count = [0u16; 12];
-    let mut ore = false;
     for k in 0..19 {
         // The middle, then two rings round it, the lower one deeper.
         let (ring, a) = (k.min(1) + (k > 9) as usize, k as f32 * 2.4);
@@ -36,7 +35,6 @@ fn bitten(g: &Game, at: V3, r: f32) -> Option<(Mat, bool)> {
         let p = at + v3(a.cos() * rr, -r * [0.3, 0.2, 0.55][ring], a.sin() * rr);
         let m = g.ter.material(p);
         if m != Mat::Air {
-            ore |= m == Mat::Ore;
             count[m as usize] += 1;
         }
     }
@@ -46,7 +44,7 @@ fn bitten(g: &Game, at: V3, r: f32) -> Option<(Mat, bool)> {
         .skip(1)
         .max_by_key(|(_, n)| **n)
         .map(|(i, n)| (Mat::from_u8(i as u8), *n))?;
-    (n > 0).then_some((best, ore))
+    (n > 0).then_some(best)
 }
 /// A material's clods: its colour lit by the time of day, how many a metre of bite, how big.
 pub(crate) fn clod(g: &Game, m: Mat) -> ([f32; 3], f32, [f32; 2]) {
@@ -54,9 +52,9 @@ pub(crate) fn clod(g: &Game, m: Mat) -> ([f32; 3], f32, [f32; 2]) {
     let c = crate::ground::tint(m, p.mid, p.rock, p.mid, 0);
     let col = [0, 1, 2].map(|k| c[k] * 0.85 * g.pal.shade[k]);
     let (n, size) = match m.bite() {
-        Bite::Loose => (5., [0.25, 0.6]), // a spray
-        Bite::Earth => (3., [0.5, 1.2]),  // clods
-        Bite::Rock | Bite::Ore | Bite::Bedrock => (2., [0.6, 1.5]), // chips and slabs
+        Bite::Loose => (5., [0.25, 0.6]),               // a spray
+        Bite::Earth => (3., [0.5, 1.2]),                // clods
+        Bite::Rock | Bite::Bedrock => (2., [0.6, 1.5]), // chips and slabs
         Bite::Scrap => (2.5, [0.4, 1.1]),
     };
     (col, n, size)
@@ -67,7 +65,6 @@ pub fn bite_feel(b: Bite) -> Feel {
         Bite::Loose => Feel::BiteSand,
         Bite::Earth => Feel::BiteEarth,
         Bite::Rock => Feel::BiteRock,
-        Bite::Ore => Feel::BiteOre,
         Bite::Bedrock => Feel::BiteBedrock,
         Bite::Scrap => Feel::BiteScrap,
     }
@@ -80,7 +77,7 @@ fn felt_at(g: &Game, at: V3) -> f32 {
 /// Digs a crater of radius `r` at `at` (a blast in the air bites what it reaches), throws clods
 /// of the ground it took and lets ground cut free fall; feet over the hole drop onto what's left
 /// (straight down: feet never slide), and the mechs over it fall in by themselves. It sounds and
-/// feels like what it bit, and cutting an ore seam chimes.
+/// feels like what it bit.
 pub fn crater(g: &mut Game, at: V3, r: f32) {
     crater_by(g, at, r, false)
 }
@@ -92,13 +89,8 @@ pub fn crater_by(g: &mut Game, at: V3, r: f32, trips: bool) {
     if n == 0 {
         return;
     }
-    let (mat, ore) = took.unwrap_or((Mat::Earth, false));
-    if ore && g.digger.is_some() {
-        // Ore cut open: a face the tiny robots can mine, on the pit's floor.
-        let floor = g.ter.height(at.x, at.z);
-        crate::crowd::reveal(g, v3(at.x, floor, at.z));
-    }
-    let bite = if ore { Bite::Ore } else { mat.bite() };
+    let mat = took.unwrap_or(Mat::Earth);
+    let bite = mat.bite();
     g.sfx(Sfx::Bite(bite), Some(at));
     let k = felt_at(g, at);
     feel(g, bite_feel(bite), None, k, 0., None, Some(at));
@@ -118,22 +110,6 @@ pub fn crater_by(g: &mut Game, at: V3, r: f32, trips: bool) {
             rr.range(size[0], size[1]),
         );
         particle(g, p, v, life, s, col, PKind::Debris, 22.);
-    }
-    if ore {
-        // The reveal: sparks in the ore's own colour thrown up with the clods.
-        let c = clod(g, Mat::Ore).0;
-        let bright = [0, 1, 2].map(|k| (c[k] * 1.6 + 0.25).min(1.));
-        for _ in 0..(r * 2.) as usize {
-            let rr = &mut g.rng;
-            let a = rr.range(0., TAU);
-            let v = v3(
-                a.cos() * rr.range(2., 6.),
-                rr.range(8., 14.),
-                a.sin() * rr.range(2., 6.),
-            );
-            let life = rr.range(0.6, 1.1);
-            particle(g, at, v, life, 0.35, bright, PKind::Spark, 14.);
-        }
     }
     let fell = dust_col(g, 0.7);
     for (p, s) in &pieces {

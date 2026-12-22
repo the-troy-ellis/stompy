@@ -1,4 +1,4 @@
-//! Drawing what flies and fades: particles, debris, shots and beams, the ore's glints.
+//! Drawing what flies and fades: particles, debris, shots and beams.
 use super::*;
 
 impl Scene {
@@ -180,41 +180,6 @@ impl Scene {
                 weapon(Wpn::Fusion).col,
                 1.,
             );
-        }
-    }
-    /// Ore seams glinting where the ground cuts them (docs/specs/09-ground.md): small stars in the
-    /// ore's own colour, near the eye, on faces turned to it, each twinkling now and then.
-    pub(super) fn draw_glints(&mut self, g: &Game, eye: V3) {
-        let Some(gfx) = &self.grid_gfx else {
-            return;
-        };
-        let rock = PALS[g.biome.i()].rock;
-        let col = [0, 1, 2].map(|k| (rock[k] * 1.8 + 0.3).min(1.));
-        let mut n = 0;
-        for gl in gfx.glints() {
-            let p = v3(gl[0], gl[1], gl[2]);
-            let to = eye - p;
-            let d = to.len();
-            if d > 140. || v3(gl[3], gl[4], gl[5]).dot(to) <= 0. {
-                continue;
-            }
-            // Each its own beat: out most of the time, a quick flare now and then.
-            let h = (p.x * 12.9898 + p.y * 4.1 + p.z * 78.233).sin() * 43758.547;
-            let h = h - h.floor();
-            let s = (g.time * (2. + h * 3.) + h * 40.).sin();
-            if s < 0.75 {
-                continue;
-            }
-            let k = (s - 0.75) * 4. * (0.25 + d * 0.004);
-            let (r, u) = (self.right * k, self.up * k);
-            let mm = M4([
-                r.x, r.y, r.z, 0., u.x, u.y, u.z, 0., 0., 0., 1., 0., p.x, p.y, p.z, 1.,
-            ]);
-            self.batch.fx(Fx::Star, true, &mm, col, 1.);
-            n += 1;
-            if n >= 400 {
-                break;
-            }
         }
     }
 }

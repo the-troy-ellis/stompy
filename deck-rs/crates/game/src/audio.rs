@@ -604,17 +604,12 @@ impl Audio {
                     ns.push((0.3, 0.25, 700., 90., Low, 0.));
                 }
                 // Rock: a crack, then chips.
-                Bite::Rock | Bite::Ore => {
+                Bite::Rock => {
                     ns.push((0.07, 0.35, 5200., 1800., Band, 0.));
                     os.push((Square, 260., 130., 0.08, 0.06, 0.));
                     os.push((Sine, 70., 30., 0.25, 0.25, 0.));
                     for k in 0..4 {
                         ns.push((0.03, 0.08, 3600., 2400., Band, 0.09 + k as f32 * 0.07));
-                    }
-                    if b == Bite::Ore {
-                        // The reveal: a bright chime over the crack.
-                        os.push((Sine, 1568., 1568., 0.9, 0.05, 0.06));
-                        os.push((Sine, 2349., 2349., 0.7, 0.035, 0.1));
                     }
                 }
                 // Bedrock: a dull clank; it doesn't give.
@@ -644,7 +639,7 @@ impl Audio {
                     os.push((Sine, 72., 36., 0.22, 0.16, 0.));
                     ns.push((0.2, 0.11, 420., 90., Low, 0.));
                 }
-                Bite::Rock | Bite::Ore | Bite::Bedrock => {
+                Bite::Rock | Bite::Bedrock => {
                     os.push((Sine, 82., 38., 0.2, 0.16, 0.));
                     ns.push((0.12, 0.08, 1500., 600., Band, 0.));
                     ns.push((0.22, 0.1, 380., 80., Low, 0.02));
@@ -766,6 +761,30 @@ impl Audio {
                 os.push((Sine, 90., 38., 0.45, 0.3 + 0.3 * k, 0.));
                 os.push((Square, 240., 150., 0.18, 0.08 + 0.06 * k, 0.));
                 ns.push((0.3, 0.2 + 0.2 * k, 1400., 300., Band, 0.));
+            }
+            // The digger hitting a chunk of ore (docs/specs/19-ore-and-the-third-body.md): a clang
+            // that rings, over a deep thump. It doesn't give.
+            Sfx::Clonk(k) => {
+                os.push((Sine, 84., 30., 0.5, 0.25 + 0.3 * k, 0.));
+                os.push((Square, 330., 318., 0.25, 0.05 + 0.05 * k, 0.));
+                os.push((Tri, 742., 735., 0.7, 0.05 + 0.04 * k, 0.));
+                os.push((Sine, 1187., 1180., 0.9, 0.03, 0.01));
+                ns.push((0.06, 0.2 + 0.15 * k, 4200., 1500., Band, 0.));
+            }
+            // A chunk cut free, landing: a deep thud, its ring under it, the ground after.
+            Sfx::Drop(k) => {
+                os.push((Sine, 62., 20., 0.6 + 0.3 * k, 0.35 + 0.35 * k, 0.));
+                os.push((Tri, 290., 284., 0.6, 0.04 + 0.04 * k, 0.02));
+                ns.push((0.35 + 0.3 * k, 0.25 + 0.2 * k, 900., 60., Low, 0.));
+                for j in 0..4 {
+                    ns.push((0.05, 0.08 * k, 1800., 900., Band, 0.18 + j as f32 * 0.09));
+                }
+            }
+            // A chunk dug out enough to work: two bright notes and a shimmer.
+            Sfx::Bare => {
+                os.push((Sine, 1568., 1568., 0.9, 0.07, 0.));
+                os.push((Sine, 2349., 2349., 0.8, 0.05, 0.08));
+                ns.push((0.25, 0.03, 6500., 9000., High, 0.));
             }
             // Tiny robots under the digger: a tinny crunch and a squeak, more for more.
             Sfx::Squish(n) => {

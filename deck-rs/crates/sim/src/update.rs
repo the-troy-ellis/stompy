@@ -145,6 +145,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
             };
         }
     }
+    crate::ore::step(g, dt);
     if g.city_game() {
         crate::city::step(g, dt);
         crate::crowd::step(g, dt);

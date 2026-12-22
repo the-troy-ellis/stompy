@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Spec, not built** (2026-12-21). From a review of the city game. The owner: "The digger should be a third body. I want the ore to be discrete chunks that you dig out and once they're exposed the cultists can start harvesting". Waiting on the Ask below. |
+| Status | **Part 1, the chunks, built** (2026-12-22, below); parts 2 and 3 not built. From a review of the city game. The owner: "The digger should be a third body. I want the ore to be discrete chunks that you dig out and once they're exposed the cultists can start harvesting". "Go ahead", to part 1. The Ask below is still open. |
 | Milestone | M2 (the loop, closed) |
 | Depends on | `07-crowd.md` (the ore loop), `09-ground.md` and `11-digger-engine.md` (the digger), `13-furnace-and-surgeon.md` (cities, stepping in), bug 15 in `../bugs.md` |
 
@@ -120,6 +120,52 @@ Each part can be played by itself.
 
 Then the owner plays it, with `20-the-crowd-answers.md`, before anything
 else is added.
+
+## Part 1, as built (2026-12-22)
+
+In Free Play's DIGGER, with the camp. `crates/sim/src/ore.rs`; drawn by
+`crates/game/src/scene/ore.rs`.
+
+- **The seams are gone** from the ground in every place, with their glints
+  and the `biteOre` row. Ore is chunks only.
+- **Laid in fields:** one about 65 m ahead of the digger's start and to its
+  right, in sight, with one or two small chunks sticking out of the ground;
+  more all over the map, about 300 m apart, none on your start. In the
+  desert that's 333 chunks. Each field is one big, three middling and five
+  small, about 300 ore.
+- **How bare** is 32 points spread over a chunk. Lying on a floor with
+  everything else dug away, about two thirds of them are open, so that
+  counts as all of it. A quarter of that and it's found: the chime and the
+  flash, once.
+- **Places.** A robot keeps its place at a chunk till it's home with its
+  piece. They stand round the chunk, along the floor beside it, as far as
+  the floor goes without a step over 1.6 m, and face it. A chunk that's
+  bare but has no floor beside it (over your head) is worked by nobody till
+  there is one.
+- **The first piece mined** lets the ground go from where the chunk sat, so
+  as it shrinks it leaves a hollow, not a mound.
+- **The digger against one** (`digger::against_ore`): it can't go in. Hit
+  at over 3 m/s it clangs, once each half second; pushed on into while
+  boring, it slides round the side it's already on (dead on, to its right)
+  at up to 5 m/s. One pass along a big one bares enough for the first
+  robots.
+- **Dropping:** with over half of it open and nothing under it, it falls
+  straight down, lands on the first floor, and flattens the robots there.
+- **Sensing:** the nearest chunk nobody has found, from 40 m, by the ping
+  and the arrow as before. Its shape shows through the ground, faint at
+  40 m and plainer the nearer.
+- **Cost:** 333 chunks are laid in 3 ms; on the build machine a frame of the
+  sim went from 0.02 to 0.07 ms with them (worst 0.3), some of it the
+  robots now having work (`ore_cost`, an ignored test).
+- **For the tools:** `--ore-look` (two chunks dug out by the camp, robots
+  at them, from above) and `--ore-bore` (the digger boring at a big one).
+- **Different from the spec above:** a chunk shrinks evenly, not a face at a
+  time. Demigods still walk through a chunk, as they do through a boulder.
+- **Still boulders in CITY**, until part 3.
+
+**Deck check: open.** What to try: is finding one easy with the HUD's arrow
+and without it, is digging right round a big one a pleasure or a chore, and
+does the clang feel like hitting something that won't move?
 
 ## Not in this
 

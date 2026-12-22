@@ -292,8 +292,13 @@ const RAM_KNOCK: f32 = 24.;
 const RAM_SHOVE: f32 = 9.;
 const RAM_DAZE: f32 = 0.5;
 /// Sensing ore: how far, and how often it feels round.
-pub const SENSE: f32 = 20.;
+pub const SENSE: f32 = 40.;
 const SENSE_T: f32 = 0.4;
+/// Against a chunk of ore: how fast it's put back out of it (m/s), the slowest hit that clangs, and
+/// how fast it slides round one it's boring at.
+const ORE_OUT: f32 = 40.;
+const ORE_CLONK: f32 = 3.;
+const ORE_SLIDE: f32 = 5.;
 /// Without the gyro (the owner, 2026-12-01: "the digger rolling and tumbling when the gyro isn't
 /// engaged and when it is it rolls upright or banks along curves and roll smoothly through
 /// tunnels"; 2026-12-02: "the ball should roll like a ball unless the gyro is engaged"), a free
@@ -385,6 +390,9 @@ pub struct Digger {
     /// Ore it senses in the ground near it (the nearest piece, within `SENSE` m), worked out
     /// every `SENSE_T` s, and the time to its next ping.
     pub ore_near: Option<V3>,
+    /// Time till a chunk of ore can clang on it again, and to the next grain of scraping round one.
+    pub clonk_t: f32,
+    pub grind_t: f32,
     pub sense_t: f32,
     pub ping_t: f32,
     /// Dazed after ramming something (seconds left): the stick does nothing.
@@ -529,6 +537,8 @@ impl Digger {
             drawn: 0.,
             fork: None,
             ore_near: None,
+            clonk_t: 0.,
+            grind_t: 0.,
             sense_t: 0.,
             ping_t: 0.,
             daze: 0.,
@@ -647,7 +657,7 @@ fn bite_hard(b: Bite) -> f32 {
         Bite::Loose => 1.,
         Bite::Earth => 1.35,
         Bite::Scrap => 1.6,
-        Bite::Rock | Bite::Ore => 1.8,
+        Bite::Rock => 1.8,
         Bite::Bedrock => 2.,
     }
 }
@@ -657,7 +667,7 @@ fn bore_speed(m: Mat) -> f32 {
         Bite::Loose => 1.1,
         Bite::Earth => 0.9,
         Bite::Scrap => 0.8,
-        Bite::Rock | Bite::Ore => 0.62,
+        Bite::Rock => 0.62,
         Bite::Bedrock => 0.,
     }
 }
@@ -747,6 +757,7 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     }
     if d.phase != Phase::Under {
         ram(g, &mut d);
+        against_ore(g, &mut d, 0., dt);
     }
     shell(&mut d, dt);
     // On the gyro it leans into a curve like a wheel: as much as its turn throws it out.
@@ -1688,6 +1699,77 @@ fn ram(g: &mut Game, d: &mut Digger) {
         return;
     }
 }
+/// Up against a chunk of ore (`ore.rs`): it doesn't give. Hit, it clangs and jolts; pushed on into,
+/// the ball slides round its side, scraping, and boring it digs out the ground there as it goes.
+/// `push` is how fast it's being driven on, boring.
+fn against_ore(g: &mut Game, d: &mut Digger, push: f32, dt: f32) {
+    d.clonk_t = (d.clonk_t - dt).max(0.);
+    d.grind_t = (d.grind_t - dt).max(0.);
+    let under = d.phase == Phase::Under;
+    for k in 0..g.chunks.len() {
+        let c = &g.chunks[k];
+        let reach = c.r() + ROLL_R;
+        let mut to = d.pos - c.pos;
+        let dist = to.len();
+        if dist >= reach {
+            continue;
+        }
+        // Out the way it's in by; not down into the ground, off one that's over it.
+        if !under && to.y < 0. {
+            to.y = 0.;
+        }
+        let n = if to.len() > 0.05 {
+            to.norm()
+        } else {
+            d.fwd() * -1.
+        };
+        let sp = d.vel.len();
+        let closing = -d.vel.dot(n);
+        d.pos += n * (reach - dist).min(ORE_OUT * dt);
+        if closing <= 0. {
+            continue;
+        }
+        d.vel += n * closing;
+        if under {
+            // Pushed on, round it: the way it's already to one side of it, dead on it to its
+            // right.
+            let went = d.fwd();
+            let along = went - n * went.dot(n);
+            let side = if along.len() > 0.15 {
+                along.norm()
+            } else {
+                v3(-went.z, 0., went.x)
+            };
+            d.pos += side * (clamp(push, 0., ORE_SLIDE) * dt);
+        }
+        let at = c.pos + n * c.r();
+        let bright = crate::ore::col(g).map(|v| (v * 1.5 + 0.2).min(1.));
+        let sparks = |g: &mut Game, n_of: usize, fast: f32| {
+            for _ in 0..n_of {
+                let mut q = || g.rng.range(-1., 1.);
+                let v = (n + v3(q(), q() + 0.4, q()) * 0.9) * fast;
+                particle(g, at, v, 0.5, 0.22, bright, PKind::Spark, 16.);
+            }
+        };
+        if closing > ORE_CLONK && d.clonk_t <= 0. {
+            let k = clamp(closing / 16., 0.35, 1.);
+            d.clonk_t = 0.5;
+            d.squash.kick(3. + 6. * k);
+            if !under {
+                d.vel += n * (closing * 0.3); // a bounce off it
+            }
+            sparks(g, 8, 6. + 6. * k);
+            g.sfx(Sfx::Clonk(k), Some(at));
+            me(g, Feel::Clonk, k);
+        } else if sp > 1. && d.grind_t <= 0. {
+            let k = clamp(sp / 8., 0.3, 1.);
+            d.grind_t = CLIMB_GRAIN;
+            sparks(g, 2, 5.);
+            g.sfx(Sfx::Climb(k), Some(at));
+            me(g, Feel::Climb, k);
+        }
+    }
+}
 /// A skid: spun faster than it's going (just launched), or dragged faster than it spins (landing
 /// at speed): grit spraying from under it and a grind.
 fn skid(g: &mut Game, d: &mut Digger, slip: f32, dt: f32) {
@@ -2100,33 +2182,15 @@ fn stick(d: &Digger, i: &Input) -> Option<(f32, f32)> {
 /// The rush of speed: a grain of rolling or whooshing sound and a buzz in the hands, quicker and
 /// stronger the faster it goes; dust thrown up behind it on the surface.
 /// Sensing ore (the tiny robots need it found, and boring about blind for it is a chore): every
-/// `SENSE_T` s it feels round itself for ore still in the ground within `SENSE` m, and pings: a
+/// `SENSE_T` s it feels round itself for a chunk still in the ground within `SENSE` m, and pings: a
 /// chime and a light buzz, quicker and louder the nearer (the HUD shows which way and how far).
 fn sense(g: &mut Game, d: &mut Digger, dt: f32) {
     d.sense_t -= dt;
     if d.sense_t <= 0. {
         d.sense_t = SENSE_T;
-        d.ore_near = None;
-        let mut best = f32::INFINITY;
-        // Points on shells round it, spread evenly (a golden-angle spiral on each).
-        for (ring, r) in [4f32, 7., 10., 13., 16., 20.].into_iter().enumerate() {
-            let n = 12 + ring * 10;
-            for k in 0..n {
-                let y = 1. - 2. * (k as f32 + 0.5) / n as f32;
-                let rr = (1. - y * y).max(0.).sqrt();
-                let a = k as f32 * 2.399_963 + ring as f32;
-                let p = d.pos + v3(a.cos() * rr, y, a.sin() * rr) * r;
-                if r < best && g.ter.material(p) == Mat::Ore {
-                    best = r;
-                    d.ore_near = Some(p);
-                }
-            }
-            if d.ore_near.is_some() {
-                break; // the nearest shell with ore
-            }
-        }
+        d.ore_near = crate::ore::hidden_near(g, d.pos, SENSE);
     }
-    let Some(at) = d.ore_near else {
+    let Some(at) = d.ore_near.filter(|p| (*p - d.pos).len() < SENSE) else {
         return;
     };
     let k = clamp(1. - (at - d.pos).len() / SENSE, 0., 1.);
@@ -2516,13 +2580,6 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
     let dir = fwd * d.pitch.cos() + v3(0., d.pitch.sin(), 0.);
     // What's ahead sets the pace.
     let ahead = g.ter.material(d.pos + dir * (tr + 0.6));
-    if ahead != d.mat && ahead == Mat::Ore {
-        g.sfx(Sfx::Bite(Bite::Ore), None); // the reveal
-    }
-    if ahead == Mat::Ore {
-        // A face of ore cut: the tiny robots can mine it, from its tunnel's floor here.
-        crate::crowd::reveal(g, d.pos - v3(0., tr - 0.1, 0.));
-    }
     if ahead != Mat::Air {
         d.mat = ahead;
     }
@@ -2556,6 +2613,7 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
     d.spin_to(v3(0., 1., 0.), fwd, sp);
     let from = d.pos;
     d.pos += d.vel * dt;
+    against_ore(g, d, want, dt);
     // Boring: the tunnel behind it, and ground that gives way over anyone standing on it.
     let (n, _) = g.ter.dig(from, d.pos, tr);
     if n > 0 {
@@ -2626,7 +2684,7 @@ fn spoil(g: &mut Game, d: &mut Digger, dir: V3) {
         Bite::Loose => (6, 0.3),
         Bite::Earth => (4, 0.55),
         Bite::Scrap => (4, 0.7),
-        Bite::Rock | Bite::Ore | Bite::Bedrock => (3, 0.9),
+        Bite::Rock | Bite::Bedrock => (3, 0.9),
     };
     let r = ROLL_R;
     for _ in 0..n {
@@ -2643,7 +2701,7 @@ fn spoil(g: &mut Game, d: &mut Digger, dir: V3) {
         );
         particle(g, at, v, life, s, col, PKind::Debris, 22.);
     }
-    if matches!(bite, Bite::Rock | Bite::Ore | Bite::Bedrock) {
+    if matches!(bite, Bite::Rock | Bite::Bedrock) {
         for _ in 0..2 {
             let rr = &mut g.rng;
             let a = rr.range(0., TAU);

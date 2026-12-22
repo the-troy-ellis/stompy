@@ -202,6 +202,12 @@ up into a ball to roll, dig and ride its tunnels.
 | R4, L4, right stick click | E, Shift | Scoop: a bite ahead and down, or straight down standing still. Pressed in rhythm they chain, bigger each time, up to four. | |
 | Right stick sideways, or the gyro | The mouse sideways | Swing the camera round; it stays there a moment, then lazily follows the way it's going (not when it's coming back toward it). | Underground and in a tube it looks down from above and behind, through the ground (but steered as the camera faces there, spinning the gyro up or standing, it stays put as it does on the surface). |
 
+Ore lies in the ground in chunks. The arrow and the pings lead to the nearest
+one you haven't found, and close by its shape shows through the ground. It
+can't be bored: dig round it. Once enough of it is bare it chimes, and your
+robots come for it, more of them the more you clear
+(`specs/19-ore-and-the-third-body.md`).
+
 A pit or a caved-in tunnel under a demigod knocks it down.
 
 ### Up at a city's surgeon (Free Play, CITY: ON)

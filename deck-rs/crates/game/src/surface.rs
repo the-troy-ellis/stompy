@@ -11,9 +11,6 @@ use stompy_sim::math::*;
 #[derive(Default)]
 pub struct Surface {
     pub data: Vec<f32>,
-    /// Where the surface cuts an ore seam: a point on each face of ore and its normal, for the
-    /// glints.
-    pub glints: Vec<[f32; 6]>,
 }
 impl Surface {
     pub fn tris(&self) -> usize {
@@ -71,7 +68,6 @@ impl Mesher {
     /// A chunk's surface from its copied-out corners, into `out`: on any thread.
     pub fn mesh_job(&mut self, job: &MeshJob, paint: &Paint, out: &mut Surface) {
         out.data.clear();
-        out.glints.clear();
         let n = CH + 3; // corners gathered a side, from one before the chunk
         let nc = CH + 1; // cells with a vertex a side: the chunk's and one before it
         let at = |x: usize, y: usize, z: usize| (y * n + z) * n + x;
@@ -160,10 +156,6 @@ impl Mesher {
                 }
                 .norm();
                 let col = paint.face(mat, centre, fnorm, band(depth, inside, job.seed));
-                if mat == Mat::Ore {
-                    let g = centre + fnorm * 0.08;
-                    surf.glints.push([g.x, g.y, g.z, fnorm.x, fnorm.y, fnorm.z]);
-                }
                 // Wound from the four cells' order round the edge, so it faces out the same
                 // way as its neighbours (bug 14: each triangle was turned to face `out` on its
                 // own, so where the surface folds inside a quad one of its two turned to face
@@ -316,40 +308,6 @@ mod tests {
             open.len(),
             open.first()
         );
-    }
-    #[test]
-    fn a_cut_through_an_ore_seam_glints_and_one_through_earth_does_not() {
-        let mut g = Grid::from_terrain(&Terrain::new(3, false), 2., 192., 30.);
-        // Find a seam a little way down, and one spot with none.
-        let (mut ore, mut none) = (None, None);
-        for k in (8..88).step_by(3) {
-            for i in (8..88).step_by(3) {
-                let p = g.pos(i, 0, k);
-                let at = v3(p.x, g.height(p.x, p.z) - 12., p.z);
-                let near = (0..12).any(|d| {
-                    let a = d as f32 * TAU / 12.;
-                    g.material_near(at + v3(a.cos() * 3., 0., a.sin() * 3.)) == Mat::Ore
-                });
-                if near && ore.is_none() {
-                    ore = Some(at);
-                } else if !near && g.material_near(at) == Mat::Earth && none.is_none() {
-                    none = Some(at);
-                }
-            }
-        }
-        let glints = |g: &mut Grid, at: V3| {
-            g.take_dirty(V3::ZERO);
-            g.carve(at, at, 4.);
-            let (mut m, mut s) = (Mesher::default(), Surface::default());
-            let mut n = 0;
-            for id in g.take_dirty(V3::ZERO) {
-                m.mesh(g, id, &mut s);
-                n += s.glints.len();
-            }
-            n
-        };
-        assert!(glints(&mut g, ore.expect("a seam")) > 0);
-        assert_eq!(glints(&mut g, none.expect("plain earth")), 0);
     }
     #[test]
     fn a_cut_face_shows_bands() {

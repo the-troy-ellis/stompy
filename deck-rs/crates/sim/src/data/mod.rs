@@ -1082,9 +1082,9 @@ pub const KNUCKLES_MULT: f32 = 1.5;
 keyed!(/// Every event that is felt.
     Feel { Step, NearStep, Blastoff, Land, FireAc, FireGauss, FireMg, FireBolt, Bolt, FireLrm, Hit, Shutdown, Restart,
         SectionLost, Death, Explosion, Punch, Punched, Stomp, Whiff, Blast, FusionFire, Wrecked,
-        Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteOre, BiteBedrock, BiteScrap, Collapse,
+        Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteBedrock, BiteScrap, Collapse,
         Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Smelt, Place, Raise, Birth, Climb, Fork, Dash, DashBack, Bore,
-        StoreyDown, Crumple, Wade, Charge, Lance });
+        StoreyDown, Crumple, Wade, Charge, Lance, Clonk, Bare, ChunkDrop });
 /// One row: each column multiplied by the event's intensity.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeelRow {
@@ -1190,8 +1190,6 @@ pub static FEEL: [FeelRow; Feel::N] = [
     fr(0.3, 0., 0.3, 0., 0., 0., 0.15, 0.5, 0., 2., 30., 0.),
     // biteRock: a crack, sharper (rock, ice, basalt, paving).
     fr(0.35, 0., 0.5, 0., 0., 0., 0.2, 0.55, 0., 1., 40., 0.),
-    // biteOre: rock's crack and the reveal, a glint of white.
-    fr(0.35, 0., 0.5, 0., 0.06, 0., 0.2, 0.55, 0., 1., 45., 0.),
     // biteBedrock: a dull clank; it doesn't give.
     fr(0.45, 0., 0.35, 0., 0., 0., 0.3, 0.7, 0., 0., 55., 0.),
     // biteScrap: a clang in the forest's old scrap.
@@ -1272,6 +1270,14 @@ pub static FEEL: [FeelRow; Feel::N] = [
     // lance: a laser let go, k by its charge, on the shooter only: a small kick, a light shake, a
     // short bass, a buzz in the hands.
     fr(0.3, 0., 0.25, 0., 0.08, 0., 0.15, 0.45, 0.1, 0., 35., 0.),
+    // Ore in chunks (docs/specs/19-ore-and-the-third-body.md). clonk: the digger hitting a chunk, k
+    // by how fast: it doesn't give. A hard jolt, a deep thump, a strong buzz.
+    fr(0.9, 0., 0.5, 0., 0., 0.3, 0.4, 1.0, 0.3, 1., 90., 0.),
+    // bare: a chunk dug out enough to work, less the further away: a glint of white, a tick.
+    fr(0.05, 0., 0., 0., 0.06, 0., 0., 0.12, 0., 0., 22., 0.),
+    // chunkDrop: a chunk cut free landing, k by its size and its fall, less the further away: the
+    // ground shaken, a deep thump, a long rumble.
+    fr(0.6, 0., 0.7, 0., 0., 0., 0.3, 1.2, 0.3, 4., 120., 0.),
 ];
 pub fn feel_row(e: Feel) -> &'static FeelRow {
     &FEEL[e.i()]

@@ -37,6 +37,7 @@ pub mod jets;
 pub mod mech;
 pub mod melee;
 pub mod missiles;
+pub mod ore;
 pub mod print;
 pub mod report;
 pub mod sprawl;

@@ -80,8 +80,10 @@ pub struct Args {
     pub dig_open: Option<f32>,
     /// The tiny robots lined up by a demigod's feet, looked at from this many radians round (tools).
     pub crowd_look: Option<f32>,
-    /// As the digger: an ore pit 20 m from its camp, the camp watched from above (tools).
+    /// As the digger: chunks of ore dug out by its camp, the robots at them watched from above; or
+    /// boring at a big one in the ground (tools).
     pub ore_look: bool,
+    pub ore_bore: bool,
     /// Look at the digger from this many radians round from its nose (tools).
     pub dig_view: Option<f32>,
     /// The dither's pattern for this run (tools; `dither.rs`).
@@ -329,6 +331,9 @@ pub(super) fn apply(app: &mut App, a: Args) {
                 stompy_sim::city::step_in(&mut app.g, id);
             }
         }
+        if a.ore_bore {
+            ore_bore(&mut app.g);
+        }
         if a.ore_look {
             app.crowd_cam = Some(ore_look(&mut app.g));
         }
@@ -546,8 +551,23 @@ fn city_look(g: &mut stompy_sim::Game) {
     s.look = 2.4;
 }
 
-/// The tools' `--ore-look`: an ore pit dug 20 m from the digger's camp (a face of ore on its
-/// floor), and a camera up and back from the camp looking across it to the pit.
+/// The tools' `--ore-bore`: a big chunk of ore 18 m down, and the digger under the ground 24 m off
+/// it, boring at it a little to one side.
+fn ore_bore(g: &mut stompy_sim::Game) {
+    let Some(d) = g.digger.as_mut() else {
+        return;
+    };
+    let f = d.fwd();
+    let at = d.pos + f * 40. - v3(0., 18., 0.);
+    (d.pos, d.ball) = (at - f * 24. + v3(f.z, 0., -f.x) * 1.5, true);
+    (d.phase, d.cam_yaw) = (stompy_sim::digger::Phase::Under, d.heading);
+    let from = d.pos;
+    g.chunks.retain(|c| (c.pos - at).len() > 14.);
+    stompy_sim::ore::lay(g, at, stompy_sim::ore::Size::Big, 2);
+    g.ter.dig(from, from, g.dig_opts.tunnel_r);
+}
+/// The tools' `--ore-look`: a middling chunk of ore dug out of the ground 24 m from the digger's
+/// camp, a small one by it, and a camera up over the pit looking across it to the camp.
 fn ore_look(g: &mut stompy_sim::Game) -> Cam {
     let Some(camp) = g.crowd.camps.first().map(|c| c.pos) else {
         return Cam {
@@ -557,13 +577,16 @@ fn ore_look(g: &mut stompy_sim::Game) -> Cam {
             roll: 0.,
         };
     };
-    let at = camp + v3(20., 0., 0.);
+    use stompy_sim::ore::{lay, Size};
+    let at = camp + v3(24., 0., 0.);
     let top = g.ter.height(at.x, at.z);
-    g.ter
-        .dig(v3(at.x, top + 1., at.z), v3(at.x, top - 3., at.z), 4.);
-    let floor = v3(at.x, g.ter.height(at.x, at.z), at.z);
-    stompy_sim::crowd::reveal(g, floor);
-    let mid = camp + v3(10., 0., 0.);
+    let low = v3(at.x, top - 1.5, at.z);
+    g.ter.dig(low + v3(-3., 1., 0.), low + v3(3., 0., 0.), 6.);
+    let floor = |g: &stompy_sim::Game, x: f32| v3(x, g.ter.height(x, at.z), at.z);
+    let (big, small) = (floor(g, at.x + 1.5), floor(g, at.x - 4.5));
+    lay(g, big + v3(0., 2.4, 0.), Size::Middling, 3);
+    lay(g, small + v3(0., 1.4, 2.), Size::Small, 6);
+    let mid = camp + v3(20., 0., 0.);
     let mid = v3(mid.x, g.ter.height(mid.x, mid.z), mid.z);
     // The digger by the camp, so the idle ones cheer it.
     if let Some(d) = g.digger.as_mut() {
@@ -575,8 +598,8 @@ fn ore_look(g: &mut stompy_sim::Game) -> Cam {
         );
     }
     Cam {
-        eye: mid + v3(-6., 9., -16.),
-        at: mid + v3(0., 0.5, 0.),
+        eye: mid + v3(9., 15., -11.),
+        at: mid + v3(3., -4., 0.5),
         fov: 1.0,
         roll: 0.,
     }

@@ -9,7 +9,8 @@
 > **2026-12-21:** cheering, kneeling, scattering and the honour are now in
 > [20-the-crowd-answers.md](20-the-crowd-answers.md), and ore as chunks in
 > [19-ore-and-the-third-body.md](19-ore-and-the-third-body.md). Where they
-> differ from this, they win.
+> differ from this, they win. The chunks are built (2026-12-22): where this
+> says a seam, a cut face or a spot of 12, it's now a chunk.
 
 ## Summary
 
@@ -239,7 +240,7 @@ The owner: "Lets move onto the ore loop". `crates/sim/src/crowd.rs`, drawn by
     stomped, both counted, a crunch where it lands.
 - **Not yet:** the other side's camp, scattering, kneeling in your path,
   the far-off simpler drawing, and ore doing more than growing the camp.
-- For the tools: `--ore-look` digs an ore pit 20 m from the camp and
+- For the tools: `--ore-look` digs two chunks out by the camp and
   watches from above.
 
 ## Ask

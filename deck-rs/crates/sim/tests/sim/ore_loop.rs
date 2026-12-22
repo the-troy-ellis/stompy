@@ -1,18 +1,26 @@
-//! The ore loop's first slice: tiny robots gather the ore the digger cuts (07-crowd.md).
+//! The ore loop's first slice: tiny robots gather the ore the digger digs out (07-crowd.md).
 use super::*;
 use stompy_sim::digger::Phase;
 
 use stompy_sim::crowd::{self, Job};
+use stompy_sim::ore::{self, Size};
 
-/// A pit `d` m from the camp along +x, open to the sky, with a face of ore on its floor.
+/// No ore in the ground but what the test lays.
+pub(crate) fn no_ore(g: &mut Game) {
+    g.chunks.clear();
+    g.crowd.spots.clear();
+}
+
+/// A pit `d` m from the camp along +x, open to the sky, with a small chunk of ore on its floor.
 pub(crate) fn ore_pit(g: &mut Game, d: f32) -> V3 {
+    no_ore(g);
     let camp = g.crowd.camps[0].pos;
     let at = camp + v3(d, 0., 0.);
     let top = g.ter.height(at.x, at.z);
     g.ter
         .dig(v3(at.x, top + 1., at.z), v3(at.x, top - 3., at.z), 4.);
     let floor = v3(at.x, g.ter.height(at.x, at.z), at.z);
-    crowd::reveal(g, floor);
+    ore::lay(g, floor + v3(0., 1.7, 0.), Size::Small, 1);
     floor
 }
 
@@ -51,7 +59,7 @@ fn tiny_robots_carry_ore_home_from_a_pit_open_to_the_sky() {
     let carrying = g.crowd.bots.iter().filter(|b| b.carry).count() as u32;
     assert_eq!(
         c.ore + carrying + g.crowd.spots[0].left,
-        crowd::SPOT_ORE,
+        Size::Small.ore(),
         "every piece counted"
     );
     assert!(sfx_count(&g, "mined") > 0);
@@ -63,7 +71,11 @@ fn ore_underground_is_reached_only_through_the_diggers_tunnels() {
     let mut g = dig_game(41);
     let camp = g.crowd.camps[0].pos;
     let deep = camp + v3(30., g.ter.height(camp.x + 30., camp.z) - camp.y - 14., 0.);
-    crowd::reveal(&mut g, deep);
+    no_ore(&mut g);
+    // (in a hole of its own, all bare)
+    g.ter.dig(deep, deep, 5.);
+    ore::lay(&mut g, deep - v3(0., 3.2, 0.), Size::Small, 1);
+    assert!(g.crowd.spots[0].places > 0, "bare enough to work");
     steps(&mut g, &input(), 60 * 20);
     assert_eq!(g.crowd.camps[0].ore, 0);
     assert!(
@@ -73,7 +85,8 @@ fn ore_underground_is_reached_only_through_the_diggers_tunnels() {
     // A tunnel to it: they go in by its mouth, along it, and bring the ore home.
     let mut g = dig_game(41);
     let end = ore_tunnel(&mut g, 8., 0.);
-    crowd::reveal(&mut g, end);
+    no_ore(&mut g);
+    ore::lay(&mut g, end + v3(2.5, 1.8, 0.), Size::Small, 1);
     let mut went_in = false;
     for _ in 0..60 * 90 {
         update(&mut g, &input(), DT);
@@ -109,8 +122,10 @@ fn a_tunnel_with_its_mouth_near_the_camp_is_the_short_way() {
         g.ter.dig(w[0], w[1], R);
     }
     g.tubes.list.push(path);
-    crowd::reveal(&mut g, end);
-    let r = crowd::route(&g, camp, end).expect("a way there");
+    no_ore(&mut g);
+    ore::lay(&mut g, end + v3(-4., 1.8, 0.), Size::Small, 1);
+    let ore = g.crowd.spots[0].pos;
+    let r = crowd::route(&g, camp, ore).expect("a way there");
     let first = r[0].at;
     // (near its mouth the tunnel's shallow enough to be open to the sky: they walk in along
     // that trench and go under a little way along it)
@@ -157,46 +172,6 @@ fn the_digger_rolling_fast_flattens_tiny_robots_and_slow_nudges_them_aside() {
 }
 
 #[test]
-fn boring_into_ore_cuts_a_face_the_robots_can_mine() {
-    let mut g = dig_game(45);
-    // Ore somewhere under the camp's ground, 10 to 30 m down.
-    let ore = ore_near_start(&g);
-    // Boring at it from 8 m off.
-    let dd = g.digger.as_mut().unwrap();
-    dd.heading = 0.;
-    dd.pos = ore - v3(0., 0., 8.);
-    (dd.ball, dd.phase, dd.dig) = (true, Phase::Under, true);
-    steps(
-        &mut g,
-        &Input {
-            thr: 1.,
-            energy: true,
-            ..input()
-        },
-        90,
-    );
-    assert!(!g.crowd.spots.is_empty(), "a face of ore, cut");
-}
-
-/// Ore somewhere 10 to 30 m down near where the digger starts.
-pub(crate) fn ore_near_start(g: &Game) -> V3 {
-    let start = dg(g).pos;
-    for i in 0..40 {
-        for k in 0..40 {
-            let (x, z) = (start.x + i as f32 * 4. - 80., start.z + k as f32 * 4. - 80.);
-            let top = g.ter.undug(x, z);
-            for d in [12., 16., 20., 24., 28.] {
-                let p = v3(x, top - d, z);
-                if g.ter.material(p) == stompy_sim::ground::Mat::Ore {
-                    return p;
-                }
-            }
-        }
-    }
-    panic!("no ore near the start");
-}
-
-#[test]
 fn the_digger_senses_ore_near_it_and_pings() {
     // Held still at `at` a few seconds: the pings, and what it sensed.
     let held = |g: &mut Game, at: V3| {
@@ -211,21 +186,28 @@ fn the_digger_senses_ore_near_it_and_pings() {
         (sfx_count(g, "ping"), dg(g).ore_near)
     };
     let mut g = dig_game(46);
-    let ore = ore_near_start(&g);
-    let at = ore + v3(0., 0., 5.);
+    no_ore(&mut g);
+    let start = dg(&g).pos;
+    let ore = v3(
+        start.x + 20.,
+        g.ter.undug(start.x + 20., start.z) - 16.,
+        start.z,
+    );
+    ore::lay(&mut g, ore, Size::Small, 1);
+    let at = ore + v3(0., 0., 7.);
     // (held in a hole of its own, not in the rock, which the ball would be pushed out of)
     g.ter.dig(at, at, 2.6);
     let (near, sensed) = held(&mut g, at);
     let sensed = sensed.expect("it senses the ore");
     assert!(
-        (sensed - at).len() <= 6.,
+        (sensed - at).len() <= 8.,
         "the nearest, {}",
         (sensed - at).len()
     );
     assert!(near >= 5, "pinging quickly: {near} in 3 s");
     // High over the ground, nothing within reach: silence.
     let top = g.ter.height(ore.x, ore.z);
-    let (none, sensed) = held(&mut g, v3(ore.x, top + 15., ore.z));
+    let (none, sensed) = held(&mut g, v3(ore.x, top + 40., ore.z));
     assert!(
         sensed.is_none() && none == 0,
         "nothing near, nothing sensed"

@@ -166,3 +166,4 @@ port spec's "Changed" list is approved.
 | 2026-11-27 | Rust version | (n/a) | pinned in `rust-toolchain.toml` | fmt and clippy don't drift between builds |
 | 2026-12-21 | Ore, and the digger in the city game | (n/a: this build had seams in the ground, and the digger only in its own mode) | ore is discrete chunks you dig out, harvested once they're bare; the digger is a third body to hop into (specs/19-ore-and-the-third-body.md, not built) | the owner: "I want the ore to be discrete chunks that you dig out and once they're exposed the cultists can start harvesting" |
 | 2026-12-21 | Stepping on your own robots | (n/a) | an honour when it's rare, fear when it's too often (specs/20-the-crowd-answers.md, not built) | the owner: "Too often and it shifts to fear" |
+| 2026-12-22 | Ore in chunks, part 1 | (n/a) | built in Free Play's DIGGER; the seams are gone from the ground in every place (specs/19-ore-and-the-third-body.md) | the owner: "Go ahead" |

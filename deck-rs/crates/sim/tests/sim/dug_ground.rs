@@ -178,7 +178,7 @@ fn a_crater_sounds_and_feels_like_what_it_bit() {
     // Deep down it's rock (or a seam in it).
     g.events.clear();
     stompy_sim::dig::crater(&mut g, v3(x, top - 36., z), 4.);
-    assert!(matches!(bites(&g)[..], [Bite::Rock | Bite::Ore]));
+    assert!(matches!(bites(&g)[..], [Bite::Rock]));
     // Far off, heard but not felt.
     let mut g = grid_game(10);
     g.shake = 0.;
