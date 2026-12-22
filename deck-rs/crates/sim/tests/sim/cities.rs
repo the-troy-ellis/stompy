@@ -4,6 +4,7 @@ use super::*;
 
 // --- Cities and their surgeons (docs/specs/13-furnace-and-surgeon.md) --------------------------
 use stompy_sim::city::{self, REACH};
+use stompy_sim::crowd;
 
 pub(crate) fn city_game(seed: u32) -> Game {
     let mut g = flat_game(Ch::Kestrel, seed);
@@ -450,4 +451,39 @@ fn a_city_in_play_has_no_wall_and_no_sprawl() {
     assert!(!g.cities[c].wall);
     assert!(g.cities[c].shacks.is_empty());
     assert_eq!(stompy_sim::sprawl::beds(&g, c), 0);
+}
+
+#[test]
+fn robots_go_round_the_furnace_the_short_way_and_never_stick_behind_it() {
+    // Bug 15: with the furnace between the yard and the ore, they were turned round it the long
+    // way, and ended up pinned at the back of it for good.
+    let mut g = city_game(7);
+    let o = g.cities[0].pos;
+    g.crowd.spots.clear();
+    g.boulders.clear();
+    // (The other cities' robots would come for it too.)
+    g.crowd.bots.retain(|b| b.camp == 0);
+    // Ore straight across the furnace from the yard, and a little to each side of that.
+    let yard = city::yard_dir();
+    for side in [-12., 0., 12.] {
+        city::boulder(&mut g, o - yard * 70. + v3(side, 0., 0.), 200);
+    }
+    steps(&mut g, &input(), 60 * 20);
+    let mut last: Vec<(V3, usize)> = vec![];
+    for _ in 0..6 {
+        let now: Vec<(V3, usize)> = g.crowd.bots.iter().map(|b| (b.pos, b.camp)).collect();
+        for (k, (at, camp)) in now.iter().enumerate() {
+            let b = &g.crowd.bots[k];
+            let out = matches!(b.job, crowd::Job::Out | crowd::Job::Home);
+            if out && *camp == 0 && last.len() == now.len() {
+                let went = (*at - last[k].0).len();
+                assert!(went > 0.5, "robot {k} stuck at {at:?} ({:?})", b.job);
+            }
+        }
+        last = now;
+        steps(&mut g, &input(), 60);
+    }
+    steps(&mut g, &input(), 60 * 120);
+    let fed = g.cities[0].furnace.fed;
+    assert!(fed >= 12., "and the ore comes home: {fed}");
 }

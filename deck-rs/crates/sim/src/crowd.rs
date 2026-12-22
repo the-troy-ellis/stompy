@@ -470,9 +470,10 @@ fn walk(g: &mut Game, b: usize, dt: f32) {
             let (ox, oz) = (x - o.x, z - o.z);
             let od = hypot2(ox, oz);
             if od < r && od > 1e-3 {
-                // Out to its edge, and on round it the shorter way.
+                // Out to its edge, and on round it the shorter way: the way that has some of where
+                // it's going in it (bug 15: it was the other).
                 let (nx, nz) = (ox / od, oz / od);
-                let turn = if nx * dir.z - nz * dir.x > 0. {
+                let turn = if nz * dir.x - nx * dir.z >= 0. {
                     1.
                 } else {
                     -1.
