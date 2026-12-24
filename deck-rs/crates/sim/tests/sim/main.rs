@@ -27,6 +27,7 @@ mod moods;
 mod ore_chunks;
 mod ore_loop;
 mod printing;
+mod raids;
 mod sticks;
 mod stress;
 mod third_body;

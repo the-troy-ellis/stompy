@@ -66,6 +66,8 @@ pub struct City {
     /// Its tiny robots' camp (`crowd.camps`), in the yard.
     pub camp: usize,
     pub furnace: Furnace,
+    /// Its flame: whose city it is (`raid.rs`).
+    pub flame: crate::raid::Flame,
     pub surgeon: Surgeon,
     /// Its buildings, placed and printed or waiting to be (`print.rs`).
     pub buildings: Vec<crate::print::Building>,
@@ -157,6 +159,7 @@ pub fn found(g: &mut Game, pos: V3, team: u8, kind: Ch) -> usize {
             metal: START_METAL,
             ..Default::default()
         },
+        flame: Default::default(),
         surgeon: Surgeon::new(base),
         buildings: vec![],
         made: vec![],
@@ -432,6 +435,7 @@ pub fn step(g: &mut Game, dt: f32) {
             f.flare_k = 0.;
         }
     }
+    crate::raid::step(g, dt);
     crate::print::step(g, dt);
     mend(g, dt);
     // Your demigod destroyed: back up at a surgeon after a moment.

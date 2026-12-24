@@ -231,6 +231,10 @@ The city, small, is always on, top left: its metal, its robots, what's being
 made or stuck. A building that's stuck says why, over it, always. The city
 sits on the right third of the view; the left two thirds are for the menus.
 
+**Embers and raids** (`specs/21-raids.md`) need no buttons. In a demigod,
+stand still by your own furnace and you take an ember. Stand by a rival's with
+no defender near and you stamp its flame out, then light yours.
+
 In a demigod's cockpit, or in the digger, **D-pad up** (Q) goes back up to the
 nearest of your surgeons. In the digger the rest is as in DIGGER (*The digger*,
 above).

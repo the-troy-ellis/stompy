@@ -176,6 +176,13 @@ pub enum Sfx {
     /// A surgeon's arm mending a plate, and cutting up a fallen demigod.
     Mend,
     Cut,
+    /// Raids (`raid.rs`): an ember taken; a stamp by a furnace; a flame gone out and one catching,
+    /// by how big; raiders near.
+    Ember,
+    Douse,
+    FlameOut(f32),
+    Lit(f32),
+    Alarm,
     Crumple(f32),
 }
 impl Sfx {
@@ -247,6 +254,11 @@ impl Sfx {
             Sfx::Crackle => "crackle",
             Sfx::Mend => "mend",
             Sfx::Cut => "cut",
+            Sfx::Ember => "ember",
+            Sfx::Douse => "douse",
+            Sfx::FlameOut(_) => "flameOut",
+            Sfx::Lit(_) => "lit",
+            Sfx::Alarm => "alarm",
             Sfx::Crumple(_) => "crumple",
         }
     }
@@ -447,6 +459,8 @@ pub struct Ai {
     /// The enemy it is fighting: the nearest it has seen, or whoever last hit it. None: no
     /// enemy yet (it patrols).
     pub target: Option<MechId>,
+    /// What it's been told to do, in a city game (`raid.rs`).
+    pub order: Option<crate::raid::Order>,
 }
 
 #[derive(Clone, Debug)]
@@ -554,6 +568,9 @@ pub struct Mech {
     pub kill_t: f32,
     pub jet: JetState,
     pub push: [f32; 2],
+    /// Carrying an ember of its side's flame, and how long it has stood for one (`raid.rs`).
+    pub ember: bool,
+    pub ember_t: f32,
     pub squash: Spring,
     pub wob_p: Spring,
     pub wob_r: Spring,
@@ -851,6 +868,11 @@ pub struct Game {
     pub crackle_t: f32,
     /// Until the robots next look for something to fetch (`haul.rs`).
     pub haul_t: f32,
+    /// The rival's raids under way, when the next goes (game time), and until orders are next
+    /// looked at (`raid.rs`).
+    pub raids: Vec<crate::raid::Raid>,
+    pub raid_next: f32,
+    pub raid_look: f32,
     pub stress_side: [V3; 2],
     /// How many robots the stress test keeps (as many as it started with).
     pub stress_bots: usize,

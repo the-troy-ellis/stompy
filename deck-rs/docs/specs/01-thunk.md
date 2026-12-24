@@ -92,7 +92,13 @@ knocked out of a home, by how many, less the further away: a tap of the view, a
 bang and a tear, the plate ringing off, a tick in the hands) and templeDown (a
 temple falling: the longest, deepest shake there is, a long heavy rumble). A
 plate pushed in only clanks; a storey catching fire whoomps, and the nearest
-fire crackles. The dash's (`15-dash.md`): dash (off on the jets: a drop
+fire crackles. The surgeon's arm mending hisses and clanks, and grinds as it
+cuts up a wreck. Raids (`21-raids.md`): ember (one taken onto your back: the
+body dips, a warm thump and a rising hum), douse (a raider's stamp by a
+furnace: a drop of the eye, the body squashed, a hard thud, sparks out of the
+mouth and a hiss), flameOut (the last stamp, less the further away: the loops
+drop away under one long low note), lit (a flame catching, less the further
+away: a whoomp, the ground shaken). The dash's (`15-dash.md`): dash (off on the jets: a drop
 of the eye, a sharp shake, the body crouching and springing, the torso rolling
 away from the way it goes, a short low cough, a puff, a strong buzz in the
 hands; it comes down with land, light; into a demigod, punch, with the

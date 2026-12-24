@@ -731,7 +731,7 @@ pub fn shack_far(b: &mut Builder, base: M4, s: &Shack, paint: [f32; 3]) {
 /// lit windows, in one mesh for each `CHUNK`-wide square of ground, and each square's middle (the
 /// city's frame). `n` is how many shacks it was built for.
 pub struct SprawlMeshes {
-    pub n: (usize, usize),
+    pub n: (usize, usize, u8),
     pub wall: Option<(Mesh, Mesh)>,
     /// The finery inside it (`finery`): itself, its lamps, its pools.
     pub finery: Option<(Mesh, Mesh, Mesh)>,
@@ -770,9 +770,9 @@ pub fn sprawl_builders(city: &City, paint: [f32; 3]) -> (Vec<Chunk>, Vec<V3>) {
     (chunks, mid)
 }
 /// What of it stands: its shacks and its wall's panels (its meshes are built again when one goes).
-pub fn standing(city: &City) -> (usize, usize) {
+pub fn standing(city: &City) -> (usize, usize, u8) {
     let up = city.wall_hp.iter().filter(|h| **h > 0.).count();
-    (city.shacks.len(), up)
+    (city.shacks.len(), up, city.team)
 }
 pub fn sprawl_meshes(gl: &Gl, city: &City, paint: [f32; 3]) -> SprawlMeshes {
     let wall = city.wall.then(|| {

@@ -128,6 +128,16 @@ pub fn voice_pool(v: Vo) -> &'static [&'static str] {
 }
 /// Your temple fallen (the owner, 2026-12-09: "keep").
 pub const TEMPLE_DOWN: &str = "Temple down.";
+/// Raids and embers (docs/specs/21-raids.md): drafts until the owner picks.
+pub const RAID: &str = "Raiders inbound.";
+pub const EMBER_TAKEN: &str = "Ember aboard. Do not fall over.";
+pub const EMBER_OUT: &str = "Ember out.";
+pub const FLAME_OUT: &str = "Flame out.";
+pub const FLAME_BACK: &str = "Flame relit.";
+pub const CITY_TAKEN: &str = "City taken.";
+pub const CITY_LOST: &str = "City lost.";
+pub const ALL_YOURS: &str = "Every flame is yours.";
+pub const ALL_LOST: &str = "No flames left.";
 /// Seconds between dry lines: at most one a minute.
 pub const DRY_GAP: f32 = 60.;
 /// Warnings stay flat, always.

@@ -10,7 +10,7 @@ use stompy_sim::ore::Size;
 use stompy_sim::print::Kind;
 
 /// A city game on real ground, which can be dug (the other tests' map is flat and hard).
-fn dug_city(seed: u32) -> Game {
+pub(crate) fn dug_city(seed: u32) -> Game {
     let mut g = Game::new(seed);
     (g.grid_ground, g.grid_fine) = (true, true);
     start_free_play(

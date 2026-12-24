@@ -190,6 +190,13 @@ pub fn victory(g: &mut Game, at: V3) {
         cheer(g, c);
     }
 }
+/// All of camp `c` cheers, if it isn't afraid.
+pub fn rejoice(g: &mut Game, c: usize) {
+    if !g.crowd.camps[c].mood.afraid {
+        g.crowd.camps[c].mood.joy = HONOUR_T * 3.;
+        cheer(g, c);
+    }
+}
 /// The sound of all of camp `c` cheering.
 fn cheer(g: &mut Game, c: usize) {
     let n = g.crowd.bots.iter().filter(|b| b.camp == c).count();

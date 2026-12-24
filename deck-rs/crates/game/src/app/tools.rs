@@ -124,6 +124,7 @@ pub struct Args {
     /// (tools: docs/specs/16-city-menus.md).
     pub wheel: Option<usize>,
     pub city_full: bool,
+    pub raid_look: Option<usize>,
 }
 /// An aware foe of chassis `k` (selector order), `d` metres in front of the player, coming for
 /// them.
@@ -333,6 +334,11 @@ pub(super) fn apply(app: &mut App, a: Args) {
                 .filter(|_| a.city_in)
             {
                 stompy_sim::city::step_in(&mut app.g, id);
+            }
+            if let Some(k) = a.raid_look {
+                if let Some(cam) = raid_look(&mut app.g, k) {
+                    app.crowd_cam = Some(cam);
+                }
             }
             if a.city_dig {
                 stompy_sim::city::step_in_digger(&mut app.g);
@@ -934,4 +940,35 @@ fn wreck_test(g: &mut stompy_sim::Game) {
         g.time += 1. / 60.;
     }
     g.events.clear();
+}
+
+/// A raid to look at (`--raid-look`, docs/specs/21-raids.md).
+fn raid_look(g: &mut Game, k: usize) -> Option<Cam> {
+    let far = 2;
+    let you = g.player;
+    g.raid_next = f32::INFINITY;
+    if k == 2 {
+        g.cities[1].flame.alarm = true;
+        g.cities[1].flame.heat = 0.3;
+        g.raid_look = f32::INFINITY;
+        return None;
+    }
+    let (o, foes) = (g.cities[far].pos, g.cities[far].team);
+    for m in g.mechs.iter_mut().filter(|m| m.team == foes) {
+        (m.alive, m.gone) = (false, true);
+    }
+    let at = o + stompy_sim::city::yard_dir() * 19.5;
+    let y = g.ter.height(at.x, at.z);
+    g.seat = Seat::Mech;
+    let m = &mut g.mechs[you];
+    (m.x, m.y, m.z, m.yaw, m.pitch) = (at.x, y, at.z, 0., 0.1);
+    m.ember = true;
+    stompy_sim::gait::init_feet(&g.ter, &mut g.mechs[you]);
+    g.cities[far].flame.heat = if k == 0 { 0.6 } else { 0. };
+    (k == 0).then(|| Cam {
+        eye: o + v3(-34., 15., -46.),
+        at: o + v3(0., 8., -8.),
+        fov: 0.9,
+        roll: 0.,
+    })
 }

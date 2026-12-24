@@ -431,6 +431,8 @@ impl Audio {
             Sfx::Bite(_) | Sfx::Collapse => 140.,
             Sfx::Crunch(_) => 90.,
             Sfx::Crumple(_) => 120.,
+            Sfx::FlameOut(_) | Sfx::Lit(_) => 160.,
+            Sfx::Douse => 60.,
             Sfx::Settle => 50.,
             _ => 35.,
         };
@@ -898,6 +900,33 @@ impl Audio {
                 ns.push((0.35, 0.12, 3800., 1900., Band, 0.));
                 os.push((Square, 180., 90., 0.12, 0.09, 0.3));
                 os.push((Sine, 70., 40., 0.14, 0.2, 0.3));
+            }
+            // An ember taken: a warm rising hum. A stamp: a thud and a hiss. A flame out: a long
+            // hiss falling away. One catching: a whoomp. The alarm: two flat notes, twice.
+            Sfx::Ember => {
+                ns.push((0.5, 0.08, 900., 2600., Band, 0.));
+                os.push((Sine, 110., 220., 0.5, 0.2, 0.));
+                os.push((Tri, 330., 440., 0.35, 0.08, 0.15));
+            }
+            Sfx::Douse => {
+                os.push((Sine, 85., 32., 0.3, 0.45, 0.));
+                ns.push((0.12, 0.25, 900., 200., Low, 0.));
+                ns.push((0.7, 0.12, 5200., 2200., Band, 0.08));
+            }
+            Sfx::FlameOut(k) => {
+                ns.push((1.8 * k + 0.4, 0.2, 6000., 500., Band, 0.));
+                os.push((Sine, 90., 28., 1.6 * k + 0.3, 0.35 * k, 0.05));
+            }
+            Sfx::Lit(k) => {
+                ns.push((1.1 * k + 0.3, 0.35 * k, 300., 2600., Low, 0.));
+                os.push((Sine, 42., 95., 0.35, 0.5 * k, 0.));
+                os.push((Sine, 95., 36., 0.9, 0.4 * k, 0.3));
+            }
+            Sfx::Alarm => {
+                for j in 0..4 {
+                    let f = if j % 2 == 0 { 520. } else { 390. };
+                    os.push((Square, f, f, 0.26, 0.1, 0.3 * j as f32));
+                }
             }
             // The nearest fire: one crackle.
             Sfx::Crackle => {

@@ -42,6 +42,7 @@ pub mod missiles;
 pub mod mood;
 pub mod ore;
 pub mod print;
+pub mod raid;
 pub mod report;
 pub mod sprawl;
 pub mod state;

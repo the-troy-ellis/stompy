@@ -54,10 +54,10 @@ fn wanting(g: &Game, c: usize, who: For) -> bool {
 }
 /// Takes `need` metal out of city `c`'s furnace for `who`, if it's there and theirs to take. With
 /// both wanting it and little there, they take turns at it (`TURN` each), so each gets half; with
-/// plenty, nobody waits. Whether it did.
+/// plenty, nobody waits. None from a cold furnace (`raid.rs`). Whether it did.
 pub fn draw(g: &mut Game, c: usize, who: For, need: f32) -> bool {
     let metal = g.cities[c].furnace.metal;
-    if metal < need {
+    if metal < need || g.cities[c].flame.out() {
         return false;
     }
     let other = match who {
@@ -66,6 +66,15 @@ pub fn draw(g: &mut Game, c: usize, who: For, need: f32) -> bool {
     };
     let short = metal < need + 2. * TURN;
     let both = wanting(g, c, other);
+    // A rival short of guards arms itself first (docs/specs/21-raids.md).
+    let bare = g.cities[c].team != g.p().team && standing(g, c) < crate::raid::LEAST;
+    if short && both && bare {
+        if who == For::Homes {
+            return false;
+        }
+        g.cities[c].furnace.metal -= need;
+        return true;
+    }
     let f = &mut g.cities[c].furnace;
     if short && both {
         if f.turn != who {

@@ -56,6 +56,9 @@ impl Game {
             stress_t: 0.,
             crackle_t: 0.,
             haul_t: 0.,
+            raids: vec![],
+            raid_next: crate::raid::FIRST,
+            raid_look: 0.,
             stress_side: [V3::ZERO; 2],
             stress_bots: 0,
             seat: Seat::Mech,
@@ -214,12 +217,15 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
         shots: 0,
         shots_at: 0,
         target: None,
+        order: None,
     };
     let mut m = Mech {
         ch: c,
         geo,
         team,
         alive: true,
+        ember: false,
+        ember_t: 0.,
         mending: false,
         gone: false,
         x,
@@ -540,11 +546,13 @@ pub fn city_mode(g: &mut Game) {
         .copied()
         .find(|&c| c != kind)
         .unwrap_or(kind);
+    // The rival makes the lightest there is that isn't yours: soonest printed, so its raids keep
+    // coming (docs/specs/21-raids.md).
     let rival = MECH_ORDER
         .iter()
         .copied()
-        .rev()
-        .find(|&c| c != kind)
+        .filter(|&c| c != kind)
+        .min_by(|&a, &b| chassis(a).tons.total_cmp(&chassis(b).tons))
         .unwrap_or(kind);
     let cities = [
         (here, team, kind),
@@ -587,6 +595,15 @@ pub fn city_mode(g: &mut Game) {
             (m.x, m.z) = (p.x, p.z);
             m.y = g.ter.height(p.x, p.z);
             crate::gait::init_feet(&g.ter, &mut g.mechs[id]);
+        }
+    }
+    // The rival's guards, at home in front of its furnace (docs/specs/21-raids.md).
+    let foe = 1 - team.min(1);
+    for k in [-1., 1.] {
+        let at = far - f * 34. + l * (14. * k);
+        let at = crate::wreck::clear_spot(g, at, 6.);
+        if let Some(id) = new_mech(g, rival, foe, at.x, at.z, yaw + PI) {
+            g.cities[2].made.push(id);
         }
     }
     g.seat = Seat::Surgeon(0);

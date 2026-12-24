@@ -73,6 +73,15 @@ fn mixc(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * t)
 }
 
+/// A side's flame, its tongues and their cores: burning blue for yours, gold for theirs.
+fn flame_cols(team: u8) -> ([f32; 3], [f32; 3]) {
+    if team == 0 {
+        ([0.16, 0.45, 1.], [0.72, 0.92, 1.])
+    } else {
+        ([1., 0.62, 0.06], [1., 0.93, 0.55])
+    }
+}
+
 impl Scene {
     pub(super) fn draw_cities(&mut self, gl: &mut Gl, g: &Game, eye: V3, fog_far: f32) {
         if g.cities.is_empty() {
@@ -113,6 +122,21 @@ impl Scene {
                 * M4::s(p.size, p.size * 0.5, p.size * 0.8);
             self.batch.fx(Fx::Chunk, false, &m, col, 0.);
         }
+        // Embers, burning on the backs of those that carry them (`raid.rs`).
+        for m in g.mechs.iter().filter(|m| m.alive && m.ember) {
+            let (sc, back) = (m.ch.scale, v3(m.yaw.sin(), 0., m.yaw.cos()) * -1.4);
+            let at = v3(m.x, m.top() - 1.5 * sc, m.z) + back * sc;
+            let (flame, core) = flame_cols(m.team);
+            for k in 0..3 {
+                let w = g.time * (6. + k as f32) + k as f32 * 2.1;
+                let side = v3(w.sin(), 0., (w * 0.8).cos()) * (0.35 * sc);
+                let h = (2.6 + 0.8 * (w * 1.7).sin()) * sc;
+                let f = M4::t(at.x + side.x, at.y, at.z + side.z)
+                    * M4::ry(w * 0.3)
+                    * M4::s(0.7 * sc, h, 0.7 * sc);
+                gl.draw(&cm.flame, &f, if k == 0 { core } else { flame }, 1.);
+            }
+        }
         // Up at a surgeon: its gaze; BUILD's plan; rings round your demigods in range.
         if let Some(c) = g.surgeon() {
             self.draw_up(gl, g, &cm, c);
@@ -139,18 +163,31 @@ impl Scene {
         let full = (city.furnace.metal / 80.).clamp(0., 1.);
         let fl = city.furnace.flare * city.furnace.flare_k;
         let pool = mixc(mixc([0.5, 0.15, 0.04], MOLTEN, full), HOT, fl);
+        // (gone cold with its flame out, `raid.rs`: a dark crust)
+        let heat = city.flame.heat;
+        let pool = mixc(
+            [0.09, 0.06, 0.06],
+            pool,
+            0.3 * heat.min(1.) + 0.7 * (heat * 8.).min(1.),
+        );
         gl.draw(&cm.mouth, &M4::t(o.x, o.y, o.z), pool, 1.);
-        // The flame: a few tongues in the city's colour, flickering, taller in a flare.
-        let paint = crate::look::paint(city.team);
-        let flame = mixc(paint, HOT, 0.35);
-        for k in 0..5 {
-            let a = k as f32 * 1.26 + c as f32;
-            let w = g.time * (5. + k as f32 * 0.7) + a * 3.;
-            let h = 3. + 1.5 * w.sin() + 4. * fl + 2. * full;
-            let r = if k == 0 { 0. } else { 2.4 };
+        // The flame: a few tongues in the city's colour, flickering, taller in a flare; as tall
+        // as there is of it, and none when it's out.
+        // (a ring of them round the column's foot, each a bright core in a tongue of colour)
+        let (flame, core) = flame_cols(city.team);
+        for k in 0..if heat > 0. { 9 } else { 0 } {
+            let a = k as f32 / 9. * TAU + c as f32;
+            let w = g.time * (5. + (k % 4) as f32 * 0.9) + a * 3.;
+            let tall = if k % 2 == 0 { 8. } else { 5.5 };
+            let h = (tall + 1.6 * w.sin() + 4. * fl + full) * (0.15 + 0.85 * heat);
+            let (wide, r) = (1.1 + 1.5 * heat, 3.3 + 0.2 * (w * 0.6).cos());
             let at = o + v3(a.sin() * r, stompy_sim::city::FURNACE_H + 0.7, a.cos() * r);
-            let m = M4::t(at.x, at.y, at.z) * M4::ry(w * 0.3) * M4::s(1.6, h, 1.6);
-            gl.draw(&cm.flame, &m, flame, 1.);
+            let turn = M4::t(at.x, at.y, at.z) * M4::ry(w * 0.3);
+            gl.draw(&cm.flame, &(turn * M4::s(wide, h, wide)), flame, 1.);
+            let out = v3(a.sin(), 0., a.cos()) * (0.55 * wide);
+            let turn = M4::t(at.x + out.x, at.y, at.z + out.z) * M4::ry(w * 0.3);
+            let inner = M4::s(wide * 0.6, h * 0.55, wide * 0.6);
+            gl.draw(&cm.flame, &(turn * inner), core, 1.);
         }
         // The column, and the head turned to look at the gaze.
         let s = &city.surgeon;

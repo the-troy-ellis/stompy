@@ -140,6 +140,12 @@ fn printing_takes_its_time_and_its_metal_and_waits_for_metal() {
 #[test]
 fn a_home_makes_robots_only_with_room_and_metal() {
     let mut g = place_game(47);
+    // (no foe about, whose stray shots would want mending)
+    for id in 0..g.mechs.len() {
+        if g.mechs[id].team != g.p().team {
+            (g.mechs[id].alive, g.mechs[id].gone) = (false, true);
+        }
+    }
     cap_temple(&mut g, 0);
     g.cities[0].furnace.metal = 0.;
     let at = print::plot_pos(&g, 0, 1, 1, 0);
@@ -235,6 +241,7 @@ fn the_temple_makes_its_citys_kind_of_demigod_on_your_side_up_to_the_cap() {
 /// Ore by the yard of city 0 and no metal; run until its temple makes a demigod. How long it took.
 fn whole_loop(g: &mut Game) -> f32 {
     g.cities[0].furnace.metal = 0.;
+    g.raid_next = f32::INFINITY; // (nobody comes)
     crate::furnace::ore_by_yard(g, 0, 400);
     let mut t = 0.;
     while g.cities[0].made.is_empty() && t < 2400. {
@@ -349,6 +356,7 @@ fn the_outer_rings_have_more_plots_in_each_gap_none_on_another() {
 fn the_homes_and_the_temple_share_the_metal_half_each() {
     // Both wanting it all the time, fed slowly.
     let mut g = city_game(31);
+    g.raid_next = f32::INFINITY; // (nobody comes)
     let (mut fed, start) = (0., g.cities[0].furnace.metal);
     let storeys = |g: &Game| {
         let b = g.cities[0].buildings.iter();

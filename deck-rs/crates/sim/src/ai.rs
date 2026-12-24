@@ -58,7 +58,10 @@ fn spot(g: &Game, id: MechId, sight: f32) -> Option<MechId> {
 /// What it knows of its target: looks every so often, wakes after its react time, shouts to
 /// allies, keeps a belief when contact is lost. Returns where it thinks the target is.
 fn perceive(g: &mut Game, id: MechId) -> Option<(f32, f32)> {
-    let (time, sight) = (g.time, diff(g).sight * WEATHER[g.weather.i()].radar);
+    let (time, mut sight) = (g.time, diff(g).sight * WEATHER[g.weather.i()].radar);
+    if g.city_game() && !g.stress && g.mechs[id].ai.order.is_none() {
+        sight = sight.min(GUARD_SEE); // at home, it lets those far off be
+    }
     if time >= g.mechs[id].ai.look_t {
         // The target: the one it is on while it can still see it, else the nearest it can.
         let cur = g.mechs[id].ai.target.filter(|&t| g.targetable(t));
@@ -67,8 +70,10 @@ fn perceive(g: &mut Game, id: MechId) -> Option<(f32, f32)> {
             hypot2(o.x - e.x, o.z - e.z) < sight && !blocked(g, eye_of(e), center_of(o))
         });
         let mut seen_t = keep.or_else(|| spot(g, id, sight));
-        if seen_t.is_none() && cur.is_none() && g.mechs[id].ai.aware {
-            // Told where the enemy is (a mission's aware foe): the nearest one, seen or not.
+        let told = !g.city_game() || g.stress;
+        if told && seen_t.is_none() && cur.is_none() && g.mechs[id].ai.aware {
+            // Told where the enemy is (a mission's aware foe): the nearest one, seen or not. (With
+            // cities, each keeps to its own: `raid.rs` sends them out.)
             let e = &g.mechs[id];
             seen_t = g
                 .mechs
@@ -585,6 +590,13 @@ fn decide_fire(g: &mut Game, id: MechId, dist: f32, to_yaw: f32, dt: f32) {
 /// foe it can see is nearer than this (m).
 const HOME_THR: f32 = 0.45;
 pub const HOME_FOE: f32 = 90.;
+/// One with orders fights a foe it can see this near, and walks past any further off (m).
+const ORDER_FOE: f32 = 130.;
+/// In a city game one with none notices foes no further off than this (m), or two cities' guards
+/// would see each other across the map and go for each other.
+const GUARD_SEE: f32 = 220.;
+/// One with none keeps this far from its city's middle, at least and at most (m).
+const STAY: [f32; 2] = [80., 120.];
 /// Whether demigod `id` is in a city of its own side's, or about to walk into one.
 fn among_own(g: &Game, id: MechId) -> bool {
     let e = &g.mechs[id];
@@ -611,14 +623,30 @@ pub fn think(g: &mut Game, id: MechId, dt: f32) {
     let (move_yaw, mut thr, mut jets);
     thr = 1.;
     jets = false;
-    if !e.ai.aware || e.ai.target.is_none() {
+    // Its orders, unless there's a foe on it (docs/specs/21-raids.md).
+    let told = crate::raid::goal(g, id).filter(|_| !(seen && dist < ORDER_FOE));
+    if let Some((at, stop)) = told {
+        let (x, z) = (at.x - e.x, at.z - e.z);
+        move_yaw = x.atan2(z);
+        thr = if hypot2(x, z) < stop { 0. } else { 1. };
+    } else if !e.ai.aware || e.ai.target.is_none() {
         // A patrol between random waypoints.
         if e.ai.wp.is_none_or(|w| hypot2(w[0] - e.x, w[1] - e.z) < 30.) {
             let (ex, ez) = (e.x, e.z);
-            let wp = [
-                clamp(ex + g.rng.range(-250., 250.), -bx, bx),
-                clamp(ez + g.rng.range(-250., 250.), -bz, bz),
-            ];
+            // (by its own city, if it has one: `STAY` m round it)
+            let home = crate::city::nearest(g, g.mechs[id].team, v3(ex, 0., ez));
+            let wp = if let Some(c) = home.filter(|_| !g.stress) {
+                // (round it, not across it, or it'd walk on the robots)
+                let o = g.cities[c].pos;
+                let a = (ex - o.x).atan2(ez - o.z) + g.rng.range(-1., 1.);
+                let r = g.rng.range(STAY[0], STAY[1]);
+                [o.x + a.sin() * r, o.z + a.cos() * r]
+            } else {
+                [
+                    clamp(ex + g.rng.range(-250., 250.), -bx, bx),
+                    clamp(ez + g.rng.range(-250., 250.), -bz, bz),
+                ]
+            };
             g.mechs[id].ai.wp = Some(wp);
         }
         let e = &g.mechs[id];
