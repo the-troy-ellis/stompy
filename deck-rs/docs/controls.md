@@ -104,6 +104,12 @@ needs to be organized and cleaned up").
   every city queues what it needs, after what you place with the wheel; on
   PLACE only what you place with the wheel (hold Y) is built. Right away.
 
+**DEMO** (a placeholder name, `specs/23-demo.md`), the first line of the main
+menu, is one guided match through the whole game: a walk home, a fight, the
+digger, a new body from the surgeon, an ember and the rival's city. What to do
+next is on the screen with the buttons for it, the pad's or the keys'. For the
+tools: `--tour`, `--tour-at K`.
+
 In developer mode, FREE PLAY also has **PUNCHERS ONLY** (the owner,
 2026-11-29, for testing): you and everyone else are PURPLE PUNCHERs with
 every gun and the fusion cannon taken off, only the wrecking-ball fists

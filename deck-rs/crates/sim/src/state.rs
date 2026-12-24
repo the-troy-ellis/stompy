@@ -52,6 +52,7 @@ impl Game {
             dig_opts: Default::default(),
             build: Default::default(),
             no_dash: false,
+            tour: None,
             stress: false,
             stress_t: 0.,
             crackle_t: 0.,

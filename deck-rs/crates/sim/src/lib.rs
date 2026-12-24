@@ -49,6 +49,7 @@ pub mod state;
 pub mod sticks;
 pub mod stress;
 pub mod terrain;
+pub mod tour;
 pub mod tube;
 pub mod under;
 pub mod update;

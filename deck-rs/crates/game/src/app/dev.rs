@@ -233,7 +233,7 @@ impl App {
                 if !self.tool_run {
                     self.prefs.save();
                 }
-                (self.screen, self.sel) = (Screen::Main, 3);
+                (self.screen, self.sel) = (Screen::Main, 4);
             }
             return;
         };

@@ -138,6 +138,30 @@ pub const CITY_TAKEN: &str = "City taken.";
 pub const CITY_LOST: &str = "City lost.";
 pub const ALL_YOURS: &str = "Every flame is yours.";
 pub const ALL_LOST: &str = "No flames left.";
+/// The demo (docs/specs/23-demo.md): its name, and its lines. Drafts until the owner picks.
+pub const TOUR_NAME: &str = "DEMO";
+pub const TOUR_END: &str = "THAT IS THE DEMO. THERE IS MORE IN FREE PLAY.";
+pub fn tip_line(t: crate::tour::Tip) -> &'static str {
+    use crate::tour::Tip;
+    match t {
+        Tip::Walk => "WALK HOME.",
+        Tip::Shoot => "SHOOT THE LITTLE ONE.",
+        Tip::GoUp => "GO UP TO THE SURGEON.",
+        Tip::Digger => "STEP INTO THE DIGGER.",
+        Tip::Dig => "DIG OUT THE ORE.",
+        Tip::Watch => "THEY ARE MAKING YOU A BIG ONE.",
+        Tip::Big => "STEP INTO THE BIG ONE.",
+        Tip::Ember => "STAND STILL BY YOUR FURNACE.",
+        Tip::March => "CARRY THE FIRE TO THEIR CITY.",
+        Tip::Punch => "PUNCH THE GUARDS.",
+        Tip::Guards => "SHOOT THE GUARDS.",
+        Tip::Stamp => "STAND BY THEIR FURNACE.",
+        Tip::Light => "STAY THERE. LIGHT IT.",
+        Tip::StepIn => "STEP INTO A MECH.",
+        Tip::Wait => "WAIT. THEY WILL MAKE ANOTHER.",
+        Tip::Done => "IT IS ALL YOURS.",
+    }
+}
 /// Seconds between dry lines: at most one a minute.
 pub const DRY_GAP: f32 = 60.;
 /// Warnings stay flat, always.

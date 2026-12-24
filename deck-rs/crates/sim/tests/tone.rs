@@ -55,6 +55,14 @@ fn the_voice_is_flat_and_short() {
     }
 }
 #[test]
+fn the_demos_lines_are_short_and_flat() {
+    for t in stompy_sim::tour::Tip::ALL {
+        let l = tip_line(t);
+        assert!(words(l) <= 7 && !l.contains(['!', '?']), "{t:?}: {l}");
+        assert!(l.ends_with('.') && l.to_uppercase() == l, "{t:?}: {l}");
+    }
+}
+#[test]
 fn role_lines_and_verdicts() {
     for &c in Ch::ALL {
         assert!(!chassis_role(c).contains('!') && words(chassis_role(c)) <= 12);
