@@ -18,6 +18,8 @@ pub struct Args {
     pub debug: bool,
     pub screen: Option<Screen>,
     pub mech: Option<usize>,
+    /// The demo, from this goal (tools).
+    pub tour: Option<usize>,
     /// Overrides the DITHER setting for this run (the tools).
     pub dither: Option<u32>,
     /// The models' detail for this run (the tools): 0 boxes, 1, 2.
@@ -326,6 +328,15 @@ pub(super) fn apply(app: &mut App, a: Args) {
             );
             // The free camera, unless a fixed one is asked for.
             app.cam = a.city_cam.is_none().then(|| FreeCam::new(&app.g));
+        }
+        if let Some(k) = a.tour {
+            app.tour = true;
+            stompy_sim::tour::start(&mut app.g, false);
+            stompy_sim::tour::jump(&mut app.g, k);
+            if a.dig_walk {
+                stompy_sim::city::go_up(&mut app.g);
+                stompy_sim::city::step_in_digger(&mut app.g);
+            }
         }
         if a.city {
             city_mode(&mut app.g);

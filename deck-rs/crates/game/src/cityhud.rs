@@ -160,8 +160,8 @@ fn small(h: &mut Hud, gl: &mut Gl, g: &Game, c: usize, rows: &[Row], pad: bool, 
             if r.doing.stuck() { RED } else { GREEN },
         );
         match progress(r.doing) {
-            Some(k) => bar(h, x + 130. * s, yy - 2. * s, 200. * s, 14. * s, k, s),
-            None => h.text(x + 130. * s, yy, 2. * s, &what, col),
+            Some(k) => bar(h, x + 180. * s, yy - 2. * s, 150. * s, 14. * s, k, s),
+            None => h.text(x + 180. * s, yy, 2. * s, &what, col),
         }
         yy += 26. * s;
     }
@@ -221,9 +221,9 @@ fn all_of_it(h: &mut Hud, gl: &mut Gl, g: &Game, c: usize, rows: &[Row], s: f32)
             &name,
             if r.doing.stuck() { RED } else { GREEN },
         );
-        h.text(x + 130. * s, yy, 2. * s, &what, col);
+        h.text(x + 180. * s, yy, 2. * s, &what, col);
         if let Some(k) = progress(r.doing) {
-            bar(h, x + 340. * s, yy - 2. * s, 180. * s, 14. * s, k, s);
+            bar(h, x + 360. * s, yy - 2. * s, 160. * s, 14. * s, k, s);
         }
         yy += 28. * s;
     }

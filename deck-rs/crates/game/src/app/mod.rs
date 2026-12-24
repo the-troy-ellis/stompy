@@ -86,6 +86,8 @@ pub struct App {
     frame: u64,
     quit: bool,
     tool_run: bool,
+    /// Playing the demo (`stompy_sim::tour`).
+    tour: bool,
     /// The ground test on the DEVELOPER screen: frames until it runs (so RUNNING shows first),
     /// and its lines once done.
     ground_wait: u8,
@@ -309,6 +311,7 @@ impl App {
         };
         self.g.reduced_motion = self.prefs.reduced_motion;
         match self.prefs.mission {
+            _ if self.tour => stompy_sim::tour::start(&mut self.g, false),
             Some(m) => start_mission(&mut self.g, m, self.prefs.chassis, self.prefs.diff, false),
             None if self.stress_testing() => stompy_sim::stress::start(
                 &mut self.g,
@@ -372,17 +375,17 @@ impl App {
                 false,
             ),
         }
-        if self.prefs.mission.is_none() && self.digging() {
+        if self.prefs.mission.is_none() && !self.tour && self.digging() {
             dig_mode(&mut self.g);
         }
-        if self.prefs.mission.is_none() && self.city_on() {
+        if self.prefs.mission.is_none() && !self.tour && self.city_on() {
             city_mode(&mut self.g);
         }
-        if self.prefs.mission.is_none() && self.city_testing() {
+        if self.prefs.mission.is_none() && !self.tour && self.city_testing() {
             city_test(&mut self.g);
         }
         self.god_cam.reset();
-        if self.prefs.dev && !self.g.watching() {
+        if self.prefs.dev && !self.tour && !self.g.watching() {
             if let Some(k) = self.prefs.dev_foe {
                 place_foe(&mut self.g, k, self.prefs.dev_foe_dist);
             }
@@ -501,6 +504,7 @@ impl App {
             debug: a.debug,
             demo: a.demo,
             tool_run: a.shot.is_some() || a.record.is_some(),
+            tour: false,
             shot: a.shot.clone(),
             record: a.record.clone(),
             watch: a.watch,
@@ -646,7 +650,7 @@ impl App {
                 if self.g.state == State::Debrief {
                     (self.screen, self.sel) = (Screen::Debrief, 0);
                     self.plat.relative_mouse(false);
-                    if self.g.won {
+                    if self.g.won && !self.tour {
                         if let Some(mi) = self.prefs.mission {
                             if mi as u32 + 1 > self.prefs.cleared {
                                 self.prefs.cleared = mi as u32 + 1;

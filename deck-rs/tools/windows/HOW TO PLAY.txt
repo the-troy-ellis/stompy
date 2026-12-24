@@ -43,6 +43,9 @@ Almost any computer from the last ten years does.
 PLAYING
 -------
 
+Pick DEMO first. It takes about five minutes.
+It shows you the whole game and tells you which buttons to press.
+
 FREE PLAY, then GO, drops you in a field with some enemy robots.
 
                   Controller       Keyboard and mouse

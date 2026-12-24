@@ -34,6 +34,8 @@
 //!   --tunnel-view N      as the digger, its camera underground: 0 above, 1 at 45, 2 behind (DEVELOPER's TUNNEL VIEW);
 //!   --ore-look           as the digger, an ore pit dug 20 m from its camp, the camp watched from above;
 //!                        --dig-view A looks at it from A radians round from its nose, 13 m off
+//!   --tour               the demo; --tour-at K from its goal K (0 to 5; 6: the end);
+//!                        with --dig-walk, in the digger
 //!   --city               free play's CITY: your cities, their furnaces and surgeons, you up at
 //!                        the first; --city-look with homes placed and printing, in BUILD;
 //!                        --city-in stepped into the demigod nearest the gaze;
@@ -145,6 +147,7 @@ fn main() {
         dither_look: false,
         punch_look: false,
         no_hud: false,
+        tour: None,
         city: false,
         city_look: false,
         city_test: false,
@@ -243,6 +246,8 @@ fn main() {
             "--dither-look" => a.dither_look = true,
             "--punch-look" => a.punch_look = true,
             "--no-hud" => a.no_hud = true,
+            "--tour" => (a.free, a.tour) = (true, Some(0)),
+            "--tour-at" => (a.free, a.tour) = (true, Some(num(it.next()) as usize)),
             "--city" => a.city = true,
             "--city-look" => (a.city, a.city_look) = (true, true),
             "--city-test" => a.city_test = true,

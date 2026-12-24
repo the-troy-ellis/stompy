@@ -860,6 +860,8 @@ pub struct Game {
     pub build: crate::print::Build,
     /// No dashing (docs/specs/15-dash.md; DEVELOPER's DASH OFF). Kept the same way.
     pub no_dash: bool,
+    /// The demo, and how far along it is (`tour.rs`); none outside it.
+    pub tour: Option<crate::tour::Tour>,
     /// The stress test is on (`stress`): it keeps itself at its worst; when it next tops itself
     /// up (s), and which way out from its city each side comes from.
     pub stress: bool,

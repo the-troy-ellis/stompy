@@ -125,7 +125,7 @@ impl App {
             }
             Screen::Main => {
                 self.hud.text_c(cx, 70. * s, 6. * s, "STOMPY", GREEN);
-                let mut names = vec!["CAMPAIGN", "FREE PLAY", "SETTINGS"];
+                let mut names = vec![TOUR_NAME, "CAMPAIGN", "FREE PLAY", "SETTINGS"];
                 if self.prefs.dev {
                     names.push("DEVELOPER");
                 }
@@ -138,7 +138,9 @@ impl App {
                 self.version_line(w, h, s);
                 if m.accept {
                     self.click();
+                    self.tour = names[self.sel] == TOUR_NAME;
                     match names[self.sel] {
+                        TOUR_NAME => self.start(),
                         "CAMPAIGN" => {
                             (self.screen, self.sel) =
                                 (Screen::Missions, self.prefs.mission.unwrap_or(0))
@@ -199,7 +201,7 @@ impl App {
                     self.sel = idx(&MECH_ORDER, self.prefs.chassis);
                 }
                 if m.back {
-                    (self.screen, self.sel) = (Screen::Main, 0);
+                    (self.screen, self.sel) = (Screen::Main, 1);
                 }
             }
             Screen::Free => {
@@ -279,7 +281,7 @@ impl App {
                     }
                 }
                 if m.back {
-                    (self.screen, self.sel) = (Screen::Main, 1);
+                    (self.screen, self.sel) = (Screen::Main, 2);
                 }
             }
             Screen::Mech => {
@@ -410,7 +412,7 @@ impl App {
                     if !self.tool_run {
                         self.prefs.save();
                     }
-                    (self.screen, self.sel) = (Screen::Main, 2);
+                    (self.screen, self.sel) = (Screen::Main, 3);
                 }
             }
             Screen::Dev => self.dev_screen(m, d, w, h, s),
@@ -440,7 +442,9 @@ impl App {
                 self.hud.rect(0., 0., w, h, BLACK);
                 self.hud.flush(&mut self.gl, 0.5);
                 let g = &self.g;
-                let next = g.won && self.prefs.mission.is_some_and(|mi| mi + 1 < MISSIONS.len());
+                let tour = g.tour.is_some();
+                let next =
+                    !tour && g.won && self.prefs.mission.is_some_and(|mi| mi + 1 < MISSIONS.len());
                 self.hud.text_c(
                     cx,
                     120. * s,
@@ -462,6 +466,9 @@ impl App {
                 if g.farthest_shove > 0. {
                     let t = format!("FARTHEST SHOVE {} M", (g.farthest_shove / 2.5) as i32);
                     self.hud.text_c(cx, 240. * s, 2. * s, &t, DIM);
+                }
+                if tour && g.won {
+                    self.hud.text_c(cx, 266. * s, 2. * s, TOUR_END, AMBER);
                 }
                 let rows = [
                     (if next { "NEXT MISSION" } else { "AGAIN" }, String::new()),

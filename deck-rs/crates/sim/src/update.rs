@@ -159,6 +159,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     if g.city_game() {
         crate::city::step(g, dt);
         crate::crowd::step(g, dt);
+        crate::tour::step(g, dt);
     }
 
     let (eye, view) = {

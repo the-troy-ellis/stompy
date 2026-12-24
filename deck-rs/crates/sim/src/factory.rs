@@ -136,7 +136,8 @@ pub fn door(g: &Game, c: usize, b: usize) -> (V3, f32) {
 /// Whether the temple `b` wants a demigod printed: it's finished, and the city has fewer than
 /// `DEMIGODS` standing.
 pub fn wants(g: &Game, c: usize, b: usize) -> bool {
-    !g.cities[c].buildings[b].waiting() && standing(g, c) < DEMIGODS
+    let room = standing(g, c) < DEMIGODS && crate::tour::may_make(g, c);
+    !g.cities[c].buildings[b].waiting() && room
 }
 /// An arm over the temple's bed prints a frame's share of its demigod, if the furnace has the
 /// metal: a tick each layer, a thunk as each bay's part is done. Whether it waits for metal.

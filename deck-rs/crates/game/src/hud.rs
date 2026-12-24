@@ -550,8 +550,86 @@ pub struct HudOpts {
     /// X held up at a surgeon: the city, all of it (docs/specs/16-city-menus.md).
     pub city: bool,
 }
-/// The instruments for a match in play.
+/// The buttons for what the demo says to do.
+fn tip_keys(t: stompy_sim::tour::Tip, pad: bool) -> &'static str {
+    use stompy_sim::tour::Tip::*;
+    let (p, k) = match t {
+        Walk | March => (
+            "LEFT STICK WALK   RIGHT STICK LOOK",
+            "WASD WALK   MOUSE LOOK",
+        ),
+        Shoot | Guards => (
+            "HOLD RT, LET GO   RB BOOM   LT BEES",
+            "HOLD LEFT CLICK, LET GO   RIGHT CLICK BOOM   F BEES",
+        ),
+        GoUp | Digger | Big | StepIn => ("PRESS D-PAD UP", "PRESS Q"),
+        Dig => (
+            "X CURL UP   HOLD RT AND ROLL AT IT",
+            "R CURL UP   HOLD LEFT CLICK AND ROLL AT IT",
+        ),
+        Punch => ("GET CLOSE   R4 PUNCH", "GET CLOSE   E PUNCH"),
+        Ember | Stamp | Light | Watch | Wait | Done => ("", ""),
+    };
+    if pad {
+        p
+    } else {
+        k
+    }
+}
+/// The demo's line (docs/specs/23-demo.md), low in the view on a plate: what to do, how far and
+/// which way, the buttons for it, and how far along you are.
+fn tip(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, face: f32, o: &HudOpts) {
+    use stompy_sim::tour::{self, Goal};
+    let (Some((t, at)), Some(tour)) = (tour::tip(g), &g.tour) else {
+        return;
+    };
+    let s = (o.scale * h.h / 800.).max(0.5);
+    let me = match g.seat {
+        Seat::Surgeon(c) => g.cities[c].surgeon.gaze,
+        _ => stompy_sim::digger::here(g),
+    };
+    let mut line = tip_line(t).to_string();
+    if let Some(at) = at {
+        line += &format!("  {} M", hypot2(at.x - me.x, at.z - me.z).round() as i32);
+    }
+    let keys = tip_keys(t, o.pad);
+    let count = format!("{} OF {}", (tour.goal as usize + 1).min(Goal::N), Goal::N);
+    let (cx, y) = (h.w / 2., h.h * 0.7);
+    let w = Hud::text_w(3. * s, &line).max(Hud::text_w(1.8 * s, keys)) + 40. * s;
+    let tall = if keys.is_empty() { 54. } else { 76. } * s;
+    h.flush(gl, 1.);
+    h.rect(cx - w / 2., y - 22. * s, w, tall, [0.02, 0.07, 0.04]);
+    h.flush(gl, 0.7);
+    h.text_c(cx, y - 15. * s, 1.5 * s, &count, [0.3, 0.75, 0.3]);
+    h.text_c(cx, y + 2. * s, 3. * s, &line, AMBER);
+    h.text_c(cx, y + 34. * s, 1.8 * s, keys, GREEN);
+    // Where it is: a chevron over it in view, else an arrow by the line, the way to turn.
+    let Some(at) = at else { return };
+    let up = if t == tour::Tip::Dig { 4. } else { 14. };
+    let seen = project(vp, at + v3(0., up, 0.), h.w, h.h);
+    let (mx, my) = (40. * s, 60. * s);
+    match seen.filter(|&(x, y)| x > mx && x < h.w - mx && y > my && y < h.h - my) {
+        Some((x, y)) => {
+            let r = 11. * s;
+            h.line(x - r, y - r, x, y, 3.5 * s, AMBER);
+            h.line(x + r, y - r, x, y, 3.5 * s, AMBER);
+        }
+        None => arrow(h, face, at - me, cx, y - 52. * s, 24. * s, s, AMBER),
+    }
+}
+/// The instruments for a match in play: each seat's, and the demo's line over them.
 pub fn draw_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
+    seat_hud(h, gl, g, vp, o);
+    let face = match (g.seat, &g.digger) {
+        (Seat::Surgeon(c), _) if g.cities[c].surgeon.wheel || o.city => return,
+        (Seat::Surgeon(c), _) => g.cities[c].surgeon.look,
+        (Seat::Digger, Some(d)) => d.cam_yaw,
+        _ => g.p().view_yaw(),
+    };
+    tip(h, gl, g, vp, face, o);
+    h.flush(gl, 1.);
+}
+fn seat_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
     // Each seat its own HUD; in your demigod, the cockpit's, below.
     match (g.seat, &g.digger) {
         (Seat::Watch, _) => return watch_hud(h, gl, g, o),
@@ -635,7 +713,12 @@ pub fn draw_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
     ring(h, g, 110. * s, h.h - 125. * s + drop * 0.5, 72. * s, s);
     weapons(h, g, h.w - 215. * s, h.h - 185. * s + drop * 0.5, s);
     radar(h, g, h.w - 75. * s, 80. * s, 55. * s, s);
-    let name = g.mission.map_or("FREE PLAY", |m| MISSION_NAMES[m]);
+    let free = if g.tour.is_some() {
+        TOUR_NAME
+    } else {
+        "FREE PLAY"
+    };
+    let name = g.mission.map_or(free, |m| MISSION_NAMES[m]);
     h.text(16. * s, 14. * s, 2. * s, name, DIM);
     h.text(
         16. * s,

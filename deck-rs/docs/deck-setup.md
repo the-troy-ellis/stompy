@@ -85,8 +85,7 @@ has. The game lives in `~/.local/share/stompy-rs`; the settings stay in
   Options to `STOMPY_NO_UPDATE=1 %command%`.
 - **To pass the game arguments**, add them after `%command%`, for example
   `%command% --debug`.
-- **The launcher doesn't update itself.** It is small and should rarely
-  change; if it does, repeat step 1 (the `curl` line).
+- **The launcher updates itself** from each new build, for the next start.
 
 ### If you're an agent on the Deck
 
