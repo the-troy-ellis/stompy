@@ -106,6 +106,10 @@ values, in one place at the top of `mood.rs`.
   only your feet and the ball do.
 - **Not as specified:** the rest don't run harder when the other side
   flattens one.
+- **Ones with a load step aside too** (2026-12-24). A demigod of yours with
+  nobody in it is cleared from about a second and a half off its line. Only
+  the idle did at first, and once guards walked round their city they
+  stepped on the robots going to the ore.
 - **Cost:** 0.19 ms of a 3.3 ms frame of the sim, on the build machine, in
   the STRESS TEST with 2,200 robots and 256 demigods (`stress_cost`, an
   ignored test). Each robot thinks once in 6 frames.

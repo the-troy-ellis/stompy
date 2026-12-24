@@ -99,7 +99,12 @@ impl Scene {
                     };
                     let t = g.time + own;
                     let pose = match b.act {
-                        Act::Kneel => {
+                        Act::Sit => {
+                            // Sat down, head hanging, now and then a slow nod.
+                            let nod = 0.04 * (t * 0.7).sin();
+                            M4::t(0., -0.2, 0.) * M4::rx(0.3 + nod) * M4::s(1.08, 0.6, 1.08)
+                        }
+                        Act::Kneel | Act::Pray => {
                             frame = BOT_CHEER;
                             let bow = 0.45 + 0.35 * (t * 2.6).sin();
                             M4::t(0., -0.12, 0.) * M4::rx(bow) * M4::s(1., 0.72, 1.)

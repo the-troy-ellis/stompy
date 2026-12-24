@@ -7,7 +7,6 @@ use crate::city::REACH;
 use crate::crowd::{Bot, Job, Way, FLAT_T};
 use crate::game::*;
 use crate::math::*;
-use crate::mood::Act;
 
 /// Who goes for what is looked at this often (s), so many pieces at a time.
 const EVERY: f32 = 0.25;
@@ -69,7 +68,7 @@ pub fn step(g: &mut Game, dt: f32) {
             let idle = |b: &Bot| {
                 b.camp == camp
                     && b.job == Job::Idle
-                    && b.act == Act::Calm
+                    && b.act.free()
                     && b.haul.is_none()
                     && b.t <= 0.
                     && b.cheer <= 0.

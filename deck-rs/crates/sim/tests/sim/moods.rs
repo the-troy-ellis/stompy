@@ -204,6 +204,9 @@ fn afraid_they_scatter_work_faster_near_you_then_slump() {
     let slow = pace(&mut g, me + v3(42., 0., 0.));
     assert!((slow - crowd::WALK * mood::SLUMP).abs() < 0.2, "{slow}");
     steps(&mut g, &input(), 60 * 61);
+    // (what the fright did to its devotion is `devotion.rs`'s: here, as if it hadn't)
+    g.crowd.camps[0].mood.faith = mood::START;
+    steps(&mut g, &input(), 10);
     let usual = pace(&mut g, me + v3(42., 0., 0.));
     assert!((usual - crowd::WALK).abs() < 0.2, "{usual}");
 }
@@ -295,4 +298,28 @@ fn one_of_yours_with_nobody_in_it_is_a_machine() {
     update(&mut g, &input(), DT);
     assert!(g.crowd.honoured > flat);
     assert_eq!(g.crowd.camps[0].mood.count, 0.);
+}
+
+#[test]
+fn one_with_a_load_gets_out_from_under_a_demigod_with_nobody_in_it() {
+    // (they were stepped on by their own side's guards, on the way to the ore)
+    let mut g = in_demigod(17, v3(0., 0., -300.));
+    let at = yard(&g) + v3(60., 0., 0.);
+    let id = new_mech(&mut g, Ch::Kestrel, 0, at.x, at.z - 14., 0.).unwrap();
+    g.mechs[id].ai.still = true;
+    let bt = &mut g.crowd.bots[0];
+    (bt.job, bt.carry, bt.pos, bt.step) = (Job::Home, true, at, 0);
+    bt.route = vec![crowd::Way {
+        at: at - v3(0., 0., 60.),
+        under: false,
+    }];
+    // Coming straight for it, up the line it's walking down.
+    for _ in 0..90 {
+        let m = &mut g.mechs[id];
+        (m.x, m.yaw, m.walk, m.speed) = (at.x, 0., 0., 8.);
+        update(&mut g, &input(), DT);
+    }
+    let b = &g.crowd.bots[0];
+    assert!(b.job != Job::Flat && b.carry);
+    assert!((b.pos.x - at.x).abs() > 2.5, "{}", b.pos.x - at.x);
 }

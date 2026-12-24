@@ -8,6 +8,7 @@ use crate::data::*;
 use crate::feel::feel;
 use crate::game::*;
 use crate::math::*;
+use crate::mood::Heart;
 
 /// All starting values (balance is the owner's). By a furnace: this near its middle (m).
 pub const STAND_R: f32 = 22.;
@@ -18,6 +19,9 @@ pub const DEFEND_R: f32 = 60.;
 pub const STAMP_T: f32 = 2.;
 pub const STAMP: f32 = 0.1;
 pub const STAMP_AFRAID: f32 = 0.15;
+/// A devoted city's (docs/specs/22-moods-that-last.md); and how far up an apathetic one's burns.
+pub const STAMP_DEVOTED: f32 = 0.05;
+pub const LOW: f32 = 0.6;
 /// Left alone the flame climbs back over this long; gone out, its robots light it again after this
 /// long with no raider by it, at this much.
 pub const RECOVER_T: f32 = 40.;
@@ -252,7 +256,13 @@ fn flame(g: &mut Game, c: usize, dt: f32) {
     let held = raider.is_some()
         && (0..g.mechs.len())
             .any(|id| g.mechs[id].team == team && up(g, id) && away_from(g, id, c) < DEFEND_R);
-    let afraid = g.crowd.camps[g.cities[c].camp].mood.afraid;
+    let mood = g.crowd.camps[g.cities[c].camp].mood;
+    let (cost, top) = match mood.heart {
+        _ if mood.afraid => (STAMP_AFRAID, 1.),
+        Heart::Devoted => (STAMP_DEVOTED, 1.),
+        Heart::Apathetic => (STAMP, LOW),
+        Heart::AtEase => (STAMP, 1.),
+    };
     let mouth = g.cities[c].pos + v3(0., FURNACE_H, 0.);
     let ember = raider.is_some_and(|id| g.mechs[id].ember);
     let f = &mut g.cities[c].flame;
@@ -283,13 +293,14 @@ fn flame(g: &mut Game, c: usize, dt: f32) {
     } else if !working {
         f.t = 0.;
         if raider.is_none() {
-            f.heat = (f.heat + dt / RECOVER_T).min(1.);
+            let by = dt / RECOVER_T;
+            f.heat += (top - f.heat).clamp(-by, by);
         }
     } else {
         f.t += dt;
         if f.t >= STAMP_T {
             f.t = 0.;
-            f.heat = (f.heat - if afraid { STAMP_AFRAID } else { STAMP }).max(0.);
+            f.heat = (f.heat - cost).max(0.);
             if f.heat < 0.01 {
                 f.heat = 0.;
             }
@@ -356,6 +367,7 @@ pub fn capture(g: &mut Game, c: usize, team: u8) {
     let many = crate::mood::limit(g, camp);
     let m = &mut g.crowd.camps[camp].mood;
     (m.afraid, m.count, m.joy) = (true, many + 1., 0.);
+    m.faith = crate::mood::FRIGHT;
     // Whoever had orders about it thinks again.
     for m in g.mechs.iter_mut() {
         use Order::*;

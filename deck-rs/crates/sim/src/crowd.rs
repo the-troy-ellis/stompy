@@ -662,7 +662,7 @@ fn inside(g: &Game, c: usize, at: V3) -> Option<usize> {
     (0..g.crowd.bots.len())
         .filter(|&b| {
             let bt = &g.crowd.bots[b];
-            let free = bt.camp == camp && bt.job == Job::Idle && bt.act == Act::Calm;
+            let free = bt.camp == camp && bt.job == Job::Idle && bt.act.free();
             free && bt.cheer <= 0. && unseen(bt.pos)
         })
         .min_by(|&a, &b| flat(g.crowd.bots[a].pos).total_cmp(&flat(g.crowd.bots[b].pos)))

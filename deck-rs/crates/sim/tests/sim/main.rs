@@ -15,6 +15,7 @@ mod breaking;
 mod cities;
 mod city_menus;
 mod dash;
+mod devotion;
 mod digging;
 mod driving;
 mod dug_ground;

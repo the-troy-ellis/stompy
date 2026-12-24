@@ -50,13 +50,59 @@ const ASIDE: f32 = 4.;
 const EVERY: usize = 6;
 /// One of your demigods with nobody in it is stepped out of the way of from here.
 const MACHINE_R: f32 = 5.;
+/// And one on the move from this many seconds off, if they're this near its line (m).
+const MACHINE_T: f32 = 1.6;
+const MACHINE_LINE: f32 = 5.;
 /// How long one that trips stays down (s), and one in how many thinks one does, running.
 const TRIP_T: f32 = 0.8;
 const TRIP_IN: u32 = 70;
 
+/// What lasts (docs/specs/22-moods-that-last.md): a city's devotion, 0 to 1, and where it turns.
+pub const START: f32 = 0.5;
+pub const DEVOTED: f32 = 0.75;
+pub const STILL_DEVOTED: f32 = 0.65;
+pub const APATHY: f32 = 0.25;
+pub const OVER_APATHY: f32 = 0.35;
+/// Company: this near its yard, none to full in this long (half as fast in a body that isn't its
+/// own kind of demigod), and no further than this by itself.
+pub const COMPANY_R: f32 = 90.;
+pub const COMPANY_T: f32 = 240.;
+pub const COMPANY: f32 = 0.65;
+/// Left alone, full to none in this long; afraid, in this.
+pub const ALONE_T: f32 = 1200.;
+pub const DREAD_T: f32 = 150.;
+/// Deeds: a foe brought down, a chunk bared by your digger, one honoured. And turning afraid.
+pub const DEED_FOE: f32 = 0.15;
+pub const DEED_ORE: f32 = 0.08;
+pub const DEED_HONOUR: f32 = 0.04;
+pub const FRIGHT: f32 = 0.15;
+/// How fast they work.
+pub const DEVOTED_PACE: f32 = 1.15;
+pub const APATHY_PACE: f32 = 0.7;
+/// Devoted, they see you from here, twice as many kneel, and a raider has to be this much nearer
+/// before they run.
+pub const DEVOTED_SEE: f32 = 80.;
+const BRAVE: f32 = 0.5;
+/// One idle robot in this many of a devoted city's bows to the furnace.
+const PRAY_IN: usize = 5;
+/// Apathetic, they shuffle aside only when you're this near.
+const LAST: f32 = 7.;
+
+/// What a city feels about its god when it isn't afraid.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Heart {
+    Devoted,
+    #[default]
+    AtEase,
+    Apathetic,
+}
+
 /// A camp's mood.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Mood {
+    /// Its devotion, and what that makes it.
+    pub faith: f32,
+    pub heart: Heart,
     /// Its own flattened by you lately: one each, fading one every `FORGET`.
     pub count: f32,
     pub afraid: bool,
@@ -67,6 +113,20 @@ pub struct Mood {
     pub honour: bool,
     /// Cheering as one: an honour, a foe brought down (seconds left).
     pub joy: f32,
+}
+impl Default for Mood {
+    fn default() -> Mood {
+        Mood {
+            faith: START,
+            heart: Heart::AtEase,
+            count: 0.,
+            afraid: false,
+            slump: 0.,
+            beat: 0.,
+            honour: false,
+            joy: 0.,
+        }
+    }
 }
 /// What a robot is doing about what's near it, instead of its job.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -86,8 +146,16 @@ pub enum Act {
     Cower,
     /// Tripped, running (seconds left).
     Trip(f32),
+    /// Nothing to do in a devoted city: bowing to the furnace.
+    Pray,
+    /// Nothing to do in an apathetic one: sat there.
+    Sit,
 }
 impl Act {
+    /// With nothing on its mind that keeps it from being given work.
+    pub fn free(self) -> bool {
+        matches!(self, Act::Calm | Act::Pray | Act::Sit)
+    }
     /// Running from something.
     pub fn fleeing(self) -> bool {
         matches!(self, Act::Run(_) | Act::Hide(_) | Act::Trip(_))
@@ -137,7 +205,9 @@ pub fn felled(g: &mut Game, c: usize, n: usize) {
     m.count += n as f32;
     m.beat = BEAT;
     m.honour = !m.afraid && m.count <= many;
-    if !m.honour {
+    if m.honour {
+        deed(g, c, DEED_HONOUR * n as f32);
+    } else {
         scare(g, c);
     }
 }
@@ -148,6 +218,7 @@ fn scare(g: &mut Game, c: usize) {
         return;
     }
     (m.afraid, m.joy, m.honour) = (true, 0., false);
+    m.faith = (m.faith - FRIGHT).max(0.);
     let at = crate::digger::here(g);
     g.sfx(Sfx::Squeal, Some(at));
     feel(g, Feel::Fear, None, 1., 0., None, None);
@@ -188,6 +259,81 @@ pub fn victory(g: &mut Game, at: V3) {
         }
         camp.mood.joy = HONOUR_T;
         cheer(g, c);
+        deed(g, c, DEED_FOE);
+    }
+}
+/// Something you did for camp `c`, if it's a city of yours and not afraid.
+pub fn deed(g: &mut Game, c: usize, worth: f32) {
+    let team = g.p().team;
+    let k = &mut g.crowd.camps[c];
+    if k.furnace.is_some() && k.team == team && !k.mood.afraid {
+        k.mood.faith = (k.mood.faith + worth).min(1.);
+    }
+}
+/// Your digger bared a chunk at `at`: a deed for the nearest city of yours that can work it.
+pub fn bared(g: &mut Game, at: V3) {
+    let team = g.p().team;
+    let d = |c: usize| flat(g.crowd.camps[c].pos - at);
+    let near = (0..g.crowd.camps.len())
+        .filter(|&c| g.crowd.camps[c].team == team && d(c) < ORE_R)
+        .min_by(|&a, &b| d(a).total_cmp(&d(b)));
+    if let Some(c) = near {
+        deed(g, c, DEED_ORE);
+    }
+}
+const ORE_R: f32 = 250.;
+/// City `c`'s heart, whoever asks (`raid.rs`, the look of its flame).
+pub fn heart(g: &Game, c: usize) -> Heart {
+    g.crowd.camps[g.cities[c].camp].mood.heart
+}
+/// What lasts, a frame of it: company, being left alone, fear, and what that makes each city.
+fn hearts(g: &mut Game, you: Option<You>, dt: f32) {
+    if g.stress {
+        return;
+    }
+    let mine = g.p().team;
+    // The city whose demigod you're in, if you're in one.
+    let kind = (g.seat == Seat::Mech).then(|| g.p().ch.key);
+    for c in 0..g.cities.len() {
+        let (camp, team, own) = (g.cities[c].camp, g.cities[c].team, g.cities[c].kind);
+        let held = g.surgeon() == Some(c);
+        let k = &mut g.crowd.camps[camp];
+        let m = &mut k.mood;
+        if team != mine {
+            // Nobody steps into the other side's.
+            (m.faith, m.heart) = (START, Heart::AtEase);
+            continue;
+        }
+        let company = you.is_some_and(|y| flat(y.pos - k.pos) < COMPANY_R);
+        if m.afraid {
+            m.faith -= dt / DREAD_T;
+        } else if company {
+            let full = if kind == Some(own) { 1. } else { 0.5 };
+            if m.faith < COMPANY {
+                m.faith = (m.faith + full * dt / COMPANY_T).min(COMPANY);
+            }
+        } else if !held {
+            m.faith -= dt / ALONE_T;
+        }
+        m.faith = m.faith.clamp(0., 1.);
+        let was = m.heart;
+        m.heart = match was {
+            Heart::Devoted if m.faith >= STILL_DEVOTED => was,
+            Heart::Apathetic if m.faith <= OVER_APATHY => was,
+            _ if m.faith >= DEVOTED => Heart::Devoted,
+            _ if m.faith < APATHY => Heart::Apathetic,
+            _ => Heart::AtEase,
+        };
+        if m.heart == Heart::Devoted && was != m.heart && !m.afraid {
+            // Its flame jumps, and all of it cheers.
+            let mouth = g.cities[c].pos + v3(0., crate::city::FURNACE_H, 0.);
+            let f = &mut g.cities[c].furnace;
+            (f.flare, f.flare_k) = (1., 1.);
+            let near = clamp(1. - (mouth - crate::digger::here(g)).len() / 300., 0., 1.);
+            feel(g, Feel::Lit, None, near, 0., None, None);
+            g.sfx(Sfx::Lit(0.6), Some(mouth));
+            rejoice(g, camp);
+        }
     }
 }
 /// All of camp `c` cheers, if it isn't afraid.
@@ -223,6 +369,7 @@ pub fn step(g: &mut Game, dt: f32) {
             cheer(g, c);
         }
     }
+    hearts(g, you, dt);
     answer(g, you, dt);
     voices(g, you, dt);
 }
@@ -231,12 +378,16 @@ pub fn step(g: &mut Game, dt: f32) {
 fn answer(g: &mut Game, you: Option<You>, dt: f32) {
     let away = !matches!(g.seat, Seat::Mech);
     // Everyone's demigods, for running from and stepping aside of.
-    let mechs: Vec<(V3, u8, bool)> = g
+    let mechs: Vec<(V3, u8, bool, V3)> = g
         .mechs
         .iter()
         .enumerate()
         .filter(|(id, m)| m.alive && !m.gone && !(*id == g.player && g.parked()))
-        .map(|(id, m)| (m.pos(), m.team, id == g.player && !away))
+        .map(|(id, m)| {
+            let way = m.yaw + m.walk;
+            let v = v3(way.sin(), 0., way.cos()) * m.speed;
+            (m.pos(), m.team, id == g.player && !away, v)
+        })
         .collect();
     let mut kneeling = vec![0usize; g.crowd.camps.len()];
     let mut cheering = vec![0usize; g.crowd.camps.len()];
@@ -258,6 +409,9 @@ fn answer(g: &mut Game, you: Option<You>, dt: f32) {
             _ => vec![],
         })
         .collect();
+    let shrines: Vec<Option<V3>> = (g.crowd.camps.iter())
+        .map(|c| c.furnace.map(|f| g.cities[f].pos))
+        .collect();
     let frame = g.frame as usize;
     let mut dropped: Vec<V3> = vec![];
     for (k, bt) in g.crowd.bots.iter_mut().enumerate() {
@@ -278,12 +432,18 @@ fn answer(g: &mut Game, you: Option<You>, dt: f32) {
             continue;
         }
         let mood = &g.crowd.camps[bt.camp].mood;
+        let devoted = mood.heart == Heart::Devoted && !mood.afraid;
+        let bored = mood.heart == Heart::Apathetic && !mood.afraid;
         let mine = you.filter(|y| y.team == bt.team && (y.pos.y - bt.pos.y).abs() < 12.);
         let d = mine.map_or(f32::INFINITY, |y| flat(y.pos - bt.pos));
         bt.pace = if mood.afraid && d < LOOM {
             HARD
         } else if mood.slump > 0. {
             SLUMP
+        } else if devoted {
+            DEVOTED_PACE
+        } else if bored {
+            APATHY_PACE
         } else {
             1.
         };
@@ -297,10 +457,11 @@ fn answer(g: &mut Game, you: Option<You>, dt: f32) {
         }
         let idle = bt.job == Job::Idle;
         // The other side's: drop it and run.
-        let reach = FOE_R + if bt.act.fleeing() { FOE_ON } else { 0. };
+        let reach = FOE_R * if devoted { BRAVE } else { 1. };
+        let reach = reach + if bt.act.fleeing() { FOE_ON } else { 0. };
         let foe = mechs
             .iter()
-            .filter(|(_, team, _)| *team != bt.team)
+            .filter(|(_, team, ..)| *team != bt.team)
             .map(|(p, ..)| (*p, flat(*p - bt.pos)))
             .filter(|(_, d)| *d < reach)
             .min_by(|a, b| a.1.total_cmp(&b.1));
@@ -324,10 +485,20 @@ fn answer(g: &mut Game, you: Option<You>, dt: f32) {
             };
             continue;
         }
+        // One of yours with nobody in it, coming through: out of its way, whatever they're at.
+        let machine = mechs
+            .iter()
+            .filter(|(_, team, you, _)| *team == bt.team && !you)
+            .find_map(|(p, _, _, v)| aside(bt.pos, *p, *v));
+        if let Some(to) = machine {
+            stood(bt);
+            bt.act = Act::Go(bt.pos + to * 4.);
+            continue;
+        }
         if !idle {
             // At work: a tool lifted as they pass you, and on.
             bt.act = if bt.wary > 0. { Act::Cower } else { Act::Calm };
-            if d < SEE * 0.5 && !mood.afraid || mood.joy > 0. {
+            if d < SEE * 0.5 && !mood.afraid && !bored || mood.joy > 0. {
                 bt.lift = 0.3;
             }
             continue;
@@ -362,7 +533,15 @@ fn answer(g: &mut Game, you: Option<You>, dt: f32) {
         if mood.joy > 0. {
             bt.cheer = bt.cheer.max(0.3);
         }
-        if let Some(y) = mine.filter(|_| d < SEE && !mood.afraid) {
+        if let Some(y) = mine.filter(|_| bored && d < LAST) {
+            // Not a look: a shuffle to the side, at the last moment.
+            stood(bt);
+            let out = v3(bt.pos.x - y.pos.x, 0., bt.pos.z - y.pos.z).norm();
+            bt.act = Act::Go(bt.pos + out * 4.);
+            continue;
+        }
+        let see = if devoted { DEVOTED_SEE } else { SEE };
+        if let Some(y) = mine.filter(|_| d < see && !mood.afraid && !bored) {
             let to = y.pos - bt.pos;
             bt.heading = to.x.atan2(to.z);
             let sp = flat(y.vel);
@@ -380,7 +559,10 @@ fn answer(g: &mut Game, you: Option<You>, dt: f32) {
                 _ => Act::Calm,
             };
             if sp > 1. && ahead > -2. && across.abs() < OFF_LINE {
-                let some = (cheering[bt.camp].div_ceil(KNEEL_IN)).min(KNEEL_MOST);
+                let more = if devoted { 2 } else { 1 };
+                let some = (cheering[bt.camp] * more)
+                    .div_ceil(KNEEL_IN)
+                    .min(KNEEL_MOST * more);
                 if ahead > 6. && across.abs() < 5. && kneeling[bt.camp] < some {
                     kneeling[bt.camp] += 1;
                     (bt.act, bt.cheer) = (Act::Kneel, 0.);
@@ -394,24 +576,21 @@ fn answer(g: &mut Game, you: Option<You>, dt: f32) {
             }
             continue;
         }
-        // One of yours with nobody in it, coming through: out of its way.
-        let machine = mechs
-            .iter()
-            .filter(|(_, team, you)| *team == bt.team && !you)
-            .find(|(p, ..)| flat(*p - bt.pos) < MACHINE_R);
-        if let Some((p, ..)) = machine {
-            stood(bt);
-            let out = v3(bt.pos.x - p.x, 0., bt.pos.z - p.z).norm();
-            bt.act = Act::Go(bt.pos + out * 4.);
-            continue;
-        }
         // Nothing near: back to where it stood.
         bt.act = match (bt.act, bt.stood) {
             (Act::Go(at), _) if flat(at - bt.pos) > 0.5 => Act::Go(at),
             (_, Some(at)) if flat(at - bt.pos) > 1. => Act::Go(at),
             _ => {
                 bt.stood = None;
-                Act::Calm
+                if bored {
+                    Act::Sit
+                } else if devoted && k.is_multiple_of(PRAY_IN) && bt.cheer <= 0. {
+                    let to = shrines[bt.camp].map_or(V3::ZERO, |at| at - bt.pos);
+                    bt.heading = to.x.atan2(to.z);
+                    Act::Pray
+                } else {
+                    Act::Calm
+                }
             }
         };
     }
@@ -422,6 +601,21 @@ fn answer(g: &mut Game, you: Option<You>, dt: f32) {
         let up = at + v3(0., 1.6, 0.);
         crate::effects::particle(g, up, v, 1.2, 0.4, col, PKind::Debris, 18.);
     }
+}
+/// Which way one at `at` steps to be clear of a machine at `p` going `v`: off its line if that's
+/// nearly over it, straight away if it's right there; nothing if it isn't coming.
+fn aside(at: V3, p: V3, v: V3) -> Option<V3> {
+    let to = v3(at.x - p.x, 0., at.z - p.z);
+    let (d, sp) = (flat(to), flat(v));
+    if sp > 1. {
+        let way = v * (1. / sp);
+        let (ahead, across) = (to.x * way.x + to.z * way.z, to.x * way.z - to.z * way.x);
+        if ahead > -2. && ahead < MACHINE_R + sp * MACHINE_T && across.abs() < MACHINE_LINE {
+            let side = if across >= 0. { 1. } else { -1. };
+            return Some(v3(way.z, 0., -way.x) * side);
+        }
+    }
+    (d < MACHINE_R).then(|| to.norm())
 }
 /// Off from where it stood idle: it goes back there after.
 fn stood(bt: &mut Bot) {
@@ -459,7 +653,7 @@ pub fn act(g: &mut Game, b: usize, dt: f32) -> bool {
     let bt = &g.crowd.bots[b];
     let (to, sp) = match bt.act {
         Act::Calm => return false,
-        Act::Kneel | Act::Cower | Act::Trip(_) => return true,
+        Act::Kneel | Act::Cower | Act::Trip(_) | Act::Pray | Act::Sit => return true,
         Act::Go(at) => (at - bt.pos, ASIDE),
         Act::Hide(at) => (at - bt.pos, RUN),
         Act::Run(way) => (way * 10., RUN),

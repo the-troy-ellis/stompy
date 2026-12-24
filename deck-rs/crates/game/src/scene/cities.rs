@@ -175,11 +175,14 @@ impl Scene {
         // as there is of it, and none when it's out.
         // (a ring of them round the column's foot, each a bright core in a tongue of colour)
         let (flame, core) = flame_cols(city.team);
+        // (a third taller in a devoted city)
+        let devoted = stompy_sim::mood::heart(g, c) == stompy_sim::mood::Heart::Devoted;
+        let proud = if devoted { 1.35 } else { 1. };
         for k in 0..if heat > 0. { 9 } else { 0 } {
             let a = k as f32 / 9. * TAU + c as f32;
             let w = g.time * (5. + (k % 4) as f32 * 0.9) + a * 3.;
             let tall = if k % 2 == 0 { 8. } else { 5.5 };
-            let h = (tall + 1.6 * w.sin() + 4. * fl + full) * (0.15 + 0.85 * heat);
+            let h = proud * (tall + 1.6 * w.sin() + 4. * fl + full) * (0.15 + 0.85 * heat);
             let (wide, r) = (1.1 + 1.5 * heat, 3.3 + 0.2 * (w * 0.6).cos());
             let at = o + v3(a.sin() * r, stompy_sim::city::FURNACE_H + 0.7, a.cos() * r);
             let turn = M4::t(at.x, at.y, at.z) * M4::ry(w * 0.3);

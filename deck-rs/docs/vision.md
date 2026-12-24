@@ -102,7 +102,7 @@ to a faster build and pay for it in fear.
   demigods earn their keep here.
 - **Devotion is defence.** A devoted city's flame burns hot and is hard to
   put out; an apathetic one's burns low. A city you've just taken starts
-  afraid.
+  afraid. (Built, `specs/22-moods-that-last.md`.)
 - **Each map has a fixed number of furnaces**, many of them cold, in the
   dead cities. Your rivals are racing for them too.
 - **Build out or spread out** (the owner): "Do you build out your existing

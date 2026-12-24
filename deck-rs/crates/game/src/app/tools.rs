@@ -362,6 +362,11 @@ pub(super) fn apply(app: &mut App, a: Args) {
         }
         if let Some(k) = a.mood_look {
             app.crowd_cam = Some(mood_look(&mut app.g, k == 1));
+            // Devoted, or past caring.
+            if k > 1 {
+                let camp = app.g.cities[0].camp;
+                app.g.crowd.camps[camp].mood.faith = if k == 2 { 1. } else { 0. };
+            }
             app.hold = Some((0., if k == 1 { 0. } else { 0.35 }));
         }
         if a.ore_look {

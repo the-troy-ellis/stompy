@@ -336,6 +336,9 @@ fn uncover(g: &mut Game, k: usize, quiet: bool) {
         return;
     }
     c.flash = FLASH_T;
+    if g.digging() {
+        crate::mood::bared(g, at);
+    }
     g.sfx(Sfx::Bare, Some(at));
     let near = felt(g, at);
     feel(g, Feel::Bare, None, near, 0., None, None);

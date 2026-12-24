@@ -25,7 +25,8 @@ the numbers here are starting values.
    within 60 m of the furnace, the flame can't be hurt.
 3. **Stamp the flame out.** Stand by their furnace. Every 2 s your demigod
    stamps, sparks jump out of the mouth and the flame drops by a tenth: 20 s in
-   all. A frightened city's drops by 0.15, about 14 s. Leave, and it climbs
+   all. A frightened city's drops by 0.15, about 14 s; a
+   devoted one's by half as much (`22-moods-that-last.md`). Leave, and it climbs
    back over 40 s.
 4. **Light yours.** With an ember, stay 3 s by the cold furnace. It catches
    with a whoomp and the city is yours, in your colour.
@@ -63,6 +64,12 @@ on for their old side.
   sides' guards saw each other across the map and had killed each other off
   before the first raid.
 
+**What it does to a city.** Measured again, 24 minutes, a chunk bared every 3,
+you only watching, two seeds (`city_24_minutes`): your first city has 14 and 21
+robots and 111 and 140 ore home, against 32 and 30, and 211 and 202, before
+there were raids. The rival has made 6 demigods to your 0 and 1, since it puts
+its temple first when short of guards and yours doesn't. (Ask 6.)
+
 ## Your raids
 
 You go yourself, in a demigod. **Taking an ember calls the others:** those of
@@ -99,8 +106,6 @@ so its city never goes cold.
 
 ## Not in this pass
 
-- **Lasting devotion as defence.** Only fear counts now. The moods that last
-  are M3.
 - Cold furnaces lying about the map, and more than one rival.
 - Raiding a city's tubes or ore.
 - The AI doesn't pick what to break on the way. It breaks what's in its path.
@@ -113,3 +118,5 @@ so its city never goes cold.
 3. Should losing your last flame end the game?
 4. Should a demigod you beat in its own city change sides when you take it?
 5. First raid at 4 minutes, then every 5: too soon, too often?
+6. Should your temple also get the metal first when a city is short of
+   guards, as the rival's does?
