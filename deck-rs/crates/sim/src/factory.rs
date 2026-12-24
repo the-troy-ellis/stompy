@@ -43,7 +43,7 @@ fn wanting(g: &Game, c: usize, who: For) -> bool {
     match who {
         For::Temple => crate::print::temple(g, c).is_some_and(|b| wants(g, c, b)),
         For::Homes => {
-            city.buildings.iter().any(|b| b.waiting())
+            city.buildings.iter().any(|b| b.waiting() || b.hurt())
                 || (city
                     .buildings
                     .iter()

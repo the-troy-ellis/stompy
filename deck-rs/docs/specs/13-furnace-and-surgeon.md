@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Parts 1 to 3 built** (2026-12-03; the owner: "Write the furnace and surgeon spec", then answered the Ask: see *Answered*). The loop is closed in Free Play's CITY (developer mode): ore in, a demigod out. Part 4 (everything else into the furnace) waits for the owner to play these. Then the owner asked whether placing is gameplay at all: the city now builds itself by default, placing kept behind DEVELOPER's BUILDING to compare (*BUILDING: AUTO*). Not yet played on the Deck. |
+| Status | **Parts 1 to 3 built** (2026-12-03; the owner: "Write the furnace and surgeon spec", then answered the Ask: see *Answered*). The loop is closed in Free Play's CITY (developer mode): ore in, a demigod out. **Part 4 built** (2026-12-24) with `17-breaking-buildings.md`'s parts 3 and 4: rubble, the flattened and fallen demigods go into the furnace. Then the owner asked whether placing is gameplay at all: the city now builds itself by default, placing kept behind DEVELOPER's BUILDING to compare (*BUILDING: AUTO*). Not yet played on the Deck. |
 | Milestone | M2, the loop, closed; P4 step 1 (`../parity.md`, `../roadmap.md`) |
 | Replaces | The crane (`10-city.md`), the camp's "every five ore grows one" (`07-crowd.md`), the pop-up by count and the temple's hoppers and smelter (`08-buildings.md`) |
 | Depends on | `../vision.md` and `../world.md` (decided 2026-12-03), `10-city.md` (stepping in, going up, mending), `07-crowd.md` (the cultists), `08-buildings.md` (the buildings' look), `01-thunk.md` |

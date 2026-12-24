@@ -46,6 +46,7 @@ fn alone(seed: u32) -> (Game, usize, usize) {
     let b = home_on(&g, c, 1);
     let keep = g.cities[c].buildings[b].clone();
     g.cities[c].buildings = vec![keep];
+    g.cities[c].furnace.metal = 0.; // (nor is it mended)
     (g, c, 0)
 }
 
@@ -144,6 +145,7 @@ fn every_weapon_hurts_a_home() {
             let (at, team) = (g.p().pos() + v3(0., 0., 200.), g.p().team);
             let c = stompy_sim::city::found(&mut g, at, team, Ch::Kestrel);
             print::fill(&mut g, c);
+            g.cities[c].furnace.metal = 0.;
             let b = home_on(&g, c, 2);
             let back = if set == 3 { 22. } else { 40. };
             before(&mut g, c, b, back);
@@ -283,10 +285,10 @@ fn the_temple_falls_to_weapons_and_stands_again_on_its_ruin() {
     let what = Struck::Temple { c, b };
     let n = g.cities[c].buildings.len();
     g.cities[c].buildings[b].making = 30.;
-    bite::strike(&mut g, what, at, v3(0., 0., 1.), TEMPLE_HP - 1., false);
+    bite::strike(&mut g, what, at, v3(0., 0., 1.), TEMPLE_HP - 1., false, 0);
     assert!(print::temple(&g, c).is_some());
     g.events.clear();
-    bite::strike(&mut g, what, at, v3(0., 0., 1.), 2., false);
+    bite::strike(&mut g, what, at, v3(0., 0., 1.), 2., false, 0);
     assert!(print::temple(&g, c).is_none(), "it fell");
     assert_eq!(
         g.cities[c].buildings[b].making, 0.,
@@ -326,6 +328,6 @@ fn a_panel_of_the_wall_shot_down_lets_you_through() {
     };
     assert!(go(&mut g) > WALL_R, "stopped by it whole");
     let what = Struck::Wall { c, n };
-    bite::strike(&mut g, what, mid, out * -1., 1e3, false);
+    bite::strike(&mut g, what, mid, out * -1., 1e3, false, 0);
     assert!(go(&mut g) < WALL_R - 3., "through the gap");
 }

@@ -117,10 +117,27 @@ impl Scene {
                     let m = base * pose * M4::s1(H);
                     draw(self, m, shape, b.team, frame, true);
                     if b.carry {
-                        // The ore, held up over it on the way home.
+                        // What it's got, held up over it on the way home.
+                        use stompy_sim::haul::Load;
                         let at = m.apply(v3(0., 1.25, 0.1));
-                        let r = M4::t(at.x, at.y, at.z) * M4::ry(b.walked) * M4::s1(0.45);
-                        self.batch.fx(Fx::Rock, false, &r, ore, 0.);
+                        let r = M4::t(at.x, at.y, at.z) * M4::ry(b.walked);
+                        match b.load {
+                            Load::Ore => {
+                                self.batch.fx(Fx::Rock, false, &(r * M4::s1(0.45)), ore, 0.)
+                            }
+                            Load::Rubble { seed, id, metal } => {
+                                let k = 0.6 + 0.15 * metal;
+                                let col = crate::citygfx::rubble_col(seed, id);
+                                let r = r * M4::s(k, k * 0.5, k * 0.8);
+                                self.batch.fx(Fx::Chunk, false, &r, col, 0.);
+                            }
+                            Load::Kin { shape, team } => {
+                                // A flattened friend, carried like a tray.
+                                let k = M4::ry(b.heading) * M4::s(H * 1.35, H * 0.1, H * 1.35);
+                                let k = M4::t(at.x, at.y, at.z) * k;
+                                draw(self, k, shape as usize, team, 0, false);
+                            }
+                        }
                     }
                 }
             }

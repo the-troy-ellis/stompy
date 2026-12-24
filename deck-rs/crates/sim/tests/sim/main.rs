@@ -20,6 +20,7 @@ mod driving;
 mod dug_ground;
 mod fighting;
 mod furnace;
+mod hauling;
 mod knockdown;
 mod lasers;
 mod moods;

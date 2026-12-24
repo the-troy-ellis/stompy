@@ -1351,6 +1351,10 @@ pub fn storey(seed: u32, ids: &[u8], k: usize) -> Storey {
 /// The plate of rubble from storey number `id` of a home with seed `seed` (or a shack's,
 /// `stompy_sim::wreck::SHACK`: scrap and rust).
 pub fn rubble_col(seed: u32, id: u8) -> [f32; 3] {
+    if id == stompy_sim::wreck::PART {
+        // Off a fallen demigod: its side's paint, scorched.
+        return shade(crate::look::paint(seed as u8), 0.55);
+    }
     if id == stompy_sim::wreck::SHACK {
         return if seed.is_multiple_of(3) {
             RUST

@@ -851,7 +851,7 @@ fn wreck_test(g: &mut stompy_sim::Game) {
         if bd.kind == stompy_sim::print::Kind::Temple {
             let (what, at) = (Struck::Temple { c, b }, bd.pos + v3(0., 5., 0.));
             let most = stompy_sim::print::TEMPLE_HP;
-            bite::strike(g, what, at, v3(0., 0., -1.), most * 0.75, true);
+            bite::strike(g, what, at, v3(0., 0., -1.), most * 0.75, true, g.player);
             continue;
         }
         if bd.kind != stompy_sim::print::Kind::Home {
@@ -892,7 +892,15 @@ fn wreck_test(g: &mut stompy_sim::Game) {
             let off = v3(0., 0.5 - (p % 3) as f32 * 0.4, 0.);
             let (at, dir) = (homes::world(bd, l + off), homes::world_dir(bd, out) * -1.);
             let dmg = if hole { 7. } else { 2.5 };
-            bite::strike(g, Struck::Storey { c, b, k, p }, at, dir, dmg, true);
+            bite::strike(
+                g,
+                Struck::Storey { c, b, k, p },
+                at,
+                dir,
+                dmg,
+                true,
+                g.player,
+            );
         }
         // Most of them burning still, the rest smouldering.
         let floors = &mut g.cities[c].buildings[b].floors;

@@ -173,6 +173,9 @@ pub enum Sfx {
     Plate(f32),
     Catch,
     Crackle,
+    /// A surgeon's arm mending a plate, and cutting up a fallen demigod.
+    Mend,
+    Cut,
     Crumple(f32),
 }
 impl Sfx {
@@ -242,6 +245,8 @@ impl Sfx {
             Sfx::Plate(_) => "plate",
             Sfx::Catch => "catch",
             Sfx::Crackle => "crackle",
+            Sfx::Mend => "mend",
+            Sfx::Cut => "cut",
             Sfx::Crumple(_) => "crumple",
         }
     }
@@ -667,6 +672,8 @@ pub struct Wreck {
     pub pops: Vec<f32>,
     pub big_pop: Option<f32>,
     pub settle: f32,
+    /// How many pieces a surgeon's arm has cut off it (`print::cut`).
+    pub cut: u32,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Pulse {
@@ -842,6 +849,8 @@ pub struct Game {
     pub stress_t: f32,
     /// Until the nearest burning home next crackles (`bite::burn`).
     pub crackle_t: f32,
+    /// Until the robots next look for something to fetch (`haul.rs`).
+    pub haul_t: f32,
     pub stress_side: [V3; 2],
     /// How many robots the stress test keeps (as many as it started with).
     pub stress_bots: usize,

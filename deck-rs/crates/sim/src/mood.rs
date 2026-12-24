@@ -127,7 +127,7 @@ fn flat(v: V3) -> f32 {
 /// Bot `bt` flattened. (`crowd.rs` counts it.)
 pub fn flatten(bt: &mut Bot) {
     (bt.job, bt.t, bt.carry) = (Job::Flat, FLAT_T, false);
-    (bt.act, bt.cheer, bt.lift) = (Act::Calm, 0., 0.);
+    (bt.act, bt.cheer, bt.lift, bt.haul) = (Act::Calm, 0., 0., None);
     bt.route.clear();
 }
 /// `n` of camp `c`'s flattened by you, its own side's: a beat, then a cheer, or it's afraid.
@@ -137,12 +137,36 @@ pub fn felled(g: &mut Game, c: usize, n: usize) {
     m.count += n as f32;
     m.beat = BEAT;
     m.honour = !m.afraid && m.count <= many;
-    if !m.honour && !m.afraid {
-        m.afraid = true;
-        m.joy = 0.;
-        let at = crate::digger::here(g);
-        g.sfx(Sfx::Squeal, Some(at));
-        feel(g, Feel::Fear, None, 1., 0., None, None);
+    if !m.honour {
+        scare(g, c);
+    }
+}
+/// Camp `c` turns afraid of you.
+fn scare(g: &mut Game, c: usize) {
+    let m = &mut g.crowd.camps[c].mood;
+    if m.afraid {
+        return;
+    }
+    (m.afraid, m.joy, m.honour) = (true, 0., false);
+    let at = crate::digger::here(g);
+    g.sfx(Sfx::Squeal, Some(at));
+    feel(g, Feel::Fear, None, 1., 0., None, None);
+}
+/// A storey of city `c` broken by demigod `by` (or the digger, `by` you): if it's yours and you
+/// did it, that counts with those you've flattened, and there's no honour in it.
+pub const STOREY_COUNT: f32 = 1.;
+pub fn wrecked(g: &mut Game, c: usize, by: MechId) {
+    let yours = by == g.player && !g.parked() && g.cities[c].team == g.p().team;
+    // (a demigod you left going about its business isn't you)
+    if !yours || !matches!(g.seat, Seat::Mech | Seat::Digger) {
+        return;
+    }
+    let camp = g.cities[c].camp;
+    let many = limit(g, camp);
+    let m = &mut g.crowd.camps[camp].mood;
+    m.count += STOREY_COUNT;
+    if m.count > many {
+        scare(g, camp);
     }
 }
 /// How many of camp `c` can be flattened close together before it's too many.

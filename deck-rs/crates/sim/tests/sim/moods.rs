@@ -285,7 +285,7 @@ fn one_of_yours_with_nobody_in_it_is_a_machine() {
         .crowd
         .bots
         .iter()
-        .filter(|b| b.job != Job::Flat && hypot2(b.pos.x - at.x, b.pos.z - at.z) < 4.)
+        .filter(|b| b.job == Job::Idle && hypot2(b.pos.x - at.x, b.pos.z - at.z) < 4.)
         .count();
     assert_eq!(by, 0, "they step out of its way");
     assert_eq!(cheering(&g), 0);

@@ -68,9 +68,18 @@ pub struct Rubble {
     pub seed: u32,
     pub id: u8,
     pub rest: bool,
+    /// What it's worth in the furnace (`haul.rs`).
+    pub metal: f32,
 }
-/// The storey number rubble from a shack carries.
+/// The storey number rubble from a shack carries, and a piece cut off a fallen demigod (its seed
+/// is its side).
 pub const SHACK: u8 = 255;
+pub const PART: u8 = 254;
+/// What a piece of rubble is worth (docs/specs/13-furnace-and-surgeon.md), a shack's, and a plate
+/// shot off a home.
+pub const RUBBLE_METAL: f32 = 2.;
+pub const SHACK_METAL: f32 = 1.;
+pub const PLATE_METAL: f32 = 0.5;
 
 /// A pad a careful foot keeps off: its middle, which way it's turned, and half its width.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -129,9 +138,11 @@ pub fn give_way(g: &mut Game, c: usize, b: usize, k: usize, from: Option<V3>) {
     });
     let fling = if top { 4. } else { 6. };
     rubble(g, mid, v3(s.w, s.h, s.d), RUBBLE, sd, id, away, fling);
+    let now = g.time;
     let bd = &mut g.cities[c].buildings[b];
     bd.floors.remove(k);
     bd.storeys -= 1;
+    (bd.lost, bd.lost_at) = (bd.lost + 1, now);
     bd.printed = if (k as f32) < bd.printed.floor() {
         bd.printed - 1.
     } else {
@@ -148,6 +159,7 @@ pub fn give_way(g: &mut Game, c: usize, b: usize, k: usize, from: Option<V3>) {
     feel(g, Feel::StoreyDown, None, k_feel, 0., None, Some(mid));
     g.sfx(Sfx::Crunch((0.5 + 0.2 * above).min(1.)), Some(mid));
     puff(g, pos, mid.y - pos.y, s.w.max(s.d), 6 + 2 * above as usize);
+    crate::crowd::caught(g, c, pos);
 }
 /// Home `b` in city `c` flattened whole (a foot from the air): every storey to rubble in a pile
 /// on its pad, and a ring of dust.
@@ -164,10 +176,15 @@ pub fn crumple(g: &mut Game, c: usize, b: usize) {
         let at = v3(mid.x, mid.y - s.y0 * 0.6, mid.z);
         rubble(g, at, v3(s.w, s.h, s.d), RUBBLE, sd, id, None, 3.);
     }
+    let now = g.time;
     let bd = &mut g.cities[c].buildings[b];
     bd.floors.clear();
     (bd.storeys, bd.printed) = (0, 0.);
+    (bd.lost, bd.lost_at) = (bd.lost + n as u8, now);
     let pos = bd.pos;
+    for _ in 0..n {
+        crate::crowd::caught(g, c, pos);
+    }
     let k = (0.6 + 0.2 * n as f32).min(1.4) * near(g, pos, 140.);
     feel(g, Feel::Crumple, None, k, 0., None, Some(pos));
     g.sfx(Sfx::Crumple((0.5 + 0.2 * n as f32).min(1.)), Some(pos));
@@ -239,6 +256,11 @@ fn rubble(
             seed,
             id,
             rest: false,
+            metal: if id == SHACK {
+                SHACK_METAL
+            } else {
+                RUBBLE_METAL
+            },
         };
         drop_piece(g, piece);
     }
@@ -401,6 +423,7 @@ pub fn bodies(g: &mut Game, id: MechId, x0: f32, z0: f32, dt: f32) {
                 }
                 if hurt(g, c, b, k, blow, Some(p)) {
                     broke += 1;
+                    crate::mood::wrecked(g, c, id);
                 }
             }
         }
@@ -482,8 +505,10 @@ pub fn ball(g: &mut Game, d: &mut crate::digger::Digger, dt: f32) -> bool {
             }
             for k in (0..n).rev() {
                 let (s, _) = storey_at(g, c, b, k);
-                if y + s.y0 + s.h > lo && y + s.y0 < hi {
-                    broke |= hurt(g, c, b, k, blow, Some(d.pos));
+                let met = y + s.y0 + s.h > lo && y + s.y0 < hi;
+                if met && hurt(g, c, b, k, blow, Some(d.pos)) {
+                    broke = true;
+                    crate::mood::wrecked(g, c, g.player);
                 }
             }
         }
@@ -561,8 +586,12 @@ pub fn from_air(g: &mut Game, id: MechId) {
                 continue;
             }
             let hw = HOME_W / 2.;
+            let n = bd.standing();
             if circle_box(p, r, bd.pos, bd.yaw, hw, hw * 0.9).is_some() {
                 crumple(g, c, b);
+                for _ in 0..n {
+                    crate::mood::wrecked(g, c, id);
+                }
             }
         }
         let mut s = 0;

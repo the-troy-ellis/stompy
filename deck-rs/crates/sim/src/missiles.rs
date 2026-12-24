@@ -105,7 +105,7 @@ pub fn end_guide(g: &mut Game, detonate: bool) {
             g.shots[i].life = -1.;
             let (p, dmg, owner) = (g.shots[i].p, g.shots[i].dmg, g.shots[i].owner);
             blast(g, p, dmg, owner, None);
-            crate::bite::blast(g, p, dmg * 0.8, BLAST_R, None);
+            crate::bite::blast(g, p, dmg * 0.8, BLAST_R, None, owner);
             explode(g, p, false);
         }
     }

@@ -33,6 +33,7 @@ pub mod gait;
 pub mod game;
 pub mod geom;
 pub mod ground;
+pub mod haul;
 pub mod homes;
 pub mod jets;
 pub mod mech;

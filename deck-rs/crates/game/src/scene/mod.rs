@@ -588,7 +588,9 @@ impl Scene {
         }
         for w in &g.wrecks {
             let k = self.ensure(gl, w.ch, w.team);
-            let sink = (1. - w.settle) * 0.8;
+            // (cut up by a surgeon's arm, less and less of it stands out of the ground)
+            let gone = w.cut as f32 / stompy_sim::print::pieces(w.ch) as f32;
+            let sink = (1. - w.settle) * 0.8 + gone * 7. * w.scale;
             let m = M4::t(w.x, w.y - sink * 0.3 + 0.2, w.z)
                 * M4::ry(w.yaw)
                 * M4::rz(w.roll * 0.5 + (w.t * 9.).sin() * (1. - w.settle) * 0.1)

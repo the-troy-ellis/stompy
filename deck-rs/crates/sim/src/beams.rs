@@ -145,7 +145,7 @@ pub fn laser_tick(g: &mut Game, id: MechId, dt: f32, hold: bool, aim: V3) {
         let Some(h) = hit else { continue };
         let Some(t) = h.mech else {
             if let Some(what) = h.built {
-                crate::bite::strike(g, what, end, dir, lance_damage(def, held), false);
+                crate::bite::strike(g, what, end, dir, lance_damage(def, held), false, id);
             }
             // The ground: a spit of sparks.
             for _ in 0..3 + (5. * k) as usize {
@@ -296,7 +296,7 @@ pub fn beam_tick(g: &mut Game, id: MechId, dt: f32, aim: V3) {
             particle(g, end, v, 0.25, 0.3 + 0.1 * mult, def.col, PKind::Fire, 0.);
         }
         if let Some(what) = hit.and_then(|h| h.built) {
-            crate::bite::strike(g, what, end, dir, def.dps * dt, true);
+            crate::bite::strike(g, what, end, dir, def.dps * dt, true, id);
         }
         let Some(t) = t else { continue };
         g.mechs[id].beam_mech = Some(t);

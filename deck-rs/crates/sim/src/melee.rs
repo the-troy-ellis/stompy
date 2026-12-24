@@ -235,7 +235,7 @@ fn flail_tick(g: &mut Game, id: MechId, dt: f32) {
         g.mechs[id].flail = Some(f);
         let p = was + f.dir * t;
         let dmg = melee_of(&g.mechs[id]).dmg * crate::bite::PUNCH_K;
-        crate::bite::strike(g, what, p, f.dir, dmg, false);
+        crate::bite::strike(g, what, p, f.dir, dmg, false, id);
         let at = if id == g.player { None } else { Some(p) };
         feel(g, Feel::Punch, Some(id), 1., 0., None, at);
         g.sfx(Sfx::Wreck, Some(p));

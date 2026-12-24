@@ -55,6 +55,7 @@ impl Game {
             stress: false,
             stress_t: 0.,
             crackle_t: 0.,
+            haul_t: 0.,
             stress_side: [V3::ZERO; 2],
             stress_bots: 0,
             seat: Seat::Mech,

@@ -207,7 +207,7 @@ pub fn update_pulses(g: &mut Game, dt: f32) {
                 crate::dig::crater(g, at, r);
             }
             let (dmg, r) = (crate::bite::PULSE_DMG, crate::bite::PULSE_R);
-            crate::bite::blast(g, pu.b, dmg, r, None);
+            crate::bite::blast(g, pu.b, dmg, r, None, pu.shooter);
             if g.mechs[pu.target].alive {
                 g.mechs[pu.target].hp[Sec::T.i()] = 0.;
                 destroy(g, pu.target, Some(pu.shooter));

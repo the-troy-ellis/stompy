@@ -220,8 +220,8 @@ pub fn ray(g: &Game, o: V3, d: V3, max: f32) -> Option<(f32, Struck)> {
     best
 }
 
-/// A blow of `dmg` lands on `what` at `at`, going `dir`. `beam`: a frame of a held beam.
-pub fn strike(g: &mut Game, what: Struck, at: V3, dir: V3, dmg: f32, beam: bool) {
+/// A blow of `dmg` from demigod `by` lands on `what` at `at`, going `dir`. `beam`: a frame of a held beam.
+pub fn strike(g: &mut Game, what: Struck, at: V3, dir: V3, dmg: f32, beam: bool, by: MechId) {
     let from = at - dir.norm() * 4.;
     match what {
         Struck::Solid => {}
@@ -233,7 +233,9 @@ pub fn strike(g: &mut Game, what: Struck, at: V3, dir: V3, dmg: f32, beam: bool)
                 let m = homes::mark(&s, p, homes::local(&g.cities[c].buildings[b], at));
                 g.cities[c].buildings[b].floors[k].mark[p] = m;
             }
-            plates(g, c, b, k, p, dmg, Some(from));
+            if plates(g, c, b, k, p, dmg, Some(from)) {
+                crate::mood::wrecked(g, c, by);
+            }
         }
         Struck::Temple { c, b } => temple(g, c, b, dmg, from),
         Struck::Shack { c, s } => {
@@ -288,10 +290,13 @@ pub fn plates(
 ) -> bool {
     let (s, _) = wreck::storey_at(g, c, b, k);
     let hit = homes::panel(&s, p).0;
+    let now = g.time;
     let mut order: Vec<usize> = (0..PANELS).collect();
     let off = |q: usize| (homes::panel(&s, q).0 - hit).len();
     order.sort_by(|&a, &b| off(a).total_cmp(&off(b)));
-    let Some(f) = g.cities[c].buildings[b].floors.get_mut(k) else {
+    let bd = &mut g.cities[c].buildings[b];
+    bd.hurt_at = bd.hurt_at.min(now);
+    let Some(f) = bd.floors.get_mut(k) else {
         return false;
     };
     let mut left = dmg;
@@ -385,13 +390,17 @@ fn plate_out(g: &mut Game, c: usize, b: usize, k: usize, q: usize, from: Option<
         seed: wreck::seed(g, c, b),
         id,
         rest: false,
+        metal: wreck::PLATE_METAL,
     };
     wreck::drop_piece(g, piece);
     crate::crowd::tumble(g, c, at, out);
 }
 /// The temple takes `dmg`: at none left it falls.
 fn temple(g: &mut Game, c: usize, b: usize, dmg: f32, from: V3) {
-    let Some(f) = g.cities[c].buildings[b].floors.first_mut() else {
+    let now = g.time;
+    let bd = &mut g.cities[c].buildings[b];
+    bd.hurt_at = bd.hurt_at.min(now);
+    let Some(f) = bd.floors.first_mut() else {
         return;
     };
     f.hp -= dmg;
@@ -403,7 +412,7 @@ fn temple(g: &mut Game, c: usize, b: usize, dmg: f32, from: V3) {
 /// A blast at `p`: every storey within `r` takes up to `dmg` on the plates facing it, less the
 /// further off, and the temple, the shacks and the wall likewise; not what it hit (`direct`),
 /// which has had its share.
-pub fn blast(g: &mut Game, p: V3, dmg: f32, r: f32, direct: Option<Struck>) {
+pub fn blast(g: &mut Game, p: V3, dmg: f32, r: f32, direct: Option<Struck>, by: MechId) {
     let share = |d: f32| dmg * (1. - d / r);
     let mut hits: Vec<(Struck, V3, f32)> = vec![];
     for (c, city) in g.cities.iter().enumerate() {
@@ -484,7 +493,7 @@ pub fn blast(g: &mut Game, p: V3, dmg: f32, r: f32, direct: Option<Struck>) {
             } else {
                 v3(0., -1., 0.)
             };
-            strike(g, what, at, dir, dmg, true);
+            strike(g, what, at, dir, dmg, true, by);
         }
     }
 }

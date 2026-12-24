@@ -15,6 +15,7 @@
 use crate::data::*;
 use crate::feel::feel;
 use crate::game::*;
+use crate::haul::Load;
 use crate::math::*;
 use crate::mood::{self, Act, Mood};
 
@@ -98,6 +99,9 @@ pub struct Bot {
     pub think: f32,
     pub spot: Option<usize>,
     pub carry: bool,
+    /// What it carries, and where what it's going to fetch lies (`haul.rs`).
+    pub load: Load,
+    pub haul: Option<V3>,
     /// How far it has walked (its gait's clock, drawing).
     pub walked: f32,
     /// Cheering its demigod (seconds left): facing it, arms up, hopping. At work, a tool lifted
@@ -133,6 +137,8 @@ pub struct Crowd {
     pub plan_t: f32,
 }
 const REPLAN: f32 = 2.;
+/// How far out from the yard's middle they stand about (m).
+const YARD_R: f32 = 6.;
 /// A demigod's planted foot flattens what's within this of it (times its size).
 const FOOT_R: f32 = 1.;
 
@@ -194,6 +200,8 @@ fn spawn_at(g: &mut Game, c: usize, at: V3) {
         think,
         spot: None,
         carry: false,
+        load: Load::Ore,
+        haul: None,
         walked: 0.,
         cheer: 0.,
         lift: 0.,
@@ -353,6 +361,7 @@ pub fn step(g: &mut Game, dt: f32) {
     squish(g);
     stomp(g);
     mood::step(g, dt);
+    crate::haul::step(g, dt);
     // The ways to the ore, worked out again when anything they depend on changed.
     let key = (
         g.tubes.list.iter().map(|t| t.len()).sum::<usize>(),
@@ -472,7 +481,7 @@ fn bot(g: &mut Game, b: usize, dt: f32) {
                 had
             });
             let bt = &mut g.crowd.bots[b];
-            bt.carry = got;
+            (bt.carry, bt.load) = (got, Load::Ore);
             bt.route = back(&bt.route, home);
             (bt.job, bt.step) = (Job::Home, 0);
             let at = bt.pos;
@@ -544,6 +553,7 @@ fn walk(g: &mut Game, b: usize, dt: f32) {
 fn arrive(g: &mut Game, b: usize) {
     let bt = &mut g.crowd.bots[b];
     match bt.job {
+        Job::Out if bt.haul.is_some() => crate::haul::pick(g, b),
         Job::Out => {
             (bt.job, bt.t) = (Job::Mining, MINE_T);
             let face = bt.spot.and_then(|s| g.crowd.spots[s].face);
@@ -555,7 +565,9 @@ fn arrive(g: &mut Game, b: usize) {
         Job::Home => {
             let c = bt.camp;
             if bt.carry {
-                g.crowd.camps[c].ore += 1;
+                if bt.load == Load::Ore {
+                    g.crowd.camps[c].ore += 1;
+                }
                 if let Some(f) = g.crowd.camps[c].furnace {
                     // Up the ramp with it.
                     let up = crate::city::ramp(g, f);
@@ -565,18 +577,27 @@ fn arrive(g: &mut Game, b: usize) {
                 }
                 g.crowd.bots[b].carry = false;
             }
+            // On to a place of its own in the yard, or they'd all stand on the one spot.
+            let home = g.crowd.camps[c].pos;
             let bt = &mut g.crowd.bots[b];
+            if hypot2(bt.pos.x - home.x, bt.pos.z - home.z) < 0.5 {
+                let a = b as f32 * 2.4;
+                let r = 1.5 + YARD_R * (b as f32 * 0.618).fract().sqrt();
+                let at = home + v3(a.sin() * r, 0., a.cos() * r);
+                (bt.route, bt.step) = (vec![Way { at, under: false }], 0);
+                return;
+            }
             (bt.job, bt.spot, bt.t) = (Job::Idle, None, 1.);
             bt.route.clear();
         }
         Job::Tip => {
             // Tipped in: ore to ore. Then back down the ramp to the yard.
-            let (c, carry) = (bt.camp, bt.carry);
+            let (c, carry, load) = (bt.camp, bt.carry, bt.load);
             bt.carry = false;
             let home = g.crowd.camps[c].pos;
             if let Some(f) = g.crowd.camps[c].furnace {
                 if carry {
-                    crate::city::smelt(g, f, 1.);
+                    crate::city::smelt(g, f, load.metal());
                 }
                 let down = back(&crate::city::ramp(g, f), home);
                 let bt = &mut g.crowd.bots[b];
@@ -602,24 +623,9 @@ const FALL_FLAT: f32 = 15.;
 const DAZED: f32 = 1.6;
 /// The wall of a room in city `c` was shot out at `at` (`out` the way out of it): whoever was in it
 /// tumbles out (docs/specs/17-breaking-buildings.md; the owner, 2026-12-09: "yes that would be
-/// funny"). Who's in is one of the city's idle robots that you can't see standing about; with
-/// none, the room was empty.
+/// funny"). With none about (`inside`), the room was empty.
 pub fn tumble(g: &mut Game, c: usize, at: V3, out: V3) {
-    let camp = g.cities[c].camp;
-    let (eye, view) = (g.eye, g.view);
-    let unseen = |p: V3| {
-        let to = p - eye;
-        to.len() > 130. || to.norm().dot(view) < 0.55
-    };
-    let flat = |p: V3| hypot2(p.x - at.x, p.z - at.z);
-    let who = (0..g.crowd.bots.len())
-        .filter(|&b| {
-            let bt = &g.crowd.bots[b];
-            let free = bt.camp == camp && bt.job == Job::Idle && bt.act == Act::Calm;
-            free && bt.cheer <= 0. && unseen(bt.pos)
-        })
-        .min_by(|&a, &b| flat(g.crowd.bots[a].pos).total_cmp(&flat(g.crowd.bots[b].pos)));
-    let Some(b) = who else { return };
+    let Some(b) = inside(g, c, at) else { return };
     let r = &mut g.rng;
     let vel = out * r.range(2., 4.) + v3(r.range(-1., 1.), r.range(1.5, 3.5), r.range(-1., 1.));
     let bt = &mut g.crowd.bots[b];
@@ -627,6 +633,39 @@ pub fn tumble(g: &mut Game, c: usize, at: V3, out: V3) {
     (bt.act, bt.stood, bt.carry) = (Act::Calm, None, false);
     bt.route.clear();
     g.sfx(Sfx::Chirp(0.3), Some(at));
+}
+/// A city keeps this many whatever falls on them, so there's somebody to start again.
+const SURVIVE: usize = 6;
+/// A storey of city `c` came down at `at`: one that was in it is flattened, lying in the rubble.
+pub fn caught(g: &mut Game, c: usize, at: V3) {
+    if crate::factory::people(g, c) <= SURVIVE {
+        return;
+    }
+    let Some(b) = inside(g, c, at) else { return };
+    let (a, d) = (g.rng.range(0., TAU), g.rng.range(4., 6.));
+    let (x, z) = (at.x + a.sin() * d, at.z + a.cos() * d);
+    let y = g.ter.height(x, z);
+    let bt = &mut g.crowd.bots[b];
+    bt.pos = v3(x, y, z);
+    mood::flatten(bt);
+    g.sfx(Sfx::Squish(1), Some(at));
+}
+/// Whoever was in a home by `at` in city `c`: the idle robot nearest it that you can't see.
+fn inside(g: &Game, c: usize, at: V3) -> Option<usize> {
+    let camp = g.cities[c].camp;
+    let (eye, view) = (g.eye, g.view);
+    let unseen = |p: V3| {
+        let to = p - eye;
+        to.len() > 130. || to.norm().dot(view) < 0.55
+    };
+    let flat = |p: V3| hypot2(p.x - at.x, p.z - at.z);
+    (0..g.crowd.bots.len())
+        .filter(|&b| {
+            let bt = &g.crowd.bots[b];
+            let free = bt.camp == camp && bt.job == Job::Idle && bt.act == Act::Calm;
+            free && bt.cheer <= 0. && unseen(bt.pos)
+        })
+        .min_by(|&a, &b| flat(g.crowd.bots[a].pos).total_cmp(&flat(g.crowd.bots[b].pos)))
 }
 /// One tumbling down: flattened if it lands hard, else dazed in a heap, then home.
 fn fall(g: &mut Game, b: usize, dt: f32) {

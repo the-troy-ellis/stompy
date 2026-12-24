@@ -140,6 +140,11 @@ pub struct Building {
     /// large when long ago, and how far it dropped (storeys).
     pub drop_t: f32,
     pub dropped: f32,
+    /// Storeys it has lost and not had back, which the city puts back on AUTO (`auto`); and when
+    /// it was first damaged since it was last whole (the arms mend the oldest first).
+    pub lost: u8,
+    pub lost_at: f32,
+    pub hurt_at: f32,
 }
 /// A storey: its number (its looks: `homes::storey`), and what it can still take.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -175,6 +180,9 @@ impl Building {
             floors: vec![],
             drop_t: 1e3,
             dropped: 0.,
+            lost: 0,
+            lost_at: 0.,
+            hurt_at: f32::INFINITY,
         };
         b.set_storeys(1);
         b
@@ -182,10 +190,7 @@ impl Building {
     /// It's to have `n` storeys: new ones on top (numbered after the highest it has had), or
     /// those over `n` gone.
     pub fn set_storeys(&mut self, n: u8) {
-        let hp = match self.kind {
-            Kind::Home => STOREY_HP,
-            Kind::Temple => TEMPLE_HP,
-        };
+        let hp = self.most_hp();
         self.floors.truncate(n as usize);
         while self.floors.len() < n as usize {
             let id = self.floors.iter().map(|f| f.id + 1).max().unwrap_or(0);
@@ -214,10 +219,32 @@ impl Building {
     pub fn waiting(&self) -> bool {
         self.printed < self.storeys as f32
     }
+    /// Whether anything on it wants mending: a plate, or hit points gone.
+    pub fn hurt(&self) -> bool {
+        let hp = self.most_hp();
+        let up = (self.printed.floor() as usize).min(self.floors.len());
+        self.floors[..up]
+            .iter()
+            .any(|f| f.hp < hp - 0.01 || (f.holes | f.dents) != 0)
+    }
+    /// What one of its storeys (or the temple) can take, whole.
+    pub fn most_hp(&self) -> f32 {
+        match self.kind {
+            Kind::Home => STOREY_HP,
+            Kind::Temple => TEMPLE_HP,
+        }
+    }
     /// How tall it is now, printed so far.
     pub fn height(&self) -> f32 {
         self.printed * self.kind.storey_h()
     }
+}
+/// What an arm with nothing to print does: mends a building, or cuts up a fallen demigod
+/// (`Game::wrecks`), this one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Side {
+    Mend(usize),
+    Cut(usize),
 }
 /// A surgeon's arm: its tip, and the job (a building) it's printing.
 #[derive(Clone, Debug)]
@@ -225,6 +252,9 @@ pub struct Arm {
     pub tip: V3,
     pub tv: V3,
     pub job: Option<usize>,
+    /// Else what it's doing, and how far into the next plate or piece (s).
+    pub side: Option<Side>,
+    pub side_t: f32,
     /// The nozzle's sweep back and forth over the plot (rad), and whether it's waiting for metal.
     pub sweep: f32,
     pub dry: bool,
@@ -236,6 +266,8 @@ impl Arm {
             tip: rest(base, k),
             tv: V3::ZERO,
             job: None,
+            side: None,
+            side_t: 0.,
             sweep: 0.,
             dry: false,
         }
@@ -420,6 +452,7 @@ pub fn place(g: &mut Game, c: usize, p: Plan) {
                 bd.queued = seq;
             }
             bd.set_storeys(bd.storeys + 1);
+            bd.lost = bd.lost.saturating_sub(1);
         }
     }
 }
@@ -568,6 +601,8 @@ pub fn auto(g: &mut Game, c: usize) {
     let o = g.cities[c].pos;
     let p = if temple(g, c).is_none() {
         plan(g, c, Kind::Temple, o)
+    } else if let Some(b) = lost(g, c) {
+        Some(Plan::Storey { b })
     } else if room(g, c) < people(g, c) + PER_STOREY {
         plan(g, c, Kind::Home, o)
     } else {
@@ -577,6 +612,199 @@ pub fn auto(g: &mut Game, c: usize) {
         place(g, c, p);
         let at = plan_pos(g, c, p);
         g.sfx(Sfx::Place(true), Some(at));
+    }
+}
+/// It waits this long after the last storey went before putting any back, and while the other
+/// side's demigods are this near its middle (m).
+const QUIET_T: f32 = 10.;
+const QUIET_R: f32 = 110.;
+/// The home of city `c` nearest its furnace that has lost a storey and not had it back (the
+/// owner, 2026-12-09: "on auto it rebuilds"), once it's quiet.
+fn lost(g: &Game, c: usize) -> Option<usize> {
+    let city = &g.cities[c];
+    let off = |b: &Building| hypot2(b.pos.x - city.pos.x, b.pos.z - city.pos.z);
+    let owed = |b: &&Building| b.lost > 0;
+    let last = city.buildings.iter().filter(owed).map(|b| b.lost_at);
+    let last = last.reduce(f32::max)?;
+    let foe = |m: &Mech| {
+        let d = hypot2(m.x - city.pos.x, m.z - city.pos.z);
+        m.alive && !m.gone && m.team != city.team && d < QUIET_R
+    };
+    if g.time - last < QUIET_T || g.mechs.iter().any(foe) {
+        return None;
+    }
+    (0..city.buildings.len())
+        .filter(|&b| {
+            let bd = &city.buildings[b];
+            bd.kind == Kind::Home && bd.lost > 0 && bd.storeys < MOST[bd.ring]
+        })
+        .min_by(|&a, &b| off(&city.buildings[a]).total_cmp(&off(&city.buildings[b])))
+}
+/// Mending (docs/specs/17-breaking-buildings.md; the owner, 2026-12-09: "repair yes reprint no"):
+/// an arm puts a plate back in this long for this share of a storey's metal, or, with every plate
+/// in, gives back this many hit points; the temple gets as many times more as it's tougher.
+/// Starting values.
+pub const MEND_T: f32 = 1.;
+pub const MEND_METAL: f32 = STOREY_METAL / 50.;
+pub const MEND_HP: f32 = 4.;
+/// A fallen demigod in reach: an arm cuts a piece off it this often, once it has burnt a while,
+/// one for this many of its tons, each worth this much metal. Starting values.
+pub const CUT_T: f32 = 1.5;
+pub const CUT_AFTER: f32 = 6.;
+pub const CUT_TONS: f32 = 6.;
+pub const CUT_METAL: f32 = 4.;
+/// What an arm with nothing to print turns to: the oldest damage, then the nearest wreck in
+/// reach, one arm each.
+fn side_job(g: &Game, c: usize, k: usize) -> Option<Side> {
+    let city = &g.cities[c];
+    let theirs = |s: Side| (0..ARMS).any(|j| j != k && city.surgeon.arms[j].side == Some(s));
+    let mend = (0..city.buildings.len())
+        .filter(|&b| city.buildings[b].hurt() && !theirs(Side::Mend(b)))
+        .min_by(|&a, &b| {
+            let at = |b: usize| city.buildings[b].hurt_at;
+            at(a).total_cmp(&at(b))
+        });
+    let off = |w: usize| hypot2(g.wrecks[w].x - city.pos.x, g.wrecks[w].z - city.pos.z);
+    mend.map(Side::Mend).or_else(|| {
+        (0..g.wrecks.len())
+            .filter(|&w| g.wrecks[w].t > CUT_AFTER && off(w) < city::REACH)
+            .filter(|&w| !theirs(Side::Cut(w)))
+            .min_by(|&a, &b| off(a).total_cmp(&off(b)))
+            .map(Side::Cut)
+    })
+}
+/// Where arm `k`'s tip goes for its side job.
+fn side_at(g: &Game, c: usize, k: usize, s: Side) -> V3 {
+    let sweep = g.cities[c].surgeon.arms[k].sweep;
+    match s {
+        Side::Mend(b) => {
+            let bd = &g.cities[c].buildings[b];
+            if bd.kind == Kind::Temple {
+                let a = sweep * 0.2;
+                return bd.pos + v3(a.sin() * 8., TEMPLE_H * 0.7, a.cos() * 8.);
+            }
+            let (f, p) = plate_to_mend(bd);
+            let (st, _) = crate::wreck::storey_at(g, c, b, f);
+            let (l, out, _) = crate::homes::panel(&st, p);
+            let l = l + out * 0.9 + v3(sweep.sin() * 0.6, (sweep * 0.7).cos() * 0.5, 0.);
+            crate::homes::world(bd, l)
+        }
+        Side::Cut(w) => {
+            let w = &g.wrecks[w];
+            let r = 1.6 * w.scale;
+            v3(
+                w.x + sweep.sin() * r,
+                w.y + 3. * w.scale,
+                w.z + (sweep * 0.6).cos() * r,
+            )
+        }
+    }
+}
+/// The storey and plate of home `bd` to mend next: a hole before a dent, the lowest first; with
+/// every plate in, any plate of the storey most in want.
+fn plate_to_mend(bd: &Building) -> (usize, usize) {
+    let up = (bd.printed.floor() as usize).min(bd.floors.len());
+    let first = |of: fn(&Floor) -> u16| {
+        let k = (0..up).find(|&k| of(&bd.floors[k]) != 0)?;
+        Some((k, of(&bd.floors[k]).trailing_zeros() as usize))
+    };
+    first(|f| f.holes)
+        .or_else(|| first(|f| f.dents))
+        .unwrap_or_else(|| {
+            let k = (0..up).min_by(|&a, &b| bd.floors[a].hp.total_cmp(&bd.floors[b].hp));
+            (k.unwrap_or(0), 1)
+        })
+}
+/// Arm `k` at its side job for a frame: plates put back, or pieces cut off.
+fn side_work(g: &mut Game, c: usize, k: usize, s: Side, dt: f32) {
+    let a = &mut g.cities[c].surgeon.arms[k];
+    a.sweep += dt * 9.;
+    a.side_t += dt;
+    let (t, tip) = (a.side_t, a.tip);
+    match s {
+        Side::Mend(b) => {
+            // (its metal first: none, and it waits over it)
+            let need = MEND_METAL * dt / MEND_T;
+            let dry = !crate::factory::draw(g, c, crate::factory::For::Homes, need);
+            let a = &mut g.cities[c].surgeon.arms[k];
+            a.dry = dry;
+            if dry {
+                a.side_t -= dt;
+                return;
+            }
+            if t < MEND_T {
+                return;
+            }
+            a.side_t = 0.;
+            mend_plate(&mut g.cities[c].buildings[b]);
+            g.sfx(Sfx::Mend, Some(tip));
+        }
+        Side::Cut(w) => {
+            if (tip - g.eye).len() < 200. && g.rng.chance(30. * dt) {
+                let r = &mut g.rng;
+                let v = v3(r.range(-4., 4.), r.range(0., 5.), r.range(-4., 4.));
+                let at = tip - v3(0., 0.6, 0.);
+                crate::effects::particle(g, at, v, 0.4, 0.2, [1., 0.8, 0.35], PKind::Fire, 14.);
+            }
+            if t < CUT_T {
+                return;
+            }
+            g.cities[c].surgeon.arms[k].side_t = 0.;
+            let wr = &mut g.wrecks[w];
+            wr.cut += 1;
+            let (at, sc) = (v3(wr.x, wr.y + 1.5 * wr.scale, wr.z), wr.scale);
+            let (team, done) = (wr.team, wr.cut >= pieces(wr.ch));
+            let (a, r) = (g.rng.range(0., TAU), &mut g.rng);
+            let out = v3(a.sin(), 0., a.cos());
+            let piece = crate::wreck::Rubble {
+                pos: at + out * sc,
+                v: out * r.range(3., 6.) + v3(0., r.range(2., 5.), 0.),
+                yaw: r.range(0., TAU),
+                tilt: r.range(-0.5, 0.5),
+                size: r.range(0.9, 1.3) * sc,
+                seed: team as u32,
+                id: crate::wreck::PART,
+                rest: false,
+                metal: CUT_METAL,
+            };
+            crate::wreck::drop_piece(g, piece);
+            g.sfx(Sfx::Cut, Some(at));
+            if done {
+                g.wrecks.remove(w);
+            }
+        }
+    }
+}
+/// How many pieces a fallen demigod of kind `ch` cuts up into.
+pub fn pieces(ch: Ch) -> u32 {
+    (chassis(ch).tons / CUT_TONS).ceil() as u32
+}
+/// One plate of `bd` put back, or straightened, and its share of what the storey has lost; with no
+/// holes left the storey's fire is out. The temple, or a storey with every plate in, some hit points.
+fn mend_plate(bd: &mut Building) {
+    let most = bd.most_hp();
+    let (k, p) = plate_to_mend(bd);
+    let give = MEND_HP * most / STOREY_HP;
+    let Some(f) = bd.floors.get_mut(k) else {
+        return;
+    };
+    let bad = (f.holes | f.dents).count_ones();
+    if bad > 0 {
+        let bit = !(1 << p);
+        (f.holes, f.dents) = (f.holes & bit, f.dents & bit);
+        (f.plate[p], f.mark[p]) = (0., 0);
+        f.hp += (most - f.hp) / bad as f32;
+        if f.holes == 0 {
+            f.burn = 0.;
+        }
+    } else {
+        f.hp = (f.hp + give).min(most);
+        if f.hp >= most - 0.02 {
+            (f.hp, f.plate) = (most, [0.; crate::homes::PANELS]);
+        }
+    }
+    if !bd.hurt() {
+        bd.hurt_at = f32::INFINITY;
     }
 }
 fn arm(g: &mut Game, c: usize, k: usize, dt: f32) {
@@ -602,9 +830,17 @@ fn arm(g: &mut Game, c: usize, k: usize, dt: f32) {
         }
     };
     let base = city.pos;
+    let side = if job.is_none() {
+        side_job(g, c, k)
+    } else {
+        None
+    };
     // Where its tip goes: over the plot, sweeping across it just above what's printed; or home.
     let a = &mut g.cities[c].surgeon.arms[k];
     a.job = job;
+    if a.side != side {
+        (a.side, a.side_t) = (side, 0.);
+    }
     let kind = g.cities[c].kind;
     let target = match job {
         // A demigod on the temple's bed: across it, just above what's printed of it.
@@ -630,7 +866,7 @@ fn arm(g: &mut Game, c: usize, k: usize, dt: f32) {
             let along = v3(s, 0., co) * ((a.sweep * 0.37).cos() * w * 0.6);
             bd.pos + across + along + v3(0., bd.height() + 1.2, 0.)
         }
-        None => rest(base, k),
+        None => side.map_or_else(|| rest(base, k), |s| side_at(g, c, k, s)),
     };
     // A critically damped spring to it.
     let a = &mut g.cities[c].surgeon.arms[k];
@@ -640,6 +876,9 @@ fn arm(g: &mut Game, c: usize, k: usize, dt: f32) {
     let near = hypot2(target.x - a.tip.x, target.z - a.tip.z) < ARM_NEAR;
     let Some(b) = job else {
         a.dry = false;
+        if let Some(s) = side.filter(|_| near) {
+            side_work(g, c, k, s, dt);
+        }
         return;
     };
     if !near {

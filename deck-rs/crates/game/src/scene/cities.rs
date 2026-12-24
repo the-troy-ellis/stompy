@@ -185,7 +185,7 @@ impl Scene {
                 0.,
             );
             // Printing: a molten bead at the nozzle.
-            if a.job.is_some() && !a.dry {
+            if (a.job.is_some() || a.side.is_some()) && !a.dry {
                 let m = M4::t(a.tip.x, a.tip.y - 0.3, a.tip.z) * M4::s1(0.7);
                 self.batch.fx(Fx::Cube, true, &m, HOT, 1.);
             }

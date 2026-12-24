@@ -889,6 +889,16 @@ impl Audio {
                 ns.push((0.5, 0.22, 200., 900., Low, 0.04));
                 os.push((Sine, 48., 80., 0.4, 0.26, 0.04));
             }
+            // A plate put back: a hiss and a clank. A piece cut off: a grind and a clunk.
+            Sfx::Mend => {
+                ns.push((0.18, 0.06, 5200., 3600., Band, 0.));
+                os.push((Square, 440., 400., 0.05, 0.05, 0.14));
+            }
+            Sfx::Cut => {
+                ns.push((0.35, 0.12, 3800., 1900., Band, 0.));
+                os.push((Square, 180., 90., 0.12, 0.09, 0.3));
+                os.push((Sine, 70., 40., 0.14, 0.2, 0.3));
+            }
             // The nearest fire: one crackle.
             Sfx::Crackle => {
                 ns.push((0.012, 0.1, 4200., 2200., Band, 0.));
