@@ -868,6 +868,8 @@ pub struct Game {
     pub crackle_t: f32,
     /// Until the robots next look for something to fetch (`haul.rs`).
     pub haul_t: f32,
+    /// Where the ground moved this frame, for what stands on it (`under.rs`).
+    pub moved: Vec<crate::under::Moved>,
     /// The rival's raids under way, when the next goes (game time), and until orders are next
     /// looked at (`raid.rs`).
     pub raids: Vec<crate::raid::Raid>,

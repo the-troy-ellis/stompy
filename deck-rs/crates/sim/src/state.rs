@@ -56,6 +56,7 @@ impl Game {
             stress_t: 0.,
             crackle_t: 0.,
             haul_t: 0.,
+            moved: vec![],
             raids: vec![],
             raid_next: crate::raid::FIRST,
             raid_look: 0.,

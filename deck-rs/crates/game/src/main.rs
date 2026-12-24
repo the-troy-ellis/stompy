@@ -159,6 +159,7 @@ fn main() {
         wheel: None,
         city_full: false,
         raid_look: None,
+        city_hole: false,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut it = args.iter();
@@ -260,6 +261,8 @@ fn main() {
             // 0: yours stamping the rival's flame out, from outside; 1: the same from inside, the
             // flame out and an ember aboard; 2: up at your surgeon with raiders at your other city.
             "--raid-look" => (a.city, a.raid_look) = (true, Some(num(it.next()) as usize)),
+            // CITY TEST with holes dug under a few homes.
+            "--city-hole" => (a.city_test, a.city_hole) = (true, true),
             "--city-dig" => (a.city, a.city_dig) = (true, true),
             "--wheel" => (a.city, a.wheel) = (true, Some(num(it.next()) as usize)),
             "--city-full" => (a.city, a.city_full) = (true, true),

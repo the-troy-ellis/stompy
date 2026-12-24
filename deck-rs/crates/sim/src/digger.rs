@@ -2724,6 +2724,9 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
     // Boring: the tunnel behind it, and ground that gives way over anyone standing on it.
     let (n, _) = g.ter.dig(from, d.pos, tr);
     if n > 0 {
+        crate::dig::shifted(g, d.pos, tr + 2., true);
+    }
+    if n > 0 {
         replant(g, d.pos, tr + 3., true);
         // Each bucket that comes round to the face bites (eight a turn of the wheel): what it
         // cut thrown back over the ball.

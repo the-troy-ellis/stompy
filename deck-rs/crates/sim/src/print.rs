@@ -145,6 +145,8 @@ pub struct Building {
     pub lost: u8,
     pub lost_at: f32,
     pub hurt_at: f32,
+    /// Coming down with the ground gone from under it (`under.rs`).
+    pub falling: Option<crate::under::Falling>,
 }
 /// A storey: its number (its looks: `homes::storey`), and what it can still take.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -183,6 +185,7 @@ impl Building {
             lost: 0,
             lost_at: 0.,
             hurt_at: f32::INFINITY,
+            falling: None,
         };
         b.set_storeys(1);
         b

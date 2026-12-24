@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Part 1 built** (2026-12-09), not yet played: see "Part 1, as built". **Part 2 built** (2026-12-24), not yet played: see "Part 2, as built". **Parts 3 and 4 built** (2026-12-24), not yet played: see "Parts 3 and 4, as built". Part 5 (the ground under a home giving way) not built. The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". Then: "I want the buildings to be destructible in a way that feels satisfying like the ground but makes sense for buildings being destroyed": **plate and frame**, mocked up in `--city-wreck`, proposed for part 2. Asked about it: "1 what are the other options? 2 yes 3 yes that would be funny" (shots go through holes; robots fall out). Then "Do a mock up": plate and frame with crumpled metal, in `--city-wreck`. Then: "I think what would sell it is fire and smoke spilling out of the holes": mocked up. Then (2026-12-24): "Yes, fire stays put" (plates, crumpling and fire for real; burning costs the storey hit points and doesn't spread), and "Careful at home" (your side's AI among its own homes). |
+| Status | **Part 1 built** (2026-12-09), not yet played: see "Part 1, as built". **Part 2 built** (2026-12-24), not yet played: see "Part 2, as built". **Parts 3 and 4 built** (2026-12-24), not yet played: see "Parts 3 and 4, as built". **Part 5 built** (2026-12-24), not yet played: see "Part 5, as built". The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". Then: "I want the buildings to be destructible in a way that feels satisfying like the ground but makes sense for buildings being destroyed": **plate and frame**, mocked up in `--city-wreck`, proposed for part 2. Asked about it: "1 what are the other options? 2 yes 3 yes that would be funny" (shots go through holes; robots fall out). Then "Do a mock up": plate and frame with crumpled metal, in `--city-wreck`. Then: "I think what would sell it is fire and smoke spilling out of the holes": mocked up. Then (2026-12-24): "Yes, fire stays put" (plates, crumpling and fire for real; burning costs the storey hit points and doesn't spread), and "Careful at home" (your side's AI among its own homes). |
 | Milestone | M2 (the loop, closed): it is how `13-furnace-and-surgeon.md`'s part 4 gets its rubble |
 | Depends on | `08-buildings.md` (homes, storeys, the temple), `13-furnace-and-surgeon.md` (rubble into the furnace, printing, AUTO), `01-thunk.md` (the feel rows), `07-crowd.md` (the cultists) |
 | From the browser | `../../docs/specs/38-buildings.md` (concrete in the voxels, rigid falls, `BUILDING DOWN.`): see Kept and Changed |
@@ -512,6 +512,33 @@ plates on a frame.
 - `game/citygfx.rs`, `scene/cities.rs`: damage looks, the dropping stack
   (cut and moved), rubble lumps, the cut tube drop.
 - `game/audio`, the effects sink: the new rows.
+
+## Part 5, as built (2026-12-24)
+
+What stands on ground that's dug, blasted or slides away comes down.
+`under.rs` is the whole of it; `dig.rs` tells it where the ground moved, and
+nothing else is looked at.
+
+- **When:** nine places under a building are looked at. With most of them
+  gone more than 1 m down, it falls. A crater beside a home, or one that
+  only takes a corner, leaves it standing.
+- **A home drops straight into the hole.** Nothing tips. From 1.5 m it loses
+  its bottom storey, and one more for each 2.5 m past that; the rest stand
+  in the hole, squashed and wobbling as a pancake does. If that's all of
+  them, it goes flat.
+- **A temple** takes 40 hit points for each metre it drops, of its 400.
+- **A shack** breaks.
+- **An empty plot or a ruin** goes down with its ground, so what's printed
+  there next stands in the hole. Nothing fills holes in yet.
+- **The digger:** a tunnel whose roof stays up does nothing. Homes your
+  digger brings down count towards your city's fear, a storey each, as ones
+  you stamp do.
+- **Not covered:** the furnace, the wall and the tubes' posts don't fall.
+- **Feel:** the ground's `collapse` as it goes and `storeyDown` as it lands,
+  harder the further it fell.
+- **Tests:** `crates/sim/tests/sim/undermined.rs`. **Tools:** `--city-hole`
+  (CITY TEST with holes dug under three homes).
+- All the numbers are starting values. Deck check: open.
 
 ## Parts, in order
 

@@ -124,7 +124,15 @@ pub fn crater_by(g: &mut Game, at: V3, r: f32, trips: bool) {
         g.sfx(Sfx::Collapse, Some(at));
         feel(g, Feel::Collapse, None, 0.6 * k, 0., None, Some(at));
     }
+    shifted(g, at, r + 2., trips);
     replant(g, at, r + 2., trips);
+}
+/// The ground round `at` moved: whatever stands on it is looked at (`under.rs`). `yours`: your
+/// digger did it.
+pub fn shifted(g: &mut Game, at: V3, r: f32, yours: bool) {
+    if g.city_game() {
+        g.moved.push(crate::under::Moved { at, r, yours });
+    }
 }
 /// Feet over ground that moved go straight onto it again, down or up (feet never slide). With
 /// `trips`, a demigod whose planted feet dropped `digger::TRIP` or more goes down.
@@ -165,6 +173,7 @@ pub fn settle(g: &mut Game) {
         let (lo, hi, moved) = (s.lo, s.hi, s.moved);
         let mid = (lo + hi) * 0.5;
         let reach = (hi.x - lo.x).max(hi.z - lo.z) * 0.5;
+        shifted(g, mid, reach, false);
         replant(g, mid, reach, true);
         if s.first {
             g.sfx(Sfx::Settle, Some(mid));

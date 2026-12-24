@@ -375,6 +375,7 @@ pub fn step(g: &mut Game, dt: f32) {
                 // standing where it was as it shrinks.
                 let (at, r) = (c.pos, c.r());
                 if g.ter.dig(at, at, r * 0.9).0 > 0 {
+                    crate::dig::shifted(g, at, r + 2., false);
                     crate::dig::replant(g, at, r + 2., false);
                 }
             }

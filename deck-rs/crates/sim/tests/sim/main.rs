@@ -31,5 +31,6 @@ mod raids;
 mod sticks;
 mod stress;
 mod third_body;
+mod undermined;
 use digging::*;
 use dug_ground::*;

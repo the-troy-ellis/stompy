@@ -273,6 +273,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     crate::stress::step(g, dt);
     step_wrecks(g, dt);
     crate::dig::settle(g);
+    crate::under::step(g, dt);
     g.msgs.retain_mut(|m| {
         m.t -= dt;
         m.t > 0.

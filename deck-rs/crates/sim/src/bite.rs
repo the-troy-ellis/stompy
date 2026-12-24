@@ -396,7 +396,7 @@ fn plate_out(g: &mut Game, c: usize, b: usize, k: usize, q: usize, from: Option<
     crate::crowd::tumble(g, c, at, out);
 }
 /// The temple takes `dmg`: at none left it falls.
-fn temple(g: &mut Game, c: usize, b: usize, dmg: f32, from: V3) {
+pub fn temple(g: &mut Game, c: usize, b: usize, dmg: f32, from: V3) {
     let now = g.time;
     let bd = &mut g.cities[c].buildings[b];
     bd.hurt_at = bd.hurt_at.min(now);

@@ -125,6 +125,7 @@ pub struct Args {
     pub wheel: Option<usize>,
     pub city_full: bool,
     pub raid_look: Option<usize>,
+    pub city_hole: bool,
 }
 /// An aware foe of chassis `k` (selector order), `d` metres in front of the player, coming for
 /// them.
@@ -301,6 +302,18 @@ pub(super) fn apply(app: &mut App, a: Args) {
         }
         if a.city_wreck {
             wreck_test(&mut app.g);
+        }
+        if a.city_hole {
+            app.g.build = stompy_sim::print::Build::Place;
+            let at = |ring, gap, slot| {
+                let is =
+                    |b: &&stompy_sim::print::Building| (b.ring, b.gap, b.slot) == (ring, gap, slot);
+                app.g.cities[0].buildings.iter().find(is).map(|b| b.pos)
+            };
+            let holes = [at(1, 1, 0), at(2, 0, 1), at(0, 1, 0)];
+            for at in holes.into_iter().flatten() {
+                stompy_sim::dig::crater(&mut app.g, at, 5.5);
+            }
         }
         if a.stress {
             stompy_sim::stress::start(
