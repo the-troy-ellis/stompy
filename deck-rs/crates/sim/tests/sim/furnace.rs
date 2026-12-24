@@ -18,6 +18,7 @@ pub(crate) fn ore_by_yard(g: &mut Game, c: usize, n: u32) -> usize {
 #[test]
 fn ore_carried_home_goes_up_the_ramp_and_into_the_furnace() {
     let mut g = city_game(31);
+    g.build = stompy_sim::print::Build::Place; // (nor does it build more room for more)
     ore_by_yard(&mut g, 0, 40);
     let camp = g.cities[0].camp;
     let people = stompy_sim::factory::people(&g, 0);

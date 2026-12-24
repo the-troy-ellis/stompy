@@ -237,7 +237,7 @@ fn whole_loop(g: &mut Game) -> f32 {
     g.cities[0].furnace.metal = 0.;
     crate::furnace::ore_by_yard(g, 0, 400);
     let mut t = 0.;
-    while g.cities[0].made.is_empty() && t < 900. {
+    while g.cities[0].made.is_empty() && t < 2400. {
         update(g, &input(), DT);
         t += DT;
     }
@@ -343,4 +343,35 @@ fn the_outer_rings_have_more_plots_in_each_gap_none_on_another() {
             assert!(!print::street(o, c.x, c.z), "a pad's corner on a street");
         }
     }
+}
+
+#[test]
+fn the_homes_and_the_temple_share_the_metal_half_each() {
+    // Both wanting it all the time, fed slowly.
+    let mut g = city_game(31);
+    let (mut fed, start) = (0., g.cities[0].furnace.metal);
+    let storeys = |g: &Game| {
+        let b = g.cities[0].buildings.iter();
+        b.filter(|b| b.kind == Kind::Home)
+            .map(|b| b.printed)
+            .sum::<f32>()
+    };
+    let (robots, had) = (factory::people(&g, 0), storeys(&g));
+    let (cost, time) = factory::demigod_cost(g.cities[0].kind);
+    for _ in 0..60 * 60 * 6 {
+        g.cities[0].furnace.metal += 20. / 3600.;
+        fed += 20. / 3600.;
+        g.chunks.clear();
+        update(&mut g, &input(), DT);
+    }
+    let t = stompy_sim::print::temple(&g, 0).unwrap();
+    let made = g.cities[0].made.len() as f32;
+    let temple = made * cost + g.cities[0].buildings[t].making / time * cost;
+    let homes = (factory::people(&g, 0) - robots) as f32 * factory::CULTIST_METAL
+        + (storeys(&g) - had) * stompy_sim::print::STOREY_METAL;
+    let all = start + fed;
+    assert!(
+        (temple / all - 0.5).abs() < 0.12 && (homes / all - 0.5).abs() < 0.12,
+        "of {all}: the temple {temple}, the homes {homes}"
+    );
 }

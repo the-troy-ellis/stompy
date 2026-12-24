@@ -218,7 +218,23 @@ whole time. **It doesn't grow.** The temple takes metal as fast as it comes
 in, so the homes never get the 8 for a storey or the 5 for a robot. Trying
 it the other way round (homes first) grew the city to about 50 robots in 24
 minutes and brought in 1.5 to 2 times the ore, but it made no demigods at
-all. That's balance, so nothing was changed: Ask 4.
+all. That's balance, so it was asked (Ask 4).
+
+**Half each** (the owner, 2026-12-24). While both want metal and there's
+little of it, the homes and the temple take turns at it, a robot's worth
+(5) each (`factory::draw`); with plenty in the furnace nobody waits.
+Measured again, 24 minutes, two seeds:
+
+| | Ore home, first city | Demigods | Robots |
+|---|---|---|---|
+| Nobody digs | 36 and 48 | 0 | 18 and 19 |
+| A chunk every 3 min | 220 and 216 | 1 | 33 |
+| The rival, all its ore bare | 235 | 0 | 35 |
+
+So the city grows, and a demigod takes about twice as long as when the
+temple took everything: with one face of ore by the yard, 29 minutes on
+AUTO against 10 with nothing building. More faces dug out is what
+shortens it, since each takes only so many robots.
 
 **Deck check: open.** What to try: is hopping between the three bodies
 quick and clear, is it plain where the digger is, and does digging for the
@@ -256,6 +272,5 @@ city feel worth leaving a fight for?
 2. Later, should the ball be able to push a loose chunk home along its
    tunnel?
 3. Should foes be able to hurt the digger, or leave it alone for now?
-4. Who gets the metal first? Now it's the temple, so the city never grows.
-   Homes first, it grows and never makes a demigod. A split (say, half
-   each while both want it) would do both, slower.
+4. *Answered (2026-12-24): half each, homes and the temple.* Is a first
+   demigod after 15 to 30 minutes too slow, now that you play it?

@@ -640,12 +640,11 @@ fn arm(g: &mut Game, c: usize, k: usize, dt: f32) {
     // Printing: a share of a storey a frame, and its share of the metal, if the furnace has it.
     let kind = g.cities[c].buildings[b].kind;
     let need = kind.cost() * dt / kind.time();
-    let dry = g.cities[c].furnace.metal < need;
+    let dry = !crate::factory::draw(g, c, crate::factory::For::Homes, need);
     g.cities[c].surgeon.arms[k].dry = dry;
     if dry {
         return;
     }
-    g.cities[c].furnace.metal -= need;
     let a = &mut g.cities[c].surgeon.arms[k];
     a.sweep += dt * 9.;
     let bd = &mut g.cities[c].buildings[b];

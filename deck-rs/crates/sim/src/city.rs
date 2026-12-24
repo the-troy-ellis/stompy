@@ -88,6 +88,10 @@ pub struct Furnace {
     /// as it was last frame.
     pub rate: f32,
     pub fed_was: f32,
+    /// Whose turn it is at the metal while it's short, and what they've had of it
+    /// (`factory::draw`).
+    pub turn: crate::factory::For,
+    pub had: f32,
 }
 /// The time over which the furnace's rate is taken (s).
 const RATE_T: f32 = 30.;
