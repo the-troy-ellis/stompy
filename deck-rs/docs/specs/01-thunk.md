@@ -58,7 +58,7 @@ by how hard the ground is: a thud in the seat and the hands and a little shake,
 its own row since 2026-12-05 because the ground's bite rows shook too much at
 that rate); and a fork in its tunnel coming into sight, fork
 (a firm tick in the hands with two rising notes, nothing in the view). The cities'
-(`13-furnace-and-surgeon.md`): stepIn (into a demigod from the surgeon: a dip
+(`13-furnace-and-surgeon.md`): stepIn (into a demigod from the surgeon, or the digger, heard lower: a dip
 into the seat and a thump), smelt (something big tipped into a furnace, by how
 big, less the further away: a deep glug in the hands; a piece of ore is only
 heard), place (a building placed: a tick of the view, a short tap), raise (a
@@ -76,7 +76,10 @@ thump, a strong buzz; sliding round it uses climb), bare (a chunk dug out enough
 to work, less the further away: a chime, a glint of white, its faces flashing, a
 tick in the hands), chunkDrop (one cut free landing, by its size and its fall,
 less the further away: the ground shaken, a deep thump, dust all round it, a
-long rumble). Breaking buildings (`17-breaking-buildings.md`, part 1): storeyDown (a
+long rumble). The crowd (`20-the-crowd-answers.md`): squish is felt inside your
+demigod's footfall too, not only under the ball; fear (a camp turning afraid of
+you: the loops drop away under one squeal, a tick in the hands, nothing in the
+view). A camp's cheer is only heard. Breaking buildings (`17-breaking-buildings.md`, part 1): storeyDown (a
 storey giving way, by what drops on it, less the further away: a kick, a crack
 and a crunch, the stack's thud in the sub-bass, a heavy pulse near; the home
 squashes and wobbles harder than a print's settle, dust out of every side),
@@ -84,7 +87,18 @@ crumple (a foot from the air flattening a home, by how tall it was: a bigger
 kick than the landing's, a long crunch with clanks in it, a deep thump, a big
 ring of dust, a long rumble), wade (your body breaking a storey at speed: a
 bump of the view, the body jolted, a short thud in the hands, and a hitch in
-the stride: a third of its speed for a quarter of a second). The dash's (`15-dash.md`): dash (off on the jets: a drop
+the stride: a third of its speed for a quarter of a second), and from part 2 plateOut (plates
+knocked out of a home, by how many, less the further away: a tap of the view, a
+bang and a tear, the plate ringing off, a tick in the hands) and templeDown (a
+temple falling: the longest, deepest shake there is, a long heavy rumble). A
+plate pushed in only clanks; a storey catching fire whoomps, and the nearest
+fire crackles. The surgeon's arm mending hisses and clanks, and grinds as it
+cuts up a wreck. Raids (`21-raids.md`): ember (one taken onto your back: the
+body dips, a warm thump and a rising hum), douse (a raider's stamp by a
+furnace: a drop of the eye, the body squashed, a hard thud, sparks out of the
+mouth and a hiss), flameOut (the last stamp, less the further away: the loops
+drop away under one long low note), lit (a flame catching, less the further
+away: a whoomp, the ground shaken). The dash's (`15-dash.md`): dash (off on the jets: a drop
 of the eye, a sharp shake, the body crouching and springing, the torso rolling
 away from the way it goes, a short low cough, a puff, a strong buzz in the
 hands; it comes down with land, light; into a demigod, punch, with the

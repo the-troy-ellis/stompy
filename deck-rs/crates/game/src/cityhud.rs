@@ -25,6 +25,7 @@ fn row_text(g: &Game, c: usize, r: &Row) -> (String, String, Col) {
     };
     let (what, col) = match r.doing {
         Doing::Printing(_) => ("PRINTING".to_string(), GREEN),
+        Doing::Mending(_) => ("MENDING".to_string(), GREEN),
         Doing::Queued => ("WAITING".to_string(), HEAD),
         Doing::Robot(_) => ("A ROBOT".to_string(), GREEN),
         Doing::Demigod(_) => ("AT THE TEMPLE".to_string(), GREEN),
@@ -34,7 +35,9 @@ fn row_text(g: &Game, c: usize, r: &Row) -> (String, String, Col) {
 }
 fn progress(d: Doing) -> Option<f32> {
     match d {
-        Doing::Printing(k) | Doing::Robot(k) | Doing::Demigod(k) => Some(clamp(k, 0., 1.)),
+        Doing::Printing(k) | Doing::Mending(k) | Doing::Robot(k) | Doing::Demigod(k) => {
+            Some(clamp(k, 0., 1.))
+        }
         _ => None,
     }
 }
@@ -251,9 +254,10 @@ fn all_of_it(h: &mut Hud, gl: &mut Gl, g: &Game, c: usize, rows: &[Row], s: f32)
 
 /// What a slice is called, what it does, and whether it's lit.
 fn slice_text(g: &Game, c: usize, sl: Slice) -> (String, String) {
-    let near = city::in_range(g)
-        .first()
-        .map(|&m| chassis_name(g.mechs[m].key()));
+    let near = city::nearest_body(g).map(|b| match b {
+        city::Body::Mech(m) => chassis_name(g.mechs[m].key()),
+        city::Body::Digger => DIGGER_NAME,
+    });
     match sl {
         Slice::Home => (building_name(Kind::Home).into(), "MAKES ROBOTS.".into()),
         Slice::Temple if print::temple(g, c).is_some() => (

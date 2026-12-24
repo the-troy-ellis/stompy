@@ -131,6 +131,11 @@ pub enum Sfx {
     /// Tiny robots flattened under the digger (how many), a piece of ore mined, one more
     /// joining a camp.
     Squish(u8),
+    /// The tiny robots answering you (docs/specs/20-the-crowd-answers.md): a camp's cheer, k by
+    /// how many; one squeal as it turns afraid; feet pattering, running from you, k by how many.
+    Cheer(f32),
+    Squeal,
+    Patter(f32),
     /// A city (docs/specs/13-furnace-and-surgeon.md): something tipped into a furnace, k by how
     /// big; a building placed (or nowhere to place it); a layer printed; a storey or the temple
     /// printed (or a bay's part on a demigod being made), k by how big; a demigod walking out of
@@ -144,6 +149,8 @@ pub enum Sfx {
     /// The digger climbing a wall: a bucket biting, k by how fast it climbs.
     Climb(f32),
     StepIn,
+    /// Into the digger, the same but lower.
+    StepDig,
     StepOut,
     Mined,
     Grow,
@@ -160,6 +167,22 @@ pub enum Sfx {
     /// A storey (or a shack) giving way, k by what drops on it; a home flattened whole from the
     /// air, k by how tall it was (docs/specs/17-breaking-buildings.md).
     Crunch(f32),
+    /// Weapons against buildings (`bite.rs`): a plate pushed in; plates knocked out, k by how
+    /// many; a storey catching fire; the nearest fire's crackle.
+    Dent,
+    Plate(f32),
+    Catch,
+    Crackle,
+    /// A surgeon's arm mending a plate, and cutting up a fallen demigod.
+    Mend,
+    Cut,
+    /// Raids (`raid.rs`): an ember taken; a stamp by a furnace; a flame gone out and one catching,
+    /// by how big; raiders near.
+    Ember,
+    Douse,
+    FlameOut(f32),
+    Lit(f32),
+    Alarm,
     Crumple(f32),
 }
 impl Sfx {
@@ -201,6 +224,9 @@ impl Sfx {
             Sfx::Boost(_) => "boost",
             Sfx::Ram(_) => "ram",
             Sfx::Squish(_) => "squish",
+            Sfx::Cheer(_) => "cheer",
+            Sfx::Squeal => "squeal",
+            Sfx::Patter(_) => "patter",
             Sfx::Smelt(_) => "smelt",
             Sfx::Place(_) => "place",
             Sfx::Print => "print",
@@ -212,6 +238,7 @@ impl Sfx {
             Sfx::Drop(_) => "drop",
             Sfx::Bare => "bare",
             Sfx::StepIn => "stepin",
+            Sfx::StepDig => "stepdig",
             Sfx::StepOut => "stepout",
             Sfx::Mined => "mined",
             Sfx::Grow => "grow",
@@ -221,6 +248,17 @@ impl Sfx {
             Sfx::Settle => "settle",
             Sfx::Collapse => "collapse",
             Sfx::Crunch(_) => "crunch",
+            Sfx::Dent => "dent",
+            Sfx::Plate(_) => "plate",
+            Sfx::Catch => "catch",
+            Sfx::Crackle => "crackle",
+            Sfx::Mend => "mend",
+            Sfx::Cut => "cut",
+            Sfx::Ember => "ember",
+            Sfx::Douse => "douse",
+            Sfx::FlameOut(_) => "flameOut",
+            Sfx::Lit(_) => "lit",
+            Sfx::Alarm => "alarm",
             Sfx::Crumple(_) => "crumple",
         }
     }
@@ -421,6 +459,8 @@ pub struct Ai {
     /// The enemy it is fighting: the nearest it has seen, or whoever last hit it. None: no
     /// enemy yet (it patrols).
     pub target: Option<MechId>,
+    /// What it's been told to do, in a city game (`raid.rs`).
+    pub order: Option<crate::raid::Order>,
 }
 
 #[derive(Clone, Debug)]
@@ -528,6 +568,9 @@ pub struct Mech {
     pub kill_t: f32,
     pub jet: JetState,
     pub push: [f32; 2],
+    /// Carrying an ember of its side's flame, and how long it has stood for one (`raid.rs`).
+    pub ember: bool,
+    pub ember_t: f32,
     pub squash: Spring,
     pub wob_p: Spring,
     pub wob_r: Spring,
@@ -646,6 +689,8 @@ pub struct Wreck {
     pub pops: Vec<f32>,
     pub big_pop: Option<f32>,
     pub settle: f32,
+    /// How many pieces a surgeon's arm has cut off it (`print::cut`).
+    pub cut: u32,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Pulse {
@@ -751,7 +796,8 @@ pub enum Seat {
     /// In your demigod (`Game::player`): the cockpit.
     #[default]
     Mech,
-    /// Driving the digger; your demigod is parked off the field.
+    /// Driving the digger. In Free Play's DIGGER your demigod is parked off the field; in a city
+    /// game the one you were last in thinks for itself.
     Digger,
     /// Up at a city's crane (which city); your demigod (the one you were last in) thinks for
     /// itself.
@@ -818,6 +864,17 @@ pub struct Game {
     /// up (s), and which way out from its city each side comes from.
     pub stress: bool,
     pub stress_t: f32,
+    /// Until the nearest burning home next crackles (`bite::burn`).
+    pub crackle_t: f32,
+    /// Until the robots next look for something to fetch (`haul.rs`).
+    pub haul_t: f32,
+    /// Where the ground moved this frame, for what stands on it (`under.rs`).
+    pub moved: Vec<crate::under::Moved>,
+    /// The rival's raids under way, when the next goes (game time), and until orders are next
+    /// looked at (`raid.rs`).
+    pub raids: Vec<crate::raid::Raid>,
+    pub raid_next: f32,
+    pub raid_look: f32,
     pub stress_side: [V3; 2],
     /// How many robots the stress test keeps (as many as it started with).
     pub stress_bots: usize,
@@ -830,9 +887,8 @@ pub struct Game {
     pub tubes: crate::tube::Tubes,
     /// The tiny robots, their camps, and the ore the digger has cut for them (`crowd.rs`).
     pub crowd: crate::crowd::Crowd,
-    /// The cities, each with its crane, and the ore boulders the cranes carry (`city.rs`).
+    /// The cities, each with its surgeon (`city.rs`).
     pub cities: Vec<crate::city::City>,
-    pub boulders: Vec<crate::city::Boulder>,
     /// The chunks of ore in the ground, and dug out of it (`ore.rs`).
     pub chunks: Vec<crate::ore::Chunk>,
     /// Rubble from broken homes and shacks, lying where it fell (`wreck.rs`).
@@ -938,10 +994,15 @@ impl Game {
             _ => None,
         }
     }
-    /// Your demigod (`player`) is parked off the field: you're watching or digging. Nobody
-    /// targets it.
+    /// Your demigod (`player`) is parked off the field: you're watching, or in Free Play's
+    /// DIGGER. Nobody targets it.
     pub fn parked(&self) -> bool {
-        matches!(self.seat, Seat::Watch | Seat::Digger)
+        self.watching() || (self.digging() && !self.city_game())
+    }
+    /// You're out of your demigod (`player`) and it thinks for itself: up at a surgeon, or in the
+    /// digger in a city game.
+    pub fn away(&self) -> bool {
+        self.surgeon().is_some() || (self.digging() && self.city_game())
     }
     /// A city game (Free Play's CITY): a sandbox that never ends, where losing your demigod
     /// puts you back up at a crane.

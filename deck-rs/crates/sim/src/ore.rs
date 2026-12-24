@@ -132,20 +132,33 @@ pub fn lay(g: &mut Game, at: V3, size: Size, seed: u32) -> usize {
     look(g, k, true);
     k
 }
-/// A field of ore round `at`: one or two small chunks sticking out of the ground, and under them
-/// one big, three middling and four or five small ones.
-pub fn field(g: &mut Game, at: V3, r: &mut Rng) {
+/// What a field of ore is like.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Field {
+    /// One big, three middling, five small: about 300 ore.
+    Plain,
+    /// Two big, five middling, five small: about 500.
+    Rich,
+    /// As a plain one, all of it lying out on the ground: a city with nobody to dig (the
+    /// rival's).
+    Bare,
+}
+/// A field of ore round `at`: one or two small chunks sticking out of the ground, and the rest
+/// under them.
+pub fn field(g: &mut Game, at: V3, kind: Field, r: &mut Rng) {
     let mut laid: Vec<(V3, f32)> = vec![];
     let tops = 1 + r.int(2);
-    let sizes = [Size::Big, Size::Middling, Size::Middling, Size::Middling];
-    let small = [Size::Small; 5];
-    for (k, size) in small.iter().chain(&sizes).copied().enumerate() {
+    let (big, middling) = if kind == Field::Rich { (2, 5) } else { (1, 3) };
+    let sizes = std::iter::repeat_n(Size::Small, 5)
+        .chain(std::iter::repeat_n(Size::Big, big))
+        .chain(std::iter::repeat_n(Size::Middling, middling));
+    for (k, size) in sizes.enumerate() {
         for _ in 0..24 {
             let (a, d) = (r.range(0., TAU), r.next().sqrt() * FIELD_R);
-            let top = k < tops;
-            let d = if top { d * 0.35 } else { d };
+            let shows = k < tops;
+            let d = if shows { d * 0.35 } else { d };
             let (x, z) = (at.x + a.cos() * d, at.z + a.sin() * d);
-            let deep = if top {
+            let deep = if shows || kind == Field::Bare {
                 -size.r() * 0.2 // out of the ground, a little over half of it
             } else {
                 let [lo, hi] = size.depth();
@@ -169,7 +182,7 @@ pub fn field(g: &mut Game, at: V3, r: &mut Rng) {
 pub fn fields(g: &mut Game, first: V3, start: V3) {
     // (its own dice, off the game's: laying ore changes nothing else that's thrown)
     let mut r = g.rng.clone();
-    field(g, first, &mut r);
+    field(g, first, Field::Plain, &mut r);
     let (bx, bz) = (g.ter.bx - 40., g.ter.bz - 40.);
     let (nx, nz) = ((2. * bx / APART) as i32, (2. * bz / APART) as i32);
     for i in 0..nx {
@@ -181,7 +194,7 @@ pub fn fields(g: &mut Game, first: V3, start: V3) {
             );
             let off = |p: V3| hypot2(at.x - p.x, at.z - p.z);
             if off(start) > CLEAR && off(first) > CLEAR {
-                field(g, at, &mut r);
+                field(g, at, Field::Plain, &mut r);
             }
         }
     }
@@ -323,6 +336,9 @@ fn uncover(g: &mut Game, k: usize, quiet: bool) {
         return;
     }
     c.flash = FLASH_T;
+    if g.digging() {
+        crate::mood::bared(g, at);
+    }
     g.sfx(Sfx::Bare, Some(at));
     let near = felt(g, at);
     feel(g, Feel::Bare, None, near, 0., None, None);
@@ -362,6 +378,7 @@ pub fn step(g: &mut Game, dt: f32) {
                 // standing where it was as it shrinks.
                 let (at, r) = (c.pos, c.r());
                 if g.ter.dig(at, at, r * 0.9).0 > 0 {
+                    crate::dig::shifted(g, at, r + 2., false);
                     crate::dig::replant(g, at, r + 2., false);
                 }
             }

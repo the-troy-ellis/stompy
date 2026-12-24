@@ -7,7 +7,7 @@ use stompy_sim::print::{self, Kind, HOME_W, PAD_W, STOREY_H, STOREY_HP};
 use stompy_sim::wreck::{self, Pad, RUBBLE};
 
 /// A flat game with a city built out 200 m ahead of you, and the city.
-fn town(seed: u32) -> (Game, usize) {
+pub(crate) fn town(seed: u32) -> (Game, usize) {
     let mut g = flat_game(Ch::Kestrel, seed);
     let (p, team) = (g.p().pos(), g.p().team);
     let c = stompy_sim::city::found(&mut g, p + v3(0., 0., 200.), team, Ch::Kestrel);
@@ -16,7 +16,7 @@ fn town(seed: u32) -> (Game, usize) {
     (g, c)
 }
 /// The first home on ring `ring`.
-fn home_on(g: &Game, c: usize, ring: usize) -> usize {
+pub(crate) fn home_on(g: &Game, c: usize, ring: usize) -> usize {
     g.cities[c]
         .buildings
         .iter()
@@ -24,13 +24,13 @@ fn home_on(g: &Game, c: usize, ring: usize) -> usize {
         .unwrap()
 }
 /// You, standing `back` m out from home `b` (along the way its door faces), facing it.
-fn before(g: &mut Game, c: usize, b: usize, back: f32) {
+pub(crate) fn before(g: &mut Game, c: usize, b: usize, back: f32) {
     let bd = &g.cities[c].buildings[b];
     let out = v3(bd.yaw.sin(), 0., bd.yaw.cos());
     let at = bd.pos + out * back;
     stand(g, at, (-out.x).atan2(-out.z));
 }
-fn stand(g: &mut Game, at: V3, yaw: f32) {
+pub(crate) fn stand(g: &mut Game, at: V3, yaw: f32) {
     let id = g.player;
     let y = g.ter.height(at.x, at.z);
     let m = &mut g.mechs[id];
@@ -38,15 +38,15 @@ fn stand(g: &mut Game, at: V3, yaw: f32) {
     (m.twist, m.walk) = (0., 0.);
     stompy_sim::gait::init_feet(&g.ter, &mut g.mechs[id]);
 }
-fn walk(thr: f32) -> Input {
+pub(crate) fn walk(thr: f32) -> Input {
     let mut i = input();
     i.thr = thr;
     i
 }
-fn storeys(g: &Game, c: usize) -> usize {
+pub(crate) fn storeys(g: &Game, c: usize) -> usize {
     g.cities[c].buildings.iter().map(|b| b.floors.len()).sum()
 }
-fn ids(g: &Game, c: usize, b: usize) -> Vec<u8> {
+pub(crate) fn ids(g: &Game, c: usize, b: usize) -> Vec<u8> {
     g.cities[c].buildings[b]
         .floors
         .iter()
@@ -143,8 +143,9 @@ fn the_top_storey_falls_off_round_the_home_and_nothing_drops() {
             (p.pos.y - g.ter.height(p.pos.x, p.pos.z)).abs() < 2.,
             "on the ground"
         );
-        assert!(p.pos.x < pos.x + 1., "away from the blow");
     }
+    let mid = g.rubble.iter().map(|p| p.pos.x).sum::<f32>() / g.rubble.len() as f32;
+    assert!(mid < pos.x - 2., "away from the blow: {mid}");
 }
 
 #[test]
@@ -155,7 +156,9 @@ fn a_blow_short_of_its_hit_points_only_hurts_a_storey() {
     let bd = &g.cities[c].buildings[b];
     assert_eq!(bd.floors.len(), 3);
     assert_eq!(bd.floors[1].hp, STOREY_HP * 0.5);
-    assert!(g.rubble.is_empty());
+    let out = bd.floors[1].holes.count_ones();
+    assert_eq!(out as usize, g.rubble.len(), "only its plates");
+    assert!(out > 0 && out < stompy_sim::bite::GONE);
 }
 
 #[test]

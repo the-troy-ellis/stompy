@@ -175,7 +175,7 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
     }
     if id == g.player && g.city_game() {
         // The cities' free play: your demigod down, you go back up to the surgeon after a moment.
-        if g.surgeon().is_none() {
+        if !g.away() {
             g.up_in = Some(crate::city::UP_AFTER);
             msg(g, "DEMIGOD DESTROYED", true);
         }
@@ -198,6 +198,10 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
     if src == Some(g.player) {
         g.stats.kills += 1;
         g.last_kill = Some(how);
+        if g.mechs[id].team != g.p().team && !g.away() {
+            let at = g.mechs[id].pos();
+            crate::mood::victory(g, at);
+        }
     }
     // The cockpit reports the player's kills (and a foe that dies of nothing in particular), not
     // every death in a battle.
@@ -327,6 +331,7 @@ fn make_wreck(g: &mut Game, id: MechId, roll: f32) {
         pops,
         big_pop,
         settle: 0.,
+        cut: 0,
     });
 }
 /// The death, in beats: a quarter-second freeze with a rising whine, the torso blows (arms and plates
@@ -701,11 +706,16 @@ pub fn step_shots(g: &mut Game, dt: f32) {
                 damage(g, t, h.point, s.dmg, Some(s.owner), false, false);
                 on_shot_hit(g, &s, t, h.point);
             }
+            if let Some(what) = h.built {
+                crate::bite::strike(g, what, h.point, dir, s.dmg, false, s.owner);
+            }
             if s.kind == WKind::Missile {
                 blast(g, h.point, s.dmg, s.owner, h.mech);
+                let r = crate::missiles::BLAST_R;
+                crate::bite::blast(g, h.point, s.dmg * 0.8, r, h.built, s.owner);
             }
             // Only the big guns dig where they land.
-            if let Some(r) = crate::dig::dig_radius(s.wpn) {
+            if let Some(r) = crate::dig::dig_radius(s.wpn).filter(|_| h.built.is_none()) {
                 crate::dig::crater(g, h.point, r);
             }
             explode(g, h.point, false);
@@ -714,6 +724,7 @@ pub fn step_shots(g: &mut Game, dt: f32) {
         }
         if s.life <= 0. && s.kind == WKind::Missile && hit.is_none() {
             blast(g, s.p, s.dmg, s.owner, None);
+            crate::bite::blast(g, s.p, s.dmg * 0.8, crate::missiles::BLAST_R, None, s.owner);
             explode(g, s.p, false);
         }
         g.shots[i] = s;

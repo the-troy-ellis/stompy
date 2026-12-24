@@ -80,6 +80,12 @@ pub struct Scene {
         (u32, u64, u8, crate::citygfx::Class),
         crate::citygfx::HomeMeshes,
     >,
+    /// The shot-up ones as they are now, and what they were built from (`ids_key`): one a home,
+    /// built over as it's hit.
+    hurt_homes: std::collections::HashMap<
+        (u32, u8, crate::citygfx::Class),
+        (u64, crate::citygfx::HomeMeshes),
+    >,
     home_builds: usize,
     /// Each city's wall and sprawl, if it has them (`sprawlgfx`), by city.
     sprawl: Vec<Option<crate::sprawlgfx::SprawlMeshes>>,
@@ -435,6 +441,7 @@ impl Scene {
             mock_crowd: vec![],
             faces: vec![],
             homes: std::collections::HashMap::new(),
+            hurt_homes: std::collections::HashMap::new(),
             home_builds: 0,
             sprawl: vec![],
         }
@@ -581,7 +588,9 @@ impl Scene {
         }
         for w in &g.wrecks {
             let k = self.ensure(gl, w.ch, w.team);
-            let sink = (1. - w.settle) * 0.8;
+            // (cut up by a surgeon's arm, less and less of it stands out of the ground)
+            let gone = w.cut as f32 / stompy_sim::print::pieces(w.ch) as f32;
+            let sink = (1. - w.settle) * 0.8 + gone * 7. * w.scale;
             let m = M4::t(w.x, w.y - sink * 0.3 + 0.2, w.z)
                 * M4::ry(w.yaw)
                 * M4::rz(w.roll * 0.5 + (w.t * 9.).sin() * (1. - w.settle) * 0.1)
@@ -753,8 +762,8 @@ impl Scene {
         self.draw_debris(gl, g);
         self.draw_shots(g);
         let p = g.p();
-        if let (Some(at), true, None) = (p.jet.at, p.jet.charge > 0. || p.jet.blasted, g.surgeon())
-        {
+        let blasting = (p.jet.charge > 0. || p.jet.blasted) && !g.away();
+        if let (Some(at), true) = (p.jet.at, blasting) {
             // Where this blast comes down: a ring on the ground, white on a stomp.
             let r = p.radius() * 1.2;
             gl.mode(Mode::Emissive);

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Parts 1 to 3 built** (2026-12-03; the owner: "Write the furnace and surgeon spec", then answered the Ask: see *Answered*). The loop is closed in Free Play's CITY (developer mode): ore in, a demigod out. Part 4 (everything else into the furnace) waits for the owner to play these. Then the owner asked whether placing is gameplay at all: the city now builds itself by default, placing kept behind DEVELOPER's BUILDING to compare (*BUILDING: AUTO*). Not yet played on the Deck. |
+| Status | **Parts 1 to 3 built** (2026-12-03; the owner: "Write the furnace and surgeon spec", then answered the Ask: see *Answered*). The loop is closed in Free Play's CITY (developer mode): ore in, a demigod out. **Part 4 built** (2026-12-24) with `17-breaking-buildings.md`'s parts 3 and 4: rubble, the flattened and fallen demigods go into the furnace. Then the owner asked whether placing is gameplay at all: the city now builds itself by default, placing kept behind DEVELOPER's BUILDING to compare (*BUILDING: AUTO*). Not yet played on the Deck. |
 | Milestone | M2, the loop, closed; P4 step 1 (`../parity.md`, `../roadmap.md`) |
 | Replaces | The crane (`10-city.md`), the camp's "every five ore grows one" (`07-crowd.md`), the pop-up by count and the temple's hoppers and smelter (`08-buildings.md`) |
 | Depends on | `../vision.md` and `../world.md` (decided 2026-12-03), `10-city.md` (stepping in, going up, mending), `07-crowd.md` (the cultists), `08-buildings.md` (the buildings' look), `01-thunk.md` |
@@ -475,7 +475,8 @@ four one-storey homes (room for the 16 robots), and 20 metal.
   and the 16 robots mining a face 17 m from the yard, BARRY (45 t, 72 metal)
   walks out after about 380 s.
 - **Gone**: the crane, its hook, boulder carrying, and DEVELOPER's CRANE
-  SHAPE. The boulders lie past the city's edge (66 to 90 m), ore to mine.
+  SHAPE. The boulders lay past the city's edge (66 to 90 m), ore to mine, until
+  ore came in chunks (2026-12-24, `19-ore-and-the-third-body.md`).
 - **Tools**: `--city-look` (BUILD on, homes placed and printing),
   `--surgeon-close` (the furnace and surgeon from the side),
   `--city-plain` (CITY TEST as a city in play would look built out: no

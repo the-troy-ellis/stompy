@@ -83,6 +83,8 @@ pub struct Args {
     /// As the digger: chunks of ore dug out by its camp, the robots at them watched from above; or
     /// boring at a big one in the ground (tools).
     pub ore_look: bool,
+    /// CITY's robots answering you (docs/specs/20-the-crowd-answers.md): 0 at ease, 1 afraid.
+    pub mood_look: Option<usize>,
     pub ore_bore: bool,
     /// Look at the digger from this many radians round from its nose (tools).
     pub dig_view: Option<f32>,
@@ -114,12 +116,16 @@ pub struct Args {
     pub city_cam: Option<[f32; 6]>,
     /// And stepped into the demigod nearest the gaze (tools).
     pub city_in: bool,
+    /// CITY, in the digger by your first city.
+    pub city_dig: bool,
     /// A close look at the furnace and the surgeon from the side (tools).
     pub surgeon_close: bool,
     /// Up at the surgeon, the wheel held open on this slice; and X held, the city all of it
     /// (tools: docs/specs/16-city-menus.md).
     pub wheel: Option<usize>,
     pub city_full: bool,
+    pub raid_look: Option<usize>,
+    pub city_hole: bool,
 }
 /// An aware foe of chassis `k` (selector order), `d` metres in front of the player, coming for
 /// them.
@@ -297,6 +303,18 @@ pub(super) fn apply(app: &mut App, a: Args) {
         if a.city_wreck {
             wreck_test(&mut app.g);
         }
+        if a.city_hole {
+            app.g.build = stompy_sim::print::Build::Place;
+            let at = |ring, gap, slot| {
+                let is =
+                    |b: &&stompy_sim::print::Building| (b.ring, b.gap, b.slot) == (ring, gap, slot);
+                app.g.cities[0].buildings.iter().find(is).map(|b| b.pos)
+            };
+            let holes = [at(1, 1, 0), at(2, 0, 1), at(0, 1, 0)];
+            for at in holes.into_iter().flatten() {
+                stompy_sim::dig::crater(&mut app.g, at, 5.5);
+            }
+        }
         if a.stress {
             stompy_sim::stress::start(
                 &mut app.g,
@@ -330,9 +348,26 @@ pub(super) fn apply(app: &mut App, a: Args) {
             {
                 stompy_sim::city::step_in(&mut app.g, id);
             }
+            if let Some(k) = a.raid_look {
+                if let Some(cam) = raid_look(&mut app.g, k) {
+                    app.crowd_cam = Some(cam);
+                }
+            }
+            if a.city_dig {
+                stompy_sim::city::step_in_digger(&mut app.g);
+            }
         }
         if a.ore_bore {
             ore_bore(&mut app.g);
+        }
+        if let Some(k) = a.mood_look {
+            app.crowd_cam = Some(mood_look(&mut app.g, k == 1));
+            // Devoted, or past caring.
+            if k > 1 {
+                let camp = app.g.cities[0].camp;
+                app.g.crowd.camps[camp].mood.faith = if k == 2 { 1. } else { 0. };
+            }
+            app.hold = Some((0., if k == 1 { 0. } else { 0.35 }));
         }
         if a.ore_look {
             app.crowd_cam = Some(ore_look(&mut app.g));
@@ -605,6 +640,47 @@ fn ore_look(g: &mut stompy_sim::Game) -> Cam {
     }
 }
 
+/// The tools' `--mood-look`: you in a demigod walking slowly up to the yard of your first city, its
+/// robots cheering and a few kneeling; or (`afraid`) standing in it with five just flattened. The
+/// camera beside and above.
+fn mood_look(g: &mut stompy_sim::Game, afraid: bool) -> Cam {
+    let camp = g.crowd.camps[0].pos;
+    // (its homes out of the way of the view)
+    g.cities[0]
+        .buildings
+        .retain(|b| b.kind == stompy_sim::print::Kind::Temple);
+    if let Some(&id) = stompy_sim::city::in_range(g).first() {
+        stompy_sim::city::step_in(g, id);
+        let at = camp - v3(0., 0., if afraid { 12. } else { 34. });
+        let y = g.ter.height(at.x, at.z);
+        let m = &mut g.mechs[id];
+        (m.x, m.y, m.z, m.yaw, m.twist) = (at.x, y, at.z, 0., 0.);
+        stompy_sim::gait::init_feet(&g.ter, &mut g.mechs[id]);
+    }
+    for k in 0..24 {
+        let a = k as f32 * 2.4;
+        let r = 3. + (k % 7) as f32 * 1.6;
+        stompy_sim::crowd::settle(g, 0, camp + v3(a.sin() * r, 0., a.cos() * r));
+    }
+    if afraid {
+        let near: Vec<usize> = (0..g.crowd.bots.len())
+            .filter(|&b| g.crowd.bots[b].camp == 0)
+            .take(6)
+            .collect();
+        for &b in &near {
+            stompy_sim::mood::flatten(&mut g.crowd.bots[b]);
+        }
+        stompy_sim::mood::felled(g, 0, near.len());
+    }
+    let mid = camp - v3(0., 0., 8.);
+    Cam {
+        eye: mid + v3(17., 6., -1.),
+        at: mid + v3(0., 2.5, 1.),
+        fov: 0.95,
+        roll: 0.,
+    }
+}
+
 /// The tools' `--dither-look`: everything the dither touches in one view, to compare its patterns
 /// on (`--pattern`). A camera low behind your demigod, looking past it at the sky's gradient;
 /// demigods standing still from 25 m to 420 m, out into the fog; tiny robots at your feet; a
@@ -766,31 +842,9 @@ fn crowd_lineup(g: &mut stompy_sim::Game, scene: &mut Scene, round: f32) -> Cam 
 /// on the middle ring, stacks dropped onto what's left and tops knocked off; on the outer, the
 /// towers cut at their foot and homes flattened; shacks broken by the wall; the rubble left to
 /// land.
-/// A shot at panel `p` of storey `k`: knocked out (`hole`) or only pushed in, the panels beside it
-/// and over and under it pushed in.
-fn blast(floors: &mut [stompy_sim::print::Floor], k: usize, p: usize, hole: bool) {
-    let side = p / 3 * 3;
-    let next = [side + (p + 1) % 3, side + (p + 2) % 3];
-    let f = &mut floors[k];
-    if hole {
-        f.holes |= 1 << p;
-        for q in next {
-            f.dents |= 1 << q;
-        }
-    } else {
-        f.dents |= 1 << p;
-    }
-    for k in [k.wrapping_sub(1), k + 1] {
-        if let Some(f) = floors.get_mut(k) {
-            f.dents |= 1 << p;
-        }
-    }
-    for f in floors.iter_mut() {
-        f.dents &= !f.holes;
-    }
-}
 fn wreck_test(g: &mut stompy_sim::Game) {
-    use stompy_sim::wreck;
+    use stompy_sim::bite::{self, Struck};
+    use stompy_sim::{homes, wreck};
     let c = 0;
     for b in 0..g.cities[c].buildings.len() {
         let bd = &g.cities[c].buildings[b];
@@ -814,10 +868,16 @@ fn wreck_test(g: &mut stompy_sim::Game) {
             _ => {}
         }
     }
-    // Shot up: panels knocked out and pushed in round where the shots landed (the look for
-    // part 2, "Plate and frame"; nothing in play does this yet).
+    // Shot up as weapons do it (`stompy_sim::bite`): a shell that knocks a plate out and pushes
+    // in the ones by it, or only pushes it in; the temple badly hurt; a panel of the wall down.
     for b in 0..g.cities[c].buildings.len() {
-        let bd = &mut g.cities[c].buildings[b];
+        let bd = &g.cities[c].buildings[b];
+        if bd.kind == stompy_sim::print::Kind::Temple {
+            let (what, at) = (Struck::Temple { c, b }, bd.pos + v3(0., 5., 0.));
+            let most = stompy_sim::print::TEMPLE_HP;
+            bite::strike(g, what, at, v3(0., 0., -1.), most * 0.75, true, g.player);
+            continue;
+        }
         if bd.kind != stompy_sim::print::Kind::Home {
             continue;
         }
@@ -845,16 +905,37 @@ fn wreck_test(g: &mut stompy_sim::Game) {
             (2, 1 | 2, _) => &[(1, 2, true), (0, 1, false)],
             _ => &[],
         };
+        let burning = bd.slot % 3 != 2;
         for &(k, p, hole) in hits {
-            if k < n {
-                blast(&mut bd.floors, k, p, hole);
+            if k >= n {
+                continue;
             }
+            let (st, _) = wreck::storey_at(g, c, b, k);
+            let bd = &g.cities[c].buildings[b];
+            let (l, out, _) = homes::panel(&st, p);
+            let off = v3(0., 0.5 - (p % 3) as f32 * 0.4, 0.);
+            let (at, dir) = (homes::world(bd, l + off), homes::world_dir(bd, out) * -1.);
+            let dmg = if hole { 7. } else { 2.5 };
+            bite::strike(
+                g,
+                Struck::Storey { c, b, k, p },
+                at,
+                dir,
+                dmg,
+                true,
+                g.player,
+            );
         }
         // Most of them burning still, the rest smouldering.
-        let burning = bd.slot % 3 != 2;
-        for f in bd.floors.iter_mut().filter(|f| f.holes != 0) {
+        let floors = &mut g.cities[c].buildings[b].floors;
+        for f in floors.iter_mut().filter(|f| f.holes != 0) {
             f.burn = if burning { 1e3 } else { 0. };
         }
+    }
+    if let Some(n) = stompy_sim::sprawl::panel_of(stompy_sim::print::spoke_a(1.7)) {
+        let mid = g.cities[c].pos + stompy_sim::sprawl::panel_mid(n);
+        let out = v3(mid.x - g.cities[c].pos.x, 0., mid.z - g.cities[c].pos.z);
+        wreck::break_wall(g, c, n, mid + out);
     }
     let mut s = 0;
     while s < g.cities[c].shacks.len() {
@@ -877,4 +958,35 @@ fn wreck_test(g: &mut stompy_sim::Game) {
         g.time += 1. / 60.;
     }
     g.events.clear();
+}
+
+/// A raid to look at (`--raid-look`, docs/specs/21-raids.md).
+fn raid_look(g: &mut Game, k: usize) -> Option<Cam> {
+    let far = 2;
+    let you = g.player;
+    g.raid_next = f32::INFINITY;
+    if k == 2 {
+        g.cities[1].flame.alarm = true;
+        g.cities[1].flame.heat = 0.3;
+        g.raid_look = f32::INFINITY;
+        return None;
+    }
+    let (o, foes) = (g.cities[far].pos, g.cities[far].team);
+    for m in g.mechs.iter_mut().filter(|m| m.team == foes) {
+        (m.alive, m.gone) = (false, true);
+    }
+    let at = o + stompy_sim::city::yard_dir() * 19.5;
+    let y = g.ter.height(at.x, at.z);
+    g.seat = Seat::Mech;
+    let m = &mut g.mechs[you];
+    (m.x, m.y, m.z, m.yaw, m.pitch) = (at.x, y, at.z, 0., 0.1);
+    m.ember = true;
+    stompy_sim::gait::init_feet(&g.ter, &mut g.mechs[you]);
+    g.cities[far].flame.heat = if k == 0 { 0.6 } else { 0. };
+    (k == 0).then(|| Cam {
+        eye: o + v3(-34., 15., -46.),
+        at: o + v3(0., 8., -8.),
+        fov: 0.9,
+        roll: 0.,
+    })
 }

@@ -202,6 +202,7 @@ fn flail_tick(g: &mut Game, id: MechId, dt: f32) {
         g.mechs[id].flail = Some(f);
         return;
     }
+    let was = from + f.dir * f.out;
     f.out += c.out * sc * dt;
     let at = from + f.dir * f.out;
     f.at = at;
@@ -226,6 +227,18 @@ fn flail_tick(g: &mut Game, id: MechId, dt: f32) {
         f.back = true;
         g.mechs[id].flail = Some(f);
         wreck(g, id, t, at, f.dir, c);
+        return;
+    }
+    if let Some((t, what)) = crate::bite::ray(g, was, f.dir, (at - was).len() + ball * 0.5) {
+        // Into a building, and back it comes.
+        f.back = true;
+        g.mechs[id].flail = Some(f);
+        let p = was + f.dir * t;
+        let dmg = melee_of(&g.mechs[id]).dmg * crate::bite::PUNCH_K;
+        crate::bite::strike(g, what, p, f.dir, dmg, false, id);
+        let at = if id == g.player { None } else { Some(p) };
+        feel(g, Feel::Punch, Some(id), 1., 0., None, at);
+        g.sfx(Sfx::Wreck, Some(p));
         return;
     }
     if at.y < g.ter.height(at.x, at.z) + ball * 0.5 {

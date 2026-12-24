@@ -431,6 +431,8 @@ impl Audio {
             Sfx::Bite(_) | Sfx::Collapse => 140.,
             Sfx::Crunch(_) => 90.,
             Sfx::Crumple(_) => 120.,
+            Sfx::FlameOut(_) | Sfx::Lit(_) => 160.,
+            Sfx::Douse => 60.,
             Sfx::Settle => 50.,
             _ => 35.,
         };
@@ -750,6 +752,11 @@ impl Audio {
                 os.push((Sine, 220., 880., 0.22, 0.08, 0.));
                 os.push((Sine, 90., 40., 0.3, 0.3, 0.2));
             }
+            // Into the digger: the same, an octave down and with more in the seat.
+            Sfx::StepDig => {
+                os.push((Sine, 110., 440., 0.26, 0.09, 0.));
+                os.push((Sine, 62., 30., 0.38, 0.38, 0.22));
+            }
             // Back up to the surgeon: a falling sweep and a soft clunk.
             Sfx::StepOut => {
                 os.push((Sine, 880., 220., 0.25, 0.07, 0.));
@@ -831,6 +838,28 @@ impl Audio {
                     os.push((Square, f, f * 1.25, 0.05, 0.02 + 0.02 * k, j as f32 * 0.045));
                 }
             }
+            // A camp cheering you: a chorus of up to six, each its own two notes, rising.
+            Sfx::Cheer(k) => {
+                let n = 2 + (4. * k).round() as usize;
+                for j in 0..n {
+                    let f = 760. + 137. * ((j * 5) % 7) as f32;
+                    let at = 0.03 * j as f32;
+                    os.push((Square, f, f * 1.3, 0.12, 0.025, at));
+                    os.push((Square, f * 1.3, f * 1.65, 0.24, 0.028, at + 0.13));
+                }
+            }
+            // It turns afraid: one high squeal, falling away.
+            Sfx::Squeal => {
+                os.push((Square, 2300., 1500., 0.32, 0.045, stompy_sim::mood::BEAT));
+                os.push((Sine, 2450., 1350., 0.36, 0.05, stompy_sim::mood::BEAT));
+            }
+            // Feet pattering, running from you: a few dry ticks.
+            Sfx::Patter(k) => {
+                for j in 0..(2. + 4. * k) as usize {
+                    let at = j as f32 * 0.035;
+                    ns.push((0.018, 0.05 + 0.04 * k, 3200., 1800., Band, at));
+                }
+            }
             // Loose ground sliding into a hole: a long soft hiss.
             Sfx::Settle => ns.push((0.9, 0.05, 2600., 900., High, 0.)),
             // Ground cut free coming down: a low rumble and a crunch.
@@ -844,6 +873,65 @@ impl Audio {
                 os.push((Square, 340., 120., 0.07, 0.08 + 0.05 * k, 0.));
                 ns.push((0.22, 0.16 + 0.12 * k, 2400., 300., Low, 0.));
                 os.push((Sine, 70., 30., 0.35 + 0.2 * k, 0.25 + 0.3 * k, 0.09));
+            }
+            // A plate pushed in: a tinny clank. Plates knocked out: a bang, a tear, the plate
+            // ringing as it goes.
+            Sfx::Dent => {
+                os.push((Square, 620., 380., 0.05, 0.05, 0.));
+                ns.push((0.04, 0.09, 2600., 1200., Band, 0.));
+            }
+            Sfx::Plate(k) => {
+                ns.push((0.12 + 0.08 * k, 0.16 + 0.1 * k, 3400., 500., Low, 0.));
+                os.push((Square, 520., 210., 0.09, 0.07 + 0.03 * k, 0.));
+                os.push((Sine, 880., 640., 0.3, 0.06, 0.05));
+                os.push((Sine, 90., 45., 0.16, 0.18 + 0.16 * k, 0.));
+            }
+            // A storey catching: a whoomp, the air going in.
+            Sfx::Catch => {
+                ns.push((0.5, 0.22, 200., 900., Low, 0.04));
+                os.push((Sine, 48., 80., 0.4, 0.26, 0.04));
+            }
+            // A plate put back: a hiss and a clank. A piece cut off: a grind and a clunk.
+            Sfx::Mend => {
+                ns.push((0.18, 0.06, 5200., 3600., Band, 0.));
+                os.push((Square, 440., 400., 0.05, 0.05, 0.14));
+            }
+            Sfx::Cut => {
+                ns.push((0.35, 0.12, 3800., 1900., Band, 0.));
+                os.push((Square, 180., 90., 0.12, 0.09, 0.3));
+                os.push((Sine, 70., 40., 0.14, 0.2, 0.3));
+            }
+            // An ember taken: a warm rising hum. A stamp: a thud and a hiss. A flame out: a long
+            // hiss falling away. One catching: a whoomp. The alarm: two flat notes, twice.
+            Sfx::Ember => {
+                ns.push((0.5, 0.08, 900., 2600., Band, 0.));
+                os.push((Sine, 110., 220., 0.5, 0.2, 0.));
+                os.push((Tri, 330., 440., 0.35, 0.08, 0.15));
+            }
+            Sfx::Douse => {
+                os.push((Sine, 85., 32., 0.3, 0.45, 0.));
+                ns.push((0.12, 0.25, 900., 200., Low, 0.));
+                ns.push((0.7, 0.12, 5200., 2200., Band, 0.08));
+            }
+            Sfx::FlameOut(k) => {
+                ns.push((1.8 * k + 0.4, 0.2, 6000., 500., Band, 0.));
+                os.push((Sine, 90., 28., 1.6 * k + 0.3, 0.35 * k, 0.05));
+            }
+            Sfx::Lit(k) => {
+                ns.push((1.1 * k + 0.3, 0.35 * k, 300., 2600., Low, 0.));
+                os.push((Sine, 42., 95., 0.35, 0.5 * k, 0.));
+                os.push((Sine, 95., 36., 0.9, 0.4 * k, 0.3));
+            }
+            Sfx::Alarm => {
+                for j in 0..4 {
+                    let f = if j % 2 == 0 { 520. } else { 390. };
+                    os.push((Square, f, f, 0.26, 0.1, 0.3 * j as f32));
+                }
+            }
+            // The nearest fire: one crackle.
+            Sfx::Crackle => {
+                ns.push((0.012, 0.1, 4200., 2200., Band, 0.));
+                ns.push((0.16, 0.025, 500., 300., Low, 0.));
             }
             // A home flattened from the air: a long crunch, clanks in it, a deep thump.
             Sfx::Crumple(k) => {
@@ -1017,6 +1105,10 @@ impl Audio {
                 },
                 melt_frac(p),
             );
+            if g.away() {
+                // Out of your demigod while it fights on: its cockpit's sounds stay in it.
+                w = Loops::default();
+            }
             w.bed = 0.035;
             if let Some((k, tube)) = g
                 .digging()

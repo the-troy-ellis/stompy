@@ -119,12 +119,19 @@ pub struct BotPose {
     pub step: f32,
     pub cheer: f32,
 }
-/// The walk frames baked for each shape, and the cheer after them.
+/// The walk frames baked for each shape, the cheer after them, and then the walk again with the
+/// arms and tools up: passing you at work, or running from you.
 pub const BOT_WALK_FRAMES: usize = 6;
-pub const BOT_FRAMES: usize = BOT_WALK_FRAMES + 1;
-/// The pose of frame `k` (the last is the cheer).
+pub const BOT_CHEER: usize = BOT_WALK_FRAMES;
+pub const BOT_FRAMES: usize = 2 * BOT_WALK_FRAMES + 1;
+/// The pose of frame `k`.
 pub fn bot_frame(k: usize) -> BotPose {
-    if k >= BOT_WALK_FRAMES {
+    if k > BOT_CHEER {
+        BotPose {
+            step: (k - BOT_CHEER - 1) as f32 / BOT_WALK_FRAMES as f32,
+            cheer: 0.85,
+        }
+    } else if k == BOT_CHEER {
         BotPose {
             step: 0.,
             cheer: 1.,
@@ -418,7 +425,9 @@ mod cultist_tests {
                 frames[1].d != frames[4].d,
                 "shape {shape} moves as it walks"
             );
-            assert!(frames[BOT_WALK_FRAMES].d != rest.d, "shape {shape} cheers");
+            assert!(frames[BOT_CHEER].d != rest.d, "shape {shape} cheers");
+            let (a, b) = (&frames[BOT_CHEER + 1], &frames[BOT_CHEER + 4]);
+            assert!(a.d != b.d, "shape {shape} runs with its arms up");
         }
     }
     #[test]

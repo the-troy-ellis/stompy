@@ -138,6 +138,7 @@ fn main() {
         dig_open: None,
         crowd_look: None,
         ore_look: false,
+        mood_look: None,
         ore_bore: false,
         dig_view: None,
         pattern: None,
@@ -153,9 +154,12 @@ fn main() {
         city_wreck: false,
         city_cam: None,
         city_in: false,
+        city_dig: false,
         surgeon_close: false,
         wheel: None,
         city_full: false,
+        raid_look: None,
+        city_hole: false,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut it = args.iter();
@@ -216,6 +220,7 @@ fn main() {
             }
             "--crowd-look" => a.crowd_look = Some(num(it.next()) as f32),
             "--ore-bore" => (a.digger, a.ore_bore, a.dig_dive) = (true, true, true),
+            "--mood-look" => (a.city, a.mood_look) = (true, Some(num(it.next()) as usize)),
             "--ore-look" => (a.digger, a.ore_look) = (true, true),
             "--dig-view" => a.dig_view = Some(num(it.next()) as f32),
             "--demo" => a.demo = true,
@@ -253,6 +258,12 @@ fn main() {
                 a.city_cam = Some(v);
             }
             "--city-in" => (a.city, a.city_in) = (true, true),
+            // 0: yours stamping the rival's flame out, from outside; 1: the same from inside, the
+            // flame out and an ember aboard; 2: up at your surgeon with raiders at your other city.
+            "--raid-look" => (a.city, a.raid_look) = (true, Some(num(it.next()) as usize)),
+            // CITY TEST with holes dug under a few homes.
+            "--city-hole" => (a.city_test, a.city_hole) = (true, true),
+            "--city-dig" => (a.city, a.city_dig) = (true, true),
             "--wheel" => (a.city, a.wheel) = (true, Some(num(it.next()) as usize)),
             "--city-full" => (a.city, a.city_full) = (true, true),
             "--surgeon-close" => (a.city, a.city_look, a.surgeon_close) = (true, true, true),

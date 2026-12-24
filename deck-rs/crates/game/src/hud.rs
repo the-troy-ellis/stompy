@@ -427,6 +427,24 @@ fn radar(h: &mut Hud, g: &Game, cx: f32, cy: f32, r: f32, s: f32) {
     h.line(cx, cy, wedge[2], wedge[3], s, DIM);
     h.line(cx, cy, wedge[4], wedge[5], s, DIM);
     h.rect(cx - 2. * s, cy - 2. * s, 4. * s, 4. * s, GREEN);
+    // The furnaces, at the rim when they're further off; one with raiders at it blinks.
+    for c in &g.cities {
+        if c.flame.alarm && (g.time * 3.).fract() < 0.4 {
+            continue;
+        }
+        let (dx, dz) = (c.pos.x - p.x, c.pos.z - p.z);
+        let (a, rr) = (dx.atan2(dz) - yaw, (hypot2(dx, dz) / range).min(1.) * r);
+        let (x, y, k) = (cx + a.sin() * rr, cy - a.cos() * rr, 4.5 * s);
+        let col = if c.team == p.team { GREEN } else { RED };
+        for (x0, y0, x1, y1) in [
+            (-k, -k, k, -k),
+            (k, -k, k, k),
+            (k, k, -k, k),
+            (-k, k, -k, -k),
+        ] {
+            h.line(x + x0, y + y0, x + x1, y + y1, 1.5 * s, col);
+        }
+    }
     for (i, m) in g.mechs.iter().enumerate() {
         if i == g.player || !m.alive {
             continue;
@@ -548,8 +566,8 @@ pub fn draw_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
         if p.mending {
             h.text_c(h.w / 2., 64. * s, 2. * s, "MENDING", GREEN);
         }
-        let up = if o.pad { "D-PAD UP  CRANE" } else { "Q  CRANE" };
-        h.text(16. * s, h.h - 20. * s, 1.5 * s, up, DIM);
+        flame_line(h, g, s);
+        h.text(16. * s, h.h - 20. * s, 1.5 * s, &way_up(o), DIM);
     }
     let drop = (g.kick + g.bob.x) * 2.5 * s; // the HUD floats behind the camera's drop
     let (cx, cy) = (h.w / 2., h.h / 2. + drop);
@@ -742,6 +760,11 @@ fn flashes(h: &mut Hud, gl: &mut Gl, g: &Game, shutdown: bool) {
         h.flush(gl, 0.3);
     }
 }
+/// The way back up, in a city game.
+fn way_up(o: &HudOpts) -> String {
+    let key = if o.pad { "D-PAD UP" } else { "Q" };
+    format!("{key}  {SURGEON_NAME}")
+}
 /// The digger's instruments: what it is, its speed, and a depth gauge down the right side with
 /// where it is on it and, boring, its digging angle; a scoop chain's count while it lasts.
 fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o: &HudOpts) {
@@ -832,17 +855,33 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
         let t = format!("ORE {} M{}", to.len().round() as i32, v);
         h.text_c(cx, cy + r + 10. * s, 1.8 * s, &t, AMBER);
     }
-    // Your camp: the ore brought home and how many tiny robots it has (docs/specs/07-crowd.md;
-    // the words are placeholders).
-    if let Some(c) = g.crowd.camps.first() {
+    // Your camp, or in a city game your nearest city's: the ore brought home and how many tiny
+    // robots it has (docs/specs/07-crowd.md; the words are placeholders).
+    let mine = g.p().team;
+    let camp = (0..g.crowd.camps.len())
+        .filter(|&c| g.crowd.camps[c].team == mine)
+        .min_by(|&a, &b| {
+            let off = |c: usize| (g.crowd.camps[c].pos - d.pos).len();
+            off(a).total_cmp(&off(b))
+        });
+    if let Some(c) = camp {
         let here = g
             .crowd
             .bots
             .iter()
-            .filter(|b| b.camp == 0 && b.job != stompy_sim::crowd::Job::Flat)
+            .filter(|b| b.camp == c && b.job != stompy_sim::crowd::Job::Flat)
             .count();
-        let t = format!("ORE {}   ROBOTS {}", c.ore, here);
+        let t = match g.crowd.camps[c].furnace {
+            Some(f) => format!(
+                "{METAL_NAME} {}   ROBOTS {here}",
+                g.cities[f].furnace.metal.floor() as i32
+            ),
+            None => format!("ORE {}   ROBOTS {here}", g.crowd.camps[c].ore),
+        };
         h.text(16. * s, 54. * s, 2. * s, &t, GREEN);
+    }
+    if g.city_game() {
+        h.text(16. * s, 34. * s, 1.5 * s, &way_up(o), DIM);
     }
     if d.swing > 0. && d.chain > 1 {
         let c = format!("X{}", d.chain);
@@ -863,7 +902,6 @@ fn dig_hud(h: &mut Hud, gl: &mut Gl, g: &Game, d: &stompy_sim::digger::Digger, o
     readout(h, g, o, s);
     h.flush(gl, 1.);
 }
-/// Watching a battle: no cockpit, only the two sides, the clock, the controls and the readout.
 /// Up at a surgeon (docs/specs/13-furnace-and-surgeon.md, 16-city-menus.md): the city's menus on
 /// the left (`cityhud.rs`); the demigod you'd step into, named over it; what's in hand, at the
 /// top; the controls.
@@ -907,25 +945,56 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
         h.flush(gl, 1.);
         return;
     }
-    let list = city::in_range(g);
-    let pick = city.surgeon.pick.or(list.first().copied());
-    if let Some(id) = pick {
-        let m = &g.mechs[id];
-        let top = v3(m.x, m.y + 11. * m.ch.scale, m.z);
-        if let Some((x, y)) = project(vp, top, h.w, h.h) {
+    let step_in = if o.pad {
+        "D-PAD UP  STEP IN"
+    } else {
+        "Q  STEP IN"
+    };
+    let pick = city::nearest_body(g);
+    let named = match pick {
+        Some(city::Body::Mech(id)) => {
+            let m = &g.mechs[id];
             let whole: f32 = m.hp.iter().sum::<f32>() / m.max.iter().sum::<f32>().max(1.);
-            let t = format!(
-                "{}  {}%",
-                chassis_name(m.key()),
-                (whole * 100.).round() as i32
-            );
+            let name = chassis_name(m.key());
+            let t = format!("{name}  {}%", (whole * 100.).round() as i32);
+            Some((v3(m.x, m.y + 11. * m.ch.scale, m.z), t))
+        }
+        Some(city::Body::Digger) => g
+            .digger
+            .as_ref()
+            .map(|d| (d.pos + v3(0., 5., 0.), DIGGER_NAME.to_string())),
+        None => None,
+    };
+    if let Some((top, t)) = named {
+        if let Some((x, y)) = project(vp, top, h.w, h.h) {
             h.text_c(x, y - 26. * s, 2. * s, &t, GREEN);
-            let k = if o.pad {
-                "D-PAD UP  STEP IN"
-            } else {
-                "Q  STEP IN"
-            };
-            h.text_c(x, y - 8. * s, 1.6 * s, k, DIM);
+            h.text_c(x, y - 8. * s, 1.6 * s, step_in, DIM);
+        }
+    }
+    if let Some(d) = g
+        .digger
+        .as_ref()
+        .filter(|_| pick != Some(city::Body::Digger))
+    {
+        let gaze = city.surgeon.gaze;
+        mark(h, vp, gaze, d.pos, DIGGER_NAME, DIM, AMBER, s);
+    }
+    for (k, r) in g.cities.iter().enumerate().filter(|(_, r)| r.flame.alarm) {
+        if k == c {
+            h.text_c(h.w / 2., 84. * s, 2.4 * s, "RAIDERS HERE", RED);
+        } else {
+            let t = format!("RAIDERS AT {}", city_name(r.kind));
+            h.text_c(h.w / 2., 84. * s, 2.4 * s, &t, RED);
+            mark(
+                h,
+                vp,
+                city.surgeon.gaze,
+                r.pos,
+                "RAIDERS",
+                RED,
+                RED,
+                s * 1.3,
+            );
         }
     }
     let keys = if o.pad {
@@ -937,6 +1006,69 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
     readout(h, g, o, s);
     h.flush(gl, 1.);
 }
+/// Where something is, up at a surgeon (the digger, a city with raiders at it): its name over it, or, out of the view, at the edge of it
+/// the way it lies, with how far it is from the gaze.
+#[allow(clippy::too_many_arguments)]
+fn mark(h: &mut Hud, vp: &M4, gaze: V3, at: V3, name: &str, seen_c: Col, off_c: Col, s: f32) {
+    let far = hypot2(at.x - gaze.x, at.z - gaze.z).round() as i32;
+    let t = format!("{name}  {far} M");
+    // (clear of the edges, the menus along the bottom and the readouts along the top)
+    let (mx, top, foot) = (90. * s, 70. * s, 70. * s);
+    let seen = project(vp, at + v3(0., 5., 0.), h.w, h.h);
+    if let Some((x, y)) = seen.filter(|&(x, y)| x > mx && x < h.w - mx && y > top && y < h.h - foot)
+    {
+        h.text_c(x, y - 14. * s, 1.6 * s, &t, seen_c);
+        return;
+    }
+    // The way it lies on the screen from the gaze: worked out near the gaze, where it's in front
+    // of the camera whatever is behind it.
+    let to = v3(at.x - gaze.x, 0., at.z - gaze.z);
+    let to = to * (1. / to.len().max(1e-3));
+    let (Some(a), Some(b)) = (
+        project(vp, gaze, h.w, h.h),
+        project(vp, gaze + to * 2., h.w, h.h),
+    ) else {
+        return;
+    };
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let l = hypot2(dx, dy).max(1e-3);
+    let (dx, dy) = (dx / l, dy / l);
+    // Out from the middle of the view to the edge.
+    let (cx, cy) = (h.w / 2., h.h / 2.);
+    let k = ((cx - mx) / dx.abs().max(1e-3)).min((cy - top.max(foot)) / dy.abs().max(1e-3));
+    let (x, y) = (cx + dx * k, cy + dy * k);
+    let r = 14. * s;
+    let tip = (x + dx * r, y + dy * r);
+    for side in [-1f32, 1.] {
+        let (bx, by) = (-dx * 0.8 - dy * side * 0.6, -dy * 0.8 + dx * side * 0.6);
+        h.line(tip.0, tip.1, tip.0 + bx * r, tip.1 + by * r, 3. * s, off_c);
+    }
+    h.text_c(x, y - 34. * s, 1.6 * s, &t, off_c);
+}
+/// Raids and embers, in your demigod (docs/specs/21-raids.md): raiders at a city of yours, else
+/// what there is to say about the furnace you stand by, or the ember you carry.
+fn flame_line(h: &mut Hud, g: &Game, s: f32) {
+    use stompy_sim::raid;
+    let (p, id) = (g.p(), g.player);
+    let raided = g.cities.iter().find(|c| c.flame.alarm);
+    if let Some(c) = raided.filter(|_| (g.time * 2.).fract() < 0.7) {
+        let far = hypot2(c.pos.x - p.x, c.pos.z - p.z).round() as i32;
+        let t = format!("RAIDERS AT {}  {far} M", city_name(c.kind));
+        h.text_c(h.w / 2., 104. * s, 2. * s, &t, RED);
+    }
+    let by = g.cities.iter().find(|c| c.flame.raider == Some(id));
+    let (t, col) = match by {
+        Some(c) if c.flame.held => ("DEFENDERS NEAR", RED),
+        Some(c) if !c.flame.out() => ("STAMPING IT OUT", AMBER),
+        Some(_) if p.ember => ("LIGHTING IT", AMBER),
+        Some(_) => ("COLD   NO EMBER", DIM),
+        None if p.ember => ("EMBER ABOARD", AMBER),
+        None if raid::ember_here(g, id).is_some() => ("STAND STILL FOR AN EMBER", DIM),
+        None => return,
+    };
+    h.text_c(h.w / 2., 84. * s, 2. * s, t, col);
+}
+/// Watching a battle: no cockpit, only the two sides, the clock, the controls and the readout.
 fn watch_hud(h: &mut Hud, gl: &mut Gl, g: &Game, o: &HudOpts) {
     let s = (o.scale * h.h / 800.).max(0.5);
     h.text(16. * s, 14. * s, 2. * s, "WATCH", DIM);

@@ -64,3 +64,14 @@ pub fn thumps(g: &Game) -> (usize, f32, f32) {
 pub fn total_hp(m: &Mech) -> f32 {
     m.hp.iter().sum()
 }
+/// Ore lying on the ground at `at`, `left` pieces of it, four robots at once: a spot with nothing
+/// drawn, for the crowd's tests.
+pub fn loose_ore(g: &Game, at: V3, left: u32) -> stompy_sim::crowd::Spot {
+    stompy_sim::crowd::Spot {
+        pos: v3(at.x, g.ter.height(at.x, at.z), at.z),
+        left,
+        places: 4,
+        stands: vec![],
+        face: None,
+    }
+}

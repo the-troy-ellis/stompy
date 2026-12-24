@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Part 1 built** (2026-12-09), not yet played: see "Part 1, as built". Parts 2 to 5 not built. The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". Then: "I want the buildings to be destructible in a way that feels satisfying like the ground but makes sense for buildings being destroyed": **plate and frame**, mocked up in `--city-wreck`, proposed for part 2. Asked about it: "1 what are the other options? 2 yes 3 yes that would be funny" (shots go through holes; robots fall out). Then "Do a mock up": plate and frame with crumpled metal, in `--city-wreck`. Then: "I think what would sell it is fire and smoke spilling out of the holes": mocked up. |
+| Status | **Part 1 built** (2026-12-09), not yet played: see "Part 1, as built". **Part 2 built** (2026-12-24), not yet played: see "Part 2, as built". **Parts 3 and 4 built** (2026-12-24), not yet played: see "Parts 3 and 4, as built". **Part 5 built** (2026-12-24), not yet played: see "Part 5, as built". The owner: "Lets talk through how to make the buildings destructible". Asked seven questions, they answered: "1 yes 2 storey 3 every weapon 4 no 5 no but hard to break 6 repair yes reprint no 7 now". Asked four more: "1 if they are carefully moving it should step around, but move too fast and it crushes 2 no on auto it rebuilds 3 keep 4 it should be able to be shot down but not walked through". Then: "I want the buildings to be destructible in a way that feels satisfying like the ground but makes sense for buildings being destroyed": **plate and frame**, mocked up in `--city-wreck`, proposed for part 2. Asked about it: "1 what are the other options? 2 yes 3 yes that would be funny" (shots go through holes; robots fall out). Then "Do a mock up": plate and frame with crumpled metal, in `--city-wreck`. Then: "I think what would sell it is fire and smoke spilling out of the holes": mocked up. Then (2026-12-24): "Yes, fire stays put" (plates, crumpling and fire for real; burning costs the storey hit points and doesn't spread), and "Careful at home" (your side's AI among its own homes). |
 | Milestone | M2 (the loop, closed): it is how `13-furnace-and-surgeon.md`'s part 4 gets its rubble |
 | Depends on | `08-buildings.md` (homes, storeys, the temple), `13-furnace-and-surgeon.md` (rubble into the furnace, printing, AUTO), `01-thunk.md` (the feel rows), `07-crowd.md` (the cultists) |
 | From the browser | `../../docs/specs/38-buildings.md` (concrete in the voxels, rigid falls, `BUILDING DOWN.`): see Kept and Changed |
@@ -105,7 +105,88 @@ The owner: "start part 1". What's in, and what it decided along the way.
 - **Cost**: the sim at 0.13 ms a frame in CITY TEST, as before; CITY TEST's
   wide view draws fewer triangles wrecked than whole. Deck check: open.
 
-## Plate and frame: how a home breaks (proposed, mocked up 2026-12-09)
+## Part 2, as built (2026-12-24)
+
+The owner picked "Yes, fire stays put" and "Careful at home". `bite.rs` is
+the whole of it; `geom::ray_hit` and `geom::blocked` ask it what's in the way.
+
+- **Every weapon bites a home.** Shells, lances, TOASTER, missiles, the
+  fusion pulse and PURPLE PUNCHER's ball land on the storey and the plate
+  you see. A blow is spent on that plate and then the ones nearest it: at 1
+  a plate is pushed in, at 4 it's knocked out. The storey loses as much, and
+  gives way at none left of its 30, or with seven of its twelve plates out.
+- **A dent is where it was hit.** The first blow that pushes a plate in
+  leaves its dimple there (to an eighth of the plate); the ones it spills
+  onto dimple where their dice say.
+- **Holes let shots and sight through:** into the room, onto the far wall
+  from inside, and out if that's gone too. So a gun held on one spot drills
+  a home through and then stops hurting it; to bring a storey down you sweep
+  along the wall. A roof and a floor always stop a shot.
+- **What stops a shot:** the storeys' boxes, the temple's walls, tiers and
+  pylons, the shacks, the wall, a furnace and the gates' towers (these two
+  can't be hurt). What's built onto a home's sides, and its head, don't.
+- **Blasts** hit every storey, shack and wall panel within 10 m, less
+  further off. A big gun digs no crater where it hit a building.
+- **Fire:** a plate out sets its storey burning for 25 s, at 0.4 hit points
+  a second: a third of a storey, unless it's hit again. It never spreads.
+  A storey with less left than that goes by its own fire.
+- **Robots fall out:** a plate out drops one of the city's idle robots, one
+  you can't see standing about, out of the hole. It tumbles, lands in a heap
+  and gets up dazed; from the third storey up it's flattened.
+- **The temple:** 400 hit points, weapons only. Smoke at its gate and
+  front under two thirds, thicker and burning under a third. Down, it goes to
+  a heap, what it was printing is lost, and yours says `Temple down.` It's
+  placed again on its own ruin (on AUTO the city does it by itself).
+- **CITY TEST's wall:** a panel at a time, 60 hit points; the gap lets a
+  demigod through and leaves a stump.
+- **Your side's AI is careful in its own city:** under the careful speed
+  and no jets, till a foe it can see is within 90 m. A rival isn't.
+- **Not as designed:** energy doesn't glow on a storey (lances aren't held
+  on it now, spec 18). A blast on the ground by a home still digs, and what
+  it does to the ground under a home is part 5.
+- **Feel:** `plateOut` and `templeDown` (spec 01); sounds `dent`, `plate`,
+  `catch` (a whoomp) and `crackle` from the nearest fire.
+- **Cost:** the stress test's sim is 4.4 ms a frame on the build machine,
+  0.5 of it looking for homes in the way of shots and sight.
+
+`--city-wreck` now shows CITY TEST shot up by the real thing. Tests:
+`biting.rs`. **Deck check: open.**
+
+## Parts 3 and 4, as built (2026-12-24)
+
+What a broken storey costs, and how it comes back. `haul.rs` is the
+fetching, `print.rs` the arms' mending and cutting, `mood.rs` the fear.
+
+- **One was in it:** a storey that gives way flattens one of the city's idle
+  robots that you can't see, and leaves it in the rubble. A city never loses
+  its last six this way. The beds go with the storey.
+- **Rubble goes home:** within 60 m of the furnace, idle robots fetch what's
+  lying there and tip it in: a storey's four pieces at 2 metal each, a plate
+  shot off half, a shack's piece 1, and the flattened 1 (after lying 3 s,
+  carried like a tray). At most half a camp hauls, so ore still comes in.
+- **A fallen demigod is cut up:** an arm with nothing to print or mend cuts a
+  piece off a wreck in reach every 1.5 s, one for every 6 tons, 4 metal each
+  (BARRY: 36). Robots carry them in. (Spec 13 had an arm cutting it into
+  parts and four robots to a part; this is one robot to a piece. An arm or a
+  leg shot off a demigod still fades where it lies.)
+- **Mending:** idle arms put plates back, one a second for 0.16 metal, holes
+  before dents, the oldest damage first. The last hole closed puts the fire
+  out. The temple gets 53 hit points a second for the same. The city's panel
+  says MENDING.
+- **AUTO puts back what it lost**, nearest the furnace first and before any
+  new growth, once it has been quiet for 10 s with no rival within 110 m. On
+  PLACE it stays lost.
+- **Fear:** each storey you break in your own city counts as one of your own
+  flattened (spec 20), with no honour in it. Another demigod's doing isn't
+  yours.
+- **The yard:** robots that come home now spread out over the yard; they used
+  to stand on one spot.
+
+**A storey broken gives back what it costs to print** (8 metal), if it's all
+fetched. The price is the time, the robots and the beds. Say if that's too
+kind. Tests: `hauling.rs`. **Deck check: open.**
+
+## Plate and frame: how a home breaks (mocked up 2026-12-09, built 2026-12-24)
 
 The owner asked why homes don't break like the ground, then: "I want the
 buildings to be destructible in a way that feels satisfying like the
@@ -432,6 +513,33 @@ plates on a frame.
   (cut and moved), rubble lumps, the cut tube drop.
 - `game/audio`, the effects sink: the new rows.
 
+## Part 5, as built (2026-12-24)
+
+What stands on ground that's dug, blasted or slides away comes down.
+`under.rs` is the whole of it; `dig.rs` tells it where the ground moved, and
+nothing else is looked at.
+
+- **When:** nine places under a building are looked at. With most of them
+  gone more than 1 m down, it falls. A crater beside a home, or one that
+  only takes a corner, leaves it standing.
+- **A home drops straight into the hole.** Nothing tips. From 1.5 m it loses
+  its bottom storey, and one more for each 2.5 m past that; the rest stand
+  in the hole, squashed and wobbling as a pancake does. If that's all of
+  them, it goes flat.
+- **A temple** takes 40 hit points for each metre it drops, of its 400.
+- **A shack** breaks.
+- **An empty plot or a ruin** goes down with its ground, so what's printed
+  there next stands in the hole. Nothing fills holes in yet.
+- **The digger:** a tunnel whose roof stays up does nothing. Homes your
+  digger brings down count towards your city's fear, a storey each, as ones
+  you stamp do.
+- **Not covered:** the furnace, the wall and the tubes' posts don't fall.
+- **Feel:** the ground's `collapse` as it goes and `storeyDown` as it lands,
+  harder the further it fell.
+- **Tests:** `crates/sim/tests/sim/undermined.rs`. **Tools:** `--city-hole`
+  (CITY TEST with holes dug under three homes).
+- All the numbers are starting values. Deck check: open.
+
 ## Parts, in order
 
 1. **The shape in the sim, careful and fast:** storey boxes, hit points,
@@ -485,9 +593,11 @@ The first two rounds are answered (2026-12-09); see the answers above.
 
 1. Part 1 makes a demigod moving slowly **slide round** a home it walks
    into, rather than stopping at it. Is that the "step around" you meant?
-2. The AI follows the same rule, so a rival running through your city
-   wrecks it, and so does your own AI at a run in its own city. Should the
-   AI walk carefully in its own city?
-3. **Plate and frame, with crumpled metal** (see the mockup screenshots):
-   is this the kind of breaking you meant? If so, it goes into part 2. The
-   other options are under "Other ways to break a home".
+2. ~~Should the AI walk carefully in its own city?~~ **"Careful at home"**
+   (2026-12-24): built.
+3. ~~Plate and frame, with crumpled metal?~~ **"Yes, fire stays put"**
+   (2026-12-24): built, burning costs a storey and doesn't spread.
+4. A hole lets shots through, so to drop a storey you sweep along its wall.
+   Is that right, or should a room take the rest of a shot that comes in?
+5. A broken storey's rubble is worth what the storey cost. Is losing time,
+   beds and a robot enough of a price?

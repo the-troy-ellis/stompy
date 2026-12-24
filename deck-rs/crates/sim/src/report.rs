@@ -4,7 +4,7 @@
 use crate::crowd::Job;
 use crate::factory::{self, CULTIST_METAL, CULTIST_T, DEMIGODS};
 use crate::game::*;
-use crate::print::Kind;
+use crate::print::{Kind, Side};
 
 /// What a building is doing.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -16,6 +16,8 @@ pub enum Doing {
     /// A home making a robot, or the temple a demigod: how far (0 to 1).
     Robot(f32),
     Demigod(f32),
+    /// Hurt, and an arm is putting its plates back: how whole it is (0 to 1).
+    Mending(f32),
     /// Can't go on: the furnace hasn't the metal.
     NeedsMetal,
 }
@@ -48,11 +50,22 @@ pub fn rows(g: &Game, c: usize) -> Vec<Row> {
             }
         } else {
             match bd.kind {
+                _ if city
+                    .surgeon
+                    .arms
+                    .iter()
+                    .any(|a| a.side == Some(Side::Mend(b))) =>
+                {
+                    let most = bd.most_hp() * bd.floors.len() as f32;
+                    let hp: f32 = bd.floors.iter().map(|f| f.hp).sum();
+                    Some(Doing::Mending(hp / most))
+                }
                 Kind::Home if bd.making >= CULTIST_T && metal < CULTIST_METAL => {
                     Some(Doing::NeedsMetal)
                 }
                 Kind::Home if bd.making > 0. => Some(Doing::Robot(bd.making / CULTIST_T)),
                 Kind::Home => None,
+                Kind::Temple if bd.storeys == 0 => None, // fallen
                 Kind::Temple => {
                     let (cost, time) = factory::demigod_cost(city.kind);
                     if factory::standing(g, c) >= DEMIGODS {
@@ -75,7 +88,7 @@ pub fn rows(g: &Game, c: usize) -> Vec<Row> {
     }
     let order = |d: Doing| match d {
         Doing::NeedsMetal => 0,
-        Doing::Printing(_) => 1,
+        Doing::Printing(_) | Doing::Mending(_) => 1,
         Doing::Demigod(_) => 2,
         Doing::Queued => 3,
         Doing::Robot(_) => 4,
@@ -101,9 +114,10 @@ pub fn jobs(g: &Game, c: usize) -> Jobs {
     for b in g.crowd.bots.iter().filter(|b| b.camp == camp) {
         match b.job {
             Job::Out | Job::Mining => j.digging += 1,
-            Job::Home => j.carrying += 1,
+            Job::Home if b.carry => j.carrying += 1,
+            Job::Home => j.idle += 1,
             Job::Tip => j.tipping += 1,
-            Job::Idle => j.idle += 1,
+            Job::Idle | Job::Fall => j.idle += 1,
             Job::Flat => {}
         }
     }

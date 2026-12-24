@@ -99,7 +99,6 @@ pub fn storey(seed: u32, id: usize, at: usize) -> Storey {
         dx,
     }
 }
-/// The storeys a home has had in order, numbered from the ground: what an unbroken home of `n`
 /// A storey's walls are twelve panels, three a side (docs/specs/17-breaking-buildings.md, "Plate
 /// and frame"): panel `side * 3 + i`, the sides the door's (+z), the right (+x), the back (-z)
 /// and the left (-x), and `i` counted from -x or -z.
@@ -145,6 +144,22 @@ pub fn panel_at(s: &Storey, l: V3) -> usize {
         .unwrap_or(0)
 }
 
+/// Where `l` is on panel `p` of storey `s`, to an eighth of it each way, in a byte (never 0); and
+/// back: across and up from its middle, as shares of its width and height.
+pub fn mark(s: &Storey, p: usize, l: V3) -> u8 {
+    let (c, out, w) = panel(s, p);
+    let to = l - c;
+    let x = (to.x * out.z - to.z * out.x) / w;
+    let cell = |u: f32| (((u + 0.5) * 8.).floor().clamp(0., 7.)) as u8;
+    1 + cell(x) * 8 + cell(to.y / s.h)
+}
+pub fn marked(m: u8) -> Option<(f32, f32)> {
+    let m = m.checked_sub(1)?;
+    let at = |i: u8| (i as f32 + 0.5) / 8. - 0.5;
+    Some((at(m / 8), at(m % 8)))
+}
+
+/// The storeys a home has had in order, numbered from the ground: what an unbroken home of `n`
 /// storeys stands on.
 pub const WHOLE: [u8; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
@@ -154,6 +169,50 @@ pub fn local(bd: &Building, p: V3) -> V3 {
     let (s, c) = (bd.yaw.sin(), bd.yaw.cos());
     v3(q.x * c - q.z * s, q.y, q.x * s + q.z * c)
 }
+/// A direction in a frame turned `yaw`, from the world's.
+pub fn turned(d: V3, yaw: f32) -> V3 {
+    let (s, c) = (yaw.sin(), yaw.cos());
+    v3(d.x * c - d.z * s, d.y, d.x * s + d.z * c)
+}
+/// A direction in building `bd`'s frame, from the world's.
+pub fn local_dir(bd: &Building, d: V3) -> V3 {
+    turned(d, bd.yaw)
+}
+
+/// The temple's shape (docs/specs/08-buildings.md), in its frame, its gate to +z: the sanctum's
+/// tiers from the bottom (width, height, depth and the middle's z); the court's walls (their
+/// inner faces, height, and from where to where they run); the gate's pylons (their inner faces,
+/// height and middle). The look is built on these (`game/citygfx.rs`).
+pub const SANCTUM: [(f32, f32, f32, f32); 3] = [
+    (20., 8., 11., -8.5),
+    (15., 5., 8.5, -9.),
+    (10., 3.5, 6., -9.5),
+];
+pub const COURT_X: f32 = 11.6;
+pub const COURT_H: f32 = 9.;
+pub const COURT_Z: (f32, f32) = (-3., 11.);
+pub const GATE_X: f32 = 8.5;
+pub const GATE_H: f32 = 16.;
+pub const GATE_Z: f32 = 12.5;
+/// What of the temple stops a shot: boxes, each its middle and its size.
+pub fn temple_boxes() -> [(V3, V3); 7] {
+    let mut out = [(V3::ZERO, V3::ZERO); 7];
+    let mut y = 0.;
+    for (k, (w, h, d, z)) in SANCTUM.into_iter().enumerate() {
+        out[k] = (v3(0., y + h / 2., z), v3(w, h, d));
+        y += h;
+    }
+    let edge = crate::print::TEMPLE_R;
+    for (k, side) in [-1f32, 1.].into_iter().enumerate() {
+        let (x, w) = ((COURT_X + edge) / 2., edge - COURT_X);
+        let (z, d) = ((COURT_Z.0 + COURT_Z.1) / 2., COURT_Z.1 - COURT_Z.0);
+        out[3 + k] = (v3(side * x, COURT_H / 2., z), v3(w, COURT_H, d));
+        let (x, w) = ((GATE_X + edge) / 2., edge - GATE_X);
+        out[5 + k] = (v3(side * x, GATE_H / 2., GATE_Z), v3(w, GATE_H, 3.));
+    }
+    out
+}
+
 /// A direction in building `bd`'s frame back in the world's.
 pub fn world_dir(bd: &Building, l: V3) -> V3 {
     let (s, c) = (bd.yaw.sin(), bd.yaw.cos());

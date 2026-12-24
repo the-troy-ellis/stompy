@@ -140,6 +140,12 @@ fn printing_takes_its_time_and_its_metal_and_waits_for_metal() {
 #[test]
 fn a_home_makes_robots_only_with_room_and_metal() {
     let mut g = place_game(47);
+    // (no foe about, whose stray shots would want mending)
+    for id in 0..g.mechs.len() {
+        if g.mechs[id].team != g.p().team {
+            (g.mechs[id].alive, g.mechs[id].gone) = (false, true);
+        }
+    }
     cap_temple(&mut g, 0);
     g.cities[0].furnace.metal = 0.;
     let at = print::plot_pos(&g, 0, 1, 1, 0);
@@ -235,9 +241,10 @@ fn the_temple_makes_its_citys_kind_of_demigod_on_your_side_up_to_the_cap() {
 /// Ore by the yard of city 0 and no metal; run until its temple makes a demigod. How long it took.
 fn whole_loop(g: &mut Game) -> f32 {
     g.cities[0].furnace.metal = 0.;
+    g.raid_next = f32::INFINITY; // (nobody comes)
     crate::furnace::ore_by_yard(g, 0, 400);
     let mut t = 0.;
-    while g.cities[0].made.is_empty() && t < 900. {
+    while g.cities[0].made.is_empty() && t < 2400. {
         update(g, &input(), DT);
         t += DT;
     }
@@ -276,8 +283,9 @@ fn on_auto_the_city_builds_what_it_needs_one_job_at_a_time() {
     assert_eq!(most, 1, "one job at a time");
     let (room, people) = (factory::room(&g, 0), factory::people(&g, 0));
     assert!(room >= start + 3 * factory::PER_STOREY, "{start} to {room}");
+    // (at most a storey's beds over: one just printed, its robots on their way)
     assert!(
-        people + factory::PER_STOREY > room,
+        people + factory::PER_STOREY >= room,
         "it builds only for the robots: {people} of {room}"
     );
     assert!(sfx_count(&g, "place") > 0);
@@ -342,4 +350,36 @@ fn the_outer_rings_have_more_plots_in_each_gap_none_on_another() {
             assert!(!print::street(o, c.x, c.z), "a pad's corner on a street");
         }
     }
+}
+
+#[test]
+fn the_homes_and_the_temple_share_the_metal_half_each() {
+    // Both wanting it all the time, fed slowly.
+    let mut g = city_game(31);
+    g.raid_next = f32::INFINITY; // (nobody comes)
+    let (mut fed, start) = (0., g.cities[0].furnace.metal);
+    let storeys = |g: &Game| {
+        let b = g.cities[0].buildings.iter();
+        b.filter(|b| b.kind == Kind::Home)
+            .map(|b| b.printed)
+            .sum::<f32>()
+    };
+    let (robots, had) = (factory::people(&g, 0), storeys(&g));
+    let (cost, time) = factory::demigod_cost(g.cities[0].kind);
+    for _ in 0..60 * 60 * 6 {
+        g.cities[0].furnace.metal += 20. / 3600.;
+        fed += 20. / 3600.;
+        g.chunks.clear();
+        update(&mut g, &input(), DT);
+    }
+    let t = stompy_sim::print::temple(&g, 0).unwrap();
+    let made = g.cities[0].made.len() as f32;
+    let temple = made * cost + g.cities[0].buildings[t].making / time * cost;
+    let homes = (factory::people(&g, 0) - robots) as f32 * factory::CULTIST_METAL
+        + (storeys(&g) - had) * stompy_sim::print::STOREY_METAL;
+    let all = start + fed;
+    assert!(
+        (temple / all - 0.5).abs() < 0.12 && (homes / all - 0.5).abs() < 0.12,
+        "of {all}: the temple {temple}, the homes {homes}"
+    );
 }

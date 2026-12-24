@@ -35,7 +35,7 @@ fn a_city_game_starts_up_at_your_first_surgeon() {
         g.p().key(),
         "your first city makes what you picked"
     );
-    assert!(g.crowd.camps.len() == 3 && !g.boulders.is_empty());
+    assert!(g.crowd.camps.len() == 3 && !g.chunks.is_empty());
     // Each with its temple and first homes standing, and room for its robots.
     for c in 0..3 {
         assert!(stompy_sim::print::temple(&g, c).is_some());
@@ -460,13 +460,14 @@ fn robots_go_round_the_furnace_the_short_way_and_never_stick_behind_it() {
     let mut g = city_game(7);
     let o = g.cities[0].pos;
     g.crowd.spots.clear();
-    g.boulders.clear();
+    g.chunks.clear();
     // (The other cities' robots would come for it too.)
     g.crowd.bots.retain(|b| b.camp == 0);
     // Ore straight across the furnace from the yard, and a little to each side of that.
     let yard = city::yard_dir();
     for side in [-12., 0., 12.] {
-        city::boulder(&mut g, o - yard * 70. + v3(side, 0., 0.), 200);
+        let spot = loose_ore(&g, o - yard * 70. + v3(side, 0., 0.), 200);
+        g.crowd.spots.push(spot);
     }
     steps(&mut g, &input(), 60 * 20);
     let mut last: Vec<(V3, usize)> = vec![];

@@ -120,7 +120,9 @@ their pads, it slides round one it walks into, and it breaks nothing; where
 they stand too close for it, it stops. Faster, it wades through them, a
 storey at a time, each one it breaks a hitch in its stride; a dash goes
 through harder. Coming down on a home from the air flattens it whole. The
-temple stops you (`specs/17-breaking-buildings.md`).
+temple stops you (`specs/17-breaking-buildings.md`). Every weapon bites a home
+where it lands: sweep along a storey's wall to drop it, or shoot through the
+holes. Your side's demigods walk carefully at home until a foe is close.
 
 And **CITY TEST** (the owner, 2026-12-06: "Lets make a new test map for
 city work"): one city of yours in the middle of the map, built out (every
@@ -219,18 +221,23 @@ surgeon. (The crane and its hook are gone: the owner, 2026-12-03.)
 |---|---|---|
 | Left stick | WASD | The surgeon's gaze, a ring on the ground, as the view faces: it glides with momentum, coasts to a stop, and stays within the city's reach. With something in hand, the plan goes with it. |
 | Right stick | Arrows | Turn the view round the gaze; zoom in and out. |
-| Y (hold) | E (hold) | The wheel (`specs/16-city-menus.md`): the right stick (the mouse, or the arrows) points at a slice, HOME, TEMPLE, STEP IN (ORDERS and EMBER dim); let go and it's in hand, or STEP IN steps into the demigod nearest the gaze. The view stays put while it's open. |
+| Y (hold) | E (hold) | The wheel (`specs/16-city-menus.md`): the right stick (the mouse, or the arrows) points at a slice, HOME, TEMPLE, STEP IN (ORDERS and EMBER dim); let go and it's in hand, or STEP IN steps into the body nearest the gaze, a demigod or the digger. The view stays put while it's open. |
 | A | Space | With something in hand, place it at the gaze: on the nearest free plot, or a storey on the nearest home with room. It stays in hand. |
 | B | Tab | With something in hand, drop it. Otherwise, over to your next city's surgeon. |
 | X (hold) | R (hold) | The city, all of it: the furnace, what's being made, the robots by job; and what every building is doing, over it. |
-| D-pad up | Q | Step into the demigod nearest the gaze. |
+| D-pad up | Q | Step into the body nearest the gaze, a demigod or the digger. |
 
 The city, small, is always on, top left: its metal, its robots, what's being
 made or stuck. A building that's stuck says why, over it, always. The city
 sits on the right third of the view; the left two thirds are for the menus.
 
-In a demigod's cockpit, **D-pad up** (Q) goes back up to the nearest of your
-surgeons.
+**Embers and raids** (`specs/21-raids.md`) need no buttons. In a demigod,
+stand still by your own furnace and you take an ember. Stand by a rival's with
+no defender near and you stamp its flame out, then light yours.
+
+In a demigod's cockpit, or in the digger, **D-pad up** (Q) goes back up to the
+nearest of your surgeons. In the digger the rest is as in DIGGER (*The digger*,
+above).
 
 ### Aim and walk
 

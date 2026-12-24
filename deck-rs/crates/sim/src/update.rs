@@ -121,8 +121,15 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     g.input = *i;
     match g.seat {
         Seat::Digger => {
-            crate::digger::step(g, i, dt); // your mech is parked; the controls are the digger's
-            crate::crowd::step(g, dt);
+            // The controls are the digger's; your mech is parked, or in a city thinks for itself.
+            if i.up && g.city_game() {
+                crate::city::go_up(g);
+            } else {
+                crate::digger::step(g, i, dt);
+            }
+            if !g.city_game() {
+                crate::crowd::step(g, dt);
+            }
         }
         Seat::Surgeon(_) => crate::city::control(g, i, dt), // the demigod you left thinks for itself
         Seat::Mech | Seat::Watch => {
@@ -131,6 +138,9 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
             }
             drive(g, i, dt);
         }
+    }
+    if !g.digging() {
+        crate::digger::wait(g, dt);
     }
     // Only the demigod you drive walks off its heading; every other one (the AI, the one you just
     // left) swings back to walking ahead.
@@ -160,6 +170,9 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     let hit = ray_hit(g, g.eye, g.view, 1100., Some(g.player));
     g.aim = hit.map_or(g.eye + g.view * 1100., |h| h.point);
     g.aim_mech = hit.and_then(|h| h.mech);
+    if let Some(d) = g.digger.as_ref().filter(|_| g.digging()) {
+        g.eye = d.pos; // what's near you is near the digger
+    }
     if g.target.is_some_and(|t| !g.mechs[t].alive) {
         g.target = None;
     }
@@ -197,7 +210,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     let armed = live && g.p().melee.is_none() && g.p().down.is_none();
     let guiding = g.guide.is_some();
     g.pm().beam_on = armed && i.energy && !guiding;
-    if g.surgeon().is_none() {
+    if !g.away() {
         fusion_tick(g, g.player, dt, armed && i.fusion && !guiding);
     }
     if armed && i.energy && !guiding {
@@ -206,14 +219,14 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     if armed && i.ballistic {
         fire_cat(g, Cat::Ballistic);
     }
-    if g.surgeon().is_none() {
+    if !g.away() {
         missile_trigger(g, armed && (i.missile || i.missile_tap));
         steer_volley(g, dt);
     }
 
     for id in 0..g.mechs.len() {
         // A knocked-down AI mashes to get up, at a rate set by difficulty, thinking or not.
-        let ai = id != g.player || g.surgeon().is_some();
+        let ai = id != g.player || g.away();
         if ai && g.mechs[id].down.is_some() && g.rng.chance(AI_MASH[g.diff.i()] * dt) {
             crate::down::mash(g, id);
         }
@@ -255,10 +268,12 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     step_particles(g, dt);
     step_debris(g, dt);
     crate::wreck::step(g, dt);
+    crate::bite::burn(g, dt);
     crate::wreck::smoulder(g, dt);
     crate::stress::step(g, dt);
     step_wrecks(g, dt);
     crate::dig::settle(g);
+    crate::under::step(g, dt);
     g.msgs.retain_mut(|m| {
         m.t -= dt;
         m.t > 0.

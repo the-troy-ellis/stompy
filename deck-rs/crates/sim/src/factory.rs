@@ -27,6 +27,68 @@ pub const DEMIGODS: usize = 3;
 /// The bays it's made in, in order: legs, body, core, arms.
 pub const BAYS: usize = 4;
 
+/// Who a city's metal is for: its homes (their storeys and the robots they make), or the temple's
+/// demigods. The owner, 2026-12-24, asked who gets it first: half each.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum For {
+    #[default]
+    Homes,
+    Temple,
+}
+/// A turn at the metal: a robot's worth.
+const TURN: f32 = CULTIST_METAL;
+/// Whether `who` in city `c` has something waiting on metal.
+fn wanting(g: &Game, c: usize, who: For) -> bool {
+    let city = &g.cities[c];
+    match who {
+        For::Temple => crate::print::temple(g, c).is_some_and(|b| wants(g, c, b)),
+        For::Homes => {
+            city.buildings.iter().any(|b| b.waiting() || b.hurt())
+                || (city
+                    .buildings
+                    .iter()
+                    .any(|b| b.kind == Kind::Home && b.making >= CULTIST_T)
+                    && room(g, c) > people(g, c))
+        }
+    }
+}
+/// Takes `need` metal out of city `c`'s furnace for `who`, if it's there and theirs to take. With
+/// both wanting it and little there, they take turns at it (`TURN` each), so each gets half; with
+/// plenty, nobody waits. None from a cold furnace (`raid.rs`). Whether it did.
+pub fn draw(g: &mut Game, c: usize, who: For, need: f32) -> bool {
+    let metal = g.cities[c].furnace.metal;
+    if metal < need || g.cities[c].flame.out() {
+        return false;
+    }
+    let other = match who {
+        For::Homes => For::Temple,
+        For::Temple => For::Homes,
+    };
+    let short = metal < need + 2. * TURN;
+    let both = wanting(g, c, other);
+    // A rival short of guards arms itself first (docs/specs/21-raids.md).
+    let bare = g.cities[c].team != g.p().team && standing(g, c) < crate::raid::LEAST;
+    if short && both && bare {
+        if who == For::Homes {
+            return false;
+        }
+        g.cities[c].furnace.metal -= need;
+        return true;
+    }
+    let f = &mut g.cities[c].furnace;
+    if short && both {
+        if f.turn != who {
+            return false;
+        }
+        f.had += need;
+        if f.had >= TURN - 1e-3 {
+            (f.turn, f.had) = (other, f.had - TURN);
+        }
+    }
+    f.metal -= need;
+    true
+}
+
 /// What a demigod of kind `ch` costs and takes.
 pub fn demigod_cost(ch: Ch) -> (f32, f32) {
     let t = chassis(ch).tons;
@@ -82,10 +144,9 @@ pub fn print_demigod(g: &mut Game, c: usize, b: usize, dt: f32) -> bool {
     let kind = g.cities[c].kind;
     let (cost, time) = demigod_cost(kind);
     let need = cost * dt / time;
-    if g.cities[c].furnace.metal < need {
+    if !draw(g, c, For::Temple, need) {
         return true; // it waits, half made
     }
-    g.cities[c].furnace.metal -= need;
     let bd = &mut g.cities[c].buildings[b];
     let was = bd.making;
     bd.making = (bd.making + dt).min(time);
@@ -121,10 +182,9 @@ fn homes(g: &mut Game, c: usize, dt: f32) {
             continue;
         }
         bd.making = (bd.making + dt).min(CULTIST_T);
-        if bd.making < CULTIST_T || g.cities[c].furnace.metal < CULTIST_METAL {
+        if bd.making < CULTIST_T || !draw(g, c, For::Homes, CULTIST_METAL) {
             continue;
         }
-        g.cities[c].furnace.metal -= CULTIST_METAL;
         let bd = &mut g.cities[c].buildings[b];
         bd.making = 0.;
         let f = v3(bd.yaw.sin(), 0., bd.yaw.cos());

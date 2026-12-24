@@ -74,9 +74,11 @@ pub fn ray_cyl(o: V3, d: V3, m: &Mech) -> Option<f32> {
 pub struct Hit {
     pub t: f32,
     pub mech: Option<MechId>,
+    /// What of a city it met, if it did (`bite.rs`).
+    pub built: Option<crate::bite::Struck>,
     pub point: V3,
 }
-/// The first mech or ground along a ray, ignoring one mech.
+/// The first mech, building or ground along a ray, ignoring one mech.
 pub fn ray_hit(g: &Game, o: V3, d: V3, max_t: f32, ignore: Option<MechId>) -> Option<Hit> {
     let mut best: Option<(f32, Option<MechId>)> = None;
     for (i, m) in g.mechs.iter().enumerate() {
@@ -92,9 +94,14 @@ pub fn ray_hit(g: &Game, o: V3, d: V3, max_t: f32, ignore: Option<MechId>) -> Op
     if let Some(tt) = g.ter.ray(o, d, best.map_or(max_t, |b| b.0)) {
         best = Some((tt, None));
     }
+    let mut built = None;
+    if let Some((t, what)) = crate::bite::ray(g, o, d, best.map_or(max_t, |b| b.0)) {
+        (best, built) = (Some((t, None)), Some(what));
+    }
     best.map(|(t, mech)| Hit {
         t,
         mech,
+        built,
         point: o + d * t,
     })
 }
@@ -119,12 +126,13 @@ pub fn section_hit(m: &Mech, p: V3) -> Sec {
         Sec::T
     }
 }
-/// Is the ground between two points?
+/// Is the ground, or a building, between two points?
 pub fn blocked(g: &Game, a: V3, b: V3) -> bool {
     let d = b - a;
     let l = d.len();
     if l < 1. {
         return false;
     }
-    g.ter.ray(a, d * (1. / l), l - 1.).is_some()
+    let d = d * (1. / l);
+    g.ter.ray(a, d, l - 1.).is_some() || crate::bite::ray(g, a, d, l - 1.).is_some()
 }

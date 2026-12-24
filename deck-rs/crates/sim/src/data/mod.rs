@@ -1084,7 +1084,8 @@ keyed!(/// Every event that is felt.
         SectionLost, Death, Explosion, Punch, Punched, Stomp, Whiff, Blast, FusionFire, Wrecked,
         Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteBedrock, BiteScrap, Collapse,
         Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Smelt, Place, Raise, Birth, Climb, Fork, Dash, DashBack, Bore,
-        StoreyDown, Crumple, Wade, Charge, Lance, Clonk, Bare, ChunkDrop });
+        StoreyDown, Crumple, Wade, Charge, Lance, Clonk, Bare, ChunkDrop, Fear, PlateOut, TempleDown,
+        Ember, Douse, FlameOut, Lit });
 /// One row: each column multiplied by the event's intensity.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeelRow {
@@ -1278,6 +1279,25 @@ pub static FEEL: [FeelRow; Feel::N] = [
     // chunkDrop: a chunk cut free landing, k by its size and its fall, less the further away: the
     // ground shaken, a deep thump, a long rumble.
     fr(0.6, 0., 0.7, 0., 0., 0., 0.3, 1.2, 0.3, 4., 120., 0.),
+    // fear: a camp of yours turning afraid of you (docs/specs/20-the-crowd-answers.md). The loops
+    // drop away under the squeal, a tick in the hands; nothing in the view.
+    fr(0., 0., 0., 0., 0., 0., 0., 0., 0.4, 0., 16., 0.),
+    // Weapons against buildings (docs/specs/17-breaking-buildings.md, part 2). plateOut: plates
+    // knocked out of a home, k by how many, less the further away: a tap of the view, a short
+    // bass, a tick in the hands.
+    fr(0.1, 0., 0.12, 0., 0., 0., 0., 0.3, 0., 1., 18., 0.),
+    // templeDown: a temple falling, less the further away but felt even far: a long hard shake,
+    // the deepest bass there is, dust, a long heavy rumble.
+    fr(1.2, 0., 1.4, 0., 0.1, 0., 0.5, 1.6, 0.8, 6., 300., 0.),
+    // Raids (docs/specs/21-raids.md). ember: one taken onto your back: the body dips, a warm thump.
+    fr(0.25, 0., 0.05, 0., 0., 0.25, 0.2, 0.5, 0., 0., 45., 0.),
+    // douse: a raider's stamp by a furnace, on the raider: a drop of the eye, the body squashed, a
+    // short hard thud.
+    fr(0.7, 0., 0.3, 0., 0., 0.5, 0.3, 0.9, 0., 2., 70., 0.),
+    // flameOut: the last stamp, less the further away: the loops drop away under one long low note.
+    fr(0.3, 0., 0.5, 0., 0., 0., 0., 1.2, 0.9, 0., 180., 0.),
+    // lit: your flame, or theirs, catching in a furnace, less the further away: a whoomp.
+    fr(0.8, 0., 0.7, 0.2, 0., 0., 0.3, 1.5, 0.6, 3., 220., 0.),
 ];
 pub fn feel_row(e: Feel) -> &'static FeelRow {
     &FEEL[e.i()]

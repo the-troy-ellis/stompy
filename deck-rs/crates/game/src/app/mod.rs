@@ -639,7 +639,7 @@ impl App {
                     Some((c, yaw)) => self.audio.listener(c.eye, *yaw),
                     None => self.audio.listener(self.g.eye, p.view_yaw()),
                 }
-                if p.jet.charge > 0. && self.prefs.rumble {
+                if p.jet.charge > 0. && self.prefs.rumble && !self.g.away() {
                     let c = p.jet.charge;
                     self.plat.rumble(0.15 * c, 0.1, 40); // charging the jets hums in the hands
                 }

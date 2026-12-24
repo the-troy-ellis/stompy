@@ -39,15 +39,20 @@ deck-rs/
 | `math.rs`, `rng.rs`, `spring.rs` | `V3` and `M4` (column-major, OpenGL's layout), mulberry32, damped springs. |
 | `terrain.rs` | The ground: a 96 by 96 grid of 24 m cells with value-noise heights and a flat zone round the start. `height` samples the same triangle split the mesh is built from. `ray` marches and bisects. |
 | `state.rs` | `Game::new`, `new_mech` (the stock loadout, the AI, the feet, the springs), `start_mission`, `start_free_play`, palettes by time of day, the fog. |
-| `city.rs` | Cities (`specs/13-furnace-and-surgeon.md`): the furnace and its metal, the ramp the robots climb to tip things in, the surgeon's gaze, ore boulders the robots mine, stepping into a demigod within range and going back up, mending near home, the furnace solid. |
+| `mood.rs` | What the tiny robots make of the body you're in and of the other side's (`specs/20-the-crowd-answers.md`): cheering, kneeling, honours and fear, running and hiding. `crowd.rs` moves them. What lasts too: a city's devotion (`specs/22-moods-that-last.md`). |
+| `city.rs` | Cities (`specs/13-furnace-and-surgeon.md`): the furnace and its metal, the ramp the robots climb to tip things in, the surgeon's gaze, stepping into a body within range (a demigod or the digger) and going back up, mending near home, the furnace solid. |
 | `ore.rs` | Ore in chunks (`specs/19-ore-and-the-third-body.md`): the fields they lie in, how bare each one is and so how many robots can work it, where they stand round it, the drop when it's undermined, the nearest one still hidden. |
 | `print.rs` | Placing and printing (`specs/13-furnace-and-surgeon.md`): the rings and spokes of plots, BUILD, the queue, the surgeon's arms printing layer by layer as the metal lets them, the temple solid; on `Build::Auto` (the default, DEVELOPER's BUILDING) each city queues what it needs itself (`auto`). |
+| `raid.rs` | Flames, embers and raids (`specs/21-raids.md`): a city's flame stamped out and another lit in it, the orders demigods that think for themselves are under, the rival's raids and who defends. |
+| `haul.rs` | Everything into the furnace (`specs/13-furnace-and-surgeon.md`, part 4): idle robots sent for rubble, the flattened and pieces of fallen demigods, and what each is worth. |
 | `homes.rs` | A home's shape as the sim knows it (`specs/17-breaking-buildings.md`): its seed, a box for each storey by the storey's own number and its place in the stack (the look takes its sizes from here), its twelve plates round each storey, the dice they're thrown with. |
+| `bite.rs` | Weapons against buildings (`specs/17-breaking-buildings.md`, part 2): what of a city a ray meets (every shot, and every look the AI takes), what a blow does to it (plates pushed in and knocked out, the temple, a panel of the wall), blasts, and what burning costs. |
 | `wreck.rs` | Homes breaking a storey at a time (`specs/17-breaking-buildings.md`): a storey giving way (the pancake, off the top), a home flattened from the air, shacks broken; careful demigods eased round homes and their feet kept off the pads, fast ones wading through with a hitch; rubble falling and lying; fire and smoke out of a storey's holes (`smoulder`). |
+| `under.rs` | The ground under buildings (`specs/17-breaking-buildings.md`, part 5): where `dig.rs` says it moved, a home drops into the hole and loses storeys, a temple cracks, a shack breaks. |
 | `stress.rs` | The stress test (`specs/04-big-battles.md`, "The stress test"): CITY TEST's city, every home burning, every bed full, as many demigods as the game holds fighting through it; kept full each second (the fallen back in their slots, the metal, the robots, the fire). |
 | `factory.rs` | Every building a factory (`specs/13-furnace-and-surgeon.md`): homes making robots while there's room and metal, the temple making the city's kind of demigod up to its cap. |
 | `update.rs` | One frame: the player's controls into the mech, the aim ray, the lock, the triggers by category, every mech's think and step, beams, collisions, objectives, shots, deaths, pulses, particles, debris, wrecks, the camera numbers' decay. |
-| `geom.rs` | Frames, `muzzle_of`, `eye_of`, `center_of`, the upright-cylinder ray test, `ray_hit` (mechs then ground), `section_hit`, `lead_point`, line of sight. |
+| `geom.rs` | Frames, `muzzle_of`, `eye_of`, `center_of`, the upright-cylinder ray test, `ray_hit` (mechs, ground and buildings), `section_hit`, `lead_point`, line of sight. |
 | `gait.rs` | Planted feet and the distance clock: the swing, the footfall, the pendulum body on its springs; `solve_knee` for the renderer. |
 | `mech.rs` | `step_mech`: speed and the slope, the push and its decay, jets, gravity, the landing (dig-in, stomp), heat and the 100/45 shutdown, cooldowns, the springs, then the gait. |
 | `feel.rs` | The body springs (squash, wobble, sag, inertia tilt), the camera bob, and `feel(g, event, ...)`: one call per event, one row of the table. |
@@ -69,9 +74,10 @@ deck-rs/
 - **What you control is `Game::seat`** (`Seat`): your demigod (`Mech`, the
   cockpit), the digger (`Digger`), a city's surgeon (`Surgeon(city)`), or watching
   (`Watch`). The sim's controls, the app's camera (`App::follow_seat`) and the
-  HUD each follow it, and `Game::parked` (watching or digging: your demigod is
-  off the field and nobody targets it), `watching`, `digging` and `surgeon` read
-  it. The digger itself is `Game::digger`, there whether or not you're in it.
+  HUD each follow it, and `Game::parked` (watching, or in Free Play's DIGGER:
+  your demigod is off the field and nobody targets it), `away` (up at a surgeon,
+  or digging in a city game: it thinks for itself), `watching`, `digging` and
+  `surgeon` read it. The digger itself is `Game::digger`, there whether or not you're in it.
 - **Mechs are indices** (`MechId`) into `Game::mechs`, never references.
   The player is `Game::player`: index 0 (`PLAYER`) at the start, changed only
   by stepping into another of your demigods from a city's surgeon (`city.rs`,
