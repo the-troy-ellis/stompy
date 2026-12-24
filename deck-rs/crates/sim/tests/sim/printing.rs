@@ -276,8 +276,9 @@ fn on_auto_the_city_builds_what_it_needs_one_job_at_a_time() {
     assert_eq!(most, 1, "one job at a time");
     let (room, people) = (factory::room(&g, 0), factory::people(&g, 0));
     assert!(room >= start + 3 * factory::PER_STOREY, "{start} to {room}");
+    // (at most a storey's beds over: one just printed, its robots on their way)
     assert!(
-        people + factory::PER_STOREY > room,
+        people + factory::PER_STOREY >= room,
         "it builds only for the robots: {people} of {room}"
     );
     assert!(sfx_count(&g, "place") > 0);

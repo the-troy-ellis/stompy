@@ -753,8 +753,8 @@ impl Scene {
         self.draw_debris(gl, g);
         self.draw_shots(g);
         let p = g.p();
-        if let (Some(at), true, None) = (p.jet.at, p.jet.charge > 0. || p.jet.blasted, g.surgeon())
-        {
+        let blasting = (p.jet.charge > 0. || p.jet.blasted) && !g.away();
+        if let (Some(at), true) = (p.jet.at, blasting) {
             // Where this blast comes down: a ring on the ground, white on a stomp.
             let r = p.radius() * 1.2;
             gl.mode(Mode::Emissive);

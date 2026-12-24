@@ -114,6 +114,8 @@ pub struct Args {
     pub city_cam: Option<[f32; 6]>,
     /// And stepped into the demigod nearest the gaze (tools).
     pub city_in: bool,
+    /// CITY, in the digger by your first city.
+    pub city_dig: bool,
     /// A close look at the furnace and the surgeon from the side (tools).
     pub surgeon_close: bool,
     /// Up at the surgeon, the wheel held open on this slice; and X held, the city all of it
@@ -329,6 +331,9 @@ pub(super) fn apply(app: &mut App, a: Args) {
                 .filter(|_| a.city_in)
             {
                 stompy_sim::city::step_in(&mut app.g, id);
+            }
+            if a.city_dig {
+                stompy_sim::city::step_in_digger(&mut app.g);
             }
         }
         if a.ore_bore {

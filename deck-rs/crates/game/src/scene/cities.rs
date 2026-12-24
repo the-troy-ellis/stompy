@@ -1,5 +1,5 @@
-//! Drawing the cities: furnaces, surgeons, plots' pads, buildings mid-print, tubes, boulders; up
-//! at a surgeon, its gaze, BUILD's plan and the rings round your demigods in range
+//! Drawing the cities: furnaces, surgeons, plots' pads, buildings mid-print, tubes; up at a
+//! surgeon, its gaze, BUILD's plan and the rings round the bodies in range
 //! (docs/specs/13-furnace-and-surgeon.md).
 use super::*;
 use stompy_sim::city::City;
@@ -58,7 +58,6 @@ fn mixc(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
 
 impl Scene {
     pub(super) fn draw_cities(&mut self, gl: &mut Gl, g: &Game, eye: V3, fog_far: f32) {
-        use stompy_sim::city;
         if g.cities.is_empty() {
             return;
         }
@@ -78,20 +77,6 @@ impl Scene {
                 continue;
             }
             self.draw_city(gl, g, &cm, c, city, eye, fog_far);
-        }
-        // Ore boulders.
-        let rock = PALS[g.biome.i()].rock;
-        let ore = [0, 1, 2].map(|k| (rock[k] * 1.4 + 0.12).min(1.));
-        for (k, b) in g.boulders.iter().enumerate() {
-            let n = city::ore_in(g, k);
-            if n == 0 {
-                continue;
-            }
-            let r = b.r(n);
-            let m = M4::t(b.pos.x, b.pos.y, b.pos.z)
-                * M4::ry(k as f32 * 1.7)
-                * M4::s(r * 2.2, r * 1.7, r * 2.);
-            self.batch.fx(Fx::Rock, false, &m, ore, 0.);
         }
         // Rubble from broken homes and shacks (docs/specs/17-breaking-buildings.md): lumps of
         // their plate, lying where they fell.
@@ -764,18 +749,25 @@ impl Scene {
             );
         };
         ring(gl, self, gz, 2.5, [0.55, 1., 0.85]);
-        let list = city::in_range(g);
-        let pick = s.pick.or(list.first().copied());
         if !build {
-            for id in list {
-                let m = &g.mechs[id];
-                let r = m.radius() * 1.4;
-                let col = if Some(id) == pick {
+            let pick = city::nearest_body(g);
+            let col = |b| {
+                if Some(b) == pick {
                     [0.55, 1., 0.85]
                 } else {
                     [0.2, 0.45, 0.4]
-                };
-                ring(gl, self, v3(m.x, m.y, m.z), r, col);
+                }
+            };
+            for id in city::in_range(g) {
+                let m = &g.mechs[id];
+                let r = m.radius() * 1.4;
+                ring(gl, self, m.pos(), r, col(city::Body::Mech(id)));
+            }
+            if let Some(d) = g.digger.as_ref().filter(|_| city::digger_in_range(g)) {
+                // (on the ground over it, when it's down a tunnel)
+                let at = v3(d.pos.x, g.ter.height(d.pos.x, d.pos.z), d.pos.z);
+                let r = stompy_sim::digger::R * 1.3;
+                ring(gl, self, at, r, col(city::Body::Digger));
             }
         }
         gl.mode(Mode::Lit);

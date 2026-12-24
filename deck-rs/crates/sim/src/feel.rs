@@ -75,7 +75,13 @@ pub fn feel(
     if !(k > 0.) {
         return;
     }
-    let mine = who.is_none_or(|w| w == g.player);
+    // The demigod you left (up at a surgeon, in the digger) is felt from where it is, as any other.
+    let left = who.is_some_and(|w| w == g.player) && g.away();
+    let mine = who.is_none_or(|w| w == g.player) && !left;
+    let at = match who.filter(|_| left) {
+        Some(w) => at.or(Some(g.mechs[w].pos())),
+        None => at,
+    };
     let rm = if mine && g.reduced_motion {
         REDUCED_SCALE
     } else {

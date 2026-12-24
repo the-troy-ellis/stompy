@@ -39,7 +39,7 @@ deck-rs/
 | `math.rs`, `rng.rs`, `spring.rs` | `V3` and `M4` (column-major, OpenGL's layout), mulberry32, damped springs. |
 | `terrain.rs` | The ground: a 96 by 96 grid of 24 m cells with value-noise heights and a flat zone round the start. `height` samples the same triangle split the mesh is built from. `ray` marches and bisects. |
 | `state.rs` | `Game::new`, `new_mech` (the stock loadout, the AI, the feet, the springs), `start_mission`, `start_free_play`, palettes by time of day, the fog. |
-| `city.rs` | Cities (`specs/13-furnace-and-surgeon.md`): the furnace and its metal, the ramp the robots climb to tip things in, the surgeon's gaze, ore boulders the robots mine, stepping into a demigod within range and going back up, mending near home, the furnace solid. |
+| `city.rs` | Cities (`specs/13-furnace-and-surgeon.md`): the furnace and its metal, the ramp the robots climb to tip things in, the surgeon's gaze, stepping into a body within range (a demigod or the digger) and going back up, mending near home, the furnace solid. |
 | `ore.rs` | Ore in chunks (`specs/19-ore-and-the-third-body.md`): the fields they lie in, how bare each one is and so how many robots can work it, where they stand round it, the drop when it's undermined, the nearest one still hidden. |
 | `print.rs` | Placing and printing (`specs/13-furnace-and-surgeon.md`): the rings and spokes of plots, BUILD, the queue, the surgeon's arms printing layer by layer as the metal lets them, the temple solid; on `Build::Auto` (the default, DEVELOPER's BUILDING) each city queues what it needs itself (`auto`). |
 | `homes.rs` | A home's shape as the sim knows it (`specs/17-breaking-buildings.md`): its seed, a box for each storey by the storey's own number and its place in the stack (the look takes its sizes from here), its twelve plates round each storey, the dice they're thrown with. |
@@ -69,9 +69,10 @@ deck-rs/
 - **What you control is `Game::seat`** (`Seat`): your demigod (`Mech`, the
   cockpit), the digger (`Digger`), a city's surgeon (`Surgeon(city)`), or watching
   (`Watch`). The sim's controls, the app's camera (`App::follow_seat`) and the
-  HUD each follow it, and `Game::parked` (watching or digging: your demigod is
-  off the field and nobody targets it), `watching`, `digging` and `surgeon` read
-  it. The digger itself is `Game::digger`, there whether or not you're in it.
+  HUD each follow it, and `Game::parked` (watching, or in Free Play's DIGGER:
+  your demigod is off the field and nobody targets it), `away` (up at a surgeon,
+  or digging in a city game: it thinks for itself), `watching`, `digging` and
+  `surgeon` read it. The digger itself is `Game::digger`, there whether or not you're in it.
 - **Mechs are indices** (`MechId`) into `Game::mechs`, never references.
   The player is `Game::player`: index 0 (`PLAYER`) at the start, changed only
   by stepping into another of your demigods from a city's surgeon (`city.rs`,

@@ -58,7 +58,7 @@ by how hard the ground is: a thud in the seat and the hands and a little shake,
 its own row since 2026-12-05 because the ground's bite rows shook too much at
 that rate); and a fork in its tunnel coming into sight, fork
 (a firm tick in the hands with two rising notes, nothing in the view). The cities'
-(`13-furnace-and-surgeon.md`): stepIn (into a demigod from the surgeon: a dip
+(`13-furnace-and-surgeon.md`): stepIn (into a demigod from the surgeon, or the digger, heard lower: a dip
 into the seat and a thump), smelt (something big tipped into a furnace, by how
 big, less the further away: a deep glug in the hands; a piece of ore is only
 heard), place (a building placed: a tick of the view, a short tap), raise (a

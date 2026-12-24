@@ -671,8 +671,11 @@ fn bore_speed(m: Mat) -> f32 {
         Bite::Bedrock => 0.,
     }
 }
-/// How strongly it is felt from where you are (you are the digger: always).
+/// How strongly it is felt from where you are: always, in the digger; left waiting, not at all.
 fn me(g: &mut Game, ev: Feel, k: f32) {
+    if !g.digging() {
+        return;
+    }
     feel(g, ev, None, k, 0., None, None);
 }
 
@@ -758,6 +761,10 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     if d.phase != Phase::Under {
         ram(g, &mut d);
         against_ore(g, &mut d, 0., dt);
+        against_town(g, &mut d, 0., dt);
+        if crate::wreck::ball(g, &mut d, dt) {
+            me(g, Feel::Wade, 1.);
+        }
     }
     shell(&mut d, dt);
     // On the gyro it leans into a curve like a wheel: as much as its turn throws it out.
@@ -1645,7 +1652,7 @@ fn ram(g: &mut Game, d: &mut Digger) {
     let mine = g.mechs[g.player].team;
     for id in 0..g.mechs.len() {
         let m = &g.mechs[id];
-        if id == g.player || !m.alive {
+        if (id == g.player && g.parked()) || !m.alive {
             continue;
         }
         // The nearest point of it to the ball: on a line up its middle, its feet to its top.
@@ -1723,50 +1730,145 @@ fn against_ore(g: &mut Game, d: &mut Digger, push: f32, dt: f32) {
         } else {
             d.fwd() * -1.
         };
-        let sp = d.vel.len();
-        let closing = -d.vel.dot(n);
-        d.pos += n * (reach - dist).min(ORE_OUT * dt);
-        if closing <= 0. {
-            continue;
-        }
-        d.vel += n * closing;
-        if under {
-            // Pushed on, round it: the way it's already to one side of it, dead on it to its
-            // right.
-            let went = d.fwd();
-            let along = went - n * went.dot(n);
-            let side = if along.len() > 0.15 {
-                along.norm()
-            } else {
-                v3(-went.z, 0., went.x)
-            };
-            d.pos += side * (clamp(push, 0., ORE_SLIDE) * dt);
-        }
         let at = c.pos + n * c.r();
         let bright = crate::ore::col(g).map(|v| (v * 1.5 + 0.2).min(1.));
-        let sparks = |g: &mut Game, n_of: usize, fast: f32| {
-            for _ in 0..n_of {
-                let mut q = || g.rng.range(-1., 1.);
-                let v = (n + v3(q(), q() + 0.4, q()) * 0.9) * fast;
-                particle(g, at, v, 0.5, 0.22, bright, PKind::Spark, 16.);
+        stopped(g, d, n, reach - dist, at, bright, push, dt);
+    }
+}
+/// Up against what stands in a city and doesn't give: its furnace and its temple, boring too, all
+/// the way down (the ground right under them stays), and its wall, which it can bore under.
+/// `push` as for `against_ore`.
+fn against_town(g: &mut Game, d: &mut Digger, push: f32, dt: f32) {
+    let under = d.phase == Phase::Under;
+    let body = if under {
+        g.dig_opts.tunnel_r + 0.5
+    } else {
+        ROLL_R
+    };
+    let iron = [0.85, 0.75, 0.55];
+    for c in 0..g.cities.len() {
+        let o = g.cities[c].pos;
+        if hypot2(d.pos.x - o.x, d.pos.z - o.z) > crate::sprawl::WALL_R + 20. {
+            continue;
+        }
+        for (p, r) in crate::city::posts(g, c) {
+            let to = v3(d.pos.x - p.x, 0., d.pos.z - p.z);
+            let (dist, reach) = (to.len(), r + body);
+            if dist >= reach {
+                continue;
             }
+            let n = if dist > 0.05 {
+                to.norm()
+            } else {
+                d.fwd() * -1.
+            };
+            stopped(g, d, n, reach - dist, d.pos - n * body, iron, push, dt);
+        }
+        let below = under && depth_at(g, d.pos) > body;
+        if g.cities[c].wall && !below && d.pos.y - ROLL_R < o.y + crate::sprawl::WALL_H {
+            let (x, z) = crate::sprawl::wall_push(o, d.pos.x, d.pos.z, ROLL_R);
+            let off = v3(x - d.pos.x, 0., z - d.pos.z);
+            let over = off.len();
+            if over > 1e-4 {
+                let n = off.norm();
+                stopped(g, d, n, over, d.pos - n * ROLL_R, iron, push, dt);
+            }
+        }
+    }
+}
+/// Stopped by something hard: `over` into it, `n` the way out, touching it at `at`; `bright` the
+/// colour of the sparks off it. A clang and a jolt for a hit; a scrape and a slide pushed on.
+#[allow(clippy::too_many_arguments)]
+fn stopped(
+    g: &mut Game,
+    d: &mut Digger,
+    n: V3,
+    over: f32,
+    at: V3,
+    bright: [f32; 3],
+    push: f32,
+    dt: f32,
+) {
+    let under = d.phase == Phase::Under;
+    let sp = d.vel.len();
+    let closing = -d.vel.dot(n);
+    d.pos += n * over.min(ORE_OUT * dt);
+    if closing <= 0. {
+        return;
+    }
+    d.vel += n * closing;
+    if under {
+        // Pushed on, round it: the way it's already to one side of it, dead on it to its right.
+        let went = d.fwd();
+        let along = went - n * went.dot(n);
+        let side = if along.len() > 0.15 {
+            along.norm()
+        } else {
+            v3(-went.z, 0., went.x)
         };
-        if closing > ORE_CLONK && d.clonk_t <= 0. {
-            let k = clamp(closing / 16., 0.35, 1.);
-            d.clonk_t = 0.5;
-            d.squash.kick(3. + 6. * k);
-            if !under {
-                d.vel += n * (closing * 0.3); // a bounce off it
-            }
-            sparks(g, 8, 6. + 6. * k);
-            g.sfx(Sfx::Clonk(k), Some(at));
-            me(g, Feel::Clonk, k);
-        } else if sp > 1. && d.grind_t <= 0. {
-            let k = clamp(sp / 8., 0.3, 1.);
-            d.grind_t = CLIMB_GRAIN;
-            sparks(g, 2, 5.);
-            g.sfx(Sfx::Climb(k), Some(at));
-            me(g, Feel::Climb, k);
+        d.pos += side * (clamp(push, 0., ORE_SLIDE) * dt);
+    }
+    let sparks = |g: &mut Game, n_of: usize, fast: f32| {
+        for _ in 0..n_of {
+            let mut q = || g.rng.range(-1., 1.);
+            let v = (n + v3(q(), q() + 0.4, q()) * 0.9) * fast;
+            particle(g, at, v, 0.5, 0.22, bright, PKind::Spark, 16.);
+        }
+    };
+    if closing > ORE_CLONK && d.clonk_t <= 0. {
+        let k = clamp(closing / 16., 0.35, 1.);
+        d.clonk_t = 0.5;
+        d.squash.kick(3. + 6. * k);
+        if !under {
+            d.vel += n * (closing * 0.3); // a bounce off it
+        }
+        sparks(g, 8, 6. + 6. * k);
+        g.sfx(Sfx::Clonk(k), Some(at));
+        me(g, Feel::Clonk, k);
+    } else if sp > 1. && d.grind_t <= 0. {
+        let k = clamp(sp / 8., 0.3, 1.);
+        d.grind_t = CLIMB_GRAIN;
+        sparks(g, 2, 5.);
+        g.sfx(Sfx::Climb(k), Some(at));
+        me(g, Feel::Climb, k);
+    }
+}
+/// You go up out of it (a city game): it lets go of everything and stops where it is, boring in
+/// its tunnel, else it stands up as soon as it's still enough to.
+pub fn leave(g: &mut Game) {
+    let Some(mut d) = g.digger.take() else {
+        return;
+    };
+    (d.rev, d.aim, d.last) = (0., 0., None);
+    d.launch = None;
+    if d.phase == Phase::Under {
+        d.vel = V3::ZERO;
+        d.diving = 0.;
+    } else {
+        d.dig = false;
+        if d.ball {
+            uncurl(g, &mut d);
+        }
+    }
+    g.digger = Some(d);
+}
+/// The digger with nobody in it: boring, it stays where it stopped; else it comes to rest and
+/// stands there, and falls if the ground goes from under it. It does nothing by itself.
+pub fn wait(g: &mut Game, dt: f32) {
+    let Some(d) = &g.digger else {
+        return;
+    };
+    let still = d.phase == Phase::Rolling && d.open >= 1. && d.vel.len() < 0.05;
+    if d.phase == Phase::Under || (still && near_ground(g, d)) {
+        return;
+    }
+    let n = g.events.len();
+    step(g, &Input::default(), dt);
+    // What it does is heard from where it is, not in your ears.
+    let from = g.digger.as_ref().map(|d| d.pos);
+    for e in &mut g.events[n..] {
+        if let Event::Sfx { at: at @ None, .. } = e {
+            *at = from;
         }
     }
 }
@@ -2189,6 +2291,9 @@ fn sense(g: &mut Game, d: &mut Digger, dt: f32) {
     if d.sense_t <= 0. {
         d.sense_t = SENSE_T;
         d.ore_near = crate::ore::hidden_near(g, d.pos, SENSE);
+    }
+    if !g.digging() {
+        return; // it pings for you, not for itself
     }
     let Some(at) = d.ore_near.filter(|p| (*p - d.pos).len() < SENSE) else {
         return;
@@ -2614,6 +2719,7 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
     let from = d.pos;
     d.pos += d.vel * dt;
     against_ore(g, d, want, dt);
+    against_town(g, d, want, dt);
     // Boring: the tunnel behind it, and ground that gives way over anyone standing on it.
     let (n, _) = g.ter.dig(from, d.pos, tr);
     if n > 0 {
@@ -2772,9 +2878,13 @@ fn scoop(g: &mut Game, d: &mut Digger, i: &Input) {
     d.last = Some(Did::Scoop(d.chain));
 }
 
-/// Where you are: the digger, if you're it, else your mech.
+/// Where you are: the digger, if you're in it; up at a surgeon, its gaze; else your mech.
 pub fn here(g: &Game) -> V3 {
-    g.digger.as_ref().map_or_else(|| g.p().pos(), |d| d.pos)
+    match (g.seat, &g.digger) {
+        (Seat::Digger, Some(d)) => d.pos,
+        (Seat::Surgeon(c), _) => g.cities[c].surgeon.gaze,
+        _ => g.p().pos(),
+    }
 }
 /// The digger's trip: a mech whose feet dropped this far when the ground under it gave way goes
 /// down.

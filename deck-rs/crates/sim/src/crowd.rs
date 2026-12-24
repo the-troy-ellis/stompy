@@ -21,13 +21,13 @@ use crate::math::*;
 pub const START: usize = 16;
 pub const CAP: usize = 120;
 pub const GROW: u32 = 5;
-/// Their walking pace (m/s), how long a piece of ore takes to mine (s), and how many work one
-/// boulder at once.
+/// Their walking pace (m/s), and how long a piece of ore takes to mine (s).
 pub const WALK: f32 = 2.5;
 pub const MINE_T: f32 = 3.;
-pub const PER_SPOT: usize = 4;
 /// A tunnel this near ore (past its floor's depth) gets to it.
 const SPOT_MERGE: f32 = 4.;
+/// A city's robots go no further than this from their yard for ore, by the way there (m).
+pub const ORE_FAR: f32 = 250.;
 /// Tunnel points this near each other (of two tunnels) join: a fork or a crossing.
 const JOIN: f32 = 3.5;
 /// The digger flattens them going faster than this, curled; slower, it nudges them aside.
@@ -46,7 +46,7 @@ pub struct Camp {
     /// ramp and into it, and they don't grow by ore (homes make them: `factory.rs`).
     pub furnace: Option<usize>,
 }
-/// Ore they can mine: a chunk come bare (`ore.rs`), or a boulder. Where they go to for it, how
+/// Ore they can mine: a chunk come bare (`ore.rs`). Where they go to for it, how
 /// much is left in it, and how many can have a place at it at once (each keeps its own till it's
 /// home with its piece).
 #[derive(Clone, Debug)]
@@ -58,18 +58,6 @@ pub struct Spot {
     /// one); none, all at `pos`. And its middle, which they face.
     pub stands: Vec<V3>,
     pub face: Option<V3>,
-}
-impl Spot {
-    /// Ore lying at `pos` with nothing to stand round: a boulder.
-    pub fn at(pos: V3, left: u32) -> Spot {
-        Spot {
-            pos,
-            left,
-            places: PER_SPOT,
-            stands: vec![],
-            face: None,
-        }
-    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Job {
@@ -346,7 +334,7 @@ pub fn step(g: &mut Game, dt: f32) {
     stomp(g);
     // Their own demigod near (the digger, which is you): the idle ones face it and cheer.
     g.crowd.chirp_t -= dt;
-    let near = g.digger.as_ref().map(|d| d.pos);
+    let near = g.digger.as_ref().filter(|_| g.digging()).map(|d| d.pos);
     let mine = g.mechs[g.player].team;
     let mut cheering = 0;
     for bt in g.crowd.bots.iter_mut() {
@@ -363,8 +351,7 @@ pub fn step(g: &mut Game, dt: f32) {
     }
     if cheering > 0 && g.crowd.chirp_t <= 0. {
         g.crowd.chirp_t = 0.35;
-        let at = g.crowd.camps[0].pos;
-        g.sfx(Sfx::Chirp((cheering as f32 / 16.).min(1.)), Some(at));
+        g.sfx(Sfx::Chirp((cheering as f32 / 16.).min(1.)), near);
     }
     // The ways to the ore, worked out again when anything they depend on changed.
     let key = (
@@ -374,7 +361,20 @@ pub fn step(g: &mut Game, dt: f32) {
     g.crowd.plan_t -= dt;
     if key != g.crowd.plan_key || g.crowd.plan_t <= 0. || g.crowd.plans.len() != g.crowd.camps.len()
     {
-        let plans = g.crowd.camps.iter().map(|c| plan(g, c.pos)).collect();
+        let plans = g
+            .crowd
+            .camps
+            .iter()
+            .map(|c| {
+                let mut ways = plan(g, c.pos);
+                if c.furnace.is_some() {
+                    ways.iter_mut()
+                        .filter(|w| w.as_ref().is_some_and(|w| length(c.pos, w) > ORE_FAR))
+                        .for_each(|w| *w = None);
+                }
+                ways
+            })
+            .collect();
         (g.crowd.plans, g.crowd.plan_key, g.crowd.plan_t) = (plans, key, REPLAN);
     }
     for b in 0..g.crowd.bots.len() {
@@ -612,22 +612,6 @@ fn stomp(g: &mut Game) {
         g.sfx(Sfx::Squish(1), Some(at));
     }
 }
-/// A face of ore gone (a boulder lifted off it): the robots on their way to it or working it turn
-/// for home, empty-handed.
-pub fn abandon(g: &mut Game, spot: usize) {
-    for b in 0..g.crowd.bots.len() {
-        let bt = &g.crowd.bots[b];
-        if bt.spot != Some(spot) || !matches!(bt.job, Job::Out | Job::Mining) {
-            continue;
-        }
-        let home = g.crowd.camps[bt.camp].pos;
-        let bt = &mut g.crowd.bots[b];
-        let walked: Vec<Way> = bt.route[..bt.step.min(bt.route.len())].to_vec();
-        bt.route = back(&walked, home);
-        (bt.job, bt.step, bt.carry, bt.t) = (Job::Home, 0, false, 0.);
-    }
-    g.crowd.plan_t = 0.;
-}
 /// Something heavy landing at `at`: the tiny robots under it (within `r`) flattened. An honour
 /// for yours.
 pub fn crush(g: &mut Game, at: V3, r: f32) {
@@ -653,7 +637,8 @@ pub fn crush(g: &mut Game, at: V3, r: f32) {
 /// The digger rolling through them: curled and fast, flattened (an honour, a gatherer fewer: a
 /// crunch felt and heard); slower, nudged out of its way.
 fn squish(g: &mut Game) {
-    let Some(d) = g.digger.as_ref() else {
+    // (left waiting, it's walked past, or it would stop up its own tunnel)
+    let Some(d) = g.digger.as_ref().filter(|_| g.digging()) else {
         return;
     };
     let (pos, vel, ball) = (d.pos, d.vel, d.ball);

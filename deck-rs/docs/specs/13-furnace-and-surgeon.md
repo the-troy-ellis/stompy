@@ -475,7 +475,8 @@ four one-storey homes (room for the 16 robots), and 20 metal.
   and the 16 robots mining a face 17 m from the yard, BARRY (45 t, 72 metal)
   walks out after about 380 s.
 - **Gone**: the crane, its hook, boulder carrying, and DEVELOPER's CRANE
-  SHAPE. The boulders lie past the city's edge (66 to 90 m), ore to mine.
+  SHAPE. The boulders lay past the city's edge (66 to 90 m), ore to mine, until
+  ore came in chunks (2026-12-24, `19-ore-and-the-third-body.md`).
 - **Tools**: `--city-look` (BUILD on, homes placed and printing),
   `--surgeon-close` (the furnace and surgeon from the side),
   `--city-plain` (CITY TEST as a city in play would look built out: no

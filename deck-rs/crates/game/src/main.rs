@@ -153,6 +153,7 @@ fn main() {
         city_wreck: false,
         city_cam: None,
         city_in: false,
+        city_dig: false,
         surgeon_close: false,
         wheel: None,
         city_full: false,
@@ -253,6 +254,7 @@ fn main() {
                 a.city_cam = Some(v);
             }
             "--city-in" => (a.city, a.city_in) = (true, true),
+            "--city-dig" => (a.city, a.city_dig) = (true, true),
             "--wheel" => (a.city, a.wheel) = (true, Some(num(it.next()) as usize)),
             "--city-full" => (a.city, a.city_full) = (true, true),
             "--surgeon-close" => (a.city, a.city_look, a.surgeon_close) = (true, true, true),

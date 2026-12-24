@@ -3,15 +3,14 @@
 use super::*;
 use crate::cities::city_game;
 use stompy_sim::city::{self, FURNACE_H};
-use stompy_sim::crowd::{Job, Spot};
+use stompy_sim::crowd::Job;
 
 /// A face of ore by city `c`'s yard, `n` pieces.
 pub(crate) fn ore_by_yard(g: &mut Game, c: usize, n: u32) -> usize {
     let yard = g.crowd.camps[g.cities[c].camp].pos;
     let at = yard + v3(-14., 0., -10.);
-    g.crowd
-        .spots
-        .push(Spot::at(v3(at.x, g.ter.height(at.x, at.z), at.z), n));
+    let spot = loose_ore(g, at, n);
+    g.crowd.spots.push(spot);
     g.crowd.plan_t = 0.;
     g.crowd.spots.len() - 1
 }
@@ -48,9 +47,8 @@ fn the_robots_walk_round_the_furnace() {
     // Ore on the far side of the furnace from the yard.
     let o = g.cities[0].pos;
     let at = o - city::yard_dir() * 30.;
-    g.crowd
-        .spots
-        .push(Spot::at(v3(at.x, g.ter.height(at.x, at.z), at.z), 30));
+    let spot = loose_ore(&g, at, 30);
+    g.crowd.spots.push(spot);
     g.crowd.plan_t = 0.;
     let camp = g.cities[0].camp;
     for _ in 0..60 * 40 {

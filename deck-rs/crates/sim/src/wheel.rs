@@ -2,7 +2,7 @@
 //! the wheel round the gaze). Hold Y and it opens; the right stick (or the mouse) points at a
 //! slice; let go and what it points at is in hand (`Surgeon::build`, `Surgeon::choice`): the
 //! plan stands at the gaze and goes with it, A places it, B drops it. STEP IN steps into the
-//! demigod nearest the gaze as you let go. Slices for what isn't there yet stay dim.
+//! body nearest the gaze as you let go. Slices for what isn't there yet stay dim.
 //!
 //! It works whichever way DEVELOPER's BUILDING is set: on AUTO the city also queues what it needs
 //! itself, after what you've placed (`print::auto` waits while anything is waiting).
@@ -42,7 +42,7 @@ impl Slice {
         match self {
             Slice::Home => print::plan(g, c, Kind::Home, g.cities[c].surgeon.gaze).is_some(),
             Slice::Temple => print::temple(g, c).is_none(),
-            Slice::StepIn => !city::in_range(g).is_empty(),
+            Slice::StepIn => city::nearest_body(g).is_some(),
             Slice::Orders | Slice::Ember => false,
         }
     }
@@ -106,12 +106,8 @@ pub fn control(g: &mut Game, c: usize, i: &Input) -> bool {
             (s.build, s.choice) = (true, kind);
             g.sfx(Sfx::Pick, None);
         } else if slice == Slice::StepIn {
-            let pick = g.cities[c]
-                .surgeon
-                .pick
-                .filter(|&m| city::can_step_in(g, m));
-            if let Some(m) = pick.or_else(|| city::in_range(g).first().copied()) {
-                city::step_in(g, m);
+            if let Some(b) = city::nearest_body(g) {
+                city::enter(g, b);
             }
         }
         return true;

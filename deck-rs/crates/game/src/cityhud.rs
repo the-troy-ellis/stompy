@@ -251,9 +251,10 @@ fn all_of_it(h: &mut Hud, gl: &mut Gl, g: &Game, c: usize, rows: &[Row], s: f32)
 
 /// What a slice is called, what it does, and whether it's lit.
 fn slice_text(g: &Game, c: usize, sl: Slice) -> (String, String) {
-    let near = city::in_range(g)
-        .first()
-        .map(|&m| chassis_name(g.mechs[m].key()));
+    let near = city::nearest_body(g).map(|b| match b {
+        city::Body::Mech(m) => chassis_name(g.mechs[m].key()),
+        city::Body::Digger => DIGGER_NAME,
+    });
     match sl {
         Slice::Home => (building_name(Kind::Home).into(), "MAKES ROBOTS.".into()),
         Slice::Temple if print::temple(g, c).is_some() => (

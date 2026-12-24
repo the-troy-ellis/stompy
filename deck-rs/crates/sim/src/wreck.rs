@@ -12,6 +12,8 @@
 //!   one falls off round the home. Each leaves rubble (`RUBBLE`), lying where it falls.
 //! - The sprawl's shacks break the same way, as one-storey homes with less in them.
 //!
+//! The digger, curled up and fast, does as a demigod wading does, as hard as a dash (`ball`).
+//!
 //! The temple and the wall are solid to a demigod (`city::solid`): only weapons hurt them.
 use crate::data::*;
 use crate::effects::{dust_col, particle};
@@ -31,6 +33,8 @@ pub const CAREFUL: f32 = 0.5;
 /// A storey's blow from a body wading through it: this much a second for each tonne and m/s.
 /// A light demigod walking breaks a storey in a step or two. Balance-relevant: a starting value.
 pub const WADE: f32 = 0.3;
+/// The digger's weight as a ball, for its blows. A starting value.
+pub const BALL_TONS: f32 = 45.;
 /// A storey broken wading costs the demigod this share of its speed, for this long.
 pub const HITCH: f32 = 1. / 3.;
 pub const HITCH_T: f32 = 0.25;
@@ -381,6 +385,80 @@ pub fn bodies(g: &mut Game, id: MechId, x0: f32, z0: f32, dt: f32) {
         let at = if id == g.player { None } else { Some(at) };
         feel(g, Feel::Wade, Some(id), k, 0., None, at);
     }
+}
+/// The digger among the homes and shacks (docs/specs/19-ore-and-the-third-body.md): curled and
+/// fast it goes through, each storey it meets taking a blow as from a dash; slower, or standing,
+/// they stop it, and it slides round. Whether it broke one.
+pub fn ball(g: &mut Game, d: &mut crate::digger::Digger, dt: f32) -> bool {
+    use crate::digger::ROLL_R as R;
+    let v = d.vel.len();
+    let fast = d.ball && v > crate::crowd::SQUISH_SPEED;
+    let blow = WADE * BALL_TONS * v * dt * 2.;
+    let mut broke = false;
+    // Out of a wall, and what was going into it is lost.
+    let stop = |d: &mut crate::digger::Digger, depth: f32, out: V3| {
+        d.pos += out * depth;
+        d.vel += out * (-d.vel.dot(out)).max(0.);
+    };
+    for c in 0..g.cities.len() {
+        let o = g.cities[c].pos;
+        if hypot2(d.pos.x - o.x, d.pos.z - o.z) > crate::sprawl::SPRAWL_MAX + 10. {
+            continue;
+        }
+        let (lo, hi) = (d.pos.y - R, d.pos.y + R);
+        for b in 0..g.cities[c].buildings.len() {
+            let bd = &g.cities[c].buildings[b];
+            if bd.kind != Kind::Home || hi < bd.pos.y + 0.5 || lo > bd.pos.y + bd.height() {
+                continue;
+            }
+            let (y, n, hw) = (bd.pos.y, bd.standing(), HOME_W / 2.);
+            let Some((depth, out)) = circle_box(d.pos, R, bd.pos, bd.yaw, hw, hw * 0.9) else {
+                continue;
+            };
+            if n == 0 {
+                continue;
+            }
+            if !fast {
+                stop(d, depth, out);
+                continue;
+            }
+            for k in (0..n).rev() {
+                let (s, _) = storey_at(g, c, b, k);
+                if y + s.y0 + s.h > lo && y + s.y0 < hi {
+                    broke |= hurt(g, c, b, k, blow, Some(d.pos));
+                }
+            }
+        }
+        let mut s = 0;
+        while s < g.cities[c].shacks.len() {
+            let sh = g.cities[c].shacks[s];
+            let roof = sh.pos.y + SHACK_H + if sh.up { SHACK_UP_H } else { 0. };
+            let near = (sh.pos.x - d.pos.x).abs() < R + 4. && (sh.pos.z - d.pos.z).abs() < R + 4.;
+            let hit = (near && lo < roof && hi > sh.pos.y + 0.5)
+                .then(|| circle_box(d.pos, R, sh.pos, sh.yaw, sh.w / 2., sh.d / 2.))
+                .flatten();
+            if let Some((depth, out)) = hit {
+                if fast {
+                    let sh = &mut g.cities[c].shacks[s];
+                    sh.hp -= blow;
+                    if sh.hp <= 0. {
+                        break_shack(g, c, s, Some(d.pos));
+                        broke = true;
+                        continue;
+                    }
+                } else {
+                    stop(d, depth, out);
+                }
+            }
+            s += 1;
+        }
+    }
+    if broke {
+        d.vel = d.vel * (1. - HITCH);
+        d.w = d.w * (1. - HITCH);
+        d.squash.kick(5.);
+    }
+    broke
 }
 /// A careful body eased `depth` out of something, `out`: a share of the way a frame, as against
 /// a soft wall, and what it was walking into it turned along it, so it slides round.

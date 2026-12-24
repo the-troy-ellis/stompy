@@ -750,6 +750,11 @@ impl Audio {
                 os.push((Sine, 220., 880., 0.22, 0.08, 0.));
                 os.push((Sine, 90., 40., 0.3, 0.3, 0.2));
             }
+            // Into the digger: the same, an octave down and with more in the seat.
+            Sfx::StepDig => {
+                os.push((Sine, 110., 440., 0.26, 0.09, 0.));
+                os.push((Sine, 62., 30., 0.38, 0.38, 0.22));
+            }
             // Back up to the surgeon: a falling sweep and a soft clunk.
             Sfx::StepOut => {
                 os.push((Sine, 880., 220., 0.25, 0.07, 0.));
@@ -1017,6 +1022,10 @@ impl Audio {
                 },
                 melt_frac(p),
             );
+            if g.away() {
+                // Out of your demigod while it fights on: its cockpit's sounds stay in it.
+                w = Loops::default();
+            }
             w.bed = 0.035;
             if let Some((k, tube)) = g
                 .digging()

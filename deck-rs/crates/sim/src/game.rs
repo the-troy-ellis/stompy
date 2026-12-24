@@ -144,6 +144,8 @@ pub enum Sfx {
     /// The digger climbing a wall: a bucket biting, k by how fast it climbs.
     Climb(f32),
     StepIn,
+    /// Into the digger, the same but lower.
+    StepDig,
     StepOut,
     Mined,
     Grow,
@@ -212,6 +214,7 @@ impl Sfx {
             Sfx::Drop(_) => "drop",
             Sfx::Bare => "bare",
             Sfx::StepIn => "stepin",
+            Sfx::StepDig => "stepdig",
             Sfx::StepOut => "stepout",
             Sfx::Mined => "mined",
             Sfx::Grow => "grow",
@@ -751,7 +754,8 @@ pub enum Seat {
     /// In your demigod (`Game::player`): the cockpit.
     #[default]
     Mech,
-    /// Driving the digger; your demigod is parked off the field.
+    /// Driving the digger. In Free Play's DIGGER your demigod is parked off the field; in a city
+    /// game the one you were last in thinks for itself.
     Digger,
     /// Up at a city's crane (which city); your demigod (the one you were last in) thinks for
     /// itself.
@@ -830,9 +834,8 @@ pub struct Game {
     pub tubes: crate::tube::Tubes,
     /// The tiny robots, their camps, and the ore the digger has cut for them (`crowd.rs`).
     pub crowd: crate::crowd::Crowd,
-    /// The cities, each with its crane, and the ore boulders the cranes carry (`city.rs`).
+    /// The cities, each with its surgeon (`city.rs`).
     pub cities: Vec<crate::city::City>,
-    pub boulders: Vec<crate::city::Boulder>,
     /// The chunks of ore in the ground, and dug out of it (`ore.rs`).
     pub chunks: Vec<crate::ore::Chunk>,
     /// Rubble from broken homes and shacks, lying where it fell (`wreck.rs`).
@@ -938,10 +941,15 @@ impl Game {
             _ => None,
         }
     }
-    /// Your demigod (`player`) is parked off the field: you're watching or digging. Nobody
-    /// targets it.
+    /// Your demigod (`player`) is parked off the field: you're watching, or in Free Play's
+    /// DIGGER. Nobody targets it.
     pub fn parked(&self) -> bool {
-        matches!(self.seat, Seat::Watch | Seat::Digger)
+        self.watching() || (self.digging() && !self.city_game())
+    }
+    /// You're out of your demigod (`player`) and it thinks for itself: up at a surgeon, or in the
+    /// digger in a city game.
+    pub fn away(&self) -> bool {
+        self.surgeon().is_some() || (self.digging() && self.city_game())
     }
     /// A city game (Free Play's CITY): a sandbox that never ends, where losing your demigod
     /// puts you back up at a crane.

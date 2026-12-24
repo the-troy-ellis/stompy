@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Part 1, the chunks, built** (2026-12-22, below); parts 2 and 3 not built. From a review of the city game. The owner: "The digger should be a third body. I want the ore to be discrete chunks that you dig out and once they're exposed the cultists can start harvesting". "Go ahead", to part 1. The Ask below is still open. |
+| Status | **Built** (2026-12-24): part 1, the chunks (2026-12-22), part 2, the third body, and part 3, CITY's fields, each written up below. Not yet played on the Deck. From a review of the city game. The owner: "The digger should be a third body. I want the ore to be discrete chunks that you dig out and once they're exposed the cultists can start harvesting". "Go ahead", to part 1; then, before playing it, "I haven't been able to test the changes yet on the deck but i want you to keep working", to the rest. The Ask below is still open. |
 | Milestone | M2 (the loop, closed) |
 | Depends on | `07-crowd.md` (the ore loop), `09-ground.md` and `11-digger-engine.md` (the digger), `13-furnace-and-surgeon.md` (cities, stepping in), bug 15 in `../bugs.md` |
 
@@ -161,11 +161,68 @@ In Free Play's DIGGER, with the camp. `crates/sim/src/ore.rs`; drawn by
   at them, from above) and `--ore-bore` (the digger boring at a big one).
 - **Different from the spec above:** a chunk shrinks evenly, not a face at a
   time. Demigods still walk through a chunk, as they do through a boulder.
-- **Still boulders in CITY**, until part 3.
+- **Boulders in CITY** went with part 3.
 
 **Deck check: open.** What to try: is finding one easy with the HUD's arrow
 and without it, is digging right round a big one a pleasure or a chore, and
 does the clang feel like hitting something that won't move?
+
+## Parts 2 and 3, as built (2026-12-24)
+
+In Free Play's CITY. `crates/sim/src/digger.rs` (`leave`, `wait`,
+`against_town`), `city.rs` (`Body`, `nearest_body`, `enter`), `wreck.rs`
+(`ball`), `ore.rs` (`Field`), `state.rs` (`city_mode`).
+
+- **Stepping in.** The digger stands about 60 m from your first city's
+  furnace, facing its ore field. STEP IN and D-pad up take you into
+  whichever body is nearest the gaze, demigod or digger, so moving the gaze
+  is how you pick. D-pad up from it goes to the nearest of your surgeons.
+- **The demigod you left** thinks for itself, is shot at and can be lost;
+  lose it and you go on digging. Its cockpit's hum, rumble and shake stay
+  with it (up at a surgeon too, where they used to follow you).
+- **The digger you left:** boring, it stops dead in its tunnel, and bores on
+  when you're back. Otherwise it stands up, comes to rest and waits. It
+  pings for no ore and flattens nobody. Robots walk past it, so it can't
+  stop up its own tunnel.
+- **The ball against homes:** rolling faster than 8 m/s it goes through,
+  hitting as hard as a dash (as 45 tons, a starting value). Each storey it
+  breaks takes a third of its speed. Slower, or standing, homes stop it and
+  it slides round. The same for shacks.
+- **What doesn't give:** the furnace, the temple and CITY TEST's wall, with
+  the ore's clang and jolt. The furnace and temple stop it boring too, at
+  any depth. It can bore under the wall and the homes.
+- **From the surgeon:** a ring on the ground at the digger (over it, when
+  it's in a tunnel), its name and how far it is. Out of view, an arrow at
+  the edge.
+- **In the digger:** the nearest city's metal and robots, top left.
+- **The fields:** one 114 m from each city. The rival's lies out on the
+  ground, all of it bare. Two richer ones (two big, five middling, five
+  small, about 500 ore) are 217 m out from your first city and from the
+  rival's, so each side's robots can reach one of them.
+- **250 m** is measured along the way they'd walk, tunnels and all.
+- **For the tools:** `--city-dig` (CITY, in the digger).
+
+### Measured
+
+CITY by itself for 24 minutes, two seeds, with a buried chunk of your first
+city's field opened up every 3 minutes (`city_24_minutes`, an ignored test):
+
+| | Ore home, first city | Demigods | Robots |
+|---|---|---|---|
+| Nobody digs | 36 and 48, then it runs dry at about 15 min | 0 | 16 |
+| A chunk every 3 min | 141 and 155, still coming | 2 | 14 to 16 |
+| The rival, all its ore bare | 171 | 1 | 16 or 17 |
+
+So digging now decides whether the city lives, and it makes demigods the
+whole time. **It doesn't grow.** The temple takes metal as fast as it comes
+in, so the homes never get the 8 for a storey or the 5 for a robot. Trying
+it the other way round (homes first) grew the city to about 50 robots in 24
+minutes and brought in 1.5 to 2 times the ore, but it made no demigods at
+all. That's balance, so nothing was changed: Ask 4.
+
+**Deck check: open.** What to try: is hopping between the three bodies
+quick and clear, is it plain where the digger is, and does digging for the
+city feel worth leaving a fight for?
 
 ## Not in this
 
@@ -199,3 +256,6 @@ does the clang feel like hitting something that won't move?
 2. Later, should the ball be able to push a loose chunk home along its
    tunnel?
 3. Should foes be able to hurt the digger, or leave it alone for now?
+4. Who gets the metal first? Now it's the temple, so the city never grows.
+   Homes first, it grows and never makes a demigod. A split (say, half
+   each while both want it) would do both, slower.

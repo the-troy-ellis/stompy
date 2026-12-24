@@ -40,8 +40,6 @@ pub const YARD: f32 = 19.;
 pub const GAZE_TOP: f32 = 16.;
 pub const GAZE_ACC: f32 = 22.;
 pub const GAZE_BRAKE: f32 = 14.;
-/// A boulder of ore lying about: the robots' pieces in it.
-pub const BOULDER_ORE: u32 = 20;
 /// How far from its surgeon you can step into a demigod (m). Balance-relevant: a placeholder.
 pub const RANGE: f32 = 220.;
 /// A demigod this near one of its side's cities mends, this share of each part's full strength a
@@ -103,8 +101,6 @@ pub struct Surgeon {
     /// The view: which way round you look (rad) and how far out (0 near .. 1 far).
     pub look: f32,
     pub zoom: f32,
-    /// The demigod picked to step into, if any.
-    pub pick: Option<MechId>,
     /// Something in hand from the wheel (`wheel.rs`), and what it is: the plan stands at the gaze.
     pub build: bool,
     pub choice: crate::print::Kind,
@@ -125,7 +121,6 @@ impl Surgeon {
             gv: V3::ZERO,
             look: 0.,
             zoom: 0.5,
-            pick: None,
             build: false,
             choice: crate::print::Kind::Home,
             arms,
@@ -138,20 +133,6 @@ impl Surgeon {
         self.base + v3(0., MAST_H, 0.)
     }
 }
-/// An ore boulder: a crowd spot (`crowd.spots[spot]`, its ore the spot's `left`) lying about for
-/// the robots to mine. Nothing carries them now (the owner: "The hook needs to go").
-#[derive(Clone, Debug)]
-pub struct Boulder {
-    pub pos: V3,
-    pub spot: usize,
-}
-impl Boulder {
-    /// Its radius for the ore left in it: a full one 2.2 m, shrinking as it is mined.
-    pub fn r(&self, ore: u32) -> f32 {
-        0.9 + 1.3 * (ore as f32 / BOULDER_ORE as f32).sqrt()
-    }
-}
-
 /// A city of `team` with its furnace at `pos`: the furnace, the surgeon on it, the robots' yard
 /// beside it, and its first buildings (`print::first`).
 pub fn found(g: &mut Game, pos: V3, team: u8, kind: Ch) -> usize {
@@ -268,6 +249,58 @@ pub fn in_range(g: &Game) -> Vec<MechId> {
     v.sort_by(|&a, &b| d(a).total_cmp(&d(b)));
     v
 }
+/// A body you can step into: a demigod, or the digger.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Body {
+    Mech(MechId),
+    Digger,
+}
+/// Whether the digger is near enough to the surgeon you're at to step into.
+pub fn digger_in_range(g: &Game) -> bool {
+    let (Some(c), Some(d)) = (g.surgeon(), &g.digger) else {
+        return false;
+    };
+    let o = g.cities[c].pos;
+    hypot2(d.pos.x - o.x, d.pos.z - o.z) <= RANGE
+}
+/// The body you'd step into from the surgeon: the one nearest its gaze, of those in range.
+pub fn nearest_body(g: &Game) -> Option<Body> {
+    let gaze = g.cities[g.surgeon()?].surgeon.gaze;
+    let off = |x: f32, z: f32| hypot2(x - gaze.x, z - gaze.z);
+    let mech = in_range(g).first().copied();
+    let digger = g.digger.as_ref().filter(|_| digger_in_range(g));
+    match (mech, digger) {
+        (Some(m), Some(d)) if off(d.pos.x, d.pos.z) >= off(g.mechs[m].x, g.mechs[m].z) => {
+            Some(Body::Mech(m))
+        }
+        (_, Some(_)) => Some(Body::Digger),
+        (m, None) => m.map(Body::Mech),
+    }
+}
+/// Step into a body from the surgeon.
+pub fn enter(g: &mut Game, b: Body) -> bool {
+    match b {
+        Body::Mech(id) => step_in(g, id),
+        Body::Digger => step_in_digger(g),
+    }
+}
+/// Step into the digger from the surgeon (docs/specs/19-ore-and-the-third-body.md): the demigod
+/// you were last in goes on thinking for itself.
+pub fn step_in_digger(g: &mut Game) -> bool {
+    let Some(c) = g.surgeon().filter(|_| digger_in_range(g)) else {
+        return false;
+    };
+    g.cities[c].surgeon.build = false;
+    g.seat = Seat::Digger;
+    (g.target, g.guide, g.up_in) = (None, None, None);
+    if let Some(d) = g.digger.as_mut() {
+        d.cam_yaw = d.heading;
+        d.squash.kick(3.);
+    }
+    g.sfx(Sfx::StepDig, None);
+    feel(g, Feel::StepIn, None, 1., 0., None, None);
+    true
+}
 /// Step into demigod `id` from the surgeon: its view is yours now, and the one you were in (if
 /// any) thinks for itself.
 pub fn step_in(g: &mut Game, id: MechId) -> bool {
@@ -275,8 +308,7 @@ pub fn step_in(g: &mut Game, id: MechId) -> bool {
         return false;
     }
     if let Some(c) = g.surgeon() {
-        let s = &mut g.cities[c].surgeon;
-        (s.pick, s.build) = (None, false);
+        g.cities[c].surgeon.build = false;
     }
     g.seat = Seat::Mech;
     g.player = id;
@@ -289,23 +321,25 @@ pub fn step_in(g: &mut Game, id: MechId) -> bool {
     feel(g, Feel::StepIn, Some(id), 1., 0., None, None);
     true
 }
-/// Up from the demigod you're in to the nearest of your surgeons.
+/// Up from the demigod or the digger you're in to the nearest of your surgeons.
 pub fn go_up(g: &mut Game) {
     if g.surgeon().is_some() || !g.city_game() {
         return;
     }
-    let p = g.p();
-    let (team, at) = (p.team, v3(p.x, p.y, p.z));
+    let (team, at) = (g.p().team, crate::digger::here(g));
     let Some(c) = nearest(g, team, at) else {
         return;
     };
+    if g.digging() {
+        crate::digger::leave(g);
+    }
     g.seat = Seat::Surgeon(c);
     g.up_in = None;
     g.zoom = false;
     let pm = g.pm();
     (pm.beam_on, pm.jetting) = (false, false);
     g.guide = None;
-    // The view turns to look from the surgeon toward the demigod you left.
+    // The view turns to look from the surgeon toward the body you left.
     let s = &mut g.cities[c].surgeon;
     let to = at - s.base;
     if hypot2(to.x, to.z) > 1. {
@@ -315,7 +349,7 @@ pub fn go_up(g: &mut Game) {
 }
 
 /// The surgeon's controls, while you're up at one: the left stick moves the gaze (as the view
-/// faces), the right stick turns and zooms the view, D-pad up steps into the demigod nearest the
+/// faces), the right stick turns and zooms the view, D-pad up steps into the body nearest the
 /// gaze, B goes over to your next city's surgeon; Y held is the wheel, and A and B place and drop
 /// what it put in hand (`wheel::control`). X held is the HUD's (the city, all of it).
 pub fn control(g: &mut Game, i: &Input, dt: f32) {
@@ -323,9 +357,8 @@ pub fn control(g: &mut Game, i: &Input, dt: f32) {
         return;
     };
     if i.up && !g.cities[c].surgeon.build {
-        let pick = g.cities[c].surgeon.pick.filter(|&m| can_step_in(g, m));
-        if let Some(m) = pick.or_else(|| in_range(g).first().copied()) {
-            step_in(g, m);
+        if let Some(b) = nearest_body(g) {
+            enter(g, b);
             return;
         }
     }
@@ -425,12 +458,17 @@ fn gaze(g: &mut Game, c: usize, dt: f32) {
     s.gaze = v3(t.x, g.ter.height(t.x, t.z), t.z);
 }
 
+/// What in city `c` stops everything that walks or rolls: posts, each a middle and a radius.
+pub fn posts(g: &Game, c: usize) -> Vec<(V3, f32)> {
+    let mut posts = vec![(g.cities[c].pos, FURNACE_R)];
+    posts.extend(crate::print::solid(g, c));
+    posts
+}
 /// Demigods don't walk through a furnace, the temple (`print::solid`) or the wall
 /// (`sprawl::wall_push`).
 pub fn solid(g: &mut Game) {
     for c in 0..g.cities.len() {
-        let mut posts = vec![(g.cities[c].pos, FURNACE_R)];
-        posts.extend(crate::print::solid(g, c));
+        let posts = posts(g, c);
         let (o, wall) = (g.cities[c].pos, g.cities[c].wall);
         for m in g.mechs.iter_mut().filter(|m| m.alive) {
             if wall {
@@ -447,28 +485,6 @@ pub fn solid(g: &mut Game) {
             }
         }
     }
-}
-
-/// A boulder of ore lying on the ground at `at`.
-pub fn boulder(g: &mut Game, at: V3, ore: u32) -> usize {
-    let y = g.ter.height(at.x, at.z);
-    let b = Boulder {
-        pos: V3::ZERO,
-        spot: g.crowd.spots.len(),
-    };
-    let r = b.r(ore);
-    g.crowd
-        .spots
-        .push(crate::crowd::Spot::at(v3(at.x, y, at.z), ore));
-    g.boulders.push(Boulder {
-        pos: v3(at.x, y + r * 0.8, at.z),
-        ..b
-    });
-    g.boulders.len() - 1
-}
-/// The ore in a boulder now.
-pub fn ore_in(g: &Game, b: usize) -> u32 {
-    g.crowd.spots[g.boulders[b].spot].left
 }
 
 /// Demigods near one of their side's cities mend: every part not lost, a share a second.

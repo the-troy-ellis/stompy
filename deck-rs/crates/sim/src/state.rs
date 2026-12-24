@@ -61,7 +61,6 @@ impl Game {
             tubes: Default::default(),
             crowd: Default::default(),
             cities: vec![],
-            boulders: vec![],
             chunks: vec![],
             rubble: vec![],
             print_seq: 0,
@@ -523,11 +522,13 @@ pub fn dig_mode(g: &mut Game) {
 }
 /// Free Play's CITY (docs/specs/13-furnace-and-surgeon.md): your city where you stand, its
 /// furnace, surgeon, temple and first homes, and you up at its surgeon; a second city of yours
-/// 320 m to one side; a rival city 650 m ahead; ore boulders round each for the robots to mine;
-/// two more of your demigods by your first city and one by the second. The free play's foes come
+/// 320 m to one side; a rival city 650 m ahead; a field of ore by each, the rival's lying bare
+/// (nobody digs for it), and two richer ones between you (docs/specs/19-ore-and-the-third-body.md);
+/// the digger and two more of your demigods by your first city and one by the second. The free play's foes come
 /// as they always do. A sandbox: it never ends.
 pub fn city_mode(g: &mut Game) {
-    use crate::city::{boulder, found, BOULDER_ORE};
+    use crate::city::found;
+    use crate::ore::{field, Field};
     let p = g.p();
     let (x, z, yaw, team, kind) = (p.x, p.z, p.yaw, p.team, p.key());
     let (f, l) = (v3(yaw.sin(), 0., yaw.cos()), v3(yaw.cos(), 0., -yaw.sin()));
@@ -551,16 +552,26 @@ pub fn city_mode(g: &mut Game) {
     for (at, t, k) in cities {
         found(g, at, t, k);
     }
-    // Boulders: ore lying about past the city's edge, for the robots to mine.
-    for c in 0..g.cities.len() {
-        let at = g.cities[c].pos;
-        let n = if c == 0 { 7 } else { 3 };
-        for k in 0..n {
-            let a = k as f32 * 2.4 + c as f32;
-            let d = 66. + (k % 3) as f32 * 12.;
-            boulder(g, at + v3(a.cos() * d, 0., a.sin() * d), BOULDER_ORE);
-        }
+    // Ore, off the game's dice: laying it changes nothing else that's thrown.
+    let mut r = g.rng.clone();
+    let far = here + f * 650.;
+    for (at, kind) in [
+        (here + f * 70. - l * 90., Field::Plain),
+        (here + l * 320. + f * 70. + l * 90., Field::Plain),
+        (far + f * 70. - l * 90., Field::Bare),
+        (here + f * 205. + l * 70., Field::Rich),
+        (far - f * 205. - l * 70., Field::Rich),
+    ] {
+        field(g, at, kind, &mut r);
     }
+    // The digger, on the way to your first field, facing it.
+    let at = crate::wreck::clear_spot(g, here + f * 40. - l * 44., crate::digger::R);
+    let to = here + f * 70. - l * 90. - at;
+    let (y, face) = (
+        g.ter.height(at.x, at.z) + crate::digger::R,
+        to.x.atan2(to.z),
+    );
+    g.digger = Some(crate::digger::Digger::new(v3(at.x, y, at.z), face));
     // Your other demigods.
     for (at, ch) in [
         (here + l * 30. + f * 10., other),
