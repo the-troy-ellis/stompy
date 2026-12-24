@@ -1084,7 +1084,7 @@ keyed!(/// Every event that is felt.
         SectionLost, Death, Explosion, Punch, Punched, Stomp, Whiff, Blast, FusionFire, Wrecked,
         Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteBedrock, BiteScrap, Collapse,
         Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Smelt, Place, Raise, Birth, Climb, Fork, Dash, DashBack, Bore,
-        StoreyDown, Crumple, Wade, Charge, Lance, Clonk, Bare, ChunkDrop });
+        StoreyDown, Crumple, Wade, Charge, Lance, Clonk, Bare, ChunkDrop, Fear });
 /// One row: each column multiplied by the event's intensity.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeelRow {
@@ -1278,6 +1278,9 @@ pub static FEEL: [FeelRow; Feel::N] = [
     // chunkDrop: a chunk cut free landing, k by its size and its fall, less the further away: the
     // ground shaken, a deep thump, a long rumble.
     fr(0.6, 0., 0.7, 0., 0., 0., 0.3, 1.2, 0.3, 4., 120., 0.),
+    // fear: a camp of yours turning afraid of you (docs/specs/20-the-crowd-answers.md). The loops
+    // drop away under the squeal, a tick in the hands; nothing in the view.
+    fr(0., 0., 0., 0., 0., 0., 0., 0., 0.4, 0., 16., 0.),
 ];
 pub fn feel_row(e: Feel) -> &'static FeelRow {
     &FEEL[e.i()]

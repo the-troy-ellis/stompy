@@ -138,6 +138,7 @@ fn main() {
         dig_open: None,
         crowd_look: None,
         ore_look: false,
+        mood_look: None,
         ore_bore: false,
         dig_view: None,
         pattern: None,
@@ -217,6 +218,7 @@ fn main() {
             }
             "--crowd-look" => a.crowd_look = Some(num(it.next()) as f32),
             "--ore-bore" => (a.digger, a.ore_bore, a.dig_dive) = (true, true, true),
+            "--mood-look" => (a.city, a.mood_look) = (true, Some(num(it.next()) as usize)),
             "--ore-look" => (a.digger, a.ore_look) = (true, true),
             "--dig-view" => a.dig_view = Some(num(it.next()) as f32),
             "--demo" => a.demo = true,

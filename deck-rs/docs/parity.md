@@ -168,3 +168,4 @@ port spec's "Changed" list is approved.
 | 2026-12-21 | Stepping on your own robots | (n/a) | an honour when it's rare, fear when it's too often (specs/20-the-crowd-answers.md, not built) | the owner: "Too often and it shifts to fear" |
 | 2026-12-22 | Ore in chunks, part 1 | (n/a) | built in Free Play's DIGGER; the seams are gone from the ground in every place (specs/19-ore-and-the-third-body.md) | the owner: "Go ahead" |
 | 2026-12-24 | Ore in chunks, parts 2 and 3 | (n/a) | the digger is a third body in CITY, and ore fields replace its boulders (specs/19-ore-and-the-third-body.md) | the owner: "I haven't been able to test the changes yet on the deck but i want you to keep working" |
+| 2026-12-24 | The crowd answers the body you're in | (n/a) | they cheer and kneel; stepped on, an honour, and too often fear; everyone runs from the other side (specs/20-the-crowd-answers.md) | the owner: "Too often and it shifts to fear"; "i want you to keep working" |

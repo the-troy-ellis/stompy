@@ -836,6 +836,28 @@ impl Audio {
                     os.push((Square, f, f * 1.25, 0.05, 0.02 + 0.02 * k, j as f32 * 0.045));
                 }
             }
+            // A camp cheering you: a chorus of up to six, each its own two notes, rising.
+            Sfx::Cheer(k) => {
+                let n = 2 + (4. * k).round() as usize;
+                for j in 0..n {
+                    let f = 760. + 137. * ((j * 5) % 7) as f32;
+                    let at = 0.03 * j as f32;
+                    os.push((Square, f, f * 1.3, 0.12, 0.025, at));
+                    os.push((Square, f * 1.3, f * 1.65, 0.24, 0.028, at + 0.13));
+                }
+            }
+            // It turns afraid: one high squeal, falling away.
+            Sfx::Squeal => {
+                os.push((Square, 2300., 1500., 0.32, 0.045, stompy_sim::mood::BEAT));
+                os.push((Sine, 2450., 1350., 0.36, 0.05, stompy_sim::mood::BEAT));
+            }
+            // Feet pattering, running from you: a few dry ticks.
+            Sfx::Patter(k) => {
+                for j in 0..(2. + 4. * k) as usize {
+                    let at = j as f32 * 0.035;
+                    ns.push((0.018, 0.05 + 0.04 * k, 3200., 1800., Band, at));
+                }
+            }
             // Loose ground sliding into a hole: a long soft hiss.
             Sfx::Settle => ns.push((0.9, 0.05, 2600., 900., High, 0.)),
             // Ground cut free coming down: a low rumble and a crunch.

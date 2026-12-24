@@ -83,6 +83,8 @@ pub struct Args {
     /// As the digger: chunks of ore dug out by its camp, the robots at them watched from above; or
     /// boring at a big one in the ground (tools).
     pub ore_look: bool,
+    /// CITY's robots answering you (docs/specs/20-the-crowd-answers.md): 0 at ease, 1 afraid.
+    pub mood_look: Option<usize>,
     pub ore_bore: bool,
     /// Look at the digger from this many radians round from its nose (tools).
     pub dig_view: Option<f32>,
@@ -338,6 +340,10 @@ pub(super) fn apply(app: &mut App, a: Args) {
         }
         if a.ore_bore {
             ore_bore(&mut app.g);
+        }
+        if let Some(k) = a.mood_look {
+            app.crowd_cam = Some(mood_look(&mut app.g, k == 1));
+            app.hold = Some((0., if k == 1 { 0. } else { 0.35 }));
         }
         if a.ore_look {
             app.crowd_cam = Some(ore_look(&mut app.g));
@@ -606,6 +612,47 @@ fn ore_look(g: &mut stompy_sim::Game) -> Cam {
         eye: mid + v3(9., 15., -11.),
         at: mid + v3(3., -4., 0.5),
         fov: 1.0,
+        roll: 0.,
+    }
+}
+
+/// The tools' `--mood-look`: you in a demigod walking slowly up to the yard of your first city, its
+/// robots cheering and a few kneeling; or (`afraid`) standing in it with five just flattened. The
+/// camera beside and above.
+fn mood_look(g: &mut stompy_sim::Game, afraid: bool) -> Cam {
+    let camp = g.crowd.camps[0].pos;
+    // (its homes out of the way of the view)
+    g.cities[0]
+        .buildings
+        .retain(|b| b.kind == stompy_sim::print::Kind::Temple);
+    if let Some(&id) = stompy_sim::city::in_range(g).first() {
+        stompy_sim::city::step_in(g, id);
+        let at = camp - v3(0., 0., if afraid { 12. } else { 34. });
+        let y = g.ter.height(at.x, at.z);
+        let m = &mut g.mechs[id];
+        (m.x, m.y, m.z, m.yaw, m.twist) = (at.x, y, at.z, 0., 0.);
+        stompy_sim::gait::init_feet(&g.ter, &mut g.mechs[id]);
+    }
+    for k in 0..24 {
+        let a = k as f32 * 2.4;
+        let r = 3. + (k % 7) as f32 * 1.6;
+        stompy_sim::crowd::settle(g, 0, camp + v3(a.sin() * r, 0., a.cos() * r));
+    }
+    if afraid {
+        let near: Vec<usize> = (0..g.crowd.bots.len())
+            .filter(|&b| g.crowd.bots[b].camp == 0)
+            .take(6)
+            .collect();
+        for &b in &near {
+            stompy_sim::mood::flatten(&mut g.crowd.bots[b]);
+        }
+        stompy_sim::mood::felled(g, 0, near.len());
+    }
+    let mid = camp - v3(0., 0., 8.);
+    Cam {
+        eye: mid + v3(17., 6., -1.),
+        at: mid + v3(0., 2.5, 1.),
+        fov: 0.95,
         roll: 0.,
     }
 }

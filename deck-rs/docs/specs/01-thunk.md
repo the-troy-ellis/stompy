@@ -76,7 +76,10 @@ thump, a strong buzz; sliding round it uses climb), bare (a chunk dug out enough
 to work, less the further away: a chime, a glint of white, its faces flashing, a
 tick in the hands), chunkDrop (one cut free landing, by its size and its fall,
 less the further away: the ground shaken, a deep thump, dust all round it, a
-long rumble). Breaking buildings (`17-breaking-buildings.md`, part 1): storeyDown (a
+long rumble). The crowd (`20-the-crowd-answers.md`): squish is felt inside your
+demigod's footfall too, not only under the ball; fear (a camp turning afraid of
+you: the loops drop away under one squeal, a tick in the hands, nothing in the
+view). A camp's cheer is only heard. Breaking buildings (`17-breaking-buildings.md`, part 1): storeyDown (a
 storey giving way, by what drops on it, less the further away: a kick, a crack
 and a crunch, the stack's thud in the sub-bass, a heavy pulse near; the home
 squashes and wobbles harder than a print's settle, dust out of every side),

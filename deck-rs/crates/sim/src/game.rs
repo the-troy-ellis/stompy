@@ -131,6 +131,11 @@ pub enum Sfx {
     /// Tiny robots flattened under the digger (how many), a piece of ore mined, one more
     /// joining a camp.
     Squish(u8),
+    /// The tiny robots answering you (docs/specs/20-the-crowd-answers.md): a camp's cheer, k by
+    /// how many; one squeal as it turns afraid; feet pattering, running from you, k by how many.
+    Cheer(f32),
+    Squeal,
+    Patter(f32),
     /// A city (docs/specs/13-furnace-and-surgeon.md): something tipped into a furnace, k by how
     /// big; a building placed (or nowhere to place it); a layer printed; a storey or the temple
     /// printed (or a bay's part on a demigod being made), k by how big; a demigod walking out of
@@ -203,6 +208,9 @@ impl Sfx {
             Sfx::Boost(_) => "boost",
             Sfx::Ram(_) => "ram",
             Sfx::Squish(_) => "squish",
+            Sfx::Cheer(_) => "cheer",
+            Sfx::Squeal => "squeal",
+            Sfx::Patter(_) => "patter",
             Sfx::Smelt(_) => "smelt",
             Sfx::Place(_) => "place",
             Sfx::Print => "print",

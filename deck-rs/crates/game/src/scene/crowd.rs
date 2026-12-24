@@ -9,12 +9,16 @@ impl Scene {
     /// `ore.rs`.)
     pub(super) fn draw_bots(&mut self, gl: &mut Gl, g: &Game, eye: V3, fog_far: f32) {
         use stompy_sim::crowd::Job;
+        use stompy_sim::mood::Act;
         let crowd = &g.crowd;
         if self.mock_crowd.is_empty() && crowd.bots.is_empty() {
             return;
         }
-        use crate::models::{bot_frame, cultist_posed, BOT_FRAMES as F, CULTIST_SHAPES as N};
-        // Every shape in each side's paint in every frame (its walk, then its cheer), baked.
+        use crate::models::{
+            bot_frame, cultist_posed, BOT_CHEER, BOT_FRAMES as F, BOT_WALK_FRAMES as W,
+            CULTIST_SHAPES as N,
+        };
+        // Every shape in each side's paint in every frame (its walk, its cheer, its walk with its arms up), baked.
         let bots = self.bots.take().unwrap_or_else(|| {
             (0..2 * N * F)
                 .map(|k| {
@@ -42,7 +46,9 @@ impl Scene {
             let m = M4::t(at.x, at.y, at.z) * M4::ry(yaw) * M4::s1(h);
             draw(self, m, shape, team, 0, true);
         }
-        for b in &crowd.bots {
+        for (n, b) in crowd.bots.iter().enumerate() {
+            // (each a little out of step, so they don't all hop and shake together)
+            let own = (n % 97) as f32 * 0.7;
             let d = hypot2(b.pos.x - eye.x, b.pos.z - eye.z);
             if d > fog_far.min(220.) {
                 continue;
@@ -58,22 +64,50 @@ impl Scene {
                 _ => {
                     // Its walk frame by how far it's walked (its feet keep pace with the
                     // ground), a little bob; a cheer, hopping; leaning in to mine.
-                    let walking = matches!(b.job, Job::Out | Job::Home);
+                    // What it makes of you comes first (docs/specs/20-the-crowd-answers.md):
+                    // down on its knees, bowing, its tools up; crouched and shaking; flat on
+                    // its face, tripped; running, leaning into it with its arms up.
+                    let still = crowd.camps[b.camp].mood.beat > 0.;
+                    let going = matches!(b.act, Act::Go(_) | Act::Run(_) | Act::Hide(_));
+                    let working = matches!(b.job, Job::Out | Job::Home | Job::Tip);
+                    let walking = !still && (going || (b.act == Act::Calm && working));
                     let cycle = b.walked / crate::models::BOT_STRIDE[shape % N];
-                    let (frame, bob) = if b.cheer > 0. {
-                        (F - 1, (g.time * 9. + b.walked).sin().abs() * 0.18)
-                    } else if walking {
-                        let f = (cycle.fract() * (F - 1) as f32) as usize % (F - 1);
+                    let up = b.act.fleeing() || b.lift > 0.;
+                    let (mut frame, bob) = if walking {
+                        let f = (cycle.fract() * W as f32) as usize % W;
+                        let f = if up { BOT_CHEER + 1 + f } else { f };
                         (f, (cycle * TAU * 2.).sin().abs() * 0.03)
+                    } else if b.cheer > 0. && !still {
+                        let hop = (g.time * 9. + b.walked + own).sin().abs();
+                        (BOT_CHEER, hop * 0.18)
                     } else {
                         (0, 0.)
                     };
-                    let lean = if b.job == Job::Mining {
-                        0.25 + 0.15 * (g.time * 8. + b.walked).sin()
-                    } else {
-                        0.
+                    let lean = match b.act {
+                        Act::Run(_) | Act::Hide(_) => 0.3,
+                        _ if b.job == Job::Mining => {
+                            0.25 + 0.15 * (g.time * 8. * b.pace + b.walked).sin()
+                        }
+                        _ => 0.,
                     };
-                    let m = base * M4::t(0., bob, 0.) * M4::rx(lean) * M4::s1(H);
+                    let t = g.time + own;
+                    let pose = match b.act {
+                        Act::Kneel => {
+                            frame = BOT_CHEER;
+                            let bow = 0.45 + 0.35 * (t * 2.6).sin();
+                            M4::t(0., -0.12, 0.) * M4::rx(bow) * M4::s(1., 0.72, 1.)
+                        }
+                        Act::Cower => {
+                            let shake = (t * 38.).sin() * 0.02;
+                            M4::t(shake, -0.05, 0.) * M4::rx(0.35) * M4::s(1.05, 0.66, 1.05)
+                        }
+                        Act::Trip(_) => {
+                            frame = BOT_CHEER;
+                            M4::t(0., 0.3, 0.) * M4::rx(1.4)
+                        }
+                        _ => M4::t(0., bob, 0.) * M4::rx(lean),
+                    };
+                    let m = base * pose * M4::s1(H);
                     draw(self, m, shape, b.team, frame, true);
                     if b.carry {
                         // The ore, held up over it on the way home.

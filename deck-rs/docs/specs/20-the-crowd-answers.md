@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Spec, not built** (2026-12-21). From a review of the city game. Asked whether stepping on your own robot should be an honour or frighten the city, the owner: "It depends on how frequently it happens. Too often and it shifts to fear". Waiting on the Ask below. |
+| Status | **Built** (2026-12-24, *As built* below), not yet played on the Deck. Specified 2026-12-21. From a review of the city game. Asked whether stepping on your own robot should be an honour or frighten the city, the owner: "It depends on how frequently it happens. Too often and it shifts to fear". Built on "I haven't been able to test the changes yet on the deck but i want you to keep working", with the Ask below still open and its first question taken as yes. |
 | Milestone | M2, and the first piece of M3 (the moods) |
 | Depends on | `07-crowd.md` (much of this was proposed there), `17-breaking-buildings.md` (careful or fast), `../vision.md` (devotion, fear and apathy) |
 
@@ -79,6 +79,37 @@ No meter shows this. The crowd does. (Starting values.)
 
 One part: it only makes sense whole. The kneel, the cower and the run are
 new poses for the six shapes (`models::cultist_posed`).
+
+## As built (2026-12-24)
+
+`crates/sim/src/mood.rs` decides what each robot makes of you (`Act`, its
+pace, its cheer) and each camp's count (`Mood`); `crowd.rs` moves them;
+`crates/game/src/scene/crowd.rs` poses them. In CITY, CITY TEST and the
+camp in Free Play's DIGGER. All the numbers are the ones above, as starting
+values, in one place at the top of `mood.rs`.
+
+- **Poses.** One new set of baked frames, the walk with the arms up, for
+  running and for a tool lifted in passing. Kneeling (a slow bow, tools
+  up), cowering (crouched and shaking), and tripping (flat on its face) are
+  the frames they had, tipped and squashed.
+- **At work they keep at it.** Down a tunnel, at the ore or on the ramp
+  they neither cheer nor run, from you or the other side. Everyone else
+  runs from a rival's demigod.
+- **After running** they crouch for 2 s before going on, and the idle ones
+  walk back to where they stood.
+- **The ore they drop** running from a rival is lost.
+- **So a rival standing by your yard stops the city's work** until you see
+  it off. That follows from the spec, but it's new, and it matters.
+- **A foe you bring down** is cheered when it's you in the demigod that did
+  it, not one of yours fighting for itself.
+- **A chunk of ore dropped on them** counts for nothing, honour or fear:
+  only your feet and the ball do.
+- **Not as specified:** the rest don't run harder when the other side
+  flattens one.
+- **Cost:** 0.19 ms of a 3.3 ms frame of the sim, on the build machine, in
+  the STRESS TEST with 2,200 robots and 256 demigods (`stress_cost`, an
+  ignored test). Each robot thinks once in 6 frames.
+- **For the tools:** `--mood-look 0` (at ease) and `--mood-look 1` (afraid).
 
 ## Not in this
 

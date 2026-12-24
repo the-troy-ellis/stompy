@@ -85,3 +85,40 @@ fn the_stress_test_starts_full_and_stays_full() {
     assert!(g.parts.len() > MAX_PARTS / 2, "{} particles", g.parts.len());
     assert!(g.watching(), "you're still watching");
 }
+
+/// What the stress test costs a frame of the sim, and the robots' moods of it.
+/// `cargo test -p stompy-sim --test sim stress_cost -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn stress_cost() {
+    let mut g = Game::new(5);
+    (g.grid_ground, g.grid_fine) = (true, true);
+    stompy_sim::stress::start(
+        &mut g,
+        Biome::Dusk,
+        TimeOfDay::Dusk,
+        5,
+        Ch::Kestrel,
+        Diff::Normal,
+    );
+    let (mut all, mut moods, mut worst) = (0., 0., 0f64);
+    const N: usize = 900;
+    for _ in 0..N {
+        let t = std::time::Instant::now();
+        update(&mut g, &input(), DT);
+        let ms = t.elapsed().as_secs_f64() * 1e3;
+        (all, worst) = (all + ms, worst.max(ms));
+        let t = std::time::Instant::now();
+        stompy_sim::mood::step(&mut g, 0.);
+        moods += t.elapsed().as_secs_f64() * 1e3;
+        g.events.clear();
+    }
+    let n = N as f64;
+    eprintln!(
+        "{} robots, {} demigods: {:.2} ms a frame (worst {worst:.2}), the moods {:.3}",
+        g.crowd.bots.len(),
+        g.mechs.len(),
+        all / n,
+        moods / n
+    );
+}

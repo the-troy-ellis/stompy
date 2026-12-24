@@ -21,6 +21,7 @@ mod fighting;
 mod furnace;
 mod knockdown;
 mod lasers;
+mod moods;
 mod ore_chunks;
 mod ore_loop;
 mod printing;
