@@ -73,20 +73,113 @@ pub fn on_road(r: f32, a: f32) -> bool {
     (r * off.sin()).abs() < gate_w(spoke) / 2. + ROAD
 }
 
+/// A gate's towers, across: the robots' gates', and the great one's.
+pub const TOWER_W: f32 = 3.4;
+pub const GREAT_TOWER_W: f32 = 5.;
+/// A wall panel's length (about), the stretch between two posts, and what it takes to knock it in
+/// (docs/specs/17-breaking-buildings.md: "it should be able to be shot down but not walked
+/// through"). Balance-relevant: a starting value.
+pub const PANEL: f32 = 6.;
+pub const PANEL_HP: f32 = 60.;
+/// The run of wall from spoke `s`'s gate to the next's: the angle it starts at, how many panels it
+/// has, and the angle each takes.
+pub fn run(s: usize) -> (f32, usize, f32) {
+    let half = |s: usize| {
+        let tw = if s == SPOKES / 2 {
+            GREAT_TOWER_W
+        } else {
+            TOWER_W
+        };
+        (gate_w(s) / 2. + tw) / WALL_R
+    };
+    let a0 = spoke_a(s as f32) + half(s);
+    let a1 = spoke_a(s as f32 + 1.) - half((s + 1) % SPOKES);
+    let n = ((a1 - a0) * WALL_R / PANEL).ceil().max(1.) as usize;
+    (a0, n, (a1 - a0) / n as f32)
+}
+/// How many panels the wall has, numbered run by run.
+pub fn panels() -> usize {
+    (0..SPOKES).map(|s| run(s).1).sum()
+}
+/// The panel at angle `a`: none in a gate or its towers.
+pub fn panel_of(a: f32) -> Option<usize> {
+    let mut first = 0;
+    for s in 0..SPOKES {
+        let (a0, n, da) = run(s);
+        let k = (a - a0).rem_euclid(TAU) / da;
+        if k < n as f32 {
+            return Some(first + k as usize);
+        }
+        first += n;
+    }
+    None
+}
+/// Panel `n`'s middle, from the furnace's foot, and the angle it's at.
+pub fn panel_a(mut n: usize) -> f32 {
+    for s in 0..SPOKES {
+        let (a0, m, da) = run(s);
+        if n < m {
+            return a0 + (n as f32 + 0.5) * da;
+        }
+        n -= m;
+    }
+    0.
+}
+pub fn panel_mid(n: usize) -> V3 {
+    let a = panel_a(n);
+    v3(a.sin() * WALL_R, WALL_H / 2., a.cos() * WALL_R)
+}
+/// Where a ray crosses the wall round `o` (at most twice), and which panel: none for a gate's
+/// tower. Over the wall and through a gate's opening it doesn't.
+pub fn wall_ray(o: V3, from: V3, d: V3, max: f32) -> Vec<(f32, Option<usize>)> {
+    let (x, z) = (from.x - o.x, from.z - o.z);
+    let a = d.x * d.x + d.z * d.z;
+    let b = x * d.x + z * d.z;
+    let disc = b * b - a * (x * x + z * z - WALL_R * WALL_R);
+    if a < 1e-9 || disc < 0. {
+        return vec![];
+    }
+    let mut out = vec![];
+    for t in [(-b - disc.sqrt()) / a, (-b + disc.sqrt()) / a] {
+        let y = from.y + d.y * t - o.y;
+        if t < 0. || t > max || !(0. ..=WALL_H).contains(&y) {
+            continue;
+        }
+        let at = (x + d.x * t).atan2(z + d.z * t);
+        let (along, spoke, _) = gate_at(at, WALL_R);
+        if along.abs() < gate_w(spoke) / 2. {
+            continue;
+        }
+        out.push((t, panel_of(at)));
+    }
+    out
+}
+/// The nearest spoke to angle `a`: how far round from its middle that is at `r` out, which spoke,
+/// and its angle.
+fn gate_at(a: f32, r: f32) -> (f32, usize, f32) {
+    let step = TAU / SPOKES as f32;
+    let rel = a - spoke_a(0.);
+    let s = (rel / step).round();
+    let along = r * (rel - s * step).sin();
+    let spoke = (s as i32).rem_euclid(SPOKES as i32) as usize;
+    (along, spoke, spoke_a(s))
+}
+
 /// The wall round `o` stops a body `rad` across at (`x`, `z`): pushed back to the side of it it's
-/// on, or, in a gate, off the gate's sides. Where it ends up.
-pub fn wall_push(o: V3, x: f32, z: f32, rad: f32) -> (f32, f32) {
+/// on, or, in a gate, off the gate's sides; a panel knocked in (`hp`) lets it through. Where it
+/// ends up.
+pub fn wall_push(o: V3, hp: &[f32], x: f32, z: f32, rad: f32) -> (f32, f32) {
     let (dx, dz) = (x - o.x, z - o.z);
     let r = hypot2(dx, dz);
     let band = WALL_T / 2. + rad;
     if (r - WALL_R).abs() >= band || r < 1e-3 {
         return (x, z);
     }
-    let step = TAU / SPOKES as f32;
-    let rel = dx.atan2(dz) - spoke_a(0.);
-    let s = (rel / step).round();
-    let along = r * (rel - s * step).sin();
-    let spoke = (s as i32).rem_euclid(SPOKES as i32) as usize;
+    let at = dx.atan2(dz);
+    if panel_of(at).is_some_and(|n| hp.get(n).is_some_and(|h| *h <= 0.)) {
+        return (x, z);
+    }
+    let (along, spoke, a) = gate_at(at, r);
     let hw = gate_w(spoke) / 2.;
     if along.abs() < hw {
         // In the gate: kept off its sides.
@@ -94,7 +187,6 @@ pub fn wall_push(o: V3, x: f32, z: f32, rad: f32) -> (f32, f32) {
         if over <= 0. {
             return (x, z);
         }
-        let a = spoke_a(s);
         let across = (a.cos(), -a.sin());
         let k = -sign(along) * over;
         return (x + across.0 * k, z + across.1 * k);
@@ -199,6 +291,7 @@ pub fn lay(g: &mut Game, c: usize) {
     }
     let city = &mut g.cities[c];
     city.wall = true;
+    city.wall_hp = vec![PANEL_HP; panels()];
     city.shacks = shacks;
 }
 /// The robots city `c`'s shacks sleep.

@@ -233,7 +233,7 @@ fn answer(g: &mut Game, you: Option<You>, dt: f32) {
         bt.cheer = (bt.cheer - dt).max(0.);
         bt.lift = (bt.lift - dt).max(0.);
         bt.wary = (bt.wary - dt).max(0.);
-        if bt.job == Job::Flat {
+        if matches!(bt.job, Job::Flat | Job::Fall) {
             continue;
         }
         if let Act::Trip(t) = &mut bt.act {

@@ -120,7 +120,9 @@ their pads, it slides round one it walks into, and it breaks nothing; where
 they stand too close for it, it stops. Faster, it wades through them, a
 storey at a time, each one it breaks a hitch in its stride; a dash goes
 through harder. Coming down on a home from the air flattens it whole. The
-temple stops you (`specs/17-breaking-buildings.md`).
+temple stops you (`specs/17-breaking-buildings.md`). Every weapon bites a home
+where it lands: sweep along a storey's wall to drop it, or shoot through the
+holes. Your side's demigods walk carefully at home until a foe is close.
 
 And **CITY TEST** (the owner, 2026-12-06: "Lets make a new test map for
 city work"): one city of yours in the middle of the map, built out (every

@@ -61,6 +61,13 @@ impl Scene {
                     let m = base * M4::s(H * 1.35, H * 0.1, H * 1.35);
                     draw(self, m, shape, b.team, 0, false);
                 }
+                Job::Fall => {
+                    // Head over heels out of a shot-up home.
+                    let spin = g.time * 9. + own;
+                    let m = base * M4::t(0., 0.8, 0.) * M4::rx(spin) * M4::rz(spin * 0.3);
+                    let m = m * M4::t(0., -0.8, 0.) * M4::s1(H);
+                    draw(self, m, shape, b.team, BOT_CHEER, true);
+                }
                 _ => {
                     // Its walk frame by how far it's walked (its feet keep pace with the
                     // ground), a little bob; a cheer, hopping; leaning in to mine.

@@ -139,9 +139,14 @@ fn the_demigod_you_left_fights_on_and_can_be_hit() {
     (m.x, m.z, m.y) = (o.x, o.z, g.ter.height(o.x, o.z));
     let foe = new_mech(&mut g, Ch::Kestrel, 1, o.x - 70., o.z, 0.).unwrap();
     let (mine, theirs) = (total_hp(&g.mechs[id]), total_hp(&g.mechs[foe]));
-    steps(&mut g, &input(), 60 * 40);
+    // (yours mends again near home, so its worst is what counts)
+    let mut worst = mine;
+    for _ in 0..60 * 40 {
+        steps(&mut g, &input(), 1);
+        worst = worst.min(total_hp(&g.mechs[id]));
+    }
     assert!(total_hp(&g.mechs[foe]) < theirs, "it shoots");
-    assert!(total_hp(&g.mechs[id]) < mine, "and is shot at");
+    assert!(worst < mine, "and is shot at");
     assert_eq!(g.seat, Seat::Digger, "you're still in the digger");
 }
 

@@ -87,7 +87,12 @@ crumple (a foot from the air flattening a home, by how tall it was: a bigger
 kick than the landing's, a long crunch with clanks in it, a deep thump, a big
 ring of dust, a long rumble), wade (your body breaking a storey at speed: a
 bump of the view, the body jolted, a short thud in the hands, and a hitch in
-the stride: a third of its speed for a quarter of a second). The dash's (`15-dash.md`): dash (off on the jets: a drop
+the stride: a third of its speed for a quarter of a second), and from part 2 plateOut (plates
+knocked out of a home, by how many, less the further away: a tap of the view, a
+bang and a tear, the plate ringing off, a tick in the hands) and templeDown (a
+temple falling: the longest, deepest shake there is, a long heavy rumble). A
+plate pushed in only clanks; a storey catching fire whoomps, and the nearest
+fire crackles. The dash's (`15-dash.md`): dash (off on the jets: a drop
 of the eye, a sharp shake, the body crouching and springing, the torso rolling
 away from the way it goes, a short low cough, a puff, a strong buzz in the
 hands; it comes down with land, light; into a demigod, punch, with the

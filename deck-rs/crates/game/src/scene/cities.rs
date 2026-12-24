@@ -2,6 +2,7 @@
 //! surgeon, its gaze, BUILD's plan and the rings round the bodies in range
 //! (docs/specs/13-furnace-and-surgeon.md).
 use super::*;
+use crate::citygfx::Hurt;
 use stompy_sim::city::City;
 use stompy_sim::print::{self, Building, Kind};
 
@@ -33,17 +34,33 @@ fn shown(bd: &Building) -> Vec<u8> {
     bd.floors[..n].iter().map(|f| f.id).collect()
 }
 /// Each shown storey's panels knocked out and pushed in (`print::Floor`), from the ground up.
-fn hurt(bd: &Building) -> Vec<(u16, u16)> {
+fn hurt(bd: &Building) -> Vec<Hurt> {
     let n = (bd.printed.ceil() as usize).max(1).min(bd.floors.len());
-    bd.floors[..n].iter().map(|f| (f.holes, f.dents)).collect()
+    bd.floors[..n]
+        .iter()
+        .map(|f| Hurt {
+            holes: f.holes,
+            dents: f.dents,
+            // Only a dent's place shows.
+            mark: std::array::from_fn(|p| {
+                if f.dents & (1 << p) != 0 {
+                    f.mark[p]
+                } else {
+                    0
+                }
+            }),
+        })
+        .collect()
 }
 /// A home's storeys' numbers and what's knocked out of them, as a key.
-fn ids_key(ids: &[u8], hurt: &[(u16, u16)]) -> u64 {
+fn ids_key(ids: &[u8], hurt: &[Hurt]) -> u64 {
     let k = ids.iter().fold(0u64, |k, &id| {
         k.wrapping_mul(17).wrapping_add(id as u64 + 1)
     });
-    hurt.iter().fold(k, |k, &(h, d)| {
-        (k ^ ((h as u64) << 16 | d as u64)).wrapping_mul(0x100_0000_01B3)
+    let mix = |k: u64, v: u64| (k ^ v).wrapping_mul(0x100_0000_01B3);
+    hurt.iter().fold(k, |k, h| {
+        let k = mix(k, (h.holes as u64) << 16 | h.dents as u64);
+        h.mark.iter().fold(k, |k, &m| mix(k, m as u64))
     })
 }
 
@@ -178,7 +195,7 @@ impl Scene {
         let drawing = self.draw_tubes(gl, g, cm, c, city);
         for (b, bd) in city.buildings.iter().enumerate() {
             self.draw_building(gl, cm, c, t, city.wall, bd, eye);
-            if bd.kind == Kind::Temple && !bd.waiting() {
+            if bd.kind == Kind::Temple && !bd.waiting() && bd.printed > 0. {
                 self.draw_temple(gl, city, bd, drawing.contains(&b), cm);
             }
         }
@@ -205,7 +222,7 @@ impl Scene {
         }
         if self.sprawl[c]
             .as_ref()
-            .is_none_or(|s| s.n != city.shacks.len())
+            .is_none_or(|s| s.n != crate::sprawlgfx::standing(city))
         {
             let paint = crate::look::paint(city.team);
             self.sprawl[c] = Some(crate::sprawlgfx::sprawl_meshes(gl, city, paint));
@@ -621,27 +638,38 @@ impl Scene {
         gl: &Gl,
         seed: u32,
         ids: &[u8],
-        hurt: &[(u16, u16)],
+        hurt: &[Hurt],
         t: usize,
         class: crate::citygfx::Class,
     ) -> Option<&crate::citygfx::HomeMeshes> {
-        let key = (seed, ids_key(ids, hurt), t as u8, class);
-        if !self.homes.contains_key(&key) {
-            if self.home_builds >= HOME_BUILDS {
-                return None;
-            }
+        let (now, key) = (ids_key(ids, hurt), (seed, t as u8, class));
+        let whole = hurt.iter().all(|h| *h == Hurt::default());
+        let ready = if whole {
+            self.homes.contains_key(&(seed, now, t as u8, class))
+        } else {
+            self.hurt_homes.get(&key).is_some_and(|(k, _)| *k == now)
+        };
+        if !ready && self.home_builds < HOME_BUILDS {
             self.home_builds += 1;
-            let m = crate::citygfx::home_meshes(
-                gl,
-                seed,
-                ids,
-                hurt,
-                crate::look::paint(t as u8),
-                class,
-            );
-            self.homes.insert(key, m);
+            let paint = crate::look::paint(t as u8);
+            let m = crate::citygfx::home_meshes(gl, seed, ids, hurt, paint, class);
+            // A hurt one is built over each time it's hit, and what it was is let go.
+            if whole {
+                self.homes.insert((seed, now, t as u8, class), m);
+            } else if let Some((_, was)) = self.hurt_homes.insert(key, (now, m)) {
+                was.free(gl);
+            }
         }
-        self.homes.get(&key)
+        // Not its turn to be built yet: as it was before the hit, rather than nothing.
+        let hurt = self.hurt_homes.get(&key);
+        if whole {
+            let m = self.homes.get(&(seed, now, t as u8, class));
+            m.or(hurt.map(|h| &h.1))
+        } else {
+            let first = ids_key(ids, &vec![Hurt::default(); ids.len()]);
+            let m = hurt.map(|h| &h.1);
+            m.or_else(|| self.homes.get(&(seed, first, t as u8, class)))
+        }
     }
 
     /// A building as far as it's printed: cut at the print's height with the molten band, a stake
@@ -659,8 +687,8 @@ impl Scene {
     ) {
         let one = [1., 1., 1.];
         let p = bd.pos;
-        if bd.kind == Kind::Home && bd.floors.is_empty() {
-            return; // flattened: its rubble is all there is
+        if bd.floors.is_empty() {
+            return; // flattened, or fallen: its rubble is all there is
         }
         if bd.printed <= 0.01 {
             gl.draw(

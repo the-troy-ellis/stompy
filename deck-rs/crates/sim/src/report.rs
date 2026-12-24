@@ -53,6 +53,7 @@ pub fn rows(g: &Game, c: usize) -> Vec<Row> {
                 }
                 Kind::Home if bd.making > 0. => Some(Doing::Robot(bd.making / CULTIST_T)),
                 Kind::Home => None,
+                Kind::Temple if bd.storeys == 0 => None, // fallen
                 Kind::Temple => {
                     let (cost, time) = factory::demigod_cost(city.kind);
                     if factory::standing(g, c) >= DEMIGODS {
@@ -103,7 +104,7 @@ pub fn jobs(g: &Game, c: usize) -> Jobs {
             Job::Out | Job::Mining => j.digging += 1,
             Job::Home => j.carrying += 1,
             Job::Tip => j.tipping += 1,
-            Job::Idle => j.idle += 1,
+            Job::Idle | Job::Fall => j.idle += 1,
             Job::Flat => {}
         }
     }

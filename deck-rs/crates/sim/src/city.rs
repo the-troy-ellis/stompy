@@ -73,6 +73,8 @@ pub struct City {
     pub made: Vec<MechId>,
     /// Its wall, and the robots' shacks outside it (`sprawl.rs`): only CITY TEST's has them.
     pub wall: bool,
+    /// What each of its wall's panels can still take (`sprawl::panels`).
+    pub wall_hp: Vec<f32>,
     pub shacks: Vec<crate::sprawl::Shack>,
 }
 #[derive(Clone, Debug, Default)]
@@ -159,6 +161,7 @@ pub fn found(g: &mut Game, pos: V3, team: u8, kind: Ch) -> usize {
         buildings: vec![],
         made: vec![],
         wall: false,
+        wall_hp: vec![],
         shacks: vec![],
     });
     crate::print::first(g, c);
@@ -473,10 +476,12 @@ pub fn posts(g: &Game, c: usize) -> Vec<(V3, f32)> {
 pub fn solid(g: &mut Game) {
     for c in 0..g.cities.len() {
         let posts = posts(g, c);
-        let (o, wall) = (g.cities[c].pos, g.cities[c].wall);
-        for m in g.mechs.iter_mut().filter(|m| m.alive) {
+        let Game { cities, mechs, .. } = g;
+        let (o, wall) = (cities[c].pos, cities[c].wall);
+        for m in mechs.iter_mut().filter(|m| m.alive) {
             if wall {
-                (m.x, m.z) = crate::sprawl::wall_push(o, m.x, m.z, m.radius());
+                let hp = &cities[c].wall_hp;
+                (m.x, m.z) = crate::sprawl::wall_push(o, hp, m.x, m.z, m.radius());
             }
             for &(at, r) in &posts {
                 let (dx, dz) = (m.x - at.x, m.z - at.z);

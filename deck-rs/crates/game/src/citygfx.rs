@@ -872,21 +872,7 @@ pub fn nozzle(paint: [f32; 3]) -> Builder {
     b
 }
 
-/// The sanctum behind the court, its tiers from the bottom: width, height, depth and the
-/// middle's z (the gate to +z).
-const SANCTUM: [(f32, f32, f32, f32); 3] = [
-    (20., 8., 11., -8.5),
-    (15., 5., 8.5, -9.),
-    (10., 3.5, 6., -9.5),
-];
-/// The court open to the sky, where the bed is: its walls' inner faces (x), their height, and
-/// from where to where it runs (z). The gate's pylons: their inner faces, height and middle (z).
-const COURT_X: f32 = 11.6;
-const COURT_H: f32 = 9.;
-const COURT_Z: (f32, f32) = (-3., 11.);
-const GATE_X: f32 = 8.5;
-const GATE_H: f32 = 16.;
-const GATE_Z: f32 = 12.5;
+use stompy_sim::homes::{COURT_H, COURT_X, COURT_Z, GATE_H, GATE_X, GATE_Z, SANCTUM};
 /// The patron's head sits on the sanctum's top, this far up and back from where the old
 /// temple's did (its features are placed as they were, then moved).
 const HEAD_UP: f32 = 3.5;
@@ -1413,17 +1399,31 @@ fn body_box(s: &Storey) -> stompy_sim::homes::Storey {
         dx: s.dx,
     }
 }
+/// What's been done to a storey (`print::Floor`): its panels knocked out and pushed in, and where
+/// on each the blow landed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Hurt {
+    pub holes: u16,
+    pub dents: u16,
+    pub mark: [u8; stompy_sim::homes::PANELS],
+}
 /// Where plate `p` of storey number `id` was hit and pushed in: one to three dimples, each its
-/// middle across and up from the plate's middle, how deep and how wide.
-fn dimples(seed: u32, id: u8, p: usize, pw: f32, ph: f32) -> Vec<[f32; 4]> {
+/// middle across and up from the plate's middle, how deep and how wide. The first is where the
+/// blow landed (`mark`), if that's known.
+fn dimples(seed: u32, id: u8, p: usize, mark: u8, pw: f32, ph: f32) -> Vec<[f32; 4]> {
     let mut d = Dice::new(seed, 2000 + id as u32 * 16 + p as u32);
     let n = 1 + d.pick(3);
     (0..n)
         .map(|i| {
             let k = if i == 0 { 1. } else { 0.6 };
+            let (x, y) = (d.range(-0.3, 0.3), d.range(-0.3, 0.3));
+            let hit = stompy_sim::homes::marked(mark).filter(|_| i == 0);
+            let (x, y) = hit.map_or((x, y), |(x, y)| {
+                (x.clamp(-0.36, 0.36), y.clamp(-0.36, 0.36))
+            });
             [
-                d.range(-0.3, 0.3) * pw,
-                d.range(-0.3, 0.3) * ph,
+                x * pw,
+                y * ph,
                 d.range(0.28, 0.5) * k,
                 d.range(0.5, 0.85) * k.sqrt(),
             ]
@@ -1483,7 +1483,8 @@ const ROOM: [f32; 3] = [0.36, 0.28, 0.22];
 /// it (`homes::panel`). A plate pushed in folds at its middle, darker; one knocked out is gone,
 /// torn plate round the hole and the rods that held it bent out, and the room behind it shows.
 /// `id` is the storey's own number, so its tears are its own.
-fn storey_body(b: &mut Builder, s: &Storey, holes: u16, dents: u16, seed: u32, id: u8) {
+fn storey_body(b: &mut Builder, s: &Storey, hurt: &Hurt, seed: u32, id: u8) {
+    let &Hurt { holes, dents, mark } = hurt;
     let (sw, sh, sd, y0, dx) = (s.w, s.h, s.d, s.y0, s.dx);
     if holes | dents == 0 {
         b.bbox(t(dx, y0 + sh * 0.5, 0.), v3(sw, sh, sd), 0.2, 1., s.col);
@@ -1589,7 +1590,14 @@ fn storey_body(b: &mut Builder, s: &Storey, holes: u16, dents: u16, seed: u32, i
             continue;
         }
         if dents & bit != 0 {
-            crumpled(b, m, pw, sh - 0.04, &dimples(seed, id, p, pw, sh), s.col);
+            crumpled(
+                b,
+                m,
+                pw,
+                sh - 0.04,
+                &dimples(seed, id, p, mark[p], pw, sh),
+                s.col,
+            );
         } else {
             b.cube(
                 m * t(0., 0., -0.09) * M4::s(pw - 0.02, sh - 0.04, 0.18),
@@ -1675,7 +1683,7 @@ pub fn home(seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> Builder {
 fn home_parts(
     seed: u32,
     ids: &[u8],
-    hurt: &[(u16, u16)],
+    hurt: &[Hurt],
     paint: [f32; 3],
     class: Class,
 ) -> (Builder, Builder) {
@@ -1753,8 +1761,9 @@ fn home_parts(
     for k in 0..n {
         let s = finish(seed, ids, k, class);
         let (sw, sh, sd, y0, dx) = (s.w, s.h, s.d, s.y0, s.dx);
-        let (holes, dents) = hurt.get(k).copied().unwrap_or((0, 0));
-        storey_body(&mut b, &s, holes, dents, seed, ids[k]);
+        let shot = hurt.get(k).copied().unwrap_or_default();
+        let Hurt { holes, dents, mark } = shot;
+        storey_body(&mut b, &s, &shot, seed, ids[k]);
         class_storey(&mut b, &mut g, &s, k, n, class, paint, seed);
         if let Some(side) = s
             .rust
@@ -1795,7 +1804,7 @@ fn home_parts(
             let c = if dents & p != 0 {
                 let q = window_panel(&s, c);
                 let (mid, _, pw) = stompy_sim::homes::panel(&body_box(&s), q);
-                let dd = dimples(seed, ids[k], q, pw, sh);
+                let dd = dimples(seed, ids[k], q, mark[q], pw, sh);
                 c - v3(0., 0., dent_at(&dd, c.x - mid.x, c.y - mid.y, pw, sh))
             } else {
                 c
@@ -3088,11 +3097,11 @@ pub fn home_far(seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> Builder
 }
 /// The lenses of storey `k` of the home with seed `seed` (the windows not boarded over), white,
 /// to draw glowing when someone's in.
-pub fn home_lit(seed: u32, ids: &[u8], hurt: &[(u16, u16)], k: usize, class: Class) -> Builder {
+pub fn home_lit(seed: u32, ids: &[u8], hurt: &[Hurt], k: usize, class: Class) -> Builder {
     let mut b = Builder::default();
     let s = finish(seed, ids, k, class);
     let lens = class.glow();
-    let (holes, dents) = hurt.get(k).copied().unwrap_or((0, 0));
+    let Hurt { holes, dents, .. } = hurt.get(k).copied().unwrap_or_default();
     if holes != 0 {
         // The room's lamp, hanging in the middle: a hole glows like a window.
         b.bbox(
@@ -3264,11 +3273,24 @@ pub struct HomeMeshes {
     pub lit: Vec<Mesh>,
     pub lit_all: Mesh,
 }
+impl HomeMeshes {
+    pub fn free(self, gl: &Gl) {
+        let HomeMeshes {
+            near,
+            far,
+            lit,
+            lit_all,
+        } = self;
+        for m in [near, far, lit_all].into_iter().chain(lit) {
+            gl.free(m);
+        }
+    }
+}
 pub fn home_meshes(
     gl: &Gl,
     seed: u32,
     ids: &[u8],
-    hurt: &[(u16, u16)],
+    hurt: &[Hurt],
     paint: [f32; 3],
     class: Class,
 ) -> HomeMeshes {
@@ -3416,7 +3438,11 @@ mod tests {
     fn a_hurt_home_stays_in_budget() {
         // Every storey shot up: its frame, its plates, its room, the tears.
         let p = crate::look::paint(0);
-        let hurt = [(0b0000_0101_0010_0010, 0b0000_0010_0100_0101); 3];
+        let hurt = [Hurt {
+            holes: 0b0000_0101_0010_0010,
+            dents: 0b0000_0010_0100_0101,
+            ..Default::default()
+        }; 3];
         for seed in (0..20).map(|k| home_seed(0, k % 3, k, 0)) {
             let whole = home(seed, &WHOLE[..3], p, Class::Plain).tris();
             let shot = home_parts(seed, &WHOLE[..3], &hurt, p, Class::Plain)

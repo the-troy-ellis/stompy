@@ -705,11 +705,16 @@ pub fn step_shots(g: &mut Game, dt: f32) {
                 damage(g, t, h.point, s.dmg, Some(s.owner), false, false);
                 on_shot_hit(g, &s, t, h.point);
             }
+            if let Some(what) = h.built {
+                crate::bite::strike(g, what, h.point, dir, s.dmg, false);
+            }
             if s.kind == WKind::Missile {
                 blast(g, h.point, s.dmg, s.owner, h.mech);
+                let r = crate::missiles::BLAST_R;
+                crate::bite::blast(g, h.point, s.dmg * 0.8, r, h.built);
             }
             // Only the big guns dig where they land.
-            if let Some(r) = crate::dig::dig_radius(s.wpn) {
+            if let Some(r) = crate::dig::dig_radius(s.wpn).filter(|_| h.built.is_none()) {
                 crate::dig::crater(g, h.point, r);
             }
             explode(g, h.point, false);
@@ -718,6 +723,7 @@ pub fn step_shots(g: &mut Game, dt: f32) {
         }
         if s.life <= 0. && s.kind == WKind::Missile && hit.is_none() {
             blast(g, s.p, s.dmg, s.owner, None);
+            crate::bite::blast(g, s.p, s.dmg * 0.8, crate::missiles::BLAST_R, None);
             explode(g, s.p, false);
         }
         g.shots[i] = s;

@@ -167,6 +167,12 @@ pub enum Sfx {
     /// A storey (or a shack) giving way, k by what drops on it; a home flattened whole from the
     /// air, k by how tall it was (docs/specs/17-breaking-buildings.md).
     Crunch(f32),
+    /// Weapons against buildings (`bite.rs`): a plate pushed in; plates knocked out, k by how
+    /// many; a storey catching fire; the nearest fire's crackle.
+    Dent,
+    Plate(f32),
+    Catch,
+    Crackle,
     Crumple(f32),
 }
 impl Sfx {
@@ -232,6 +238,10 @@ impl Sfx {
             Sfx::Settle => "settle",
             Sfx::Collapse => "collapse",
             Sfx::Crunch(_) => "crunch",
+            Sfx::Dent => "dent",
+            Sfx::Plate(_) => "plate",
+            Sfx::Catch => "catch",
+            Sfx::Crackle => "crackle",
             Sfx::Crumple(_) => "crumple",
         }
     }
@@ -830,6 +840,8 @@ pub struct Game {
     /// up (s), and which way out from its city each side comes from.
     pub stress: bool,
     pub stress_t: f32,
+    /// Until the nearest burning home next crackles (`bite::burn`).
+    pub crackle_t: f32,
     pub stress_side: [V3; 2],
     /// How many robots the stress test keeps (as many as it started with).
     pub stress_bots: usize,

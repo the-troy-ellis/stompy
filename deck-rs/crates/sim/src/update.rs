@@ -268,6 +268,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     step_particles(g, dt);
     step_debris(g, dt);
     crate::wreck::step(g, dt);
+    crate::bite::burn(g, dt);
     crate::wreck::smoulder(g, dt);
     crate::stress::step(g, dt);
     step_wrecks(g, dt);

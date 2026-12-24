@@ -818,31 +818,9 @@ fn crowd_lineup(g: &mut stompy_sim::Game, scene: &mut Scene, round: f32) -> Cam 
 /// on the middle ring, stacks dropped onto what's left and tops knocked off; on the outer, the
 /// towers cut at their foot and homes flattened; shacks broken by the wall; the rubble left to
 /// land.
-/// A shot at panel `p` of storey `k`: knocked out (`hole`) or only pushed in, the panels beside it
-/// and over and under it pushed in.
-fn blast(floors: &mut [stompy_sim::print::Floor], k: usize, p: usize, hole: bool) {
-    let side = p / 3 * 3;
-    let next = [side + (p + 1) % 3, side + (p + 2) % 3];
-    let f = &mut floors[k];
-    if hole {
-        f.holes |= 1 << p;
-        for q in next {
-            f.dents |= 1 << q;
-        }
-    } else {
-        f.dents |= 1 << p;
-    }
-    for k in [k.wrapping_sub(1), k + 1] {
-        if let Some(f) = floors.get_mut(k) {
-            f.dents |= 1 << p;
-        }
-    }
-    for f in floors.iter_mut() {
-        f.dents &= !f.holes;
-    }
-}
 fn wreck_test(g: &mut stompy_sim::Game) {
-    use stompy_sim::wreck;
+    use stompy_sim::bite::{self, Struck};
+    use stompy_sim::{homes, wreck};
     let c = 0;
     for b in 0..g.cities[c].buildings.len() {
         let bd = &g.cities[c].buildings[b];
@@ -866,10 +844,16 @@ fn wreck_test(g: &mut stompy_sim::Game) {
             _ => {}
         }
     }
-    // Shot up: panels knocked out and pushed in round where the shots landed (the look for
-    // part 2, "Plate and frame"; nothing in play does this yet).
+    // Shot up as weapons do it (`stompy_sim::bite`): a shell that knocks a plate out and pushes
+    // in the ones by it, or only pushes it in; the temple badly hurt; a panel of the wall down.
     for b in 0..g.cities[c].buildings.len() {
-        let bd = &mut g.cities[c].buildings[b];
+        let bd = &g.cities[c].buildings[b];
+        if bd.kind == stompy_sim::print::Kind::Temple {
+            let (what, at) = (Struck::Temple { c, b }, bd.pos + v3(0., 5., 0.));
+            let most = stompy_sim::print::TEMPLE_HP;
+            bite::strike(g, what, at, v3(0., 0., -1.), most * 0.75, true);
+            continue;
+        }
         if bd.kind != stompy_sim::print::Kind::Home {
             continue;
         }
@@ -897,16 +881,29 @@ fn wreck_test(g: &mut stompy_sim::Game) {
             (2, 1 | 2, _) => &[(1, 2, true), (0, 1, false)],
             _ => &[],
         };
+        let burning = bd.slot % 3 != 2;
         for &(k, p, hole) in hits {
-            if k < n {
-                blast(&mut bd.floors, k, p, hole);
+            if k >= n {
+                continue;
             }
+            let (st, _) = wreck::storey_at(g, c, b, k);
+            let bd = &g.cities[c].buildings[b];
+            let (l, out, _) = homes::panel(&st, p);
+            let off = v3(0., 0.5 - (p % 3) as f32 * 0.4, 0.);
+            let (at, dir) = (homes::world(bd, l + off), homes::world_dir(bd, out) * -1.);
+            let dmg = if hole { 7. } else { 2.5 };
+            bite::strike(g, Struck::Storey { c, b, k, p }, at, dir, dmg, true);
         }
         // Most of them burning still, the rest smouldering.
-        let burning = bd.slot % 3 != 2;
-        for f in bd.floors.iter_mut().filter(|f| f.holes != 0) {
+        let floors = &mut g.cities[c].buildings[b].floors;
+        for f in floors.iter_mut().filter(|f| f.holes != 0) {
             f.burn = if burning { 1e3 } else { 0. };
         }
+    }
+    if let Some(n) = stompy_sim::sprawl::panel_of(stompy_sim::print::spoke_a(1.7)) {
+        let mid = g.cities[c].pos + stompy_sim::sprawl::panel_mid(n);
+        let out = v3(mid.x - g.cities[c].pos.x, 0., mid.z - g.cities[c].pos.z);
+        wreck::break_wall(g, c, n, mid + out);
     }
     let mut s = 0;
     while s < g.cities[c].shacks.len() {

@@ -126,6 +126,8 @@ pub fn voice_pool(v: Vo) -> &'static [&'static str] {
         Vo::Inbound => &["Reinforcements inbound."],
     }
 }
+/// Your temple fallen (the owner, 2026-12-09: "keep").
+pub const TEMPLE_DOWN: &str = "Temple down.";
 /// Seconds between dry lines: at most one a minute.
 pub const DRY_GAP: f32 = 60.;
 /// Warnings stay flat, always.

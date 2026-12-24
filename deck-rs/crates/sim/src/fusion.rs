@@ -29,7 +29,7 @@ fn near_miss(g: &Game, id: MechId, mz: V3, dir: V3, d: &WeaponDef) -> Option<Mec
         let miss = (v - dir * along).len();
         if miss > t.radius() + d.slack
             || best.is_some_and(|b| miss >= b.1)
-            || g.ter.ray(mz, v.norm(), v.len() - 1.).is_some()
+            || crate::geom::blocked(g, mz, center_of(t))
         {
             continue;
         }
@@ -206,6 +206,8 @@ pub fn update_pulses(g: &mut Game, dt: f32) {
             if let Some(r) = crate::dig::dig_radius(Wpn::Fusion) {
                 crate::dig::crater(g, at, r);
             }
+            let (dmg, r) = (crate::bite::PULSE_DMG, crate::bite::PULSE_R);
+            crate::bite::blast(g, pu.b, dmg, r, None);
             if g.mechs[pu.target].alive {
                 g.mechs[pu.target].hp[Sec::T.i()] = 0.;
                 destroy(g, pu.target, Some(pu.shooter));

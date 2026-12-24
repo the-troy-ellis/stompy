@@ -80,6 +80,12 @@ pub struct Scene {
         (u32, u64, u8, crate::citygfx::Class),
         crate::citygfx::HomeMeshes,
     >,
+    /// The shot-up ones as they are now, and what they were built from (`ids_key`): one a home,
+    /// built over as it's hit.
+    hurt_homes: std::collections::HashMap<
+        (u32, u8, crate::citygfx::Class),
+        (u64, crate::citygfx::HomeMeshes),
+    >,
     home_builds: usize,
     /// Each city's wall and sprawl, if it has them (`sprawlgfx`), by city.
     sprawl: Vec<Option<crate::sprawlgfx::SprawlMeshes>>,
@@ -435,6 +441,7 @@ impl Scene {
             mock_crowd: vec![],
             faces: vec![],
             homes: std::collections::HashMap::new(),
+            hurt_homes: std::collections::HashMap::new(),
             home_builds: 0,
             sprawl: vec![],
         }

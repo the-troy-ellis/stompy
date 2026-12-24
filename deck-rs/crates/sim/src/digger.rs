@@ -1766,7 +1766,8 @@ fn against_town(g: &mut Game, d: &mut Digger, push: f32, dt: f32) {
         }
         let below = under && depth_at(g, d.pos) > body;
         if g.cities[c].wall && !below && d.pos.y - ROLL_R < o.y + crate::sprawl::WALL_H {
-            let (x, z) = crate::sprawl::wall_push(o, d.pos.x, d.pos.z, ROLL_R);
+            let (x, z) =
+                crate::sprawl::wall_push(o, &g.cities[c].wall_hp, d.pos.x, d.pos.z, ROLL_R);
             let off = v3(x - d.pos.x, 0., z - d.pos.z);
             let over = off.len();
             if over > 1e-4 {

@@ -872,6 +872,28 @@ impl Audio {
                 ns.push((0.22, 0.16 + 0.12 * k, 2400., 300., Low, 0.));
                 os.push((Sine, 70., 30., 0.35 + 0.2 * k, 0.25 + 0.3 * k, 0.09));
             }
+            // A plate pushed in: a tinny clank. Plates knocked out: a bang, a tear, the plate
+            // ringing as it goes.
+            Sfx::Dent => {
+                os.push((Square, 620., 380., 0.05, 0.05, 0.));
+                ns.push((0.04, 0.09, 2600., 1200., Band, 0.));
+            }
+            Sfx::Plate(k) => {
+                ns.push((0.12 + 0.08 * k, 0.16 + 0.1 * k, 3400., 500., Low, 0.));
+                os.push((Square, 520., 210., 0.09, 0.07 + 0.03 * k, 0.));
+                os.push((Sine, 880., 640., 0.3, 0.06, 0.05));
+                os.push((Sine, 90., 45., 0.16, 0.18 + 0.16 * k, 0.));
+            }
+            // A storey catching: a whoomp, the air going in.
+            Sfx::Catch => {
+                ns.push((0.5, 0.22, 200., 900., Low, 0.04));
+                os.push((Sine, 48., 80., 0.4, 0.26, 0.04));
+            }
+            // The nearest fire: one crackle.
+            Sfx::Crackle => {
+                ns.push((0.012, 0.1, 4200., 2200., Band, 0.));
+                ns.push((0.16, 0.025, 500., 300., Low, 0.));
+            }
             // A home flattened from the air: a long crunch, clanks in it, a deep thump.
             Sfx::Crumple(k) => {
                 ns.push((0.7 + 0.3 * k, 0.3 + 0.15 * k, 2000., 120., Low, 0.));

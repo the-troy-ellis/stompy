@@ -17,18 +17,14 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use stompy_sim::city::City;
 use stompy_sim::math::*;
 use stompy_sim::print::{spoke_a, temples, SPOKES, STREETS, STREET_W};
-use stompy_sim::sprawl::{gate_w, Shack, WALL_H, WALL_R, WALL_T};
+use stompy_sim::sprawl::{self, gate_w, Shack, GREAT_TOWER_W, TOWER_W, WALL_H, WALL_R, WALL_T};
 
 /// A gate's towers: across and high; the great gate's; how high the robots' gates' lintels are
 /// and the great one's (a demigod walks under).
-const TOWER_W: f32 = 3.4;
 const TOWER_H: f32 = WALL_H + 3.5;
-const GREAT_TOWER_W: f32 = 5.;
 const GREAT_TOWER_H: f32 = 19.;
 const LINTEL: f32 = WALL_H + 0.4;
 const GREAT_LINTEL: f32 = 14.5;
-/// A wall panel's length (about).
-const PANEL: f32 = 6.;
 /// The shacks' materials: scrap, rust, ore, moss-green plate, tar, planks.
 const SCRAP: [f32; 3] = [0.36, 0.34, 0.31];
 const ORE: [f32; 3] = [0.42, 0.31, 0.2];
@@ -51,61 +47,23 @@ fn mix(a: [f32; 3], b: [f32; 3], k: f32) -> [f32; 3] {
 
 /// The wall, in the city's frame (the furnace's foot at the middle), and its lamps (drawn
 /// glowing).
-pub fn wall(paint: [f32; 3]) -> (Builder, Builder) {
+pub fn wall(paint: [f32; 3], hp: &[f32]) -> (Builder, Builder) {
     let (mut b, mut lit) = (Builder::default(), Builder::default());
     let r = WALL_R;
-    let half = |s: usize| {
-        let great = s == SPOKES / 2;
-        let tw = if great { GREAT_TOWER_W } else { TOWER_W };
-        (gate_w(s) / 2., tw)
-    };
+    let mut first = 0;
     for s in 0..SPOKES {
-        // The run of wall from this spoke's gate to the next's.
-        let (hw0, tw0) = half(s);
-        let (hw1, tw1) = half((s + 1) % SPOKES);
-        let a0 = spoke_a(s as f32) + (hw0 + tw0) / r;
-        let a1 = spoke_a(s as f32 + 1.) - (hw1 + tw1) / r;
-        let n = ((a1 - a0) * r / PANEL).ceil().max(1.) as usize;
-        let da = (a1 - a0) / n as f32;
+        // The run of wall from this spoke's gate to the next's, its panels knocked in left out.
+        let (a0, n, da) = sprawl::run(s);
+        let up = |k: usize| hp.get(first + k).is_none_or(|h| *h > 0.);
         let chord = 2. * r * (da / 2.).sin();
         for k in 0..n {
             let am = a0 + (k as f32 + 0.5) * da;
             let rc = r * (da / 2.).cos();
             let col = if k % 2 == 0 { PLATE } else { shade(PLATE, 0.9) };
-            b.bbox(
-                on_ring(am, rc, WALL_H / 2.),
-                v3(chord + 0.1, WALL_H, WALL_T),
-                0.08,
-                1.,
-                col,
-            );
-            cb(
-                &mut b,
-                on_ring(am, rc, 0.3),
-                v3(chord + 0.1, 0.6, WALL_T + 0.6),
-                shade(DARK, 1.6),
-            );
-            cb(
-                &mut b,
-                on_ring(am, rc, WALL_H + 0.18),
-                v3(chord + 0.2, 0.36, WALL_T + 0.5),
-                shade(STEEL, 0.8),
-            );
-            // The band in the city's colour, outside, and the teeth along the top.
-            cb(
-                &mut b,
-                on_ring(am, rc, WALL_H * 0.72) * M4::t(0., 0., WALL_T / 2. + 0.05),
-                v3(chord, 0.55, 0.12),
-                paint,
-            );
-            for i in 0..3 {
-                let x = (i as f32 - 1.) * chord / 3.;
-                cb(
-                    &mut b,
-                    on_ring(am, rc, WALL_H + 0.75) * M4::t(x, 0., WALL_T / 2. - 0.1),
-                    v3(chord / 3. * 0.55, 0.8, 0.5),
-                    shade(STEEL, 0.8),
-                );
+            if !up(k) {
+                stump(&mut b, am, rc, chord);
+            } else {
+                panel(&mut b, am, rc, chord, col, paint);
             }
             // A post at its far end (the towers are at the run's ends), a lamp on every other.
             if k + 1 < n {
@@ -128,8 +86,61 @@ pub fn wall(paint: [f32; 3]) -> (Builder, Builder) {
             }
         }
         gate(&mut b, &mut lit, s, paint);
+        first += n;
     }
     (b, lit)
+}
+/// A panel of it at angle `am`, `chord` long.
+fn panel(b: &mut Builder, am: f32, rc: f32, chord: f32, col: [f32; 3], paint: [f32; 3]) {
+    b.bbox(
+        on_ring(am, rc, WALL_H / 2.),
+        v3(chord + 0.1, WALL_H, WALL_T),
+        0.08,
+        1.,
+        col,
+    );
+    cb(
+        b,
+        on_ring(am, rc, 0.3),
+        v3(chord + 0.1, 0.6, WALL_T + 0.6),
+        shade(DARK, 1.6),
+    );
+    cb(
+        b,
+        on_ring(am, rc, WALL_H + 0.18),
+        v3(chord + 0.2, 0.36, WALL_T + 0.5),
+        shade(STEEL, 0.8),
+    );
+    // The band in the city's colour, outside, and the teeth along the top.
+    cb(
+        b,
+        on_ring(am, rc, WALL_H * 0.72) * M4::t(0., 0., WALL_T / 2. + 0.05),
+        v3(chord, 0.55, 0.12),
+        paint,
+    );
+    for i in 0..3 {
+        let x = (i as f32 - 1.) * chord / 3.;
+        cb(
+            b,
+            on_ring(am, rc, WALL_H + 0.75) * M4::t(x, 0., WALL_T / 2. - 0.1),
+            v3(chord / 3. * 0.55, 0.8, 0.5),
+            shade(STEEL, 0.8),
+        );
+    }
+}
+/// What's left of one knocked in: its foot, and torn plate standing up out of it.
+fn stump(b: &mut Builder, am: f32, rc: f32, chord: f32) {
+    cb(
+        b,
+        on_ring(am, rc, 0.3),
+        v3(chord + 0.1, 0.6, WALL_T + 0.6),
+        shade(DARK, 1.6),
+    );
+    for (k, h) in [1.6f32, 0.7, 1.1, 2.2].into_iter().enumerate() {
+        let x = (k as f32 / 3. - 0.5) * (chord - 0.8);
+        let m = on_ring(am, rc, 0.5 + h / 2.) * M4::t(x, 0., 0.) * M4::rz(0.25 - 0.17 * k as f32);
+        cb(b, m, v3(0.9, h, WALL_T * 0.5), shade(PLATE, 0.6));
+    }
 }
 
 /// Spoke `s`'s gate: two towers, a lintel over the opening; the great gate with its doors open
@@ -720,7 +731,7 @@ pub fn shack_far(b: &mut Builder, base: M4, s: &Shack, paint: [f32; 3]) {
 /// lit windows, in one mesh for each `CHUNK`-wide square of ground, and each square's middle (the
 /// city's frame). `n` is how many shacks it was built for.
 pub struct SprawlMeshes {
-    pub n: usize,
+    pub n: (usize, usize),
     pub wall: Option<(Mesh, Mesh)>,
     /// The finery inside it (`finery`): itself, its lamps, its pools.
     pub finery: Option<(Mesh, Mesh, Mesh)>,
@@ -758,9 +769,14 @@ pub fn sprawl_builders(city: &City, paint: [f32; 3]) -> (Vec<Chunk>, Vec<V3>) {
     let mid = sums.iter().map(|&(p, n)| p * (1. / n as f32)).collect();
     (chunks, mid)
 }
+/// What of it stands: its shacks and its wall's panels (its meshes are built again when one goes).
+pub fn standing(city: &City) -> (usize, usize) {
+    let up = city.wall_hp.iter().filter(|h| **h > 0.).count();
+    (city.shacks.len(), up)
+}
 pub fn sprawl_meshes(gl: &Gl, city: &City, paint: [f32; 3]) -> SprawlMeshes {
     let wall = city.wall.then(|| {
-        let (mut w, mut l) = wall(paint);
+        let (mut w, mut l) = wall(paint, &city.wall_hp);
         (w.upload(gl), l.upload(gl))
     });
     let finery = city.wall.then(|| {
@@ -775,7 +791,7 @@ pub fn sprawl_meshes(gl: &Gl, city: &City, paint: [f32; 3]) -> SprawlMeshes {
         lit.push(l.upload(gl));
     }
     SprawlMeshes {
-        n: city.shacks.len(),
+        n: standing(city),
         wall,
         finery,
         near,
@@ -791,7 +807,7 @@ mod tests {
     #[test]
     fn the_wall_and_a_shack_are_in_budget() {
         let paint = [0.3, 0.5, 0.8];
-        let (w, _) = wall(paint);
+        let (w, _) = wall(paint, &[]);
         assert!(w.tris() < 12000, "the wall: {}", w.tris());
         let mut most = 0;
         for seed in 1..60u32 {

@@ -580,6 +580,19 @@ fn decide_fire(g: &mut Game, id: MechId, dist: f32, to_yaw: f32, dt: f32) {
 }
 
 /// One enemy, one frame.
+/// Careful at home (docs/specs/17-breaking-buildings.md; the owner, 2026-12-24): in its own side's
+/// city a demigod walks this fast at most (under `wreck::CAREFUL`, so it breaks nothing), unless a
+/// foe it can see is nearer than this (m).
+const HOME_THR: f32 = 0.45;
+pub const HOME_FOE: f32 = 90.;
+/// Whether demigod `id` is in a city of its own side's, or about to walk into one.
+fn among_own(g: &Game, id: MechId) -> bool {
+    let e = &g.mechs[id];
+    let near = crate::print::SITE_R + 14.;
+    g.cities
+        .iter()
+        .any(|c| c.team == e.team && hypot2(e.x - c.pos.x, e.z - c.pos.z) < near)
+}
 pub fn think(g: &mut Game, id: MechId, dt: f32) {
     // Knocked down: it does nothing but mash (the update loop does that).
     if g.mechs[id].down.is_some() {
@@ -665,6 +678,11 @@ pub fn think(g: &mut Game, id: MechId, dt: f32) {
             (move_yaw, thr, jets) = (o.yaw, o.thr, o.jets);
         }
         g.mechs[id].jetting = jets;
+    }
+    // Among its own homes it goes carefully, stepping round them, unless there's a foe on it.
+    if !(seen && dist < HOME_FOE) && among_own(g, id) {
+        thr = thr.min(HOME_THR);
+        g.mechs[id].jetting = false;
     }
     let e = &mut g.mechs[id];
     let turn = e.ch.turn * dt * if e.stagger > 0. { STAGGER_TURN } else { 1. };

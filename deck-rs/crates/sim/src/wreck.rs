@@ -14,7 +14,8 @@
 //!
 //! The digger, curled up and fast, does as a demigod wading does, as hard as a dash (`ball`).
 //!
-//! The temple and the wall are solid to a demigod (`city::solid`): only weapons hurt them.
+//! The temple and the wall are solid to a demigod (`city::solid`): only weapons hurt them
+//! (`bite.rs`), and they fall here (`temple_down`, `break_wall`).
 use crate::data::*;
 use crate::effects::{dust_col, particle};
 use crate::feel::feel;
@@ -92,22 +93,23 @@ pub fn storey_at(g: &Game, c: usize, b: usize, k: usize) -> (homes::Storey, V3) 
     (s, homes::world(bd, v3(s.dx, s.y0 + s.h / 2., 0.)))
 }
 /// How near the eye something at `at` is, 1 on top of it to 0 this far off.
-fn near(g: &Game, at: V3, far: f32) -> f32 {
+pub fn near(g: &Game, at: V3, far: f32) -> f32 {
     1. - ((at - g.eye).len() / far).min(1.)
 }
 
-/// Storey `k` of home `b` in city `c` takes `dmg`, from `from` (where the blow came from, for
-/// which way its rubble goes); it gives way at none left. Whether it gave way.
+/// Storey `k` of home `b` in city `c` takes `dmg` from `from` (or from nowhere in particular), on
+/// the plates facing it (`bite::plates`). Whether it gave way.
 pub fn hurt(g: &mut Game, c: usize, b: usize, k: usize, dmg: f32, from: Option<V3>) -> bool {
-    let Some(f) = g.cities[c].buildings[b].floors.get_mut(k) else {
-        return false;
-    };
-    f.hp -= dmg;
-    if f.hp > 0. {
+    if k >= g.cities[c].buildings[b].floors.len() {
         return false;
     }
-    give_way(g, c, b, k, from);
-    true
+    let (s, _) = storey_at(g, c, b, k);
+    let bd = &g.cities[c].buildings[b];
+    let p = from.map_or(0, |f| {
+        let l = homes::local(bd, f);
+        homes::panel_at(&s, v3(l.x, 0., l.z))
+    });
+    crate::bite::plates(g, c, b, k, p, dmg, from)
 }
 /// Storey `k` of home `b` in city `c` gives way: rubble where it stood, and the storeys over it
 /// drop onto what's left (a pancake), or, the top one, its rubble falls round the home (away from
@@ -174,7 +176,7 @@ pub fn crumple(g: &mut Game, c: usize, b: usize) {
 /// Shack `s` of city `c` broken: its rubble, and it's gone.
 pub fn break_shack(g: &mut Game, c: usize, s: usize, from: Option<V3>) {
     let sh = g.cities[c].shacks.remove(s);
-    let h = SHACK_H + if sh.up { SHACK_UP_H } else { 0. };
+    let h = shack_h(&sh);
     let mid = sh.pos + v3(0., h / 2. - 0.5, 0.);
     let away = from.map(|f| {
         let d = v3(mid.x - f.x, 0., mid.z - f.z);
@@ -238,10 +240,66 @@ fn rubble(
             id,
             rest: false,
         };
-        if g.rubble.len() >= RUBBLE_MAX {
-            g.rubble.remove(0);
-        }
-        g.rubble.push(piece);
+        drop_piece(g, piece);
+    }
+}
+/// One more piece of rubble, the oldest gone if there are too many.
+pub fn drop_piece(g: &mut Game, piece: Rubble) {
+    if g.rubble.len() >= RUBBLE_MAX {
+        g.rubble.remove(0);
+    }
+    g.rubble.push(piece);
+}
+/// How high a shack stands.
+pub fn shack_h(sh: &crate::sprawl::Shack) -> f32 {
+    SHACK_H + if sh.up { SHACK_UP_H } else { 0. }
+}
+/// Panel `n` of city `c`'s wall shot down: it falls in, away from `from`, and leaves a gap.
+pub fn break_wall(g: &mut Game, c: usize, n: usize, from: V3) {
+    g.cities[c].wall_hp[n] = 0.;
+    let mid = g.cities[c].pos + crate::sprawl::panel_mid(n);
+    let d = v3(mid.x - from.x, 0., mid.z - from.z);
+    let away = Some(d * (1. / d.len().max(1e-3)));
+    let (w, h) = (crate::sprawl::PANEL, crate::sprawl::WALL_H);
+    rubble(
+        g,
+        mid,
+        v3(w * 0.7, h, w * 0.7),
+        RUBBLE,
+        n as u32,
+        SHACK,
+        away,
+        4.,
+    );
+    let k = 0.9 * near(g, mid, 120.);
+    feel(g, Feel::StoreyDown, None, k, 0., None, Some(mid));
+    g.sfx(Sfx::Crunch(0.8), Some(mid));
+    puff(g, mid - v3(0., h / 2., 0.), h, w, 9);
+}
+/// City `c`'s temple, building `b`, falls: a great heap, its fires with it. What it was printing is
+/// lost, and there's no more till a temple stands again (`print::place`, on its ruin).
+pub fn temple_down(g: &mut Game, c: usize, b: usize, from: V3) {
+    use crate::print::{TEMPLE_H, TEMPLE_R};
+    let bd = &mut g.cities[c].buildings[b];
+    bd.set_storeys(0);
+    (bd.printed, bd.making) = (0., 0.);
+    let (pos, sd) = (bd.pos, homes::home_seed(c, bd.ring, bd.gap, bd.slot));
+    let d = v3(pos.x - from.x, 0., pos.z - from.z);
+    let away = Some(d * (1. / d.len().max(1e-3)));
+    for k in 0..5 {
+        let mid = pos + v3(0., TEMPLE_H * (0.1 + 0.16 * k as f32), 0.);
+        let w = TEMPLE_R * (1.6 - 0.2 * k as f32);
+        rubble(g, mid, v3(w, 4., w), RUBBLE, sd, k, away, 7.);
+    }
+    for (x, y, z) in [(0., 6., -8.), (6., 4., 6.), (-7., 9., 2.)] {
+        crate::effects::explode(g, pos + v3(x, y, z), true);
+    }
+    let k = near(g, pos, 260.);
+    feel(g, Feel::TempleDown, None, k, 0., None, Some(pos));
+    g.sfx(Sfx::Crumple(1.), Some(pos));
+    puff(g, pos, 6., TEMPLE_R * 2., 26);
+    if g.cities[c].team == g.p().team {
+        g.say(crate::data::names::TEMPLE_DOWN, true, 0.);
     }
 }
 /// Dust out of every side of what came down, `w` across, `y` up from `pos`.
@@ -349,7 +407,7 @@ pub fn bodies(g: &mut Game, id: MechId, x0: f32, z0: f32, dt: f32) {
         let mut s = 0;
         while s < g.cities[c].shacks.len() {
             let sh = g.cities[c].shacks[s];
-            let roof = sh.pos.y + SHACK_H + if sh.up { SHACK_UP_H } else { 0. };
+            let roof = sh.pos.y + shack_h(&sh);
             if (sh.pos.x - p.x).abs() > r + 4.
                 || (sh.pos.z - p.z).abs() > r + 4.
                 || foot > roof
@@ -432,7 +490,7 @@ pub fn ball(g: &mut Game, d: &mut crate::digger::Digger, dt: f32) -> bool {
         let mut s = 0;
         while s < g.cities[c].shacks.len() {
             let sh = g.cities[c].shacks[s];
-            let roof = sh.pos.y + SHACK_H + if sh.up { SHACK_UP_H } else { 0. };
+            let roof = sh.pos.y + shack_h(&sh);
             let near = (sh.pos.x - d.pos.x).abs() < R + 4. && (sh.pos.z - d.pos.z).abs() < R + 4.;
             let hit = (near && lo < roof && hi > sh.pos.y + 0.5)
                 .then(|| circle_box(d.pos, R, sh.pos, sh.yaw, sh.w / 2., sh.d / 2.))
@@ -510,7 +568,7 @@ pub fn from_air(g: &mut Game, id: MechId) {
         let mut s = 0;
         while s < g.cities[c].shacks.len() {
             let sh = g.cities[c].shacks[s];
-            let roof = sh.pos.y + SHACK_H + if sh.up { SHACK_UP_H } else { 0. };
+            let roof = sh.pos.y + shack_h(&sh);
             let near = (sh.pos.x - p.x).abs() < r + 4. && (sh.pos.z - p.z).abs() < r + 4.;
             if near
                 && p.y <= roof
@@ -591,6 +649,53 @@ pub fn clear_of(pads: &[Pad], mut at: V3) -> V3 {
     at
 }
 
+/// A flame or a puff of smoke to come: where, how it moves, its life, size, colour and kind.
+type Puff = (V3, V3, f32, f32, [f32; 3], PKind);
+/// The temple shows how it's hurt: smoke from its gate and its sanctum's front under two thirds,
+/// thicker under a third, with fire.
+fn temple_smoke(bd: &crate::print::Building, frame: u32, dt: f32, out: &mut Vec<Puff>) {
+    let Some(left) = bd.floors.first().map(|f| f.hp / crate::print::TEMPLE_HP) else {
+        return;
+    };
+    if left > 0.66 || bd.printed < 1. {
+        return;
+    }
+    let bad = left < 0.33;
+    for (i, l) in [
+        v3(-11., 8., 14.2),
+        v3(11., 11., 14.2),
+        v3(-7., 7., -2.8),
+        v3(6., 12., -4.6),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut d = homes::Dice::new(frame ^ 0x7E3, 40 + i as u32);
+        if !bad && i % 2 == 1 {
+            continue;
+        }
+        let at = homes::world(bd, l);
+        let n = homes::world_dir(bd, v3(0., 0., 1.));
+        if d.chance(if bad { 9. } else { 3. } * dt) {
+            let v = n * d.range(0.5, 2.) + v3(0., d.range(3., 5.), 0.);
+            let (life, size) = (d.range(3.5, 5.), d.range(0.8, 1.4));
+            out.push((at, v, life, size, [0.12, 0.1, 0.1], PKind::Smoke));
+        }
+        if bad && d.chance(24. * dt) {
+            let v = n * d.range(1., 2.5) + v3(0., d.range(1.5, 4.), 0.);
+            let (life, size) = (d.range(0.5, 0.9), d.range(1., 1.8));
+            let at = at + v3(d.range(-1., 1.), d.range(-1., 1.), d.range(-1., 1.));
+            out.push((
+                at,
+                v,
+                life,
+                size,
+                [1., d.range(0.4, 0.85), 0.1],
+                PKind::Flame,
+            ));
+        }
+    }
+}
 /// Fire and smoke out of the holes (docs/specs/17-breaking-buildings.md, "Plate and frame"). A
 /// storey that's burning (`print::Floor::burn`) puts flames out of the top of each hole, licking
 /// up the wall over it, fire on the room's floor behind, and thick dark smoke pouring out and up;
@@ -599,9 +704,12 @@ pub fn clear_of(pads: &[Pad], mut at: V3) -> V3 {
 pub fn smoulder(g: &mut Game, dt: f32) {
     let frame = (g.time * 60.).round() as u32;
     let eye = g.eye;
-    let mut out: Vec<(V3, V3, f32, f32, [f32; 3], PKind)> = Vec::new();
+    let mut out: Vec<Puff> = Vec::new();
     for (ci, c) in g.cities.iter_mut().enumerate() {
         for (bi, bd) in c.buildings.iter_mut().enumerate() {
+            if bd.kind == Kind::Temple && (bd.pos - eye).len() < SMOKE_FAR {
+                temple_smoke(bd, frame, dt, &mut out);
+            }
             if bd.kind != Kind::Home || bd.floors.iter().all(|f| f.holes == 0) {
                 continue;
             }

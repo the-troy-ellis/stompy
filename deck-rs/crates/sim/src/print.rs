@@ -149,6 +149,10 @@ pub struct Floor {
     /// Its wall panels knocked out and pushed in, a bit each (`homes::panel`).
     pub holes: u16,
     pub dents: u16,
+    /// What each has taken (`bite::PLATE_HP` and it's out).
+    pub plate: [f32; crate::homes::PANELS],
+    /// Where on each the last blow landed, for its dent (`homes::mark`; 0, nowhere yet).
+    pub mark: [u8; crate::homes::PANELS],
     /// How much longer it burns (s): flames and thick smoke out of its holes; after, it
     /// smoulders (`wreck::smoulder`).
     pub burn: f32,
@@ -190,6 +194,8 @@ impl Building {
                 hp,
                 holes: 0,
                 dents: 0,
+                plate: [0.; crate::homes::PANELS],
+                mark: [0; crate::homes::PANELS],
                 burn: 0.,
             });
         }
@@ -306,9 +312,11 @@ fn taken(g: &Game, c: usize, ring: usize, gap: usize, slot: usize) -> Option<usi
 pub fn temple(g: &Game, c: usize) -> Option<usize> {
     temple_of(&g.cities[c])
 }
-/// The temple in `city`, if it has one.
+/// The temple in `city`, if it has one (one that fell, `wreck::temple_down`, isn't).
 pub fn temple_of(city: &crate::city::City) -> Option<usize> {
-    city.buildings.iter().position(|b| b.kind == Kind::Temple)
+    city.buildings
+        .iter()
+        .position(|b| b.kind == Kind::Temple && b.storeys > 0)
 }
 
 /// What A would place, where: a new building on a plot, or a storey on a home.
@@ -392,6 +400,15 @@ pub fn place(g: &mut Game, c: usize, p: Plan) {
             slot,
             pos,
         } => {
+            // One that fell stands again on its own ruin.
+            let ruin = |b: &Building| b.kind == Kind::Temple && b.storeys == 0;
+            if kind == Kind::Temple {
+                if let Some(bd) = g.cities[c].buildings.iter_mut().find(|b| ruin(b)) {
+                    bd.set_storeys(1);
+                    bd.queued = seq;
+                    return;
+                }
+            }
             let o = g.cities[c].pos;
             let mut b = Building::new(kind, ring, gap, slot, pos, (pos.x - o.x).atan2(pos.z - o.z));
             b.queued = seq;

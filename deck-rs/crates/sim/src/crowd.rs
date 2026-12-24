@@ -74,6 +74,8 @@ pub enum Job {
     Tip,
     /// Flattened by the digger.
     Flat,
+    /// Tumbling out of a home whose wall was shot out (`tumble`).
+    Fall,
 }
 /// A step of a route: where, and whether it's in a tunnel (on its floor) or over the ground.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -108,6 +110,8 @@ pub struct Bot {
     pub wary: f32,
     pub stood: Option<V3>,
     pub pace: f32,
+    /// How it's falling (`Job::Fall`).
+    pub vel: V3,
     pub camp: usize,
 }
 #[derive(Clone, Debug, Default)]
@@ -197,6 +201,7 @@ fn spawn_at(g: &mut Game, c: usize, at: V3) {
         wary: 0.,
         stood: None,
         pace: 1.,
+        vel: V3::ZERO,
         camp: c,
     });
 }
@@ -403,12 +408,16 @@ fn bot(g: &mut Game, b: usize, dt: f32) {
         dt
     };
     bt.think -= dt;
+    if bt.job == Job::Fall {
+        fall(g, b, dt);
+        return;
+    }
     if bt.job != Job::Flat && (still || mood::act(g, b, dt)) {
         return;
     }
     let bt = &mut g.crowd.bots[b];
     match bt.job {
-        Job::Flat => {}
+        Job::Flat | Job::Fall => {}
         Job::Idle => {
             // Milling about the camp, and now and then off to ore.
             if bt.think > 0. {
@@ -585,6 +594,66 @@ fn length(from: V3, r: &[Way]) -> f32 {
         at = w.at;
     }
     len
+}
+
+/// How hard a fall flattens one (m/s: from about the third storey up), and how long the rest lie
+/// dazed.
+const FALL_FLAT: f32 = 15.;
+const DAZED: f32 = 1.6;
+/// The wall of a room in city `c` was shot out at `at` (`out` the way out of it): whoever was in it
+/// tumbles out (docs/specs/17-breaking-buildings.md; the owner, 2026-12-09: "yes that would be
+/// funny"). Who's in is one of the city's idle robots that you can't see standing about; with
+/// none, the room was empty.
+pub fn tumble(g: &mut Game, c: usize, at: V3, out: V3) {
+    let camp = g.cities[c].camp;
+    let (eye, view) = (g.eye, g.view);
+    let unseen = |p: V3| {
+        let to = p - eye;
+        to.len() > 130. || to.norm().dot(view) < 0.55
+    };
+    let flat = |p: V3| hypot2(p.x - at.x, p.z - at.z);
+    let who = (0..g.crowd.bots.len())
+        .filter(|&b| {
+            let bt = &g.crowd.bots[b];
+            let free = bt.camp == camp && bt.job == Job::Idle && bt.act == Act::Calm;
+            free && bt.cheer <= 0. && unseen(bt.pos)
+        })
+        .min_by(|&a, &b| flat(g.crowd.bots[a].pos).total_cmp(&flat(g.crowd.bots[b].pos)));
+    let Some(b) = who else { return };
+    let r = &mut g.rng;
+    let vel = out * r.range(2., 4.) + v3(r.range(-1., 1.), r.range(1.5, 3.5), r.range(-1., 1.));
+    let bt = &mut g.crowd.bots[b];
+    (bt.pos, bt.vel, bt.job, bt.t) = (at + out * 0.8, vel, Job::Fall, 0.);
+    (bt.act, bt.stood, bt.carry) = (Act::Calm, None, false);
+    bt.route.clear();
+    g.sfx(Sfx::Chirp(0.3), Some(at));
+}
+/// One tumbling down: flattened if it lands hard, else dazed in a heap, then home.
+fn fall(g: &mut Game, b: usize, dt: f32) {
+    let bt = &mut g.crowd.bots[b];
+    bt.vel.y -= 18. * dt;
+    bt.pos += bt.vel * dt;
+    let y = g.ter.height(bt.pos.x, bt.pos.z);
+    if bt.pos.y > y {
+        return;
+    }
+    bt.pos.y = y;
+    let (at, hard) = (bt.pos, -bt.vel.y > FALL_FLAT);
+    bt.vel = V3::ZERO;
+    if hard {
+        mood::flatten(bt);
+        g.sfx(Sfx::Squish(1), Some(at));
+        puff(g, at);
+        return;
+    }
+    let home = g.crowd.camps[bt.camp].pos;
+    let bt = &mut g.crowd.bots[b];
+    bt.route = vec![Way {
+        at: home,
+        under: false,
+    }];
+    (bt.job, bt.step, bt.act) = (Job::Home, 0, Act::Trip(DAZED));
+    g.sfx(Sfx::Dent, Some(at));
 }
 
 /// Under a demigod's planted foot: flattened. Their own side's foot: an honour; the other's:
