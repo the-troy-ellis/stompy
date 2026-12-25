@@ -2421,3 +2421,35 @@ mod shoulders {
         }
     }
 }
+#[cfg(test)]
+mod roofs {
+    use super::*;
+    /// A stomp lands on the roof the sim has (`ROOF`): it's the one drawn, over the middle of the
+    /// body (bug 16).
+    #[test]
+    fn roofs_are_where_the_sim_has_them() {
+        type Model = fn(u8, [f32; 3]) -> Parts;
+        let models: [(Ch, Model); 6] = [
+            (Ch::Kestrel, barry),
+            (Ch::Jackal, skedaddle),
+            (Ch::Puncher, puncher),
+            (Ch::Warden, slowpoke),
+            (Ch::Sniper1, larry),
+            (Ch::Light1, trouble),
+        ];
+        for (ch, f) in models {
+            let top = f(2, [0.5; 3])
+                .torso
+                .d
+                .chunks(9)
+                .filter(|v| v[0].hypot(v[2]) < 1.5)
+                .map(|v| v[1])
+                .fold(0., f32::max);
+            let (drawn, sim) = (geo_for(ch).torso_y + top, ROOF[ch.i()]);
+            assert!(
+                (drawn - sim).abs() < 0.05,
+                "{ch:?}: {drawn} drawn, {sim} in the sim"
+            );
+        }
+    }
+}

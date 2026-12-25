@@ -538,6 +538,9 @@ pub const GO: GeoOver = GeoOver {
     girth: None,
     legs: None,
 };
+/// How high each demigod's roof is drawn, before its scale, in `Ch`'s order: what a stomp lands on.
+/// A test in the game holds it to the models (`roofs_are_where_the_sim_has_them`).
+pub const ROOF: [f32; Ch::N] = [8.7, 8.37, 6.18, 7.35, 9.01, 8.39];
 /// The body plan of a chassis: its leg type's, with its own changes merged over it.
 pub fn geo_for(ch: Ch) -> Geo {
     let c = chassis(ch);

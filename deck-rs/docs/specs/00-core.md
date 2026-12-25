@@ -86,7 +86,8 @@ a shut-down player only to punch. A press starts a wind-up, the hit frame takes 
 reach and arc, then a recovery with no guns and half turn rate. Knockback is
 scaled by mass (scale³), clamped 0.3..2.5×, with a fifth of it back on the
 attacker. Landing on a mech after 0.6 s in the air is a stomp; from a high
-blast-off, an insta-stomp.
+blast-off, an insta-stomp. It hits as the soles meet the roof as drawn. One
+that kills rides the wreck down to the ground; one that doesn't hops off.
 
 ### Jets (`sim/jets.rs`)
 

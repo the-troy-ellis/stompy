@@ -197,7 +197,7 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
         m.air_t += dt;
         let air_t = m.air_t;
         if g.mechs[id].vy < 0. && melee::try_stomp(g, id, air_t).is_some() {
-            g.mechs[id].air_t = 0.; // coming down onto a mech: a stomp, and a bounce back up off it
+            g.mechs[id].air_t = 0.; // coming down onto a mech: a stomp
         }
         crate::wreck::from_air(g, id); // coming down onto a home: flattened
     }

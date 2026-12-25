@@ -4,6 +4,7 @@
 //! (the dead become wrecks), so an index is good for the match.
 use crate::data::names::Verdict;
 use crate::data::*;
+use crate::gait::LEGS_UP;
 use crate::math::*;
 use crate::rng::Rng;
 use crate::spring::Spring;
@@ -607,6 +608,15 @@ impl Mech {
         // Lying down, it's low.
         let lie = self.down.map_or(0., |d| d.pose.angle / DOWN_ANGLE);
         self.y + self.geo.height * self.ch.scale * (1. - 0.65 * lie)
+    }
+    /// The roof as drawn, where a stomp's soles land (`top` is the cylinder shots meet).
+    pub fn roof(&self) -> f32 {
+        self.y + (self.top() - self.y) * ROOF[self.key().i()] / self.geo.height
+    }
+    /// The soles: under it on the ground, up under the body in a jump or a fall.
+    pub fn soles(&self) -> f32 {
+        let hang = self.air && self.dash.is_none() && self.down.is_none();
+        self.y + if hang { LEGS_UP * self.ch.scale } else { 0. }
     }
 }
 
