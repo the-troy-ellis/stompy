@@ -29,8 +29,10 @@ the assets but still flat-shaded, and palettes that look unlike each other.
   light: from the shadow on the darkest rock (or the zenith) to the lit top
   of the highest ground (or the horizon). A gamma per ramp lifts dark places.
 - **Mechs and effects** keep their own colours: a chassis is still told by its
-  paint. Their light comes in fifths, dithered between steps. The fog creeps
-  over them pixel by pixel as the fog's own ramp colour.
+  paint. Their light comes in fifths, dithered between steps. The fog tints
+  them in eighths, dithered between steps, toward its own ramp colour. (It was
+  dots of the bare fog colour, which on dark buildings read as little lights:
+  bug 18, 2026-12-26.)
 - **A dusk-to-night mission** blends its two ramps along the same clock as
   its light.
 - **The dither's cell** is DITHER in SETTINGS: OFF (smooth, the old look, for
