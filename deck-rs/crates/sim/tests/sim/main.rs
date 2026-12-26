@@ -36,5 +36,6 @@ mod stress;
 mod third_body;
 mod tour;
 mod undermined;
+mod works;
 use digging::*;
 use dug_ground::*;

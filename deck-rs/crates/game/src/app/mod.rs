@@ -244,6 +244,7 @@ impl App {
             && self.prefs.digger
             && !self.prefs.watch
             && !self.city_testing()
+            && !self.factory_testing()
             && !self.stress_testing()
     }
     /// Free Play's CITY, developer mode's too: your cities and their surgeons.
@@ -253,11 +254,21 @@ impl App {
             && !self.prefs.watch
             && !self.digging()
             && !self.city_testing()
+            && !self.factory_testing()
             && !self.stress_testing()
     }
     /// Free Play's CITY TEST, developer mode's: one city built out, you at its edge.
     fn city_testing(&self) -> bool {
-        self.prefs.dev && self.prefs.city_test && !self.prefs.watch && !self.stress_testing()
+        self.prefs.dev
+            && self.prefs.city_test
+            && !self.prefs.watch
+            && !self.stress_testing()
+            && !self.factory_testing()
+    }
+    /// Free Play's FACTORY TEST, developer mode's: one city you lay out yourself
+    /// (docs/specs/27-the-factory-city.md).
+    fn factory_testing(&self) -> bool {
+        self.prefs.dev && self.prefs.factory && !self.prefs.watch && !self.stress_testing()
     }
     /// Free Play's STRESS TEST, developer mode's: the worst case, watched (`stompy_sim::stress`).
     fn stress_testing(&self) -> bool {
@@ -310,6 +321,12 @@ impl App {
             _ => (self.plat.now() * 7919.) as u32 + 13,
         };
         self.g.reduced_motion = self.prefs.reduced_motion;
+        // (the factory test has nobody to fight)
+        let foes = if self.factory_testing() {
+            0
+        } else {
+            self.prefs.foes
+        };
         match self.prefs.mission {
             _ if self.tour => stompy_sim::tour::start(&mut self.g, false),
             Some(m) => start_mission(&mut self.g, m, self.prefs.chassis, self.prefs.diff, false),
@@ -368,7 +385,7 @@ impl App {
                 self.prefs.biome,
                 self.prefs.time,
                 Weather::Clear,
-                self.prefs.foes,
+                foes,
                 seed,
                 self.prefs.chassis,
                 self.prefs.diff,
@@ -383,6 +400,9 @@ impl App {
         }
         if self.prefs.mission.is_none() && !self.tour && self.city_testing() {
             city_test(&mut self.g);
+        }
+        if self.prefs.mission.is_none() && !self.tour && self.factory_testing() {
+            stompy_sim::state::factory_test(&mut self.g);
         }
         self.god_cam.reset();
         if self.prefs.dev && !self.tour && !self.g.watching() {
@@ -576,8 +596,13 @@ impl App {
                     demo_pilot(&mut self.g, &mut i);
                 }
                 if let Some(k) = self.tool_wheel {
-                    let a =
-                        k as f32 * std::f32::consts::TAU / stompy_sim::wheel::SLICES.len() as f32;
+                    let n = self
+                        .g
+                        .surgeon()
+                        .map_or(stompy_sim::wheel::SLICES.len(), |c| {
+                            stompy_sim::wheel::slices(&self.g, c).len()
+                        });
+                    let a = k as f32 * std::f32::consts::TAU / n as f32;
                     (i.wheel, i.px, i.py) = (true, a.sin(), a.cos());
                 }
                 i.city |= self.tool_city;

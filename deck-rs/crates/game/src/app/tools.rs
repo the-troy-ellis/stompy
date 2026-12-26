@@ -104,6 +104,8 @@ pub struct Args {
     pub city_look: bool,
     /// Free play's CITY TEST: one city built out, you in your demigod at its edge (tools).
     pub city_test: bool,
+    /// Free play's FACTORY TEST (docs/specs/27-the-factory-city.md), laid out this far (tools).
+    pub factory: Option<usize>,
     /// Free play's STRESS TEST (`stompy_sim::stress`), and the frames' timings printed at the end.
     pub stress: bool,
     pub report: bool,
@@ -292,6 +294,9 @@ pub(super) fn apply(app: &mut App, a: Args) {
         }
         if a.city_test {
             city_test(&mut app.g);
+        }
+        if let Some(k) = a.factory {
+            factory_look(&mut app.g, k);
         }
         if a.city_plain {
             let c = &mut app.g.cities[0];
@@ -569,6 +574,52 @@ fn fork_tube(g: &mut stompy_sim::Game) {
     d.spin_to(v3(0., 1., 0.), f, 16.);
 }
 
+/// FACTORY TEST (`--factory`), laid out: 0 as it starts, 1 with a shop of each and a post, 2 as fast
+/// as it goes, 3 the same with a pipe broken; 4 to 6
+/// with pipe, a body shop or REMOVE in hand; 7 with a leg shop to print far out.
+fn factory_look(g: &mut stompy_sim::Game, k: usize) {
+    use stompy_sim::{layouts, state};
+    state::factory_test(g);
+    match k {
+        0 => {}
+        1 | 4.. => layouts::city(g, [1, 1, 1], 1, 1, false),
+        _ => layouts::city(g, [2, 2, 4], 4, 3, false),
+    }
+    if k == 3 {
+        // The shops' run broken half way along: metal gets to the near ones only.
+        let w = g.cities[0].works.as_mut().unwrap();
+        if let Some(n) = w.nodes.iter_mut().find(|n| n.laid > 45.) {
+            (n.broken, n.mend) = (Some(24.), -1e6);
+        }
+    }
+    if k == 7 {
+        // A shop being printed out past the arms' reach.
+        let at = layouts::at(g, 82., -28.);
+        if let Some(p) = stompy_sim::print::plan(g, 0, stompy_sim::print::Kind::Legs, at) {
+            stompy_sim::print::place(g, 0, p);
+        }
+        return;
+    }
+    // Something in hand: pipe under way, a body shop, REMOVE on a shop.
+    if k >= 4 {
+        use stompy_sim::works::{self, Tool};
+        let from = layouts::at(g, 26., 84.);
+        let start = works::start_at(g, 0, from);
+        let to = layouts::at(
+            g,
+            if k == 4 { 60. } else { 31. },
+            if k == 4 { 100. } else { 66. },
+        );
+        let legs = layouts::at(g, 21., 46.);
+        let s = &mut g.cities[0].surgeon;
+        (s.build, s.cursor, s.zoom) = (true, to, 0.4);
+        match k {
+            4 => (s.tool, s.from) = (Tool::Pipe, start),
+            5 => s.choice = stompy_sim::print::Kind::Body,
+            _ => (s.tool, s.cursor) = (Tool::Remove, legs),
+        }
+    }
+}
 /// The tools' `--city-look`: in the first city, BUILD on, and homes placed (a storey on one of
 /// the first, new ones on the second ring), the furnace topped up so the arms print them.
 fn city_look(g: &mut stompy_sim::Game) {

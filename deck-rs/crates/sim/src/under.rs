@@ -55,8 +55,8 @@ fn falls(g: &Game, pos: V3, yaw: f32, half: f32) -> Option<f32> {
 }
 fn half_of(k: Kind) -> f32 {
     match k {
-        Kind::Home => HOME_W * 0.38,
         Kind::Temple => TEMPLE_R * 0.6,
+        _ => HOME_W * 0.38,
     }
 }
 
@@ -143,7 +143,7 @@ fn fall(g: &mut Game, c: usize, b: usize, dt: f32) {
             crate::bite::temple(g, c, b, deep * TEMPLE_M, from);
             1
         }
-        Kind::Home => {
+        _ => {
             let up = g.cities[c].buildings[b].standing();
             let n = if deep < CRACK {
                 0

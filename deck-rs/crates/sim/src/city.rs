@@ -86,6 +86,18 @@ pub struct City {
     /// What each of its wall's panels can still take (`sprawl::panels`).
     pub wall_hp: Vec<f32>,
     pub shacks: Vec<crate::sprawl::Shack>,
+    /// A factory city's pipes, parts and what carries them (`works.rs`).
+    pub works: Option<Box<crate::works::Works>>,
+}
+impl City {
+    /// How far from its middle anything of it stands (m).
+    pub fn edge(&self) -> f32 {
+        if self.shacks.is_empty() && self.works.is_none() {
+            crate::print::SITE_R
+        } else {
+            crate::sprawl::SPRAWL_MAX + 10.
+        }
+    }
 }
 #[derive(Clone, Debug, Default)]
 pub struct Furnace {
@@ -124,6 +136,10 @@ pub struct Surgeon {
     /// Something in hand from the wheel (`wheel.rs`), and what it is: the plan stands at the cursor.
     pub build: bool,
     pub choice: crate::print::Kind,
+    /// In a factory city (`works.rs`): whether that's a building, pipe or REMOVE; and where the
+    /// pipe goes on from, once it's started.
+    pub tool: crate::works::Tool,
+    pub from: Option<(usize, f32, V3)>,
     /// Its arms (`print.rs`).
     pub arms: [crate::print::Arm; ARMS],
     /// The wheel (`wheel.rs`): open, the slice picked, and the mouse's pointer (x right, y up).
@@ -145,6 +161,8 @@ impl Surgeon {
             zoom: 0.5,
             build: false,
             choice: crate::print::Kind::Home,
+            tool: Default::default(),
+            from: None,
             arms,
             wheel: false,
             slice: 0,
@@ -158,8 +176,12 @@ impl Surgeon {
 /// A city of `team` with its furnace at `pos`: the furnace, the surgeon on it, the robots' yard
 /// beside it, and its first buildings (`print::first`).
 pub fn found(g: &mut Game, pos: V3, team: u8, kind: Ch) -> usize {
+    found_as(g, pos, team, kind, false)
+}
+/// The same, laid out by pipe if `works` (`works.rs`): no streets and no plots.
+pub fn found_as(g: &mut Game, pos: V3, team: u8, kind: Ch, works: bool) -> usize {
     let base = v3(pos.x, crate::print::site_height(g, pos), pos.z);
-    crate::print::lay_site(g, base);
+    crate::print::lay_site(g, base, !works);
     let c = g.cities.len();
     let yard = base + yard_dir() * YARD;
     let camp = crate::crowd::found_camp(g, yard, team);
@@ -180,8 +202,13 @@ pub fn found(g: &mut Game, pos: V3, team: u8, kind: Ch) -> usize {
         wall: false,
         wall_hp: vec![],
         shacks: vec![],
+        works: None,
     });
-    crate::print::first(g, c);
+    if works {
+        crate::works::first(g, c);
+    } else {
+        crate::print::first(g, c);
+    }
     c
 }
 /// Which way the yard is from the furnace: down the city's first spoke.
@@ -308,7 +335,18 @@ fn flat(a: V3, b: V3) -> f32 {
 /// Where the plan in hand would go in city `c`.
 fn plan_at(g: &Game, c: usize) -> Option<V3> {
     let s = &g.cities[c].surgeon;
-    let p = crate::print::plan(g, c, s.choice, s.cursor).filter(|_| s.build)?;
+    if !s.build {
+        return None;
+    }
+    match s.tool {
+        crate::works::Tool::Place => {}
+        crate::works::Tool::Pipe if s.from.is_some() => return None, // it goes where you point
+        crate::works::Tool::Pipe => return crate::works::start_at(g, c, s.cursor).map(|p| p.2),
+        crate::works::Tool::Remove => {
+            return crate::works::removable(g, c, s.cursor, snap_r(s)).map(|r| r.1)
+        }
+    }
+    let p = crate::print::plan(g, c, s.choice, s.cursor)?;
     Some(crate::print::plan_pos(g, c, p))
 }
 /// What the cursor is snapped to, and where: the plot for what's in hand, or the body it's on.
@@ -322,7 +360,7 @@ pub fn snapped(g: &Game, c: usize) -> Option<V3> {
 }
 /// Puts city `c`'s cursor at `at` (as near as it goes), on the body there if there is one.
 pub fn point_at(g: &mut Game, c: usize, at: V3) {
-    let r = cursor_reach(&g.cities[c].surgeon);
+    let r = cursor_reach(&g.cities[c]);
     let s = &mut g.cities[c].surgeon;
     (s.cursor, s.cv, s.on) = (within(s.base, at, r), V3::ZERO, None);
     s.cursor.y = g.ter.height(s.cursor.x, s.cursor.z);
@@ -337,8 +375,10 @@ fn body_under(g: &Game, c: usize) -> Option<Body> {
 }
 /// How far out the cursor goes: to anything you could step into; with something in hand, only as
 /// far as the arms reach.
-fn cursor_reach(s: &Surgeon) -> f32 {
-    if s.build {
+fn cursor_reach(city: &City) -> f32 {
+    if city.surgeon.build && city.works.is_some() {
+        crate::works::LAY + 6.
+    } else if city.surgeon.build {
         REACH
     } else {
         RANGE
@@ -518,8 +558,9 @@ fn steer(g: &mut Game, c: usize, i: &Input, dt: f32) {
             s.cursor = s.cursor + (to - s.cursor) * (SETTLE * dt).min(1.);
         }
     }
+    let r = cursor_reach(&g.cities[c]);
     let s = &mut g.cities[c].surgeon;
-    s.cursor = within(s.base, s.cursor, cursor_reach(s));
+    s.cursor = within(s.base, s.cursor, r);
     s.cursor.y = g.ter.height(s.cursor.x, s.cursor.z);
     // A tick as it snaps to something else.
     let s = &g.cities[c].surgeon;

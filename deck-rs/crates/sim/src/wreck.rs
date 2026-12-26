@@ -165,7 +165,7 @@ pub fn give_way(g: &mut Game, c: usize, b: usize, k: usize, from: Option<V3>) {
 /// on its pad, and a ring of dust.
 pub fn crumple(g: &mut Game, c: usize, b: usize) {
     let n = g.cities[c].buildings[b].standing();
-    if n == 0 || g.cities[c].buildings[b].kind != Kind::Home {
+    if n == 0 || !g.cities[c].buildings[b].kind.plated() {
         return;
     }
     let sd = seed(g, c, b);
@@ -389,17 +389,13 @@ pub fn bodies(g: &mut Game, id: MechId, x0: f32, z0: f32, dt: f32) {
     let mut broke = 0;
     for c in 0..g.cities.len() {
         let o = g.cities[c].pos;
-        let reach = if g.cities[c].shacks.is_empty() {
-            crate::print::SITE_R
-        } else {
-            crate::sprawl::SPRAWL_MAX + 10.
-        };
+        let reach = g.cities[c].edge();
         if hypot2(p.x - o.x, p.z - o.z) > reach + r {
             continue;
         }
         for b in 0..g.cities[c].buildings.len() {
             let bd = &g.cities[c].buildings[b];
-            if bd.kind != Kind::Home || bd.standing() == 0 {
+            if !bd.kind.plated() || bd.standing() == 0 {
                 continue;
             }
             // Over its roof, or coming down onto it, it's not in the way.
@@ -489,7 +485,7 @@ pub fn ball(g: &mut Game, d: &mut crate::digger::Digger, dt: f32) -> bool {
         let (lo, hi) = (d.pos.y - R, d.pos.y + R);
         for b in 0..g.cities[c].buildings.len() {
             let bd = &g.cities[c].buildings[b];
-            if bd.kind != Kind::Home || hi < bd.pos.y + 0.5 || lo > bd.pos.y + bd.height() {
+            if !bd.kind.plated() || hi < bd.pos.y + 0.5 || lo > bd.pos.y + bd.height() {
                 continue;
             }
             let (y, n, hw) = (bd.pos.y, bd.standing(), HOME_W / 2.);
@@ -578,7 +574,7 @@ pub fn from_air(g: &mut Game, id: MechId) {
     for c in 0..g.cities.len() {
         for b in 0..g.cities[c].buildings.len() {
             let bd = &g.cities[c].buildings[b];
-            if bd.kind != Kind::Home || bd.standing() == 0 {
+            if !bd.kind.plated() || bd.standing() == 0 {
                 continue;
             }
             let roof = bd.pos.y + bd.height() + 0.5;
@@ -617,7 +613,11 @@ pub fn clear_spot(g: &Game, mut p: V3, r: f32) -> V3 {
     let hw = HOME_W / 2.;
     for _ in 0..4 {
         for city in &g.cities {
-            for bd in city.buildings.iter().filter(|b| b.kind == Kind::Home) {
+            for bd in city
+                .buildings
+                .iter()
+                .filter(|b| b.kind.plated() && b.storeys > 0)
+            {
                 if let Some((depth, out)) = circle_box(p, r, bd.pos, bd.yaw, hw, hw * 0.9) {
                     p += out * (depth + 0.1);
                 }
@@ -634,7 +634,7 @@ pub fn pads(g: &Game, p: V3, r: f32) -> Vec<Pad> {
             continue;
         }
         for bd in &city.buildings {
-            if bd.kind != Kind::Home || bd.standing() == 0 {
+            if !bd.kind.plated() || bd.standing() == 0 {
                 continue;
             }
             if hypot2(bd.pos.x - p.x, bd.pos.z - p.z) < r + PAD_W {
@@ -643,6 +643,18 @@ pub fn pads(g: &Game, p: V3, r: f32) -> Vec<Pad> {
                     yaw: bd.yaw,
                     hw: PAD_W / 2.,
                     hd: PAD_W / 2.,
+                });
+            }
+        }
+        // Robots carrying a part (`works.rs`), where they'll be as the foot comes down.
+        for h in city.works.iter().flat_map(|w| &w.hauls).filter(|h| h.up) {
+            let at = h.at + v3(h.yaw.sin(), 0., h.yaw.cos()) * 1.5;
+            if hypot2(at.x - p.x, at.z - p.z) < r + 6. {
+                out.push(Pad {
+                    pos: at,
+                    yaw: h.yaw,
+                    hw: 2.,
+                    hd: 3.5,
                 });
             }
         }
@@ -739,7 +751,7 @@ pub fn smoulder(g: &mut Game, dt: f32) {
             if bd.kind == Kind::Temple && (bd.pos - eye).len() < SMOKE_FAR {
                 temple_smoke(bd, frame, dt, &mut out);
             }
-            if bd.kind != Kind::Home || bd.floors.iter().all(|f| f.holes == 0) {
+            if !bd.kind.plated() || bd.floors.iter().all(|f| f.holes == 0) {
                 continue;
             }
             let near = (bd.pos - eye).len() < SMOKE_FAR;

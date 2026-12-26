@@ -1000,22 +1000,45 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
         } else {
             "MOUSE OR ARROWS POINT   LET GO OF E TO TAKE IT"
         };
-        h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
+        if city.works.is_some() {
+            crate::cityhud::keys_line(h, gl, keys, s);
+        } else {
+            h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
+        }
         readout(h, g, o, s);
         h.flush(gl, 1.);
         return;
     }
     if city.surgeon.build {
+        if city.works.is_some() {
+            use stompy_sim::works::Tool;
+            let (t, ok) = crate::cityhud::hand_line(g, c);
+            h.text_c(h.w / 2., 68. * s, 2.4 * s, &t, if ok { AMBER } else { RED });
+            let (a, b) = match (city.surgeon.tool, city.surgeon.from) {
+                (Tool::Pipe, None) => ("START", "DROP"),
+                (Tool::Pipe, Some(_)) => ("CORNER", "STOP"),
+                (Tool::Remove, _) => ("REMOVE", "DROP"),
+                _ => ("PLACE", "DROP"),
+            };
+            let keys = if o.pad {
+                format!("LEFT STICK MOVE   A {a}   B {b}   HOLD Y WHEEL   RIGHT STICK LOOK")
+            } else {
+                format!("WASD MOVE   SPACE {a}   TAB {b}   HOLD E WHEEL   ARROWS LOOK")
+            };
+            crate::cityhud::keys_line(h, gl, &keys, s);
+            readout(h, g, o, s);
+            h.flush(gl, 1.);
+            return;
+        }
         let kind = city.surgeon.choice;
         let what = match print::plan(g, c, kind, city.surgeon.cursor) {
             Some(print::Plan::Storey { .. }) => STOREY_NAME.to_string(),
-            Some(print::Plan::New { kind, .. }) => building_name(kind).to_string(),
+            Some(print::Plan::New { kind, .. } | print::Plan::Spot { kind, .. }) => {
+                building_name(kind).to_string()
+            }
             None => format!("NO ROOM FOR A {}", building_name(kind)),
         };
-        let cost = match kind {
-            print::Kind::Home => print::STOREY_METAL,
-            print::Kind::Temple => print::TEMPLE_METAL,
-        };
+        let cost = crate::cityhud::cost_of(kind);
         let t = format!("{}  {} {}", what, cost as i32, METAL_NAME);
         h.text_c(h.w * 0.62, 24. * s, 2.4 * s, &t, AMBER);
         let keys = if o.pad {
@@ -1080,12 +1103,22 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
             );
         }
     }
-    let keys = if o.pad {
+    let keys = if city.works.is_some() {
+        if o.pad {
+            "LEFT STICK MOVE   HOLD Y WHEEL   RIGHT STICK LOOK"
+        } else {
+            "WASD MOVE   HOLD E WHEEL   ARROWS LOOK"
+        }
+    } else if o.pad {
         "LEFT STICK MOVE   HOLD Y WHEEL   HOLD X CITY   RIGHT STICK LOOK   B NEXT CITY"
     } else {
         "WASD MOVE   HOLD E WHEEL   HOLD R CITY   ARROWS LOOK   TAB NEXT CITY"
     };
-    h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
+    if city.works.is_some() {
+        crate::cityhud::keys_line(h, gl, keys, s);
+    } else {
+        h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
+    }
     readout(h, g, o, s);
     h.flush(gl, 1.);
 }

@@ -24,11 +24,17 @@ pub const FURNACE_NAME: &str = "FURNACE";
 pub const METAL_NAME: &str = "METAL";
 pub const BUILD_NAME: &str = "BUILD";
 pub const STOREY_NAME: &str = "STOREY";
+/// What carries metal about a factory city (a placeholder, as the shops' are).
+pub const PIPE_NAME: &str = "PIPE";
 /// The buildings (placeholders).
 pub fn building_name(k: crate::print::Kind) -> &'static str {
     match k {
         crate::print::Kind::Home => "HOME",
         crate::print::Kind::Temple => "TEMPLE",
+        crate::print::Kind::Legs => "LEG SHOP",
+        crate::print::Kind::Body => "BODY SHOP",
+        crate::print::Kind::Guns => "WEAPON SHOP",
+        crate::print::Kind::Post => "ORE POST",
     }
 }
 pub fn city_name(kind: Ch) -> String {

@@ -223,6 +223,7 @@ impl App {
                     rows.push(("DIGGER", if p.digger { "ON" } else { "OFF" }.into()));
                     rows.push(("CITY", if p.city { "ON" } else { "OFF" }.into()));
                     rows.push(("CITY TEST", if p.city_test { "ON" } else { "OFF" }.into()));
+                    rows.push(("FACTORY TEST", if p.factory { "ON" } else { "OFF" }.into()));
                     rows.push(("STRESS TEST", if p.stress { "ON" } else { "OFF" }.into()));
                 }
                 rows.push(("GO", String::new()));
@@ -233,6 +234,7 @@ impl App {
                     3. * s,
                     match (p.watch, battle, self.punchers_only()) {
                         _ if self.stress_testing() => "FREE PLAY  STRESS TEST",
+                        _ if self.factory_testing() => "FREE PLAY  FACTORY TEST",
                         _ if self.city_testing() => "FREE PLAY  CITY TEST",
                         _ if self.digging() => "FREE PLAY  DIGGER",
                         _ if self.city_on() => "FREE PLAY  CITY",
@@ -261,7 +263,8 @@ impl App {
                         7 if p.dev => p.digger = !p.digger,
                         8 if p.dev => p.city = !p.city,
                         9 if p.dev => p.city_test = !p.city_test,
-                        10 if p.dev => p.stress = !p.stress,
+                        10 if p.dev => p.factory = !p.factory,
+                        11 if p.dev => p.stress = !p.stress,
                         _ => {}
                     }
                 }

@@ -163,6 +163,8 @@ pub enum Sfx {
     Chirp(f32),
     /// Loose ground sliding into a hole.
     Settle,
+    /// A shop's thump, by what it makes (`works.rs`): legs, bodies, weapons.
+    Shop(u8),
     /// Ground cut free falling.
     Collapse,
     /// A storey (or a shack) giving way, k by what drops on it; a home flattened whole from the
@@ -247,6 +249,7 @@ impl Sfx {
             Sfx::Fork => "fork",
             Sfx::Chirp(_) => "chirp",
             Sfx::Settle => "settle",
+            Sfx::Shop(_) => "shop",
             Sfx::Collapse => "collapse",
             Sfx::Crunch(_) => "crunch",
             Sfx::Dent => "dent",

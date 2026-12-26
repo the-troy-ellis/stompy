@@ -369,7 +369,9 @@ pub fn step(g: &mut Game, dt: f32) {
             cheer(g, c);
         }
     }
-    hearts(g, you, dt);
+    if g.cities.iter().all(|c| c.works.is_none()) {
+        hearts(g, you, dt); // (in the factory test, how they feel stays out of it)
+    }
     answer(g, you, dt);
     voices(g, you, dt);
 }
@@ -418,7 +420,7 @@ fn answer(g: &mut Game, you: Option<You>, dt: f32) {
         bt.cheer = (bt.cheer - dt).max(0.);
         bt.lift = (bt.lift - dt).max(0.);
         bt.wary = (bt.wary - dt).max(0.);
-        if matches!(bt.job, Job::Flat | Job::Fall) {
+        if matches!(bt.job, Job::Flat | Job::Fall | Job::Crew) {
             continue;
         }
         if let Act::Trip(t) = &mut bt.act {

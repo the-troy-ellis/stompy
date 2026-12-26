@@ -40,6 +40,15 @@ pub fn marks(g: &Game) -> Vec<Mark> {
     }
     if let Some(s) = g.surgeon().map(|c| &g.cities[c].surgeon) {
         let pick = city::nearest_body(g).filter(|_| !s.build && !s.wheel);
+        // In a factory city, the building its line is about, or REMOVE would take.
+        let c = g.surgeon().unwrap_or(0);
+        // (not the temple: the glow would hide what's on its bed)
+        let glows = |b: &usize| g.cities[c].buildings[*b].kind != crate::print::Kind::Temple;
+        all.extend(crate::works::under(g, c).filter(glows).map(|b| Mark {
+            thing: Thing::Building(c, b),
+            beat: s.build,
+            fill: None,
+        }));
         all.extend(pick.map(|b| Mark {
             thing: match b {
                 Body::Mech(id) => Thing::Mech(id),

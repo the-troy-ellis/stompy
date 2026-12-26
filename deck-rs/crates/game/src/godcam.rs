@@ -61,7 +61,13 @@ impl GodCam {
         // The cursor on the right third of the view, the left two thirds left for the menus
         // (docs/specs/16-city-menus.md): eye and aim shifted to its left, by a share of how far
         // off the view is.
-        let side = v3(f.z, 0., -f.x) * (THIRD * (back * back + up * up).sqrt());
+        // (a factory city has no menus: in the middle)
+        let third = if g.cities[c].works.is_some() {
+            0.
+        } else {
+            THIRD
+        };
+        let side = v3(f.z, 0., -f.x) * (third * (back * back + up * up).sqrt());
         let mut eye = self.at - f * back + v3(0., up, 0.) + side;
         // Never under the ground on a hillside.
         let floor = g.ter.height(eye.x, eye.z) + 6.;

@@ -8,7 +8,8 @@ use stompy_sim::data::names::*;
 use stompy_sim::math::*;
 use stompy_sim::print::{self, Kind};
 use stompy_sim::report::{self, Doing, Row};
-use stompy_sim::wheel::{Slice, SLICES};
+use stompy_sim::wheel::{self, Slice};
+use stompy_sim::works::{self, Tool};
 use stompy_sim::{city, factory, Game};
 
 /// The plates' dark, drawn dithered so the ground shows through a little.
@@ -55,6 +56,10 @@ fn bar(h: &mut Hud, x: f32, y: f32, w: f32, ht: f32, k: f32, s: f32) {
 
 /// The city's menus, drawn into `h` (the caller flushes).
 pub fn draw(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, full: bool, pad: bool, s: f32) {
+    if g.cities[c].works.is_some() {
+        factory_ui(h, gl, g, vp, c, s);
+        return;
+    }
     let rows = report::rows(g, c);
     plates(h, gl, g, vp, c, &rows, full, s);
     // The wheel over the city, small; X held, the city all of it.
@@ -252,6 +257,138 @@ fn all_of_it(h: &mut Hud, gl: &mut Gl, g: &Game, c: usize, rows: &[Row], s: f32)
     }
 }
 
+/// What placing one costs.
+pub fn cost_of(k: Kind) -> f32 {
+    k.cost() * k.storeys() as f32
+}
+
+/// A factory city's (docs/specs/27-the-factory-city.md): no panels. The metal and how often a
+/// demigod comes, at the top; what the building under the cursor is up to, by it; the wheel.
+fn factory_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
+    let city = &g.cities[c];
+    let metal = format!("{} {}", METAL_NAME, city.furnace.metal.floor() as i32);
+    let who = chassis_name(city.kind);
+    let often = match works::every(g, c) {
+        Some(t) => format!("{who} EVERY {}:{:02}", t as i32 / 60, t as i32 % 60),
+        None => format!("NO {who} YET"),
+    };
+    let (w0, w1) = (Hud::text_w(3. * s, &metal), Hud::text_w(3. * s, &often));
+    let (gap, y) = (48. * s, 16. * s);
+    let x = (h.w - w0 - gap - w1) / 2.;
+    h.flush(gl, 1.);
+    let m = 14. * s;
+    h.rect(x - m, y - 8. * s, w0 + gap + w1 + 2. * m, 40. * s, PLATE);
+    h.flush(gl, PLATE_DITHER);
+    h.text(x, y, 3. * s, &metal, AMBER);
+    h.text(x + w0 + gap, y, 3. * s, &often, GREEN);
+    if city.surgeon.wheel {
+        wheel_ui(h, gl, g, vp, c, s);
+        return;
+    }
+    if let Some(b) = works::under(g, c) {
+        let bd = &city.buildings[b];
+        let (line, bad) = doing_line(g, c, b);
+        let top = bd.pos
+            + v3(
+                0.,
+                bd.height() + if bd.kind == Kind::Temple { 3. } else { 9. },
+                0.,
+            );
+        if let Some((x, y)) = project(vp, top, h.w, h.h) {
+            let name = building_name(bd.kind);
+            let w = Hud::text_w(2.4 * s, name).max(Hud::text_w(2. * s, &line)) + 24. * s;
+            let x = x.clamp(w / 2. + 8. * s, h.w - w / 2. - 8. * s);
+            let y = y.clamp(130. * s, h.h - 60. * s);
+            h.flush(gl, 1.);
+            h.rect(x - w / 2., y - 58. * s, w, 54. * s, PLATE);
+            h.flush(gl, PLATE_DITHER);
+            h.text_c(x, y - 50. * s, 2.4 * s, name, GREEN);
+            h.text_c(
+                x,
+                y - 24. * s,
+                2. * s,
+                &line,
+                if bad { AMBER } else { GREEN },
+            );
+        }
+    }
+}
+/// The controls, along the bottom, on a plate so they read over bright ground.
+pub fn keys_line(h: &mut Hud, gl: &mut Gl, t: &str, s: f32) {
+    let w = Hud::text_w(1.6 * s, t) + 24. * s;
+    h.flush(gl, 1.);
+    h.rect((h.w - w) / 2., h.h - 34. * s, w, 26. * s, PLATE);
+    h.flush(gl, PLATE_DITHER);
+    h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, t, HEAD);
+}
+/// What's in hand, and whether it can go where you point, in a line at the top.
+pub fn hand_line(g: &Game, c: usize) -> (String, bool) {
+    let s = &g.cities[c].surgeon;
+    match (s.tool, s.from) {
+        (Tool::Remove, _) => ("REMOVE".into(), true),
+        (Tool::Pipe, None) => (format!("{PIPE_NAME}  START IT"), true),
+        (Tool::Pipe, Some((_, _, from))) => match works::run_to(g, c, from, s.cursor) {
+            Some(to) => {
+                let m = hypot2(to.x - from.x, to.z - from.z) * works::PIPE_METAL;
+                (
+                    format!("{PIPE_NAME}  {} {METAL_NAME}", m.ceil() as i32),
+                    true,
+                )
+            }
+            None => ("NOT THROUGH THERE".into(), false),
+        },
+        (Tool::Place, _) => {
+            let name = building_name(s.choice);
+            match print::plan(g, c, s.choice, s.cursor) {
+                Some(print::Plan::Storey { .. }) => {
+                    let m = s.choice.cost() as i32;
+                    (format!("{STOREY_NAME}  {m} {METAL_NAME}"), true)
+                }
+                Some(_) => {
+                    let m = cost_of(s.choice) as i32;
+                    (format!("{name}  {m} {METAL_NAME}"), true)
+                }
+                None => ("NO ROOM. LAY MORE PIPE.".into(), false),
+            }
+        }
+    }
+}
+/// A part's name, in a line.
+fn part_name(g: &Game, c: usize, p: u8) -> String {
+    match p {
+        works::LEG => "A LEG".into(),
+        works::BODY => "A BODY".into(),
+        p => {
+            let hard = stompy_sim::data::chassis(g.cities[c].kind).hard;
+            weapon_name(hard[(p - works::GUN) as usize].stock).into()
+        }
+    }
+}
+/// What building `b` is doing, in a line, and whether that's something to fix.
+fn doing_line(g: &Game, c: usize, b: usize) -> (String, bool) {
+    use works::Doing::*;
+    let bd = &g.cities[c].buildings[b];
+    let d = works::state_of(g, c, b);
+    let line = match d {
+        Building => "BEING PRINTED.".into(),
+        Making(_) if bd.kind == Kind::Home => "MAKING A ROBOT.".into(),
+        Making(_) => format!("MAKING {}.", part_name(g, c, bd.part.unwrap_or(0))),
+        NeedsMetal => format!("NEEDS {METAL_NAME}."),
+        NoPipe => format!("NO {METAL_NAME} GETS HERE."),
+        NoCrew => "NOBODY TO CARRY IT.".into(),
+        Fetched => "ROBOTS ON THE WAY.".into(),
+        Full => "TEMPLE HAS PLENTY.".into(),
+        Mining(0) => "NOBODY TO MINE.".into(),
+        Mining(1) => "1 ROBOT MINING.".into(),
+        Mining(n) => format!("{n} ROBOTS MINING."),
+        NoOre => "NO ORE NEAR.".into(),
+        Needs(p) => format!("WAITING FOR {}.", part_name(g, c, p)),
+        Bolting(_) => format!("BOLTING {} TOGETHER.", chassis_name(g.cities[c].kind)),
+        Resting => "FULL OF ROBOTS.".into(),
+    };
+    (line, d.wrong())
+}
+
 /// What a slice is called, what it does, and whether it's lit.
 fn slice_text(g: &Game, c: usize, sl: Slice) -> (String, String) {
     let near = city::nearest_body(g).map(|b| match b {
@@ -260,6 +397,15 @@ fn slice_text(g: &Game, c: usize, sl: Slice) -> (String, String) {
     });
     match sl {
         Slice::Home => (building_name(Kind::Home).into(), "MAKES ROBOTS.".into()),
+        Slice::Legs => (building_name(Kind::Legs).into(), "MAKES LEGS.".into()),
+        Slice::Body => (building_name(Kind::Body).into(), "MAKES BODIES.".into()),
+        Slice::Guns => (building_name(Kind::Guns).into(), "MAKES WEAPONS.".into()),
+        Slice::Post => (
+            building_name(Kind::Post).into(),
+            "TAKES ORE NEAR IT.".into(),
+        ),
+        Slice::Pipe => (PIPE_NAME.into(), "CARRIES METAL.".into()),
+        Slice::Remove => ("REMOVE".into(), "GIVES IT ALL BACK.".into()),
         Slice::Temple if print::temple(g, c).is_some() => (
             building_name(Kind::Temple).into(),
             "THE CITY HAS ONE.".into(),
@@ -283,7 +429,8 @@ fn wheel_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
     let city = &g.cities[c];
     let (cx, cy) = (h.w * 0.24, h.h * 0.52);
     let (r0, r1) = (78. * s, 212. * s);
-    let n = SLICES.len();
+    let on = wheel::slices(g, c);
+    let n = on.len();
     let step = TAU / n as f32;
     // Its plate, round.
     let disc: Vec<f32> = (0..48)
@@ -297,8 +444,8 @@ fn wheel_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
     h.flush(gl, PLATE_DITHER);
     h.arc(cx, cy, r1, 0., TAU, 3. * s, GREEN);
     h.arc(cx, cy, r0, 0., TAU, 3. * s, GREEN);
-    let pick = city.surgeon.slice;
-    for (k, &sl) in SLICES.iter().enumerate() {
+    let pick = city.surgeon.slice.min(n - 1);
+    for (k, &sl) in on.iter().enumerate() {
         let a = k as f32 * step;
         let edge = a - step / 2.;
         h.line(
@@ -331,11 +478,16 @@ fn wheel_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
         let r = (r0 + r1) / 2.;
         let (lx, ly) = (cx + a.sin() * r, cy - a.cos() * r);
         let (name, _) = slice_text(g, c, sl);
-        let cost = sl.kind().map(|k| match k {
-            Kind::Home => print::STOREY_METAL,
-            Kind::Temple => print::TEMPLE_METAL,
-        });
+        let cost = sl.kind().map(cost_of);
+        let two = name.split_once(' ').filter(|_| n > 5);
         match cost.filter(|_| live) {
+            Some(m) if two.is_some() => {
+                // (seven of them are narrow: a word a line)
+                let (a, b) = two.unwrap_or_default();
+                h.text_c(lx, ly - 22. * s, 2. * s, a, col);
+                h.text_c(lx, ly - 2. * s, 2. * s, b, col);
+                h.text_c(lx, ly + 20. * s, 1.8 * s, &format!("{}", m as i32), col);
+            }
             Some(m) => {
                 h.text_c(lx, ly - 14. * s, 2. * s, &name, col);
                 h.text_c(
@@ -350,22 +502,19 @@ fn wheel_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
         }
     }
     // The middle: what the picked one is.
-    let sl = SLICES[pick];
+    let sl = on[pick];
     let (name, line) = slice_text(g, c, sl);
     let live = sl.live(g, c);
     h.text_c(
         cx,
         cy - 30. * s,
-        3. * s,
+        if n > 5 { 1.9 * s } else { 3. * s },
         &name,
         if live { AMBER } else { DIM },
     );
-    h.text_c(cx, cy, 1.6 * s, &line, GREEN);
+    h.text_c(cx, cy, if n > 5 { 1.2 * s } else { 1.6 * s }, &line, GREEN);
     if let Some(k) = sl.kind().filter(|_| live) {
-        let cost = match k {
-            Kind::Home => print::STOREY_METAL,
-            Kind::Temple => print::TEMPLE_METAL,
-        };
+        let cost = cost_of(k);
         let have = city.furnace.metal.floor() as i32;
         let (t, col) = if city.furnace.metal >= cost {
             (format!("HAVE {have}"), GREEN)
@@ -385,7 +534,7 @@ fn wheel_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
         AMBER,
     );
     // A dotted line from the picked slice's edge to the cursor, for what it would place.
-    if sl.kind().is_some() && live {
+    if sl.kind().is_some() && live && city.works.is_none() {
         if let Some((gx, gy)) = project(vp, city.surgeon.cursor + v3(0., 2., 0.), h.w, h.h) {
             let (sx, sy) = (cx + a.sin() * r1, cy - a.cos() * r1);
             let n = 40;

@@ -69,6 +69,8 @@ const GRAV: f32 = 18.;
 /// Fields: this far apart, how wide one is, and how clear of where you start.
 const APART: f32 = 300.;
 const FIELD_R: f32 = 32.;
+/// A patch's ore lies this far from its middle, least and most.
+const PATCH: [f32; 2] = [11., 23.];
 const CLEAR: f32 = 130.;
 
 #[derive(Clone, Debug)]
@@ -142,23 +144,34 @@ pub enum Field {
     /// As a plain one, all of it lying out on the ground: a city with nobody to dig (the
     /// rival's).
     Bare,
+    /// Five big, five middling, four small in a ring, about 850 ore, all of it lying out, with
+    /// room in the middle for a post (the factory test's: `works.rs`).
+    Patch,
 }
 /// A field of ore round `at`: one or two small chunks sticking out of the ground, and the rest
 /// under them.
 pub fn field(g: &mut Game, at: V3, kind: Field, r: &mut Rng) {
     let mut laid: Vec<(V3, f32)> = vec![];
     let tops = 1 + r.int(2);
-    let (big, middling) = if kind == Field::Rich { (2, 5) } else { (1, 3) };
-    let sizes = std::iter::repeat_n(Size::Small, 5)
+    let (small, big, middling) = match kind {
+        Field::Rich => (5, 2, 5),
+        Field::Patch => (4, 5, 5),
+        _ => (5, 1, 3),
+    };
+    let sizes = std::iter::repeat_n(Size::Small, small)
         .chain(std::iter::repeat_n(Size::Big, big))
         .chain(std::iter::repeat_n(Size::Middling, middling));
     for (k, size) in sizes.enumerate() {
         for _ in 0..24 {
             let (a, d) = (r.range(0., TAU), r.next().sqrt() * FIELD_R);
             let shows = k < tops;
-            let d = if shows { d * 0.35 } else { d };
+            let d = match kind {
+                Field::Patch => r.range(PATCH[0], PATCH[1]),
+                _ if shows => d * 0.35,
+                _ => d,
+            };
             let (x, z) = (at.x + a.cos() * d, at.z + a.sin() * d);
-            let deep = if shows || kind == Field::Bare {
+            let deep = if shows || matches!(kind, Field::Bare | Field::Patch) {
                 -size.r() * 0.2 // out of the ground, a little over half of it
             } else {
                 let [lo, hi] = size.depth();

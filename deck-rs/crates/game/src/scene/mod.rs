@@ -19,6 +19,7 @@ mod digger;
 mod effects;
 mod mechs;
 mod ore;
+mod works;
 
 /// How far round the line of sight to the digger the ground is dithered away, at the digger's
 /// end (half that at the camera's).

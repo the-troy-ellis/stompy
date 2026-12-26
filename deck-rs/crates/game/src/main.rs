@@ -42,6 +42,8 @@
 //!                        --surgeon-close a close look at the furnace and the surgeon from the side;
 //!                        --wheel K the wheel held open on slice K; --city-full X held (the city's menus);
 //!                        --build auto|place how the cities' buildings come (DEVELOPER's BUILDING)
+//!   --factory N         free play's FACTORY TEST; laid out already and run: 0 not, 1 a shop of
+//!                       each, 2 at top speed, 3 broken here and there
 //!   --city-test          free play's CITY TEST: one city of yours built out, you at its edge
 //!   --stress             free play's STRESS TEST: the worst case (stompy_sim::stress), watched;
 //!                        --report prints the frames' timings at the end (with --shot);
@@ -151,6 +153,7 @@ fn main() {
         city: false,
         city_look: false,
         city_test: false,
+        factory: None,
         stress: false,
         report: false,
         city_plain: false,
@@ -251,6 +254,7 @@ fn main() {
             "--city" => a.city = true,
             "--city-look" => (a.city, a.city_look) = (true, true),
             "--city-test" => a.city_test = true,
+            "--factory" => a.factory = Some(num(it.next()) as usize),
             "--stress" => (a.free, a.stress) = (true, true),
             "--report" => a.report = true,
             "--city-plain" => (a.city_test, a.city_plain) = (true, true),

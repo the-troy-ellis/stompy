@@ -145,7 +145,7 @@ pub fn step(g: &mut Game, dt: f32) {
 
 /// Demigod slot `id` (fallen) made a new demigod of `ch` for side `team`, at `at`: the same slot,
 /// so every list of demigods stays as it was.
-fn revive(g: &mut Game, id: MechId, ch: Ch, team: u8, at: V3) {
+pub(crate) fn revive(g: &mut Game, id: MechId, ch: Ch, team: u8, at: V3) {
     let Some(last) = g.mechs.pop() else {
         return;
     };

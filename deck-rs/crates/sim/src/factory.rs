@@ -60,6 +60,10 @@ pub fn draw(g: &mut Game, c: usize, who: For, need: f32) -> bool {
     if metal < need || g.cities[c].flame.out() {
         return false;
     }
+    if g.cities[c].works.is_some() {
+        g.cities[c].furnace.metal -= need; // (its temple takes parts, not metal)
+        return true;
+    }
     let other = match who {
         For::Homes => For::Temple,
         For::Temple => For::Homes,
@@ -136,6 +140,9 @@ pub fn door(g: &Game, c: usize, b: usize) -> (V3, f32) {
 /// Whether the temple `b` wants a demigod printed: it's finished, and the city has fewer than
 /// `DEMIGODS` standing.
 pub fn wants(g: &Game, c: usize, b: usize) -> bool {
+    if g.cities[c].works.is_some() {
+        return !g.cities[c].buildings[b].waiting() && crate::works::whole(&g.cities[c]);
+    }
     let room = standing(g, c) < DEMIGODS && crate::tour::may_make(g, c);
     !g.cities[c].buildings[b].waiting() && room
 }
@@ -145,7 +152,8 @@ pub fn print_demigod(g: &mut Game, c: usize, b: usize, dt: f32) -> bool {
     let kind = g.cities[c].kind;
     let (cost, time) = demigod_cost(kind);
     let need = cost * dt / time;
-    if !draw(g, c, For::Temple, need) {
+    let parts = g.cities[c].works.is_some(); // (what it's made of is there already)
+    if !parts && !draw(g, c, For::Temple, need) {
         return true; // it waits, half made
     }
     let bd = &mut g.cities[c].buildings[b];
@@ -164,7 +172,11 @@ pub fn print_demigod(g: &mut Game, c: usize, b: usize, dt: f32) -> bool {
 
 pub fn step(g: &mut Game, dt: f32) {
     for c in 0..g.cities.len() {
-        homes(g, c, dt);
+        if g.cities[c].works.is_some() {
+            crate::works::step(g, c, dt);
+        } else {
+            homes(g, c, dt);
+        }
         temple(g, c, dt);
     }
 }
@@ -214,7 +226,13 @@ fn temple(g: &mut Game, c: usize, _dt: f32) {
     g.cities[c].buildings[b].making = 0.;
     let (at, yaw) = door(g, c, b);
     let team = g.cities[c].team;
-    let Some(id) = crate::state::new_mech(g, kind, team, at.x, at.z, yaw) else {
+    let id = if g.cities[c].works.is_some() {
+        crate::works::used(g, c);
+        crate::works::fresh(g, kind, team, at, yaw)
+    } else {
+        crate::state::new_mech(g, kind, team, at.x, at.z, yaw)
+    };
+    let Some(id) = id else {
         return;
     };
     let r = g.mechs[id].radius();
@@ -223,6 +241,11 @@ fn temple(g: &mut Game, c: usize, _dt: f32) {
     (m.x, m.z) = (m.x + out.x, m.z + out.z);
     m.y = g.ter.height(m.x, m.z);
     crate::gait::init_feet(&g.ter, &mut g.mechs[id]);
+    if g.cities[c].works.is_some() {
+        // Straight on out past the end of the pipes, not back across the shops.
+        let far = at + out.norm() * (crate::works::LAY + 20.);
+        g.mechs[id].ai.wp = Some([far.x, far.z]);
+    }
     g.cities[c].made.push(id);
     g.sfx(Sfx::Birth, Some(at));
     let near = 1. - ((at - g.eye).len() / 120.).min(1.);

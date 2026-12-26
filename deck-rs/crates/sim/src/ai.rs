@@ -600,10 +600,15 @@ const STAY: [f32; 2] = [80., 120.];
 /// Whether demigod `id` is in a city of its own side's, or about to walk into one.
 fn among_own(g: &Game, id: MechId) -> bool {
     let e = &g.mechs[id];
-    let near = crate::print::SITE_R + 14.;
-    g.cities
-        .iter()
-        .any(|c| c.team == e.team && hypot2(e.x - c.pos.x, e.z - c.pos.z) < near)
+    let near = |c: &crate::city::City| {
+        let r = if c.works.is_some() {
+            c.edge()
+        } else {
+            crate::print::SITE_R
+        };
+        hypot2(e.x - c.pos.x, e.z - c.pos.z) < r + 14.
+    };
+    g.cities.iter().any(|c| c.team == e.team && near(c))
 }
 pub fn think(g: &mut Game, id: MechId, dt: f32) {
     // Knocked down: it does nothing but mash (the update loop does that).
@@ -639,7 +644,9 @@ pub fn think(g: &mut Game, id: MechId, dt: f32) {
                 // (round it, not across it, or it'd walk on the robots)
                 let o = g.cities[c].pos;
                 let a = (ex - o.x).atan2(ez - o.z) + g.rng.range(-1., 1.);
-                let r = g.rng.range(STAY[0], STAY[1]);
+                // (a factory city goes further out)
+                let out = if g.cities[c].works.is_some() { 85. } else { 0. };
+                let r = g.rng.range(STAY[0] + out, STAY[1] + out);
                 [o.x + a.sin() * r, o.z + a.cos() * r]
             } else {
                 [

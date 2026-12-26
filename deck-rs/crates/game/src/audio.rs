@@ -434,6 +434,7 @@ impl Audio {
             Sfx::FlameOut(_) | Sfx::Lit(_) => 160.,
             Sfx::Douse => 60.,
             Sfx::Settle => 50.,
+            Sfx::Shop(_) => 55.,
             _ => 35.,
         };
         let Some((g, pan)) = self.spatial(at, reach) else {
@@ -862,6 +863,14 @@ impl Audio {
             }
             // Loose ground sliding into a hole: a long soft hiss.
             Sfx::Settle => ns.push((0.9, 0.05, 2600., 900., High, 0.)),
+            // A shop's thump: a press for legs, a big slow one for bodies, a rap for weapons.
+            Sfx::Shop(k) => {
+                let (f, len, v) =
+                    [(92., 0.16, 0.16), (58., 0.26, 0.24), (150., 0.09, 0.1)][k.min(2) as usize];
+                os.push((Sine, f, f * 0.55, len, v, 0.));
+                os.push((Square, f * 3.1, f * 2.4, 0.03, 0.02, 0.));
+                ns.push((0.12, 0.018, 3800., 2400., Band, 0.05));
+            }
             // Ground cut free coming down: a low rumble and a crunch.
             Sfx::Collapse => {
                 os.push((Sine, 58., 26., 0.6, 0.35, 0.));
