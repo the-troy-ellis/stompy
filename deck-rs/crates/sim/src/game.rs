@@ -47,6 +47,11 @@ pub struct Input {
     pub next_city: bool,
     /// Up at a surgeon, a press: place what the wheel put in hand (A).
     pub place: bool,
+    /// The same two buttons held (A, B), and a press of a bumper (-1 left, 1 right): a factory
+    /// city's surgeon's (docs/specs/27-the-factory-city.md).
+    pub place_held: bool,
+    pub drop_held: bool,
+    pub flick: i32,
     /// A press: a dash the way the left stick points (docs/specs/15-dash.md).
     pub dash: bool,
     /// Up at a surgeon (docs/specs/16-city-menus.md): Y held, the wheel open; and the right stick
@@ -704,6 +709,8 @@ pub struct Wreck {
     pub settle: f32,
     /// How many pieces a surgeon's arm has cut off it (`print::cut`).
     pub cut: u32,
+    /// Its own number, for as long as it lies there.
+    pub id: u32,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Pulse {
@@ -910,6 +917,8 @@ pub struct Game {
     pub rubble: Vec<crate::wreck::Rubble>,
     /// Places in the cities' print queues, counted (`print.rs`).
     pub print_seq: u32,
+    /// The last wreck's number.
+    pub wreck_seq: u32,
     /// Your demigod destroyed: seconds until you're back up at a crane.
     pub up_in: Option<f32>,
     pub guide: Option<Guide>,

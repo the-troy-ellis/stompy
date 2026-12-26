@@ -8,6 +8,7 @@ use stompy_sim::data::names::*;
 use stompy_sim::math::*;
 use stompy_sim::print::{self, Kind};
 use stompy_sim::report::{self, Doing, Row};
+use stompy_sim::track::{self, At, Job, Point};
 use stompy_sim::wheel::{self, Slice};
 use stompy_sim::works::{self, Tool};
 use stompy_sim::{city, factory, Game};
@@ -262,56 +263,319 @@ pub fn cost_of(k: Kind) -> f32 {
     k.cost() * k.storeys() as f32
 }
 
-/// A factory city's (docs/specs/27-the-factory-city.md): no panels. The metal and how often a
-/// demigod comes, at the top; what the building under the cursor is up to, by it; the wheel.
+/// A factory city's (docs/specs/27-the-factory-city.md): no panels. At the top the metal, how
+/// often a demigod comes and what's holding it up; a number over each job, in the surgeon's
+/// order; what's in hand, or under the cursor, by it; what's broken out of view, at the edge.
 fn factory_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
     let city = &g.cities[c];
-    let metal = format!("{} {}", METAL_NAME, city.furnace.metal.floor() as i32);
     let who = chassis_name(city.kind);
     let often = match works::every(g, c) {
         Some(t) => format!("{who} EVERY {}:{:02}", t as i32 / 60, t as i32 % 60),
         None => format!("NO {who} YET"),
     };
-    let (w0, w1) = (Hud::text_w(3. * s, &metal), Hud::text_w(3. * s, &often));
-    let (gap, y) = (48. * s, 16. * s);
-    let x = (h.w - w0 - gap - w1) / 2.;
+    let mut top = vec![
+        (
+            format!("{} {}", METAL_NAME, city.furnace.metal.floor() as i32),
+            AMBER,
+        ),
+        (often, GREEN),
+    ];
+    match works::short_of(g, c) {
+        Ok(p) => top.push((format!("WAITING ON {}", parts_name(g, c, p)), AMBER)),
+        Err(true) => top.push(("AS FAST AS IT GOES".into(), GREEN)),
+        Err(false) => {}
+    }
+    let gap = 44. * s;
+    let wide = |t: &(String, Col)| Hud::text_w(2.6 * s, &t.0);
+    let w = top.iter().map(wide).sum::<f32>() + gap * (top.len() - 1) as f32;
+    let (mut x, y, m) = ((h.w - w) / 2., 16. * s, 14. * s);
     h.flush(gl, 1.);
-    let m = 14. * s;
-    h.rect(x - m, y - 8. * s, w0 + gap + w1 + 2. * m, 40. * s, PLATE);
+    h.rect(x - m, y - 8. * s, w + 2. * m, 36. * s, PLATE);
     h.flush(gl, PLATE_DITHER);
-    h.text(x, y, 3. * s, &metal, AMBER);
-    h.text(x + w0 + gap, y, 3. * s, &often, GREEN);
+    for t in &top {
+        h.text(x, y, 2.6 * s, &t.0, t.1);
+        x += wide(t) + gap;
+    }
     if city.surgeon.wheel {
         wheel_ui(h, gl, g, vp, c, s);
         return;
     }
-    if let Some(b) = works::under(g, c) {
-        let bd = &city.buildings[b];
-        let (line, bad) = doing_line(g, c, b);
-        let top = bd.pos
-            + v3(
-                0.,
-                bd.height() + if bd.kind == Kind::Temple { 3. } else { 9. },
-                0.,
-            );
-        if let Some((x, y)) = project(vp, top, h.w, h.h) {
-            let name = building_name(bd.kind);
-            let w = Hud::text_w(2.4 * s, name).max(Hud::text_w(2. * s, &line)) + 24. * s;
-            let x = x.clamp(w / 2. + 8. * s, h.w - w / 2. - 8. * s);
-            let y = y.clamp(130. * s, h.h - 60. * s);
-            h.flush(gl, 1.);
-            h.rect(x - w / 2., y - 58. * s, w, 54. * s, PLATE);
-            h.flush(gl, PLATE_DITHER);
-            h.text_c(x, y - 50. * s, 2.4 * s, name, GREEN);
-            h.text_c(
-                x,
-                y - 24. * s,
-                2. * s,
-                &line,
-                if bad { AMBER } else { GREEN },
-            );
+    job_numbers(h, gl, g, vp, c, s);
+    if city.surgeon.build {
+        // What's in hand, under the cursor.
+        let (t, col) = hand_line(g, c);
+        let at = city.surgeon.cursor + v3(0., 1., 0.);
+        if let Some((x, y)) = project(vp, at, h.w, h.h) {
+            card(h, gl, x, y + 96. * s, &[(t, 2.4, col)], s);
+        }
+        return;
+    }
+    if let Some((p, at)) = city::on(g, c) {
+        let (name, line, bad) = point_lines(g, c, p);
+        let up = match p {
+            Point::Building(b) => {
+                let bd = &city.buildings[b];
+                bd.height() + if bd.kind == Kind::Temple { 3. } else { 9. }
+            }
+            Point::Surgeon => 24.,
+            Point::Wreck(_) => 8.,
+            _ => 5.,
+        };
+        if let Some((x, y)) = project(vp, at + v3(0., up, 0.), h.w, h.h) {
+            let all = [
+                (name, 2.4, GREEN),
+                (line, 2., if bad { AMBER } else { GREEN }),
+            ];
+            card(h, gl, x, y, &all, s);
         }
     }
+}
+/// Lines on a small plate, its foot at (`x`, `y`), kept on the screen.
+fn card(h: &mut Hud, gl: &mut Gl, x: f32, y: f32, lines: &[(String, f32, Col)], s: f32) {
+    let wide = lines.iter().map(|l| Hud::text_w(l.1 * s, &l.0));
+    let w = wide.fold(0., f32::max) + 24. * s;
+    let tall = lines.iter().map(|l| l.1 * 11. * s).sum::<f32>() + 8. * s;
+    let x = x.clamp(w / 2. + 8. * s, h.w - w / 2. - 8. * s);
+    let y = y.clamp(76. * s + tall, h.h - 44. * s);
+    h.flush(gl, 1.);
+    h.rect(x - w / 2., y - tall, w, tall, PLATE);
+    h.flush(gl, PLATE_DITHER);
+    let mut ly = y - tall + 8. * s;
+    for (t, k, col) in lines {
+        h.text_c(x, ly, k * s, t, *col);
+        ly += k * 11. * s;
+    }
+}
+/// A number over each of the surgeon's jobs, the first the brightest; one it can't get to, struck
+/// out in red.
+fn job_numbers(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
+    let city = &g.cities[c];
+    let Some(w) = &city.works else { return };
+    let mut put: Vec<(f32, f32)> = vec![];
+    // What's broken and nobody's told it to mend: a mark on it.
+    for (at, _) in broken_out(g, c) {
+        let Some((x, y)) = project(vp, at + v3(0., 4., 0.), h.w, h.h) else {
+            continue;
+        };
+        if y < 60. * s || y > h.h - 40. * s {
+            continue;
+        }
+        put.push((x, y));
+        disc(h, gl, x, y, 13. * s, RED, s);
+        h.rect(x - 1.8 * s, y - 7.5 * s, 3.6 * s, 9. * s, RED);
+        h.rect(x - 1.8 * s, y + 4. * s, 3.6 * s, 3.6 * s, RED);
+    }
+    for (i, &j) in w.queue.iter().enumerate().take(20) {
+        let up = match j {
+            Job::Build(b) => city.buildings[b].height() + 3.,
+            _ => 3.,
+        };
+        let at = track::job_at(g, c, j) + v3(0., up, 0.);
+        let Some((x, y)) = project(vp, at, h.w, h.h) else {
+            continue;
+        };
+        if x < 0. || x > h.w || y < 60. * s || y > h.h - 40. * s {
+            continue;
+        }
+        // (one that would hide another goes over it)
+        let mut y = y;
+        while put
+            .iter()
+            .any(|p| (p.0 - x).abs() < 28. * s && (p.1 - y).abs() < 28. * s)
+        {
+            y -= 30. * s;
+        }
+        put.push((x, y));
+        let stuck = track::stuck(g, c, j);
+        let (r, k) = if i == 0 {
+            (17. * s, 2.6)
+        } else {
+            (13. * s, 2.)
+        };
+        let col = if stuck {
+            RED
+        } else if i == 0 {
+            AMBER
+        } else {
+            GREEN
+        };
+        disc(h, gl, x, y, r, col, s);
+        h.text_c(x, y - 3.5 * k * s, k * s, &format!("{}", i + 1), col);
+        if stuck {
+            h.text_c(x, y + r + 4. * s, 1.6 * s, "NO TRACK", RED);
+        }
+    }
+}
+/// A dark disc with a ring of `col` round it.
+fn disc(h: &mut Hud, gl: &mut Gl, x: f32, y: f32, r: f32, col: Col, s: f32) {
+    let round: Vec<f32> = (0..16)
+        .flat_map(|q| {
+            let a = q as f32 / 16. * TAU;
+            [x + a.sin() * r, y + a.cos() * r]
+        })
+        .collect();
+    h.flush(gl, 1.);
+    h.poly(&round, [0.01, 0.05, 0.03]);
+    h.arc(x, y, r, 0., TAU, 2.5 * s, col);
+}
+/// What job `j` is about, in a word or two.
+fn job_name(g: &Game, c: usize, j: Job) -> String {
+    match j {
+        Job::Build(b) => building_name(g.cities[c].buildings[b].kind).into(),
+        Job::Pipe(_) | Job::MendPipe(_) => PIPE_NAME.into(),
+        Job::Track(_) | Job::MendTrack(_) => TRACK_NAME.into(),
+        Job::Cut(id) => match g.wrecks.iter().find(|w| w.id == id) {
+            Some(w) => chassis_name(w.ch).into(),
+            None => String::new(),
+        },
+    }
+}
+/// What the surgeon is up to, in a line, and whether that's something to fix.
+fn surgeon_line(g: &Game, c: usize) -> (String, bool) {
+    match track::doing(g, c) {
+        At::Rolling => ("ROLLING.".into(), false),
+        At::Working(j) => {
+            let what = match j {
+                Job::Build(b) if g.cities[c].buildings[b].waiting() => "PRINTING",
+                Job::Pipe(_) | Job::Track(_) => "LAYING",
+                Job::Cut(_) => "CUTTING UP",
+                _ => "MENDING",
+            };
+            (format!("{what} {}.", job_name(g, c, j)), false)
+        }
+        At::Dry(_) => (format!("WAITING FOR {METAL_NAME}."), true),
+        At::Staying => ("STAYING HERE.".into(), false),
+        At::Idle => ("NOTHING TO DO.".into(), true),
+        At::Out(t) => (format!("KNOCKED OUT. UP IN {}.", t.ceil() as i32), true),
+    }
+}
+/// What the cursor is on, in two lines, and whether the second is something to fix.
+fn point_lines(g: &Game, c: usize, p: Point) -> (String, String, bool) {
+    let Some(w) = &g.cities[c].works else {
+        return Default::default();
+    };
+    let job = track::job_on(g, c, p);
+    let line = job.and_then(|j| w.queue.iter().position(|q| *q == j));
+    let next = |n: usize| match n {
+        0 => "NEXT.".to_string(),
+        n => format!("NUMBER {}.", n + 1),
+    };
+    let on = |j| g.cities[c].surgeon.arms.iter().any(|a| a.on == Some(j));
+    match p {
+        Point::Surgeon => {
+            let (l, bad) = surgeon_line(g, c);
+            (SURGEON_NAME.into(), l, bad)
+        }
+        Point::Stay => (STAY_NAME.into(), "MENDS WHAT BREAKS NEAR IT.".into(), false),
+        Point::Building(b) => {
+            let name = building_name(g.cities[c].buildings[b].kind).into();
+            match (job, line) {
+                (Some(j), _) if on(j) => {
+                    let new = g.cities[c].buildings[b].waiting();
+                    let l = if new {
+                        "BEING PRINTED."
+                    } else {
+                        "BEING MENDED."
+                    };
+                    (name, l.into(), false)
+                }
+                (_, Some(n)) => (name, next(n), false),
+                (Some(_), None) => {
+                    let bd = &g.cities[c].buildings[b];
+                    let gone = bd.lost > 0 || bd.storeys == 0 || bd.waiting();
+                    (name, if gone { "BROKEN." } else { "DENTED." }.into(), gone)
+                }
+                _ => {
+                    let (l, bad) = doing_line(g, c, b);
+                    (name, l, bad)
+                }
+            }
+        }
+        Point::Pipe(_) | Point::Track(_) | Point::Wreck(_) => {
+            let name = match (p, job) {
+                (_, Some(j)) => job_name(g, c, j),
+                (Point::Pipe(_), _) => PIPE_NAME.into(),
+                _ => TRACK_NAME.into(),
+            };
+            match (job, line) {
+                (Some(j), _) if on(j) => {
+                    let l = match j {
+                        Job::Cut(_) => "BEING CUT UP.",
+                        Job::Pipe(_) | Job::Track(_) => "BEING LAID.",
+                        _ => "BEING MENDED.",
+                    };
+                    (name, l.into(), false)
+                }
+                (_, Some(n)) => (name, next(n), false),
+                (Some(Job::Cut(_)), None) => (name, format!("DOWN. FULL OF {METAL_NAME}."), false),
+                (Some(_), None) => (name, "BROKEN.".into(), true),
+                _ => (name, "ALL GOOD.".into(), false),
+            }
+        }
+    }
+}
+/// What A, B and the bumpers do now, for the line of controls: only what they can.
+pub fn works_keys(g: &Game, c: usize, pad: bool) -> String {
+    let s = &g.cities[c].surgeon;
+    let (a, b) = if pad { ("A", "B") } else { ("SPACE", "TAB") };
+    let mut all = vec![];
+    if s.build {
+        let (do_a, do_b) = match (s.tool, s.from) {
+            (Tool::Pipe | Tool::Track, None) => ("START", "DROP"),
+            (Tool::Pipe | Tool::Track, Some(_)) => ("CORNER", "STOP"),
+            _ => ("PLACE", "DROP"),
+        };
+        all.push(format!("{a} {do_a}"));
+        if s.tool == Tool::Place {
+            all.push(format!("HOLD {a} DO IT FIRST"));
+            if wheel::SHOPS.contains(&s.choice) {
+                all.push(if pad { "LB RB SHOPS" } else { "F R SHOPS" }.into());
+            }
+        }
+        all.push(format!("{b} {do_b}"));
+    } else if let Some((p, _)) = city::on(g, c) {
+        let w = g.cities[c].works.as_ref();
+        match track::job_on(g, c, p) {
+            Some(j) if w.is_some_and(|w| w.queue.contains(&j)) => {
+                all.push(format!("{a} TAKE IT OFF"));
+                all.push(format!("HOLD {a} DO IT FIRST"));
+            }
+            Some(Job::Cut(_)) => all.push(format!("{a} CUT IT UP")),
+            Some(_) => all.push(format!("{a} MEND IT")),
+            None if p == Point::Stay => all.push(format!("{a} TAKE IT AWAY")),
+            None => {}
+        }
+        if track::removable(g, c, p).is_some() {
+            all.push(format!("HOLD {b} REMOVE"));
+        }
+    }
+    let rest = if pad {
+        ["HOLD Y WHEEL", "LEFT STICK MOVE", "RIGHT STICK LOOK"]
+    } else {
+        ["HOLD E WHEEL", "WASD MOVE", "ARROWS LOOK"]
+    };
+    all.extend(rest.map(String::from));
+    all.join("   ")
+}
+/// What's broken and not in the queue, the nearest the cursor first: where, and what it's called.
+pub fn broken_out(g: &Game, c: usize) -> Vec<(V3, String)> {
+    let Some(w) = &g.cities[c].works else {
+        return vec![];
+    };
+    let from = g.cities[c].surgeon.cursor;
+    // (a dent or two can wait: something's gone, or metal's cut off)
+    let gone = |j: &Job| match j {
+        Job::Build(b) => g.cities[c].buildings[*b].lost > 0,
+        _ => true,
+    };
+    let left = |j: &Job| !w.queue.contains(j) && gone(j);
+    let all = track::broken(g, c).into_iter().filter(left);
+    let mut all: Vec<_> = all
+        .map(|j| (track::job_at(g, c, j), job_name(g, c, j)))
+        .collect();
+    let off = |p: &V3| hypot2(p.x - from.x, p.z - from.z);
+    all.sort_by(|a, b| off(&a.0).total_cmp(&off(&b.0)));
+    all
 }
 /// The controls, along the bottom, on a plate so they read over bright ground.
 pub fn keys_line(h: &mut Hud, gl: &mut Gl, t: &str, s: f32) {
@@ -321,36 +585,44 @@ pub fn keys_line(h: &mut Hud, gl: &mut Gl, t: &str, s: f32) {
     h.flush(gl, PLATE_DITHER);
     h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, t, HEAD);
 }
-/// What's in hand, and whether it can go where you point, in a line at the top.
-pub fn hand_line(g: &Game, c: usize) -> (String, bool) {
-    let s = &g.cities[c].surgeon;
+/// What's in hand, in a line, and its colour: green, there's the metal for it now; amber, there
+/// isn't yet; red, it can't go where you point.
+fn hand_line(g: &Game, c: usize) -> (String, Col) {
+    let city = &g.cities[c];
+    let s = &city.surgeon;
+    let pay = |name: &str, m: f32| {
+        let col = if city.furnace.metal >= m {
+            GREEN
+        } else {
+            AMBER
+        };
+        (format!("{name}  {} {METAL_NAME}", m.ceil() as i32), col)
+    };
+    // (what the surgeon couldn't get to says so first)
+    let far = |t: &str| {
+        let w = city.works.as_ref();
+        let near = w.is_some_and(|w| w.track.covers(s.cursor));
+        let t = if near { t } else { "TOO FAR FROM TRACK." };
+        (t.to_string(), RED)
+    };
+    let len = |a: V3, b: V3| hypot2(b.x - a.x, b.z - a.z);
     match (s.tool, s.from) {
-        (Tool::Remove, _) => ("REMOVE".into(), true),
-        (Tool::Pipe, None) => (format!("{PIPE_NAME}  START IT"), true),
+        (Tool::Stay, _) => (STAY_NAME.into(), GREEN),
+        (Tool::Pipe, None) => (format!("{PIPE_NAME}  START IT"), GREEN),
+        (Tool::Track, None) => (format!("{TRACK_NAME}  START IT"), GREEN),
         (Tool::Pipe, Some((_, _, from))) => match works::run_to(g, c, from, s.cursor) {
-            Some(to) => {
-                let m = hypot2(to.x - from.x, to.z - from.z) * works::PIPE_METAL;
-                (
-                    format!("{PIPE_NAME}  {} {METAL_NAME}", m.ceil() as i32),
-                    true,
-                )
-            }
-            None => ("NOT THROUGH THERE".into(), false),
+            Some(to) => pay(PIPE_NAME, len(from, to) * works::PIPE_METAL),
+            None => far("NOT THROUGH THERE."),
         },
-        (Tool::Place, _) => {
-            let name = building_name(s.choice);
-            match print::plan(g, c, s.choice, s.cursor) {
-                Some(print::Plan::Storey { .. }) => {
-                    let m = s.choice.cost() as i32;
-                    (format!("{STOREY_NAME}  {m} {METAL_NAME}"), true)
-                }
-                Some(_) => {
-                    let m = cost_of(s.choice) as i32;
-                    (format!("{name}  {m} {METAL_NAME}"), true)
-                }
-                None => ("NO ROOM. LAY MORE PIPE.".into(), false),
-            }
-        }
+        (Tool::Track, Some((_, _, from))) => match track::run_to(g, c, from, s.cursor) {
+            Some(to) => pay(TRACK_NAME, len(from, to) * track::METAL),
+            None => ("NOT THROUGH THERE.".into(), RED),
+        },
+        (Tool::Place, _) => match print::plan(g, c, s.choice, s.cursor) {
+            Some(print::Plan::Storey { .. }) => pay(STOREY_NAME, s.choice.cost()),
+            Some(_) => pay(building_name(s.choice), cost_of(s.choice)),
+            None => far("NO ROOM. LAY MORE PIPE."),
+        },
     }
 }
 /// A part's name, in a line.
@@ -364,6 +636,14 @@ fn part_name(g: &Game, c: usize, p: u8) -> String {
         }
     }
 }
+/// A part's name, for more than one of it.
+fn parts_name(g: &Game, c: usize, p: u8) -> String {
+    match p {
+        works::LEG => "LEGS".into(),
+        works::BODY => "BODIES".into(),
+        p => part_name(g, c, p),
+    }
+}
 /// What building `b` is doing, in a line, and whether that's something to fix.
 fn doing_line(g: &Game, c: usize, b: usize) -> (String, bool) {
     use works::Doing::*;
@@ -371,6 +651,8 @@ fn doing_line(g: &Game, c: usize, b: usize) -> (String, bool) {
     let d = works::state_of(g, c, b);
     let line = match d {
         Building => "BEING PRINTED.".into(),
+        Queued => "IN LINE.".into(),
+        Broken => "BROKEN.".into(),
         Making(_) if bd.kind == Kind::Home => "MAKING A ROBOT.".into(),
         Making(_) => format!("MAKING {}.", part_name(g, c, bd.part.unwrap_or(0))),
         NeedsMetal => format!("NEEDS {METAL_NAME}."),
@@ -397,15 +679,17 @@ fn slice_text(g: &Game, c: usize, sl: Slice) -> (String, String) {
     });
     match sl {
         Slice::Home => (building_name(Kind::Home).into(), "MAKES ROBOTS.".into()),
-        Slice::Legs => (building_name(Kind::Legs).into(), "MAKES LEGS.".into()),
-        Slice::Body => (building_name(Kind::Body).into(), "MAKES BODIES.".into()),
-        Slice::Guns => (building_name(Kind::Guns).into(), "MAKES WEAPONS.".into()),
+        Slice::Shop => (
+            SHOP_NAME.into(),
+            format!("{} NOW.", building_name(g.cities[c].surgeon.shop)),
+        ),
+        Slice::Track => (TRACK_NAME.into(), "THE SURGEON ROLLS ON IT.".into()),
+        Slice::Stay => (STAY_NAME.into(), "MENDS WHAT BREAKS NEAR.".into()),
         Slice::Post => (
             building_name(Kind::Post).into(),
             "TAKES ORE NEAR IT.".into(),
         ),
         Slice::Pipe => (PIPE_NAME.into(), "CARRIES METAL.".into()),
-        Slice::Remove => ("REMOVE".into(), "GIVES IT ALL BACK.".into()),
         Slice::Temple if print::temple(g, c).is_some() => (
             building_name(Kind::Temple).into(),
             "THE CITY HAS ONE.".into(),
@@ -427,7 +711,9 @@ fn slice_text(g: &Game, c: usize, sl: Slice) -> (String, String) {
 /// and a dotted line from it to the cursor.
 fn wheel_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
     let city = &g.cities[c];
-    let (cx, cy) = (h.w * 0.24, h.h * 0.52);
+    // (on the left, by the menus; a factory city has none, so it's in the middle)
+    let across = if city.works.is_some() { 0.5 } else { 0.24 };
+    let (cx, cy) = (h.w * across, h.h * 0.52);
     let (r0, r1) = (78. * s, 212. * s);
     let on = wheel::slices(g, c);
     let n = on.len();
@@ -478,11 +764,14 @@ fn wheel_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
         let r = (r0 + r1) / 2.;
         let (lx, ly) = (cx + a.sin() * r, cy - a.cos() * r);
         let (name, _) = slice_text(g, c, sl);
-        let cost = sl.kind().map(cost_of);
+        let kind = sl
+            .kind()
+            .or((sl == Slice::Shop).then_some(city.surgeon.shop));
+        let cost = kind.map(cost_of);
         let two = name.split_once(' ').filter(|_| n > 5);
         match cost.filter(|_| live) {
             Some(m) if two.is_some() => {
-                // (seven of them are narrow: a word a line)
+                // (six of them are narrow: a word a line)
                 let (a, b) = two.unwrap_or_default();
                 h.text_c(lx, ly - 22. * s, 2. * s, a, col);
                 h.text_c(lx, ly - 2. * s, 2. * s, b, col);
@@ -497,6 +786,11 @@ fn wheel_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
                     &format!("{} {}", m as i32, METAL_NAME),
                     col,
                 );
+            }
+            None if two.is_some() => {
+                let (a, b) = two.unwrap_or_default();
+                h.text_c(lx, ly - 16. * s, 2. * s, a, col);
+                h.text_c(lx, ly + 4. * s, 2. * s, b, col);
             }
             None => h.text_c(lx, ly - 6. * s, 2. * s, &name, col),
         }

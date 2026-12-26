@@ -653,7 +653,7 @@ impl App {
                         i.twist_by,
                         i.pitch_by,
                     ) = (false, false, false, false, 0., 0.);
-                    (i.up, i.next_city) = (false, false);
+                    (i.up, i.next_city, i.place, i.flick) = (false, false, false, 0);
                 }
                 if n > 0 {
                     let ms = ((self.plat.now() - t_sim) * 1e3 / n as f64) as f32;

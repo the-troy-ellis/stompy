@@ -37,6 +37,8 @@ pipes and part shops to make demigods faster is fun, before cities are built
 that way. Next in it, a spec and not built: the surgeon rolling on its own track,
 doing the jobs you queue. Nothing past that is started before the owner plays. The surgeon view's new HUD
 waits for it.
+Its surgeon now rolls on track, does the jobs you queue, and raiders come to
+break things; it has its own HUD. Next is the owner playing it.
 
 ## Waiting on the owner
 

@@ -592,6 +592,7 @@ const HOME_THR: f32 = 0.45;
 pub const HOME_FOE: f32 = 90.;
 /// One with orders fights a foe it can see this near, and walks past any further off (m).
 const ORDER_FOE: f32 = 130.;
+const WRECK_FOE: f32 = 45.;
 /// In a city game one with none notices foes no further off than this (m), or two cities' guards
 /// would see each other across the map and go for each other.
 const GUARD_SEE: f32 = 220.;
@@ -629,7 +630,10 @@ pub fn think(g: &mut Game, id: MechId, dt: f32) {
     thr = 1.;
     jets = false;
     // Its orders, unless there's a foe on it (docs/specs/21-raids.md).
-    let told = crate::raid::goal(g, id).filter(|_| !(seen && dist < ORDER_FOE));
+    // (a factory city's raider came for the city: it minds a foe only when they're on it)
+    let wrecks = matches!(g.mechs[id].ai.order, Some(crate::raid::Order::Wreck(_)));
+    let order_foe = if wrecks { WRECK_FOE } else { ORDER_FOE };
+    let told = crate::raid::goal(g, id).filter(|_| !(seen && dist < order_foe));
     if let Some((at, stop)) = told {
         let (x, z) = (at.x - e.x, at.z - e.z);
         move_yaw = x.atan2(z);
@@ -715,7 +719,9 @@ pub fn think(g: &mut Game, id: MechId, dt: f32) {
         g.mechs[id].jetting = jets;
     }
     // Among its own homes it goes carefully, stepping round them, unless there's a foe on it.
-    if !(seen && dist < HOME_FOE) && among_own(g, id) {
+    // (a raider at a factory city too, but for its run at the next thing)
+    let creeps = !(seen && dist < WRECK_FOE) && crate::track::creeps(g, id);
+    if !(seen && dist < HOME_FOE) && among_own(g, id) || creeps {
         thr = thr.min(HOME_THR);
         g.mechs[id].jetting = false;
     }
@@ -753,6 +759,9 @@ pub fn think(g: &mut Game, id: MechId, dt: f32) {
     }
     if !seen {
         g.mechs[id].ai.lock_t = 0.;
+        return;
+    }
+    if wrecks && dist > WRECK_FOE {
         return;
     }
     decide_fire(g, id, dist, to_yaw, dt);

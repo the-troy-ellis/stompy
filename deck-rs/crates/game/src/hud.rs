@@ -1009,23 +1009,29 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
         h.flush(gl, 1.);
         return;
     }
+    if city.works.is_some() {
+        // What's broken and raiders, out of view: an arrow at the edge.
+        let from = city.surgeon.cursor;
+        // (one a way it lies, the nearest, or they'd be on top of each other)
+        let mut ways: Vec<f32> = vec![];
+        for (at, name) in crate::cityhud::broken_out(g, c) {
+            let way = (at.x - from.x).atan2(at.z - from.z);
+            if ways.iter().any(|w| (w - way).cos() > 0.8) {
+                continue;
+            }
+            ways.push(way);
+            mark(h, vp, from, at, &name, None, AMBER, s, true);
+        }
+        let w = city.works.as_ref();
+        for r in w.into_iter().flat_map(|w| &w.raiders) {
+            let at = g.mechs[r.id].pos();
+            mark(h, vp, from, at, "RAIDER", Some(RED), RED, s * 1.2, true);
+        }
+        let keys = crate::cityhud::works_keys(g, c, o.pad);
+        crate::cityhud::keys_line(h, gl, &keys, s);
+    }
     if city.surgeon.build {
         if city.works.is_some() {
-            use stompy_sim::works::Tool;
-            let (t, ok) = crate::cityhud::hand_line(g, c);
-            h.text_c(h.w / 2., 68. * s, 2.4 * s, &t, if ok { AMBER } else { RED });
-            let (a, b) = match (city.surgeon.tool, city.surgeon.from) {
-                (Tool::Pipe, None) => ("START", "DROP"),
-                (Tool::Pipe, Some(_)) => ("CORNER", "STOP"),
-                (Tool::Remove, _) => ("REMOVE", "DROP"),
-                _ => ("PLACE", "DROP"),
-            };
-            let keys = if o.pad {
-                format!("LEFT STICK MOVE   A {a}   B {b}   HOLD Y WHEEL   RIGHT STICK LOOK")
-            } else {
-                format!("WASD MOVE   SPACE {a}   TAB {b}   HOLD E WHEEL   ARROWS LOOK")
-            };
-            crate::cityhud::keys_line(h, gl, &keys, s);
             readout(h, g, o, s);
             h.flush(gl, 1.);
             return;
@@ -1072,7 +1078,9 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
         None => None,
     };
     if let Some((top, t)) = named {
-        if let Some((x, y)) = project(vp, top, h.w, h.h) {
+        // (clear of the line along the top)
+        let seen = project(vp, top, h.w, h.h).filter(|p| p.1 > 82. * s);
+        if let Some((x, y)) = seen {
             h.text_c(x, y - 26. * s, 2. * s, &t, GREEN);
             h.text_c(x, y - 8. * s, 1.6 * s, step_in, DIM);
         }
@@ -1080,10 +1088,10 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
     if let Some(d) = g
         .digger
         .as_ref()
-        .filter(|_| pick != Some(city::Body::Digger))
+        .filter(|_| pick != Some(city::Body::Digger) && city.works.is_none())
     {
         let from = city.surgeon.cursor;
-        mark(h, vp, from, d.pos, DIGGER_NAME, DIM, AMBER, s);
+        mark(h, vp, from, d.pos, DIGGER_NAME, Some(DIM), AMBER, s, false);
     }
     for (k, r) in g.cities.iter().enumerate().filter(|(_, r)| r.flame.alarm) {
         if k == c {
@@ -1097,26 +1105,19 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
                 city.surgeon.cursor,
                 r.pos,
                 "RAIDERS",
-                RED,
+                Some(RED),
                 RED,
                 s * 1.3,
+                false,
             );
         }
     }
-    let keys = if city.works.is_some() {
-        if o.pad {
-            "LEFT STICK MOVE   HOLD Y WHEEL   RIGHT STICK LOOK"
+    if city.works.is_none() {
+        let keys = if o.pad {
+            "LEFT STICK MOVE   HOLD Y WHEEL   HOLD X CITY   RIGHT STICK LOOK   B NEXT CITY"
         } else {
-            "WASD MOVE   HOLD E WHEEL   ARROWS LOOK"
-        }
-    } else if o.pad {
-        "LEFT STICK MOVE   HOLD Y WHEEL   HOLD X CITY   RIGHT STICK LOOK   B NEXT CITY"
-    } else {
-        "WASD MOVE   HOLD E WHEEL   HOLD R CITY   ARROWS LOOK   TAB NEXT CITY"
-    };
-    if city.works.is_some() {
-        crate::cityhud::keys_line(h, gl, keys, s);
-    } else {
+            "WASD MOVE   HOLD E WHEEL   HOLD R CITY   ARROWS LOOK   TAB NEXT CITY"
+        };
         h.text_c(h.w / 2., h.h - 28. * s, 1.6 * s, keys, DIM);
     }
     readout(h, g, o, s);
@@ -1125,7 +1126,25 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
 /// Where something is, up at a surgeon (the digger, a city with raiders at it): its name over it, or, out of the view, at the edge of it
 /// the way it lies, with how far it is from the cursor.
 #[allow(clippy::too_many_arguments)]
-fn mark(h: &mut Hud, vp: &M4, from: V3, at: V3, name: &str, seen_c: Col, off_c: Col, s: f32) {
+fn mark(
+    h: &mut Hud,
+    vp: &M4,
+    from: V3,
+    at: V3,
+    name: &str,
+    seen_c: Option<Col>,
+    off_c: Col,
+    s: f32,
+    plate: bool,
+) {
+    // (on a dark plate, over bright ground)
+    let text = |h: &mut Hud, x: f32, y: f32, t: &str, col: Col| {
+        if plate {
+            let w = Hud::text_w(1.6 * s, t) + 14. * s;
+            h.rect(x - w / 2., y - 4. * s, w, 19. * s, [0.02, 0.05, 0.04]);
+        }
+        h.text_c(x, y, 1.6 * s, t, col);
+    };
     let far = hypot2(at.x - from.x, at.z - from.z).round() as i32;
     let t = format!("{name}  {far} M");
     // (clear of the edges, the menus along the bottom and the readouts along the top)
@@ -1133,7 +1152,10 @@ fn mark(h: &mut Hud, vp: &M4, from: V3, at: V3, name: &str, seen_c: Col, off_c: 
     let seen = project(vp, at + v3(0., 5., 0.), h.w, h.h);
     if let Some((x, y)) = seen.filter(|&(x, y)| x > mx && x < h.w - mx && y > top && y < h.h - foot)
     {
-        h.text_c(x, y - 14. * s, 1.6 * s, &t, seen_c);
+        // (none: what's in view speaks for itself)
+        if let Some(col) = seen_c {
+            text(h, x, y - 14. * s, &t, col);
+        }
         return;
     }
     // The way it lies on the screen from the cursor: worked out near the cursor, where it's in front
@@ -1159,7 +1181,7 @@ fn mark(h: &mut Hud, vp: &M4, from: V3, at: V3, name: &str, seen_c: Col, off_c: 
         let (bx, by) = (-dx * 0.8 - dy * side * 0.6, -dy * 0.8 + dx * side * 0.6);
         h.line(tip.0, tip.1, tip.0 + bx * r, tip.1 + by * r, 3. * s, off_c);
     }
-    h.text_c(x, y - 34. * s, 1.6 * s, &t, off_c);
+    text(h, x, y - 34. * s, &t, off_c);
 }
 /// Raids and embers, in your demigod (docs/specs/21-raids.md): raiders at a city of yours, else
 /// what there is to say about the furnace you stand by, or the ember you carry.

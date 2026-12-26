@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Built, parts 1 to 3** (2026-12-26); part 4, the owner playing it, is open. Deck check: open. *The surgeon on its track* is a **spec, not built**. A test on its own in Free Play; nothing in CITY changes. |
+| Status | **Built, parts 1 to 3** (2026-12-26); part 4, the owner playing it, is open. Deck check: open. *The surgeon on its track* is **built** too, with its own HUD; the owner playing it is open. A test on its own in Free Play; nothing in CITY changes. |
 | Depends on | `13-furnace-and-surgeon.md`, `17-breaking-buildings.md`, `19-ore-and-the-third-body.md`, `25-the-glow.md`, `26-the-cursor.md` |
 
 The owner, 2026-12-26:
@@ -83,6 +83,9 @@ metal: enough for a first pipe, one of each shop and a post.
 ## Placing things
 
 Up at the surgeon, with the cursor.
+
+*(The wheel, REMOVE and the arms have changed since: see The surgeon on its
+track.)*
 
 - **Hold Y** for the wheel: PIPE, HOME, LEG SHOP, BODY SHOP, WEAPON SHOP, ORE
   POST, REMOVE.
@@ -166,8 +169,8 @@ or adds to it:
 
 ## The surgeon on its track
 
-**Spec, not built** (2026-12-26). It changes this test only; the surgeons in
-CITY stay where they stand. The owner, the same day:
+**Built** (2026-12-26; *As built*, below). Deck check: open. It changes this
+test only; the surgeons in CITY stay where they stand. The owner, the same day:
 
 - "How do we handle the cities extending beyond the reach of the surgeon?"
 - "The surgeon moving along the pipe sounds interesting. You would need pipe
@@ -290,6 +293,38 @@ test is no longer peaceful:
 - Whatever track is broken, the surgeon gets to its job.
 - CITY and STRESS TEST draw and play as before.
 - Deck check: open. Left to the owner: speed, and the question at the top.
+
+### What's on the screen
+
+The owner: "This is where we will have to revise the hud as the city / factory
+gameplay gets fleshed out", and "Go ahead and do those so i can test out the
+feel". It shows the choices you're making and nothing else. No panels.
+
+| You're asking | Where it shows |
+|---|---|
+| What's slowing my BARRYs down? | The top: METAL 189, BARRY EVERY 0:34, WAITING ON LEGS (or AS FAST AS IT GOES) |
+| What's the surgeon doing next? | A number over each job; its way to the next one glows on the track |
+| What just broke? | Steam and torn ends on the thing, and a red mark till it's queued. Out of view, an arrow at the screen's edge |
+| What am I holding, can I afford it? | Under the cursor: green, yes; amber, not yet; red, it can't go there, and why |
+| Is my city all right while I'm in a mech? | One line in the cockpit: "Pipe broken." |
+
+- **The wheel has six:** PIPE, TRACK, HOME, SHOP, ORE POST, STAY HERE. With a
+  shop in hand, the bumpers (F and R) flick between leg, body and weapon.
+- **REMOVE is off the wheel.** Hold B on something with nothing in hand.
+- **The line of controls** says only what the buttons do now.
+
+### As built
+
+- **A raider** charges the nearest thing, then creeps on round the city for 7 s
+  and charges another. After two, or 75 s in the city, it goes home. It minds
+  you only within 45 m. (With nobody to stop it and three charges, one broke 5
+  to 10 things; without the creeping, up to 19.)
+- **Pipe laid past the track's reach** stops where the reach does.
+- **From the start** the first BARRY comes at about 5 minutes and one a minute
+  from about 12 and a half, with no raiders.
+- **The surgeon** is the one from CITY at just over half its size, on a
+  carriage.
+- **CITY, CITY TEST and STRESS TEST** draw the same, to the pixel.
 
 ## If it's fun, next
 

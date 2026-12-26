@@ -318,7 +318,10 @@ fn make_wreck(g: &mut Game, id: MechId, roll: f32) {
     } else {
         None
     };
+    g.wreck_seq += 1;
+    let id = g.wreck_seq;
     g.wrecks.push(Wreck {
+        id,
         x,
         y,
         z,

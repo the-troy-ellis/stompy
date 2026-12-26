@@ -47,7 +47,12 @@ pub fn step(g: &mut Game, dt: f32) {
     g.haul_t = EVERY;
     for c in 0..g.cities.len() {
         let (o, camp) = (g.cities[c].pos, g.cities[c].camp);
-        let near = |p: V3| hypot2(p.x - o.x, p.z - o.z) < REACH;
+        // (a factory city spreads further out)
+        let reach = match g.cities[c].works {
+            Some(_) => crate::works::LAY + crate::track::REACH,
+            None => REACH,
+        };
+        let near = |p: V3| hypot2(p.x - o.x, p.z - o.z) < reach;
         let mine = || g.crowd.bots.iter().filter(|b| b.camp == camp);
         let taken: Vec<V3> = mine().filter_map(|b| b.haul).collect();
         let most = (mine().filter(|b| b.job != Job::Flat).count() / SHARE).max(1);

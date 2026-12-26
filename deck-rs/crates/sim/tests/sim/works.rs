@@ -1,8 +1,9 @@
 //! The factory city (docs/specs/27-the-factory-city.md): pipes, shops, crews, posts, and how fast
 //! demigods come out of three layouts.
 use super::*;
-use stompy_sim::layouts::{at, city, pipe, put};
+use stompy_sim::layouts::{at, city, pipe, put, track};
 use stompy_sim::print::{self, Kind};
+use stompy_sim::track::{self as tr, Job, Point};
 use stompy_sim::works::{self, Doing, Gone};
 
 pub(crate) fn factory(seed: u32) -> Game {
@@ -11,6 +12,8 @@ pub(crate) fn factory(seed: u32) -> Game {
     let (b, t, w) = (Biome::Dusk, TimeOfDay::Dusk, Weather::Clear);
     start_free_play(&mut g, b, t, w, 0, seed, Ch::Kestrel, Diff::Normal, false);
     stompy_sim::state::factory_test(&mut g);
+    // (nobody comes to break anything, but in the tests about that)
+    g.cities[0].works.as_mut().unwrap().raid_next = f32::INFINITY;
     g
 }
 /// Runs it for `mins`, and says how often a demigod came out over the last half (s).
@@ -98,6 +101,7 @@ fn it_starts_with_robots_a_temple_and_a_pipe_with_homes_on_it() {
 #[test]
 fn short_of_metal_the_nearest_along_the_pipe_gets_it_first() {
     let mut g = factory(5);
+    track(&mut g, &[(46., 34.), (44., 60.)]);
     pipe(&mut g, &[(39., 16.), (26., 32.), (26., 84.)]);
     let near = put(&mut g, Kind::Guns, 32., 46.);
     let far = put(&mut g, Kind::Guns, 32., 78.);
@@ -118,6 +122,7 @@ fn short_of_metal_the_nearest_along_the_pipe_gets_it_first() {
 #[test]
 fn a_break_stops_whats_past_it_and_nothing_else_till_its_mended() {
     let mut g = factory(5);
+    track(&mut g, &[(46., 34.), (44., 60.)]);
     pipe(&mut g, &[(39., 16.), (26., 32.), (26., 84.)]);
     let near = put(&mut g, Kind::Legs, 32., 46.);
     let far = put(&mut g, Kind::Legs, 32., 78.);
@@ -144,8 +149,15 @@ fn a_break_stops_whats_past_it_and_nothing_else_till_its_mended() {
     for f in g.mechs[id].feet.iter_mut() {
         f.pos.x += 150.;
     }
-    steps(&mut g, &input(), (60. * (works::MEND_T + 1.)) as usize);
-    assert!(fed(&g, far), "mended");
+    steps(&mut g, &input(), 60 * 30);
+    assert!(!fed(&g, far), "it doesn't mend itself");
+    let k = plumbing(&g).nodes.iter().position(|n| n.broken.is_some());
+    tr::push(
+        g.cities[0].works.as_mut().unwrap(),
+        Job::MendPipe(k.unwrap()),
+    );
+    steps(&mut g, &input(), 60 * 40);
+    assert!(fed(&g, far), "the surgeon came and mended it");
 }
 
 #[test]
@@ -166,6 +178,7 @@ fn careful_feet_dont_break_pipe() {
 #[test]
 fn pipe_is_laid_corner_by_corner_from_the_wheel_and_a_shop_snaps_to_it() {
     let mut g = factory(5);
+    track(&mut g, &[(46., 34.), (44., 60.)]);
     let pick = |g: &mut Game, slice: usize| {
         let a = slice as f32 * std::f32::consts::TAU / wheel::WORKS.len() as f32;
         let i = Input {
@@ -207,12 +220,24 @@ fn pipe_is_laid_corner_by_corner_from_the_wheel_and_a_shop_snaps_to_it() {
     assert!(!g.cities[0].surgeon.build, "and then puts it away");
     // It runs out from its start, for its metal.
     let metal = g.cities[0].furnace.metal;
-    steps(&mut g, &input(), 60 * 8);
+    steps(&mut g, &input(), 60 * 40);
     let k = plumbing(&g).nodes.len() - 1;
     assert!(plumbing(&g).reach(k).is_some(), "laid");
     assert!(g.cities[0].furnace.metal < metal - 5.);
     // A leg shop, beside it wherever along it you point.
-    pick(&mut g, 2);
+    pick(&mut g, 3);
+    assert_eq!(g.cities[0].surgeon.choice, Kind::Legs);
+    let flick = Input {
+        flick: 1,
+        ..input()
+    };
+    steps(&mut g, &flick, 1);
+    assert_eq!(g.cities[0].surgeon.choice, Kind::Body, "the bumpers flick");
+    let flick = Input {
+        flick: -1,
+        ..input()
+    };
+    steps(&mut g, &flick, 1);
     point(&mut g, 34., 55.);
     steps(&mut g, &a, 1);
     let b = g.cities[0].buildings.last().unwrap();
@@ -227,20 +252,23 @@ fn pipe_is_laid_corner_by_corner_from_the_wheel_and_a_shop_snaps_to_it() {
 #[test]
 fn pipe_doesnt_go_through_buildings_or_past_its_reach() {
     let g = factory(5);
-    let o = g.cities[0].pos;
     let from = at(&g, 40., 0.);
     assert!(
         works::run_to(&g, 0, from, at(&g, 0., 90.)).is_none(),
         "the temple"
     );
+    // Only as far as the surgeon could get to it.
     let far = works::run_to(&g, 0, from, at(&g, 300., 0.)).unwrap();
-    assert!((hypot2(far.x - o.x, far.z - o.z) - works::LAY).abs() < 0.5);
+    let end = at(&g, 48., 13.);
+    let off = hypot2(far.x - end.x, far.z - end.z);
+    assert!(off <= tr::REACH && off > tr::REACH - 1.5, "{off}");
 }
 
 #[test]
 fn removing_gives_all_the_metal_back() {
     let mut g = factory(5);
     g.crowd.bots.clear();
+    track(&mut g, &[(46., 34.), (44., 60.)]);
     pipe(&mut g, &[(39., 16.), (26., 32.), (26., 84.)]);
     let b = put(&mut g, Kind::Body, 32., 46.);
     g.cities[0].furnace.metal = 100.;
@@ -256,13 +284,12 @@ fn removing_gives_all_the_metal_back() {
     let (was, bd) = (held(&g), &g.cities[0].buildings[b]);
     let due = 20. + bd.tank + 24. * bd.making / 60.;
     let at = bd.pos;
-    let (what, _) = works::removable(&g, 0, at, 9.).unwrap();
+    let what = tr::removable(&g, 0, Point::Building(b)).unwrap();
     assert_eq!(what, Gone::Building(b));
     works::remove(&mut g, 0, what);
     assert!((held(&g) - was - due).abs() < 0.01);
     let end = plumbing(&g).nodes.len() - 1;
-    let tip = plumbing(&g).nodes[end].pos;
-    let (what, _) = works::removable(&g, 0, tip, 9.).unwrap();
+    let what = tr::removable(&g, 0, Point::Pipe(end)).unwrap();
     assert_eq!(what, Gone::Pipe(end), "an end of pipe");
     steps(&mut g, &input(), 60);
     assert!(
@@ -274,6 +301,7 @@ fn removing_gives_all_the_metal_back() {
 #[test]
 fn robots_walk_round_buildings_and_climb_over_pipe() {
     let mut g = factory(5);
+    track(&mut g, &[(46., 34.), (44., 60.)]);
     pipe(&mut g, &[(39., 16.), (26., 32.), (26., 84.)]);
     for z in [46., 55., 64.] {
         put(&mut g, Kind::Guns, 32., z);
@@ -300,6 +328,12 @@ fn with_eight_about_the_oldest_marches_off_and_the_factory_goes_on() {
         g.events.clear();
         let up = g.mechs.iter().filter(|m| m.alive && m.team == team);
         most = most.max(up.count());
+        // (they mind their own city: nothing mends itself)
+        assert!(
+            tr::broken(&g, 0).is_empty(),
+            "broke their own pipe or track"
+        );
+        assert!(plumbing(&g).knocked <= 0., "ran into the surgeon");
     }
     let made = plumbing(&g).made_at.len();
     assert!(made > 20, "{made}");
@@ -317,22 +351,26 @@ fn with_eight_about_the_oldest_marches_off_and_the_factory_goes_on() {
 }
 
 /// From the start, with only the metal it brings in: a player who knows how gets to one a minute
-/// within ten.
+/// within twelve.
 #[test]
-fn from_the_start_it_gets_to_one_a_minute_in_ten() {
+fn from_the_start_it_gets_to_one_a_minute_in_twelve() {
     enum Do {
         Pipe(&'static [(f32, f32)]),
+        Track(&'static [(f32, f32)]),
         Put(Kind, f32, f32),
     }
     use Do::*;
     // What they lay and place, in order, a few ahead of the arms.
     let order = [
+        Track(&[(86., -13.)]),
         Pipe(&[(105., -35.)]),
         Put(Kind::Post, 108., -32.),
+        Track(&[(46., 34.), (44., 60.)]),
         Pipe(&[(39., 16.), (26., 32.), (26., 84.)]),
         Put(Kind::Legs, 31., 46.),
         Put(Kind::Body, 31., 55.),
         Put(Kind::Guns, 31., 64.),
+        Track(&[(41., -14.)]),
         Put(Kind::Home, 50., -11.),
         Put(Kind::Home, 50., -1.),
         Put(Kind::Home, 60., -16.),
@@ -341,8 +379,9 @@ fn from_the_start_it_gets_to_one_a_minute_in_ten() {
         Put(Kind::Guns, 31., 73.),
         Put(Kind::Home, 70., -21.),
         Put(Kind::Home, 70., -11.),
+        Track(&[(41., -14.), (66., -46.), (72., -76.)]),
         Pipe(&[(56., -50.), (70., -105.)]),
-        Put(Kind::Post, 73., -102.),
+        Put(Kind::Post, 74., -102.),
         Put(Kind::Home, 50., -11.),
         Put(Kind::Home, 50., -1.),
         Put(Kind::Home, 60., -16.),
@@ -351,11 +390,11 @@ fn from_the_start_it_gets_to_one_a_minute_in_ten() {
     let mut g = factory(5);
     let mut next = order.iter().peekable();
     let mut then = 0.;
-    while g.time < 60. * 13. {
+    while g.time < 60. * 16. {
         // (a second or two to point at each)
         if g.time > then {
             // (a couple waiting for the arms at most: metal needn't be there yet)
-            let waiting = g.cities[0].buildings.iter().filter(|b| b.waiting()).count();
+            let waiting = plumbing(&g).queue.len();
             if waiting < 3 && next.peek().is_some() {
                 match next.next().unwrap() {
                     Pipe(to) => {
@@ -363,13 +402,29 @@ fn from_the_start_it_gets_to_one_a_minute_in_ten() {
                         let mut start = works::start_at(&g, 0, first).unwrap();
                         for &(x, z) in *to {
                             let p = at(&g, x, z);
-                            let end = works::run_to(&g, 0, start.2, p).unwrap();
+                            let end = works::run_to(&g, 0, start.2, p)
+                                .unwrap_or_else(|| panic!("no pipe to {x} {z}"));
                             let k = works::lay(&mut g, 0, start, end);
                             start = (k, plumbing(&g).len_of(k), end);
                         }
                     }
+                    Track(to) => {
+                        let first = at(&g, to[0].0, to[0].1);
+                        let mut start = tr::start_at(&g, 0, first).unwrap();
+                        for &(x, z) in *to {
+                            let p = at(&g, x, z);
+                            if hypot2(p.x - start.2.x, p.z - start.2.z) < 1. {
+                                continue; // (there already: on from it)
+                            }
+                            let end = tr::run_to(&g, 0, start.2, p)
+                                .unwrap_or_else(|| panic!("no track to {x} {z}"));
+                            tr::lay(&mut g, 0, start, end);
+                            start = tr::start_at(&g, 0, end).unwrap();
+                        }
+                    }
                     Put(kind, x, z) => {
-                        let p = print::plan(&g, 0, *kind, at(&g, *x, *z)).unwrap();
+                        let p = print::plan(&g, 0, *kind, at(&g, *x, *z))
+                            .unwrap_or_else(|| panic!("no place {x} {z}"));
                         print::place(&mut g, 0, p);
                     }
                 }
@@ -381,7 +436,7 @@ fn from_the_start_it_gets_to_one_a_minute_in_ten() {
     }
     assert!(next.peek().is_none(), "all placed");
     let made = &plumbing(&g).made_at;
-    let from: Vec<f32> = made.iter().copied().filter(|&t| t > 60. * 8.).collect();
+    let from: Vec<f32> = made.iter().copied().filter(|&t| t > 60. * 12.).collect();
     let every = (from[from.len() - 1] - from[0]) / (from.len() - 1) as f32;
     assert!(every < 66., "one every {every}: {made:?}");
 }

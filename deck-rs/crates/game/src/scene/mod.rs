@@ -691,6 +691,11 @@ impl Scene {
             Thing::Furnace(c) => m
                 .fill
                 .map(|k| g.cities[c].pos.y + k * (stompy_sim::city::FURNACE_H + 1.)),
+            // (one being taken away goes dark from its top)
+            Thing::Building(c, b) => m.fill.map(|k| {
+                let bd = &g.cities[c].buildings[b];
+                bd.pos.y + (1. - k) * (bd.height() + 8.)
+            }),
             _ => None,
         };
         gl.glow(GLOW, k, fill);

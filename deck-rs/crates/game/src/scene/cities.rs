@@ -205,13 +205,23 @@ impl Scene {
         }
         // The column, and the head, turned the way it looks.
         let s = &city.surgeon;
+        // (a factory city's is a smaller one, on a carriage on its track: drawn about its own
+        // foot, `put`, and what it reaches for brought into that)
+        let (o, put) = match city.works {
+            Some(_) => (V3::ZERO, self.draw_carriage(city)),
+            None => (o, M4::t(0., 0., 0.)),
+        };
+        let own = |p: V3| match city.works {
+            Some(_) => super::works::own(s.base, p),
+            None => p,
+        };
         self.glow(gl, g, Thing::Surgeon(c));
-        gl.draw(&cm.column[t], &M4::t(o.x, o.y, o.z), one, 0.);
-        let top = s.top() + v3(0., 2.5, 0.);
-        let to = s.gaze - top;
+        gl.draw(&cm.column[t], &(put * M4::t(o.x, o.y, o.z)), one, 0.);
+        let top = o + v3(0., stompy_sim::city::MAST_H + 2.5, 0.);
+        let to = own(s.gaze) - top;
         let yaw = to.x.atan2(to.z);
         let pitch = (-to.y).atan2(hypot2(to.x, to.z)).clamp(0., 1.2) - 0.35;
-        let hm = M4::t(top.x, top.y, top.z) * M4::ry(yaw) * M4::rx(pitch.max(0.));
+        let hm = put * M4::t(top.x, top.y, top.z) * M4::ry(yaw) * M4::rx(pitch.max(0.));
         gl.draw(&cm.head[t], &hm, one, 0.);
         for p in head_pupils() {
             self.batch.fx(Fx::Disc, true, &(hm * p), PUPIL, 1.);
@@ -219,16 +229,7 @@ impl Scene {
         // The arms, each bent to its tip.
         for (k, a) in s.arms.iter().enumerate() {
             let sh = print::shoulder(o, k);
-            // Out past where it reaches, a small one rides the pipe (`works.rs`), and this one
-            // points the way.
-            let to = v3(a.tip.x - o.x, 0., a.tip.z - o.z);
-            let rides = city.works.is_some() && to.len() > stompy_sim::city::REACH + 2.;
-            let tip = if rides {
-                self.draw_rider(g, city, a.tip);
-                o + to.norm() * 24. + v3(0., 14., 0.)
-            } else {
-                a.tip
-            };
+            let tip = own(a.tip);
             let wrist = tip + v3(0., NOZZLE, 0.);
             let el = elbow(sh, wrist);
             let out = v3(wrist.x - sh.x, 0., wrist.z - sh.z);
@@ -237,17 +238,27 @@ impl Scene {
             } else {
                 v3(1., 0., 0.)
             };
-            gl.draw(&cm.upper[t], &along(sh, (el - sh).norm(), side), one, 0.);
-            gl.draw(&cm.lower[t], &along(el, (wrist - el).norm(), side), one, 0.);
+            gl.draw(
+                &cm.upper[t],
+                &(put * along(sh, (el - sh).norm(), side)),
+                one,
+                0.,
+            );
+            gl.draw(
+                &cm.lower[t],
+                &(put * along(el, (wrist - el).norm(), side)),
+                one,
+                0.,
+            );
             let ny = out.x.atan2(out.z);
             gl.draw(
                 &cm.nozzle[t],
-                &(M4::t(tip.x, tip.y, tip.z) * M4::ry(ny)),
+                &(put * M4::t(tip.x, tip.y, tip.z) * M4::ry(ny)),
                 one,
                 0.,
             );
             // Printing: a molten bead at the nozzle.
-            if (a.job.is_some() || a.side.is_some()) && !a.dry {
+            if (a.job.is_some() || a.side.is_some() || a.on.is_some()) && !a.dry {
                 let m = M4::t(a.tip.x, a.tip.y - 0.3, a.tip.z) * M4::s1(0.7);
                 self.batch.fx(Fx::Cube, true, &m, HOT, 1.);
             }
@@ -862,6 +873,8 @@ impl Scene {
                 1.,
             );
         };
+        let on = city::on(g, c).map(|p| p.0);
+        self.draw_on(g, c, on);
         if city::snapped(g, c).is_none() {
             // (over whatever's in front: a cursor is never lost behind a home)
             gl.depth(false, false);

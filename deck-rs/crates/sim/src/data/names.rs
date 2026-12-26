@@ -26,6 +26,14 @@ pub const BUILD_NAME: &str = "BUILD";
 pub const STOREY_NAME: &str = "STOREY";
 /// What carries metal about a factory city (a placeholder, as the shops' are).
 pub const PIPE_NAME: &str = "PIPE";
+/// What the surgeon rolls on, where it stays, and a shop of any kind (placeholders).
+pub const TRACK_NAME: &str = "TRACK";
+pub const STAY_NAME: &str = "STAY HERE";
+pub const SHOP_NAME: &str = "SHOP";
+/// The cockpit's lines about a factory city, while you're off in a body.
+pub const PIPE_BROKEN: &str = "Pipe broken.";
+pub const TRACK_BROKEN: &str = "Track broken.";
+pub const SURGEON_OUT: &str = "Surgeon down. It will get up.";
 /// The buildings (placeholders).
 pub fn building_name(k: crate::print::Kind) -> &'static str {
     match k {
