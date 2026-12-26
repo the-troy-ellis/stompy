@@ -34,14 +34,14 @@ pub(crate) fn take(g: &mut Game, k: usize) {
     update(g, &input(), DT);
 }
 
-/// HOME in hand from the wheel, the gaze at `at`, A pressed.
+/// HOME in hand from the wheel, the cursor at `at`, A pressed.
 fn place_at(g: &mut Game, at: V3) {
     if !surgeon(g).build {
         take(g, 0);
     }
     let c = g.surgeon().unwrap();
-    g.cities[c].surgeon.gaze = at;
-    g.cities[c].surgeon.gv = V3::ZERO;
+    g.cities[c].surgeon.cursor = at;
+    g.cities[c].surgeon.cv = V3::ZERO;
     update(g, &press(|i| i.place = true), DT);
 }
 

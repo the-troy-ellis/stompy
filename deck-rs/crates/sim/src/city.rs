@@ -7,8 +7,8 @@
 //! A city is a furnace at its middle, the surgeon's column standing on it, and a camp of tiny
 //! robots (`crowd.rs`) in its yard. The robots carry what they get up the furnace's ramp and tip
 //! it into its mouth: the city's metal (`Furnace::metal`). Up at a surgeon (`Seat::Surgeon`) you
-//! steer its gaze, a ring on the ground that glides with momentum (the old trolley's), and the
-//! view follows it; placing buildings and printing them is `print.rs`.
+//! steer the cursor, a ring on the ground, quick, that snaps to what it's by
+//! (docs/specs/26-the-cursor.md); the view follows it, and the surgeon's head in its own time; placing buildings and printing them is `print.rs`.
 //!
 //! From the surgeon you step into any of your demigods within `RANGE` of it; from inside one you
 //! go back up to the nearest of your surgeons, however far it walked. A demigod mends only near
@@ -35,11 +35,19 @@ pub const REACH: f32 = 60.;
 pub const ARMS: usize = 3;
 /// Where the robots' yard is (their camp's middle), out from the furnace's middle.
 pub const YARD: f32 = 19.;
-/// The gaze's pace: its top speed (m/s), how hard it pulls toward the stick (m/s/s), and how hard
-/// it brakes with the stick let go (the crane's trolley's).
-pub const GAZE_TOP: f32 = 16.;
-pub const GAZE_ACC: f32 = 22.;
-pub const GAZE_BRAKE: f32 = 14.;
+/// The cursor's top speed zoomed in and out (m/s), so it crosses the screen as quickly either way;
+/// how soon it has it, and how soon it stops with the stick let go (a share a second).
+pub const CURSOR_TOP: [f32; 2] = [35., 90.];
+const CURSOR_UP: f32 = 14.;
+const CURSOR_STOP: f32 = 30.;
+/// It snaps to what's this near it, zoomed in and out (m); and, the stick let go, it closes on
+/// that this fast (a share a second).
+pub const SNAP: [f32; 2] = [9., 20.];
+const SETTLE: f32 = 14.;
+/// The head comes round to the cursor in its own time: a share a second, and at most this fast
+/// (rad/s).
+const HEAD: f32 = 3.;
+const HEAD_TOP: f32 = 2.2;
 /// How far from its surgeon you can step into a demigod (m). Balance-relevant: a placeholder.
 pub const RANGE: f32 = 220.;
 /// A demigod this near one of its side's cities mends, this share of each part's full strength a
@@ -48,7 +56,7 @@ pub const REPAIR_R: f32 = 70.;
 pub const REPAIR_RATE: f32 = 0.03;
 /// After your demigod is destroyed, this long until you're back up at a surgeon.
 pub const UP_AFTER: f32 = 3.5;
-/// How fast the right stick turns the view round the gaze (rad/s), and zooms it.
+/// How fast the right stick turns the view round the cursor (rad/s), and zooms it.
 pub const LOOK_RATE: f32 = 1.8;
 pub const ZOOM_RATE: f32 = 0.9;
 /// The metal a city starts with (the browser's `startOre`). Balance-relevant: a placeholder.
@@ -103,13 +111,17 @@ const RATE_T: f32 = 30.;
 pub struct Surgeon {
     /// The column's foot (the furnace's middle, on the ground).
     pub base: V3,
-    /// Its gaze: a point on the ground, gliding where the stick points; and its velocity.
+    /// The cursor: a point on the ground, going where the stick points; and its velocity.
+    pub cursor: V3,
+    pub cv: V3,
+    /// The body it's on, and stays on while the stick is let go, wherever that walks.
+    pub on: Option<Body>,
+    /// Where its head looks: after the cursor, in its own time.
     pub gaze: V3,
-    pub gv: V3,
     /// The view: which way round you look (rad) and how far out (0 near .. 1 far).
     pub look: f32,
     pub zoom: f32,
-    /// Something in hand from the wheel (`wheel.rs`), and what it is: the plan stands at the gaze.
+    /// Something in hand from the wheel (`wheel.rs`), and what it is: the plan stands at the cursor.
     pub build: bool,
     pub choice: crate::print::Kind,
     /// Its arms (`print.rs`).
@@ -125,8 +137,10 @@ impl Surgeon {
         let arms = std::array::from_fn(|k| crate::print::Arm::folded(base, k));
         Surgeon {
             base,
+            cursor: gaze,
+            cv: V3::ZERO,
+            on: None,
             gaze,
-            gv: V3::ZERO,
             look: 0.,
             zoom: 0.5,
             build: false,
@@ -248,14 +262,14 @@ pub fn can_step_in(g: &Game, id: MechId) -> bool {
     let flat = v3(m.x - city.pos.x, 0., m.z - city.pos.z);
     m.alive && m.team == city.team && flat.len() <= RANGE
 }
-/// Your demigods you can step into from the surgeon, nearest the gaze first.
+/// Your demigods you can step into from the surgeon, nearest the cursor first.
 pub fn in_range(g: &Game) -> Vec<MechId> {
     let Some(c) = g.surgeon() else {
         return vec![];
     };
-    let gaze = g.cities[c].surgeon.gaze;
+    let at = g.cities[c].surgeon.cursor;
     let mut v: Vec<MechId> = (0..g.mechs.len()).filter(|&i| can_step_in(g, i)).collect();
-    let d = |i: MechId| hypot2(g.mechs[i].x - gaze.x, g.mechs[i].z - gaze.z);
+    let d = |i: MechId| hypot2(g.mechs[i].x - at.x, g.mechs[i].z - at.z);
     v.sort_by(|&a, &b| d(a).total_cmp(&d(b)));
     v
 }
@@ -273,10 +287,76 @@ pub fn digger_in_range(g: &Game) -> bool {
     let o = g.cities[c].pos;
     hypot2(d.pos.x - o.x, d.pos.z - o.z) <= RANGE
 }
-/// The body you'd step into from the surgeon: the one nearest its gaze, of those in range.
+/// Where `b` is, if you can step into it.
+fn body_at(g: &Game, b: Body) -> Option<V3> {
+    match b {
+        Body::Mech(id) => can_step_in(g, id).then(|| g.mechs[id].pos()),
+        Body::Digger => g
+            .digger
+            .as_ref()
+            .filter(|_| digger_in_range(g))
+            .map(|d| d.pos),
+    }
+}
+/// How near the cursor snaps, as far out as the view is.
+fn snap_r(s: &Surgeon) -> f32 {
+    lerp(SNAP[0], SNAP[1], s.zoom)
+}
+fn flat(a: V3, b: V3) -> f32 {
+    hypot2(a.x - b.x, a.z - b.z)
+}
+/// Where the plan in hand would go in city `c`.
+fn plan_at(g: &Game, c: usize) -> Option<V3> {
+    let s = &g.cities[c].surgeon;
+    let p = crate::print::plan(g, c, s.choice, s.cursor).filter(|_| s.build)?;
+    Some(crate::print::plan_pos(g, c, p))
+}
+/// What the cursor is snapped to, and where: the plot for what's in hand, or the body it's on.
+/// The ring is on that then, not on the cursor.
+pub fn snapped(g: &Game, c: usize) -> Option<V3> {
+    let s = &g.cities[c].surgeon;
+    if s.build {
+        return plan_at(g, c).filter(|&at| flat(at, s.cursor) < snap_r(s));
+    }
+    s.on.and_then(|b| body_at(g, b))
+}
+/// Puts city `c`'s cursor at `at` (as near as it goes), on the body there if there is one.
+pub fn point_at(g: &mut Game, c: usize, at: V3) {
+    let r = cursor_reach(&g.cities[c].surgeon);
+    let s = &mut g.cities[c].surgeon;
+    (s.cursor, s.cv, s.on) = (within(s.base, at, r), V3::ZERO, None);
+    s.cursor.y = g.ter.height(s.cursor.x, s.cursor.z);
+    let on = body_under(g, c);
+    g.cities[c].surgeon.on = on;
+}
+/// The body the cursor is by, near enough to snap to.
+fn body_under(g: &Game, c: usize) -> Option<Body> {
+    let s = &g.cities[c].surgeon;
+    let b = nearest_to(g, s.cursor)?;
+    (flat(body_at(g, b)?, s.cursor) < snap_r(s)).then_some(b)
+}
+/// How far out the cursor goes: to anything you could step into; with something in hand, only as
+/// far as the arms reach.
+fn cursor_reach(s: &Surgeon) -> f32 {
+    if s.build {
+        REACH
+    } else {
+        RANGE
+    }
+}
+fn within(o: V3, at: V3, r: f32) -> V3 {
+    let k = (r / flat(at, o).max(1e-3)).min(1.);
+    v3(o.x + (at.x - o.x) * k, at.y, o.z + (at.z - o.z) * k)
+}
+/// The body you'd step into from the surgeon: the one the cursor is on, or else the nearest to
+/// it of those in range.
 pub fn nearest_body(g: &Game) -> Option<Body> {
-    let gaze = g.cities[g.surgeon()?].surgeon.gaze;
-    let off = |x: f32, z: f32| hypot2(x - gaze.x, z - gaze.z);
+    let s = &g.cities[g.surgeon()?].surgeon;
+    let on = s.on.filter(|&b| body_at(g, b).is_some());
+    on.or_else(|| nearest_to(g, s.cursor))
+}
+fn nearest_to(g: &Game, at: V3) -> Option<Body> {
+    let off = |x: f32, z: f32| hypot2(x - at.x, z - at.z);
     let mech = in_range(g).first().copied();
     let digger = g.digger.as_ref().filter(|_| digger_in_range(g));
     match (mech, digger) {
@@ -358,9 +438,9 @@ pub fn go_up(g: &mut Game) {
     g.sfx(Sfx::StepOut, None);
 }
 
-/// The surgeon's controls, while you're up at one: the left stick moves the gaze (as the view
-/// faces), the right stick turns and zooms the view, D-pad up steps into the body nearest the
-/// gaze, B goes over to your next city's surgeon; Y held is the wheel, and A and B place and drop
+/// The surgeon's controls, while you're up at one: the left stick moves the cursor (as the view
+/// faces), the right stick turns and zooms the view, D-pad up steps into the body it's on (or
+/// nearest), B goes over to your next city's surgeon; Y held is the wheel, and A and B place and drop
 /// what it put in hand (`wheel::control`). X held is the HUD's (the city, all of it).
 pub fn control(g: &mut Game, i: &Input, dt: f32) {
     let Some(c) = g.surgeon() else {
@@ -395,37 +475,73 @@ pub fn control(g: &mut Game, i: &Input, dt: f32) {
         s.look += i.twist * LOOK_RATE * dt + i.twist_by;
         s.zoom = clamp(s.zoom - i.pitch * ZOOM_RATE * dt, 0., 1.);
     }
-    // The gaze: toward where the stick points, as the view faces.
+    steer(g, c, i, dt);
+}
+/// The cursor: where the stick points, as the view faces, at once. By something it can pick it
+/// snaps to it; let go, it closes on that and stays on it.
+fn steer(g: &mut Game, c: usize, i: &Input, dt: f32) {
+    let was = snapped(g, c);
+    let was_on = g.cities[c].surgeon.on;
+    let s = &mut g.cities[c].surgeon;
     let (f, l) = (
         v3(s.look.sin(), 0., s.look.cos()),
         v3(s.look.cos(), 0., -s.look.sin()),
     );
-    let want = f * i.thr + l * i.turn;
-    if want.len() > 0.05 {
-        s.gv += want * (GAZE_ACC * dt / want.len().max(1.));
+    let lean = f * i.thr + l * i.turn;
+    let k = lean.len().min(1.);
+    let pushed = k > 0.05;
+    let (want, rate) = if pushed {
+        let top = lerp(CURSOR_TOP[0], CURSOR_TOP[1], s.zoom);
+        (lean.norm() * (top * k.powf(1.5)), CURSOR_UP)
     } else {
-        brake(&mut s.gv, dt);
+        (V3::ZERO, CURSOR_STOP)
+    };
+    s.cv = s.cv + (want - s.cv) * (rate * dt).min(1.);
+    s.cursor += s.cv * dt;
+    if s.build {
+        s.on = None;
+    } else if pushed {
+        let on = body_under(g, c);
+        g.cities[c].surgeon.on = on;
+    } else if s.on.is_some_and(|b| body_at(g, b).is_none()) {
+        g.cities[c].surgeon.on = None; // gone, or walked off out of range
     }
-    let sp = s.gv.len();
-    if sp > GAZE_TOP {
-        s.gv = s.gv * (GAZE_TOP / sp);
+    if !pushed {
+        let s = &g.cities[c].surgeon;
+        let to = if s.build {
+            plan_at(g, c)
+        } else {
+            s.on.and_then(|b| body_at(g, b))
+        };
+        if let Some(to) = to {
+            let s = &mut g.cities[c].surgeon;
+            s.cursor = s.cursor + (to - s.cursor) * (SETTLE * dt).min(1.);
+        }
     }
-}
-fn brake(v: &mut V3, dt: f32) {
-    let s = v.len();
-    if s > 0. {
-        *v = *v * ((s - GAZE_BRAKE * dt).max(0.) / s);
+    let s = &mut g.cities[c].surgeon;
+    s.cursor = within(s.base, s.cursor, cursor_reach(s));
+    s.cursor.y = g.ter.height(s.cursor.x, s.cursor.z);
+    // A tick as it snaps to something else.
+    let s = &g.cities[c].surgeon;
+    let new = if s.build {
+        let now = snapped(g, c);
+        now.is_some_and(|n| was.is_none_or(|w| flat(n, w) > 1.))
+    } else {
+        s.on.is_some() && s.on != was_on
+    };
+    if new && pushed {
+        g.sfx(Sfx::Pick, None);
     }
 }
 
-/// Every surgeon's gaze and arms, every furnace, mending at home, and going back up after your
+/// Every surgeon's head and arms, every furnace, mending at home, and going back up after your
 /// demigod is lost.
 pub fn step(g: &mut Game, dt: f32) {
     if !g.city_game() {
         return;
     }
     for c in 0..g.cities.len() {
-        gaze(g, c, dt);
+        head(g, c, dt);
         let f = &mut g.cities[c].furnace;
         f.flare = (f.flare - dt / FLARE_T).max(0.);
         let now = (f.fed - f.fed_was) / dt * 60.;
@@ -448,25 +564,25 @@ pub fn step(g: &mut Game, dt: f32) {
     }
 }
 
-/// The gaze glides on, stays within the reach, and keeps to the ground.
-fn gaze(g: &mut Game, c: usize, dt: f32) {
+/// The surgeon's head comes round to the cursor in its own time: nothing waits for it.
+fn head(g: &mut Game, c: usize, dt: f32) {
     let manned = g.surgeon() == Some(c);
     let s = &mut g.cities[c].surgeon;
     if !manned {
-        brake(&mut s.gv, dt);
+        (s.cv, s.on) = (V3::ZERO, None);
     }
-    let mut t = s.gaze + s.gv * dt;
-    let off = v3(t.x - s.base.x, 0., t.z - s.base.z);
-    let d = off.len();
-    if d > REACH {
-        let n = off * (1. / d);
-        t = s.base + n * REACH;
-        let out = s.gv.dot(n);
-        if out > 0. {
-            s.gv = s.gv - n * out; // it runs to the edge of the reach and stays
-        }
+    let (to, from) = (s.cursor - s.base, s.gaze - s.base);
+    let (d, was) = (hypot2(to.x, to.z), hypot2(from.x, from.z));
+    let mut yaw = from.x.atan2(from.z);
+    // (the cursor by the column's own foot: down, not round)
+    if d > 3. {
+        let k = (HEAD * dt).min(1.);
+        let by = wrap(to.x.atan2(to.z) - yaw) * k;
+        yaw += clamp(by, -HEAD_TOP * dt, HEAD_TOP * dt);
     }
-    s.gaze = v3(t.x, g.ter.height(t.x, t.z), t.z);
+    let r = (was + (d - was) * (HEAD * dt).min(1.)).max(0.1);
+    let at = s.base + v3(yaw.sin() * r, 0., yaw.cos() * r);
+    s.gaze = v3(at.x, g.ter.height(at.x, at.z), at.z);
 }
 
 /// What in city `c` stops everything that walks or rolls: posts, each a middle and a radius.

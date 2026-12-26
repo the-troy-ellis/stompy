@@ -96,7 +96,7 @@ fn a_slice_that_isnt_there_yet_does_nothing() {
 }
 
 #[test]
-fn step_in_on_the_wheel_steps_into_the_demigod_nearest_the_gaze() {
+fn step_in_on_the_wheel_steps_into_the_demigod_nearest_the_cursor() {
     let mut g = city_game(65);
     let near = city::in_range(&g)[0];
     take(&mut g, slice_of(Slice::StepIn));

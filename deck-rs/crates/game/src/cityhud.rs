@@ -278,7 +278,7 @@ fn slice_text(g: &Game, c: usize, sl: Slice) -> (String, String) {
 }
 
 /// The wheel: on the left, its slices round it, the picked one amber, what it is in the middle,
-/// and a dotted line from it to the gaze.
+/// and a dotted line from it to the cursor.
 fn wheel_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
     let city = &g.cities[c];
     let (cx, cy) = (h.w * 0.24, h.h * 0.52);
@@ -384,9 +384,9 @@ fn wheel_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
         4. * s,
         AMBER,
     );
-    // A dotted line from the picked slice's edge to the gaze, for what it would place.
+    // A dotted line from the picked slice's edge to the cursor, for what it would place.
     if sl.kind().is_some() && live {
-        if let Some((gx, gy)) = project(vp, city.surgeon.gaze + v3(0., 2., 0.), h.w, h.h) {
+        if let Some((gx, gy)) = project(vp, city.surgeon.cursor + v3(0., 2., 0.), h.w, h.h) {
             let (sx, sy) = (cx + a.sin() * r1, cy - a.cos() * r1);
             let n = 40;
             for k in (0..n).step_by(2) {

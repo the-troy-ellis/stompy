@@ -585,7 +585,7 @@ fn tip(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, face: f32, o: &HudOpts) {
     };
     let s = (o.scale * h.h / 800.).max(0.5);
     let me = match g.seat {
-        Seat::Surgeon(c) => g.cities[c].surgeon.gaze,
+        Seat::Surgeon(c) => g.cities[c].surgeon.cursor,
         _ => stompy_sim::digger::here(g),
     };
     let mut line = tip_line(t).to_string();
@@ -1007,7 +1007,7 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
     }
     if city.surgeon.build {
         let kind = city.surgeon.choice;
-        let what = match print::plan(g, c, kind, city.surgeon.gaze) {
+        let what = match print::plan(g, c, kind, city.surgeon.cursor) {
             Some(print::Plan::Storey { .. }) => STOREY_NAME.to_string(),
             Some(print::Plan::New { kind, .. }) => building_name(kind).to_string(),
             None => format!("NO ROOM FOR A {}", building_name(kind)),
@@ -1059,8 +1059,8 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
         .as_ref()
         .filter(|_| pick != Some(city::Body::Digger))
     {
-        let gaze = city.surgeon.gaze;
-        mark(h, vp, gaze, d.pos, DIGGER_NAME, DIM, AMBER, s);
+        let from = city.surgeon.cursor;
+        mark(h, vp, from, d.pos, DIGGER_NAME, DIM, AMBER, s);
     }
     for (k, r) in g.cities.iter().enumerate().filter(|(_, r)| r.flame.alarm) {
         if k == c {
@@ -1071,7 +1071,7 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
             mark(
                 h,
                 vp,
-                city.surgeon.gaze,
+                city.surgeon.cursor,
                 r.pos,
                 "RAIDERS",
                 RED,
@@ -1090,10 +1090,10 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
     h.flush(gl, 1.);
 }
 /// Where something is, up at a surgeon (the digger, a city with raiders at it): its name over it, or, out of the view, at the edge of it
-/// the way it lies, with how far it is from the gaze.
+/// the way it lies, with how far it is from the cursor.
 #[allow(clippy::too_many_arguments)]
-fn mark(h: &mut Hud, vp: &M4, gaze: V3, at: V3, name: &str, seen_c: Col, off_c: Col, s: f32) {
-    let far = hypot2(at.x - gaze.x, at.z - gaze.z).round() as i32;
+fn mark(h: &mut Hud, vp: &M4, from: V3, at: V3, name: &str, seen_c: Col, off_c: Col, s: f32) {
+    let far = hypot2(at.x - from.x, at.z - from.z).round() as i32;
     let t = format!("{name}  {far} M");
     // (clear of the edges, the menus along the bottom and the readouts along the top)
     let (mx, top, foot) = (90. * s, 70. * s, 70. * s);
@@ -1103,13 +1103,13 @@ fn mark(h: &mut Hud, vp: &M4, gaze: V3, at: V3, name: &str, seen_c: Col, off_c: 
         h.text_c(x, y - 14. * s, 1.6 * s, &t, seen_c);
         return;
     }
-    // The way it lies on the screen from the gaze: worked out near the gaze, where it's in front
+    // The way it lies on the screen from the cursor: worked out near the cursor, where it's in front
     // of the camera whatever is behind it.
-    let to = v3(at.x - gaze.x, 0., at.z - gaze.z);
+    let to = v3(at.x - from.x, 0., at.z - from.z);
     let to = to * (1. / to.len().max(1e-3));
     let (Some(a), Some(b)) = (
-        project(vp, gaze, h.w, h.h),
-        project(vp, gaze + to * 2., h.w, h.h),
+        project(vp, from, h.w, h.h),
+        project(vp, from + to * 2., h.w, h.h),
     ) else {
         return;
     };

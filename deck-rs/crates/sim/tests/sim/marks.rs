@@ -33,7 +33,7 @@ fn up_at_a_surgeon_the_one_youd_step_into_glows_and_nothing_else() {
         steps(&mut g, &input(), 1);
     }
     for body in city::in_range(&g) {
-        g.cities[0].surgeon.gaze = g.mechs[body].pos();
+        g.cities[0].surgeon.cursor = g.mechs[body].pos();
         let m = marks(&g);
         assert_eq!(m.len(), 1);
         assert_eq!((m[0].thing, m[0].beat), (Thing::Mech(body), false));

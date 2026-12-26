@@ -1,5 +1,5 @@
 //! Drawing the cities: furnaces, surgeons, plots' pads, buildings mid-print, tubes; up at a
-//! surgeon, its gaze, BUILD's plan and the rings round the bodies in range
+//! surgeon, the cursor, BUILD's plan and the rings round the bodies in range
 //! (docs/specs/13-furnace-and-surgeon.md).
 use super::*;
 use crate::citygfx::Hurt;
@@ -137,7 +137,7 @@ impl Scene {
                 gl.draw(&cm.flame, &f, if k == 0 { core } else { flame }, 1.);
             }
         }
-        // Up at a surgeon: its gaze; BUILD's plan; rings round your demigods in range.
+        // Up at a surgeon: the cursor; BUILD's plan; rings round your demigods in range.
         if let Some(c) = g.surgeon() {
             self.draw_up(gl, g, &cm, c);
         }
@@ -194,7 +194,7 @@ impl Scene {
             let inner = M4::s(wide * 0.6, h * 0.55, wide * 0.6);
             gl.draw(&cm.flame, &(turn * inner), core, 1.);
         }
-        // The column, and the head turned to look at the gaze.
+        // The column, and the head, turned the way it looks.
         let s = &city.surgeon;
         self.glow(gl, g, Thing::Surgeon(c));
         gl.draw(&cm.column[t], &M4::t(o.x, o.y, o.z), one, 0.);
@@ -799,7 +799,7 @@ impl Scene {
         }
     }
 
-    /// Up at surgeon `c`: the gaze's ring on the ground; in BUILD, the plan where it would go and
+    /// Up at surgeon `c`: the cursor's ring on the ground, unless it's snapped to something; in BUILD, the plan where it would go and
     /// the free plots; the rings round your demigods in range, the picked one bright.
     fn draw_up(&mut self, gl: &mut Gl, g: &Game, cm: &crate::citygfx::CityMeshes, c: usize) {
         use stompy_sim::city;
@@ -813,7 +813,7 @@ impl Scene {
             None => (s.build && !s.wheel, s.choice),
         };
         gl.mode(Mode::Emissive);
-        let gz = s.gaze;
+        let gz = s.cursor;
         let ring = |gl: &mut Gl, s: &Scene, at: V3, r: f32, col: [f32; 3]| {
             gl.draw(
                 fx_mesh(s, Fx::Ring),
@@ -822,12 +822,17 @@ impl Scene {
                 1.,
             );
         };
-        ring(gl, self, gz, 2.5, [0.55, 1., 0.85]);
+        if city::snapped(g, c).is_none() {
+            // (over whatever's in front: a cursor is never lost behind a home)
+            gl.depth(false, false);
+            ring(gl, self, gz, 2.5, GLOW);
+            gl.depth(true, true);
+        }
         if !build {
             let pick = city::nearest_body(g);
             let col = |b| {
                 if Some(b) == pick {
-                    [0.55, 1., 0.85]
+                    GLOW
                 } else {
                     [0.2, 0.45, 0.4]
                 }

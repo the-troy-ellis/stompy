@@ -1,9 +1,9 @@
-//! Cities and their surgeons: stepping in, going up, mending, the gaze (13-furnace-and-surgeon.md,
+//! Cities and their surgeons: stepping in, going up, mending (13-furnace-and-surgeon.md,
 //! and 10-city.md before it).
 use super::*;
 
 // --- Cities and their surgeons (docs/specs/13-furnace-and-surgeon.md) --------------------------
-use stompy_sim::city::{self, REACH};
+use stompy_sim::city;
 use stompy_sim::crowd;
 
 pub(crate) fn city_game(seed: u32) -> Game {
@@ -45,29 +45,6 @@ fn a_city_game_starts_up_at_your_first_surgeon() {
             stompy_sim::factory::people(&g, c)
         );
     }
-}
-
-#[test]
-fn the_gaze_glides_with_momentum_and_stays_within_the_reach() {
-    let mut g = city_game(5);
-    let base = g.cities[0].pos;
-    // Pushed, it speeds up over a moment, not at once.
-    update(&mut g, &press(|i| i.thr = 1.), DT);
-    let v1 = surgeon(&g).gv.len();
-    steps(&mut g, &press(|i| i.thr = 1.), 30);
-    assert!(surgeon(&g).gv.len() > v1 * 5., "it builds up speed");
-    // Let go, it coasts to a stop rather than stopping dead.
-    let at = surgeon(&g).gaze;
-    steps(&mut g, &input(), 10);
-    assert!((surgeon(&g).gaze - at).len() > 0.5, "it coasts");
-    steps(&mut g, &input(), 120);
-    assert!(surgeon(&g).gv.len() < 1e-3, "and stops");
-    // Held out, it stops at the edge of the reach, on the ground.
-    steps(&mut g, &press(|i| i.thr = 1.), 60 * 12);
-    let s = surgeon(&g);
-    let d = hypot2(s.gaze.x - base.x, s.gaze.z - base.z);
-    assert!(d <= REACH + 0.01 && d > REACH - 1., "{d}");
-    assert!((s.gaze.y - g.ter.height(s.gaze.x, s.gaze.z)).abs() < 0.01);
 }
 
 #[test]
@@ -132,11 +109,11 @@ fn going_up_takes_you_to_the_nearest_surgeon() {
 fn the_demigod_you_left_thinks_for_itself() {
     let mut g = city_game(17);
     let first = g.player;
-    // Holding it still (its AI's choice), your stick moves the gaze, not it.
+    // Holding it still (its AI's choice), your stick moves the cursor, not it.
     g.mechs[first].ai.still = true;
-    let t0 = surgeon(&g).gaze;
+    let t0 = surgeon(&g).cursor;
     steps(&mut g, &press(|i| i.thr = 1.), 60);
-    assert!((surgeon(&g).gaze - t0).len() > 1.);
+    assert!((surgeon(&g).cursor - t0).len() > 1.);
     assert_eq!(g.mechs[first].throttle, 0., "the stick isn't its");
     // Stepped back in, the stick is its again.
     g.seat = Seat::Surgeon(0);

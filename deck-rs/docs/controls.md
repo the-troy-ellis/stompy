@@ -225,13 +225,13 @@ surgeon. (The crane and its hook are gone: the owner, 2026-12-03.)
 
 | Pad | Keys | Does |
 |---|---|---|
-| Left stick | WASD | The surgeon's gaze, a ring on the ground, as the view faces: it glides with momentum, coasts to a stop, and stays within the city's reach. With something in hand, the plan goes with it. |
-| Right stick | Arrows | Turn the view round the gaze; zoom in and out. |
-| Y (hold) | E (hold) | The wheel (`specs/16-city-menus.md`): the right stick (the mouse, or the arrows) points at a slice, HOME, TEMPLE, STEP IN (ORDERS and EMBER dim); let go and it's in hand, or STEP IN steps into the body nearest the gaze, a demigod or the digger. The view stays put while it's open. |
-| A | Space | With something in hand, place it at the gaze: on the nearest free plot, or a storey on the nearest home with room. It stays in hand. |
+| Left stick | WASD | The cursor, a ring on the ground, as the view faces (`specs/26-the-cursor.md`). It snaps to a demigod or the digger near it, and stays on it. With something in hand, it snaps to the plots. |
+| Right stick | Arrows | Turn the view round the cursor; zoom in and out. |
+| Y (hold) | E (hold) | The wheel (`specs/16-city-menus.md`): the right stick (the mouse, or the arrows) points at a slice, HOME, TEMPLE, STEP IN (ORDERS and EMBER dim); let go and it's in hand, or STEP IN steps into the body the cursor is on, or the nearest, a demigod or the digger. The view stays put while it's open. |
+| A | Space | With something in hand, place it at the cursor: on the nearest free plot, or a storey on the nearest home with room. It stays in hand. |
 | B | Tab | With something in hand, drop it. Otherwise, over to your next city's surgeon. |
 | X (hold) | R (hold) | The city, all of it: the furnace, what's being made, the robots by job; and what every building is doing, over it. |
-| D-pad up | Q | Step into the body nearest the gaze, a demigod or the digger. |
+| D-pad up | Q | Step into the body the cursor is on, or the nearest, a demigod or the digger. |
 
 The city, small, is always on, top left: its metal, its robots, what's being
 made or stuck. A building that's stuck says why, over it, always. The city

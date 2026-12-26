@@ -593,7 +593,7 @@ fn city_look(g: &mut stompy_sim::Game) {
     print::place(g, 0, Plan::Storey { b: 1 });
     let s = &mut g.cities[0].surgeon;
     s.build = true;
-    s.gaze = o + v3(30., 0., -30.);
+    s.cursor = o + v3(30., 0., -30.);
     s.look = 2.4;
 }
 

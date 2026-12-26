@@ -6,6 +6,10 @@
 | Milestone | M2 (the loop, closed) |
 | Depends on | `13-furnace-and-surgeon.md` (the surgeon, the furnace, plots, BUILD, printing), `07-crowd.md` (the robots' jobs), `godcam.rs` (the view from the surgeon) |
 
+> **Changed 2026-12-26** (`26-the-cursor.md`): what you steer is a quick cursor
+> that snaps, not the gaze; the surgeon's head follows it in its own time.
+> Where this says "the gaze", read the cursor.
+
 ## Summary
 
 Up at a surgeon, the city sits in the right third of the view and the left

@@ -2882,11 +2882,11 @@ fn scoop(g: &mut Game, d: &mut Digger, i: &Input) {
     d.last = Some(Did::Scoop(d.chain));
 }
 
-/// Where you are: the digger, if you're in it; up at a surgeon, its gaze; else your mech.
+/// Where you are: the digger, if you're in it; up at a surgeon, the cursor; else your mech.
 pub fn here(g: &Game) -> V3 {
     match (g.seat, &g.digger) {
         (Seat::Digger, Some(d)) => d.pos,
-        (Seat::Surgeon(c), _) => g.cities[c].surgeon.gaze,
+        (Seat::Surgeon(c), _) => g.cities[c].surgeon.cursor,
         _ => g.p().pos(),
     }
 }

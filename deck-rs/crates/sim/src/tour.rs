@@ -108,7 +108,7 @@ pub struct Tour {
     pub big: Option<MechId>,
     /// The chunk to dig out.
     pub chunk: usize,
-    /// You were up at the surgeon last frame (its gaze is turned to what's wanted as you come up).
+    /// You were up at the surgeon last frame (its cursor is put on what's wanted as you come up).
     was_up: bool,
 }
 
@@ -386,11 +386,9 @@ pub fn step(g: &mut Game, dt: f32) {
             .and_then(|(_, at)| at)
             .unwrap_or_else(|| crate::print::temple_pos(g, YOURS));
         if let Some(c) = g.surgeon() {
+            city::point_at(g, c, at);
             let s = &mut g.cities[c].surgeon;
-            let to = v3(at.x - s.base.x, 0., at.z - s.base.z);
-            let l = to.len().max(1e-3);
-            s.gaze = s.base + to * (l.min(city::REACH - 2.) / l);
-            (s.gv, s.look) = (V3::ZERO, to.x.atan2(to.z));
+            s.look = (at.x - s.base.x).atan2(at.z - s.base.z);
         }
     }
 }

@@ -14,6 +14,7 @@ mod biting;
 mod breaking;
 mod cities;
 mod city_menus;
+mod cursor;
 mod dash;
 mod devotion;
 mod digging;
