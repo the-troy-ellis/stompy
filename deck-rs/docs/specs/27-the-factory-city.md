@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Built, parts 1 to 3** (2026-12-26); part 4, the owner playing it, is open. Deck check: open. A test on its own in Free Play; nothing in CITY changes. |
+| Status | **Built, parts 1 to 3** (2026-12-26); part 4, the owner playing it, is open. Deck check: open. *The surgeon on its track* is a **spec, not built**. A test on its own in Free Play; nothing in CITY changes. |
 | Depends on | `13-furnace-and-surgeon.md`, `17-breaking-buildings.md`, `19-ore-and-the-third-body.md`, `25-the-glow.md`, `26-the-cursor.md` |
 
 The owner, 2026-12-26:
@@ -93,7 +93,8 @@ Up at the surgeon, with the cursor.
 - **REMOVE:** A on a building or a pipe's end gives all its metal back. Trying
   things must be free.
 - **The surgeon's arms** print what they can reach. Further out, a small arm
-  rides along the pipe to the job.
+  rides along the pipe to the job. (To be replaced: *The surgeon on its
+  track*.)
 
 There are no plots and no rings. The ground is levelled only by the furnace;
 elsewhere each building levels its own spot, and one too steep won't take.
@@ -163,6 +164,133 @@ or adds to it:
   speed, 3 with a pipe broken, 4 to 6 with something in hand, 7 a shop being
   printed far out).
 
+## The surgeon on its track
+
+**Spec, not built** (2026-12-26). It changes this test only; the surgeons in
+CITY stay where they stand. The owner, the same day:
+
+- "How do we handle the cities extending beyond the reach of the surgeon?"
+- "The surgeon moving along the pipe sounds interesting. You would need pipe
+  that feeds and then track for the surgeon. If it moves slowly that would
+  affect how you decide to lay out the city since it needs to move to do
+  repairs"
+- "You should be able to queue up jobs for the surgeon. That way we don't have
+  to lean on automatic mode"
+- "STAY HERE feels right"
+
+**The question:** does a slow surgeon make you think about where things go and
+what gets done first, or is it only waiting?
+
+### The rules
+
+1. **Pipe is where metal goes. Track is where the surgeon goes.** The furnace
+   and its flame stay put. The surgeon gets down off the furnace and rolls.
+2. **It works on what is within 30 m of it**, so nothing can be placed further
+   than that from track, pipe included. Track not laid yet counts, if it's
+   queued.
+3. **It does what you queue, in your order, and nothing else.** Nothing mends
+   itself, and lost storeys don't come back until you say so.
+
+### Track
+
+All starting values.
+
+| | |
+|---|---|
+| Costs | 3 metal for 10 m, three times what pipe does |
+| Goes | up to 150 m from the furnace, as pipe does |
+| Takes up | a street 6 m wide. Nothing stands on it. |
+| The surgeon rolls | 3 m/s; a robot walks 2.5. The furnace to 120 m out is 40 s. |
+| You start with | 40 m, beside the first pipe |
+
+- **Laid like pipe:** A sets a corner, B stops. It can end on other track, so
+  it can make a loop. The surgeon takes the shortest way round.
+- **It crosses pipe** on a small bridge. It doesn't go through buildings, the
+  temple or ore. Robots walk over it.
+- **Feet break it** as they break pipe. A gap in the surgeon's way is mended on
+  the way, as part of the job it's going to. So it's never stuck.
+- **It lays its own**, from the end it's standing at.
+- **REMOVE** takes up track the surgeon isn't on, if the rest still joins up.
+  A building left with no track near it works on, but can't be mended.
+
+### The queue
+
+- **What goes in it:** anything placed, pipe and track with the rest;
+  something broken; a fallen demigod to cut up for its metal.
+- **It rolls until the first job is in reach.** Its other arms take the next
+  jobs in the queue that it can also reach from there. So a good order is one
+  trip, and a bad one is there and back.
+- **It doesn't skip.** Short of metal, it waits at the job. It passes over a
+  job only when no track goes near it any more, and that job says so.
+- **It's kept while you're away**, in a mech or the digger.
+
+| Pad | Keys | Does |
+|---|---|---|
+| A | Space | With something in hand, places it: last in the queue. On something broken, or a fallen demigod: the same. On a job in the queue: takes it off. |
+| A (hold) | Space (hold) | Puts it first. |
+
+- **You see it in the city, not in a list.** Each job has its number over it,
+  and the track from the surgeon to the next one glows.
+- **The cursor on the surgeon** says what it's at: ROLLING. PRINTING A LEG
+  SHOP. WAITING FOR METAL. NOTHING TO DO.
+- **The view never waits for it.** The cursor goes where you push it, all over
+  the city. The surgeon comes in its own time.
+
+### STAY HERE
+
+For when you're off stomping. On the wheel, and it snaps to the track, with a
+ring on the ground 30 m out.
+
+- **The surgeon parks there and mends what breaks inside the ring**, broken
+  pipe and track first, then whatever broke first. What breaks outside it
+  stays broken until you queue it.
+- **There's one, and it's always last.** Queue something else and the surgeon
+  goes and does it, then comes back. A on it takes it away.
+- **It only mends.** It places nothing.
+
+### What it doesn't do any more
+
+- **The temple bolts BARRYs together itself**, in the same 27 s. One of the
+  surgeon's arms does it now, so every repair would stop the factory.
+- **The small arm on the pipe goes.** The surgeon comes instead.
+
+### Something to mend
+
+With nobody about, a slow surgeon is only a wait. So raiders come, and the
+test is no longer peaceful:
+
+- **A SKEDADDLE every 2 minutes**, the first after 4, each from another side.
+  It goes for whatever is nearest: pipe, track, a shop, the surgeon.
+- **One more for every two BARRYs standing**, or they'd be shot before they
+  broke anything.
+- **They can knock the surgeon out**, never kill it. Its arms hang for 30 s,
+  then it carries on where it was. Where you leave it matters.
+- Still no moods, and nobody takes the city.
+
+### Building it
+
+1. **The rules, no pictures:** track, the surgeon rolling, the queue, STAY
+   HERE, the temple on its own. With tests.
+2. **The controls:** TRACK and STAY HERE on the wheel (nine slices; if they
+   don't read at the Deck's size, that's sorted first), A and hold A, the
+   numbers.
+3. **Raiders**, and the surgeon knocked out.
+4. **The look:** the surgeon off the furnace on its carriage, shorter, since
+   it reaches half as far; the track; the glow.
+5. **The owner plays it.**
+
+**It's done when:**
+
+- The three layouts still come within 15% of their times, with no raiders.
+- From the start, with no raiders, someone who knows how can reach one a
+  minute in 12 minutes. (It was 10; now the surgeon has to get there.)
+- The same breaks are mended sooner in a city close round its track than in
+  one spread out, and sooner in a good order than a bad one.
+- Nothing is mended that wasn't queued or inside STAY HERE's ring.
+- Whatever track is broken, the surgeon gets to its job.
+- CITY and STRESS TEST draw and play as before.
+- Deck check: open. Left to the owner: speed, and the question at the top.
+
 ## If it's fun, next
 
 In this order, each its own spec:
@@ -175,9 +303,10 @@ In this order, each its own spec:
 4. **CITY moves over to it**: rivals that lay out their own cities, cities
    further apart than 320 m, the rings gone.
 
-It would change two things in `vision.md`, left alone until the owner has
-played: cities laid out in rings, and no refitting (it would become: you choose
-in the city, never on a menu).
+It would change three things in `vision.md`, left alone until the owner has
+played: cities laid out in rings; no refitting (it would become: you choose
+in the city, never on a menu); and the surgeon standing at the middle of its
+city.
 
 ## Ask the owner
 
@@ -186,3 +315,7 @@ in the city, never on a menu).
 2. **Should REMOVE stay free** past the test?
 3. **A weapon nobody makes** (once you choose them): does the demigod wait for
    it, or walk out without?
+4. **STAY HERE after another job**: does the surgeon go back to it by itself?
+   Taken as yes, until you take it away.
+5. **The surgeon off its furnace**: how should it look, rolling? A shorter
+   column on a carriage, to start with.
