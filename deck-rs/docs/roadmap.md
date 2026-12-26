@@ -31,6 +31,11 @@ played once (2026-12-26: "ok"; what the lines meant wasn't always clear, nor
 that you were doing the right thing; so specs/25-the-glow.md): one guided match through walking, shooting, the digger, the surgeon and
 a raid. When the loop changes, it changes with it.
 
+**The factory city** (2026-12-26, specs/27-the-factory-city.md) is a spec, not
+built: a test of whether laying out pipes and part shops to make demigods
+faster is fun, before cities are built that way. The surgeon view's new HUD
+waits for it.
+
 ## Waiting on the owner
 
 From the Deck (M1):
