@@ -9,7 +9,7 @@ use stompy_sim::raid::{self, Order};
 const FAR: usize = 2;
 
 /// You in your demigod, stood `off` out from city `c`'s furnace, everyone else gone but you.
-fn alone_by(seed: u32, c: usize, off: f32) -> Game {
+pub fn alone_by(seed: u32, c: usize, off: f32) -> Game {
     let mut g = city_game(seed);
     let you = g.player;
     for id in 0..g.mechs.len() {
@@ -35,7 +35,7 @@ fn said(g: &Game, what: &str) -> bool {
     g.events.iter().any(is)
 }
 /// A demigod of city `c`'s side by its furnace, that stays put.
-fn guard(g: &mut Game, c: usize, off: f32) -> MechId {
+pub fn guard(g: &mut Game, c: usize, off: f32) -> MechId {
     let (team, o) = (g.cities[c].team, g.cities[c].pos);
     let id = new_mech(g, Ch::Kestrel, team, o.x, o.z - off, 0.).unwrap();
     g.mechs[id].ai.still = true;

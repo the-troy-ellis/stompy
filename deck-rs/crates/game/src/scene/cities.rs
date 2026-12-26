@@ -1,5 +1,5 @@
 //! Drawing the cities: furnaces, surgeons, plots' pads, buildings mid-print, tubes; up at a
-//! surgeon, its gaze, BUILD's plan and the rings round the bodies in range
+//! surgeon, the cursor, BUILD's plan and the rings round the bodies in range
 //! (docs/specs/13-furnace-and-surgeon.md).
 use super::*;
 use crate::citygfx::Hurt;
@@ -7,10 +7,10 @@ use stompy_sim::city::City;
 use stompy_sim::print::{self, Building, Kind};
 
 /// The molten colours: the furnace's pool and the tubes, dim to bright.
-const MOLTEN: [f32; 3] = [1., 0.42, 0.08];
+pub(super) const MOLTEN: [f32; 3] = [1., 0.42, 0.08];
 /// A statue's gilding (drawn in `Mode::Metal`: its shading kept, its colours gold).
 const GILT: [f32; 3] = [0.85, 0.66, 0.3];
-const HOT: [f32; 3] = [1., 0.86, 0.42];
+pub(super) const HOT: [f32; 3] = [1., 0.86, 0.42];
 /// How fast the pulses run down the tubes (m/s).
 const PULSE: f32 = 9.;
 /// How high the tubes run over the ground: over a home of three storeys and its head, so the
@@ -25,6 +25,15 @@ const POST: [f32; 3] = [0.3, 0.29, 0.31];
 /// A home's look's seed: its city and its plot (`citygfx::home_seed`).
 fn seed_of(c: usize, bd: &Building) -> u32 {
     crate::citygfx::home_seed(c, bd.ring, bd.gap, bd.slot)
+}
+/// Whose looks a building has: a home's, by where it stands; a shop's or a post's.
+fn class_of(kind: Kind, rich: bool, ring: usize) -> crate::citygfx::Class {
+    use crate::citygfx::Class;
+    match kind {
+        Kind::Post => Class::Post,
+        Kind::Legs | Kind::Body | Kind::Guns => Class::Shop,
+        _ => Class::of(rich, ring),
+    }
 }
 /// How many storeys of a home are drawn: as far as it's printed, at least one.
 /// The numbers of a home's storeys shown, from the ground up: those printed, or the first while
@@ -69,7 +78,7 @@ fn blink(t: f32) -> bool {
     (t * 3.).fract() < 0.5
 }
 
-fn mixc(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+pub(super) fn mixc(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * t)
 }
 
@@ -137,7 +146,7 @@ impl Scene {
                 gl.draw(&cm.flame, &f, if k == 0 { core } else { flame }, 1.);
             }
         }
-        // Up at a surgeon: its gaze; BUILD's plan; rings round your demigods in range.
+        // Up at a surgeon: the cursor; BUILD's plan; rings round your demigods in range.
         if let Some(c) = g.surgeon() {
             self.draw_up(gl, g, &cm, c);
         }
@@ -158,7 +167,9 @@ impl Scene {
         let t = city.team.min(1) as usize;
         let one = [1., 1., 1.];
         let o = city.pos;
+        self.glow(gl, g, Thing::Furnace(c));
         gl.draw(&cm.furnace[t], &M4::t(o.x, o.y, o.z), one, 0.);
+        self.no_glow(gl);
         // The mouth: brighter the more metal in it, flaring when something goes in.
         let full = (city.furnace.metal / 80.).clamp(0., 1.);
         let fl = city.furnace.flare * city.furnace.flare_k;
@@ -192,8 +203,9 @@ impl Scene {
             let inner = M4::s(wide * 0.6, h * 0.55, wide * 0.6);
             gl.draw(&cm.flame, &(turn * inner), core, 1.);
         }
-        // The column, and the head turned to look at the gaze.
+        // The column, and the head, turned the way it looks.
         let s = &city.surgeon;
+        self.glow(gl, g, Thing::Surgeon(c));
         gl.draw(&cm.column[t], &M4::t(o.x, o.y, o.z), one, 0.);
         let top = s.top() + v3(0., 2.5, 0.);
         let to = s.gaze - top;
@@ -207,7 +219,17 @@ impl Scene {
         // The arms, each bent to its tip.
         for (k, a) in s.arms.iter().enumerate() {
             let sh = print::shoulder(o, k);
-            let wrist = a.tip + v3(0., NOZZLE, 0.);
+            // Out past where it reaches, a small one rides the pipe (`works.rs`), and this one
+            // points the way.
+            let to = v3(a.tip.x - o.x, 0., a.tip.z - o.z);
+            let rides = city.works.is_some() && to.len() > stompy_sim::city::REACH + 2.;
+            let tip = if rides {
+                self.draw_rider(g, city, a.tip);
+                o + to.norm() * 24. + v3(0., 14., 0.)
+            } else {
+                a.tip
+            };
+            let wrist = tip + v3(0., NOZZLE, 0.);
             let el = elbow(sh, wrist);
             let out = v3(wrist.x - sh.x, 0., wrist.z - sh.z);
             let side = if out.len() > 1e-3 {
@@ -220,7 +242,7 @@ impl Scene {
             let ny = out.x.atan2(out.z);
             gl.draw(
                 &cm.nozzle[t],
-                &(M4::t(a.tip.x, a.tip.y, a.tip.z) * M4::ry(ny)),
+                &(M4::t(tip.x, tip.y, tip.z) * M4::ry(ny)),
                 one,
                 0.,
             );
@@ -230,11 +252,21 @@ impl Scene {
                 self.batch.fx(Fx::Cube, true, &m, HOT, 1.);
             }
         }
+        self.no_glow(gl);
         // The pads, then the buildings.
-        self.draw_pads(gl, g, cm, c);
-        let drawing = self.draw_tubes(gl, g, cm, c, city);
+        let drawing = if city.works.is_some() {
+            self.draw_works(gl, g, cm, c)
+        } else {
+            self.draw_pads(gl, g, cm, c);
+            self.draw_tubes(gl, g, cm, c, city)
+        };
         for (b, bd) in city.buildings.iter().enumerate() {
-            self.draw_building(gl, cm, c, t, city.wall, bd, eye);
+            self.glow(gl, g, Thing::Building(c, b));
+            self.draw_building(gl, g, cm, c, t, b, eye);
+            if bd.kind.plated() && bd.kind != Kind::Home {
+                self.draw_sign(gl, g, cm, c, b);
+            }
+            self.no_glow(gl);
             if bd.kind == Kind::Temple && !bd.waiting() && bd.printed > 0. {
                 self.draw_temple(gl, city, bd, drawing.contains(&b), cm);
             }
@@ -604,7 +636,9 @@ impl Scene {
                 * M4::s(0.95, 1., 0.95);
             self.batch.fx(Fx::Disc, lit, &m, c, k);
         }
-        if bd.making > 0. {
+        if city.works.is_some() {
+            self.draw_bolting(gl, cm, city, bd, done);
+        } else if bd.making > 0. {
             self.draw_print(gl, ch, city.team, bd, done);
         }
     }
@@ -718,13 +752,17 @@ impl Scene {
     fn draw_building(
         &mut self,
         gl: &mut Gl,
+        g: &Game,
         cm: &crate::citygfx::CityMeshes,
         c: usize,
         t: usize,
-        rich: bool,
-        bd: &Building,
+        b: usize,
         eye: V3,
     ) {
+        let city = &g.cities[c];
+        let (rich, bd) = (city.wall, &city.buildings[b]);
+        // A factory city's: lit while it works, dark while it can't.
+        let dark = city.works.is_some() && stompy_sim::works::state_of(g, c, b).wrong();
         let one = [1., 1., 1.];
         let p = bd.pos;
         if bd.floors.is_empty() {
@@ -752,6 +790,11 @@ impl Scene {
         if dt < 1.2 {
             sq += (dt * 12.).sin() * (-dt * 4.).exp() * 0.22 * bd.dropped;
         }
+        // A shop thumping away.
+        if bd.part.is_some() && !dark {
+            let t = bd.making % stompy_sim::works::BEAT;
+            sq += (t * 16.).sin() * (-t * 6.).exp() * 0.05;
+        }
         let base =
             M4::t(p.x, p.y, p.z) * M4::ry(bd.yaw) * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5);
         let printing = bd.waiting();
@@ -762,11 +805,11 @@ impl Scene {
         let pupil = match bd.kind {
             Kind::Temple => {
                 gl.draw(&cm.temple[t], &base, one, 0.);
-                crate::citygfx::temple_pupil()
+                Some(crate::citygfx::temple_pupil())
             }
-            Kind::Home => {
+            kind => {
                 let (seed, ids) = (seed_of(c, bd), shown(bd));
-                let class = crate::citygfx::Class::of(rich, bd.ring);
+                let class = class_of(kind, rich, bd.ring);
                 let Some(h) = self.home_mesh(gl, seed, &ids, &hurt(bd), t, class) else {
                     gl.print_top(None);
                     return;
@@ -774,14 +817,16 @@ impl Scene {
                 gl.draw(if near { &h.near } else { &h.far }, &base, one, 0.);
                 // Lit windows on the storeys finished: someone's in.
                 let lit = [1., 0.8, 0.45];
-                if !printing && (near || rich) {
+                if dark {
+                    // (nobody working: not a light on)
+                } else if !printing && (near || rich) {
                     gl.draw(&h.lit_all, &base, lit, 1.);
                 } else if near {
                     for k in 0..(bd.printed.floor() as usize).min(h.lit.len()) {
                         gl.draw(&h.lit[k], &base, lit, 1.);
                     }
                 }
-                crate::citygfx::home_pupil(seed, &ids)
+                (!class.works()).then(|| crate::citygfx::home_pupil(seed, &ids))
             }
         };
         if printing {
@@ -789,25 +834,26 @@ impl Scene {
         }
         // Finished, its eye opens: the patron's teal pupil.
         if !printing && (near || bd.kind == Kind::Temple) {
-            self.batch.fx(Fx::Disc, true, &(base * pupil), PUPIL, 1.);
+            if let Some(p) = pupil {
+                self.batch.fx(Fx::Disc, true, &(base * p), PUPIL, 1.);
+            }
         }
     }
 
-    /// Up at surgeon `c`: the gaze's ring on the ground; in BUILD, the plan where it would go and
+    /// Up at surgeon `c`: the cursor's ring on the ground, unless it's snapped to something; in BUILD, the plan where it would go and
     /// the free plots; the rings round your demigods in range, the picked one bright.
     fn draw_up(&mut self, gl: &mut Gl, g: &Game, cm: &crate::citygfx::CityMeshes, c: usize) {
         use stompy_sim::city;
         let s = &g.cities[c].surgeon;
         // In hand, or the wheel pointing at it: what would be placed.
-        let pointed = stompy_sim::wheel::SLICES[s.slice]
-            .kind()
-            .filter(|_| s.wheel);
+        let on = stompy_sim::wheel::slices(g, c);
+        let pointed = on[s.slice.min(on.len() - 1)].kind().filter(|_| s.wheel);
         let (build, choice) = match pointed {
             Some(k) => (true, k),
             None => (s.build && !s.wheel, s.choice),
         };
         gl.mode(Mode::Emissive);
-        let gz = s.gaze;
+        let gz = s.cursor;
         let ring = |gl: &mut Gl, s: &Scene, at: V3, r: f32, col: [f32; 3]| {
             gl.draw(
                 fx_mesh(s, Fx::Ring),
@@ -816,12 +862,17 @@ impl Scene {
                 1.,
             );
         };
-        ring(gl, self, gz, 2.5, [0.55, 1., 0.85]);
+        if city::snapped(g, c).is_none() {
+            // (over whatever's in front: a cursor is never lost behind a home)
+            gl.depth(false, false);
+            ring(gl, self, gz, 2.5, GLOW);
+            gl.depth(true, true);
+        }
         if !build {
             let pick = city::nearest_body(g);
             let col = |b| {
                 if Some(b) == pick {
-                    [0.55, 1., 0.85]
+                    GLOW
                 } else {
                     [0.2, 0.45, 0.4]
                 }
@@ -842,10 +893,15 @@ impl Scene {
         if !build {
             return;
         }
+        if g.cities[c].works.is_some() && !s.wheel && s.tool != stompy_sim::works::Tool::Place {
+            self.draw_tool(g, c);
+            return;
+        }
         // BUILD: the free plots, dim; the plan, a see-through ghost of what it would print.
         gl.mode(Mode::Emissive);
         let city = &g.cities[c];
-        for (ring_i, gap, slot) in print::plots() {
+        let plots = print::plots().filter(|_| city.works.is_none());
+        for (ring_i, gap, slot) in plots {
             let p = print::plot_pos(g, c, ring_i, gap, slot);
             if print::plan(g, c, Kind::Home, p).is_some_and(|pl| print::plan_pos(g, c, pl) == p) {
                 ring(gl, self, p, 3., [0.15, 0.35, 0.3]);
@@ -857,6 +913,12 @@ impl Scene {
             // What it would print: the temple, or the home as it would look (its own, from
             // its plot), with the storey more.
             let (home, at, yaw) = match pl {
+                print::Plan::Spot { pos, yaw, .. } => {
+                    let n = city.buildings.len();
+                    let ids = (0..choice.storeys()).collect();
+                    let seed = crate::citygfx::home_seed(c, 0, n, 0);
+                    (Some((seed, ids, 0)), pos, yaw)
+                }
                 print::Plan::New {
                     kind,
                     ring,
@@ -878,13 +940,25 @@ impl Scene {
                 }
             };
             gl.mode(Mode::Emissive);
-            gl.dither(0.45);
+            // Its pad solid, and what would stand on it see-through, both in the glow's colour
+            // (docs/specs/25-the-glow.md).
+            let pad = match home {
+                None => &cm.temple_pad,
+                Some(_) => &cm.pad,
+            };
+            gl.draw(
+                pad,
+                &(M4::t(at.x, at.y + 0.12, at.z) * M4::ry(yaw)),
+                GLOW,
+                1.,
+            );
+            gl.dither(0.6);
             let m = M4::t(at.x, at.y, at.z) * M4::ry(yaw);
-            let ghost = [0.45, 0.95, 0.8];
+            let ghost = GLOW;
             match home {
                 None => gl.draw(&cm.temple[t], &m, ghost, 1.),
                 Some((seed, ids, ring)) => {
-                    let class = crate::citygfx::Class::of(city.wall, ring);
+                    let class = class_of(choice, city.wall, ring);
                     if let Some(h) = self.home_mesh(gl, seed, &ids, &[], t, class) {
                         gl.draw(&h.near, &m, ghost, 1.);
                     }

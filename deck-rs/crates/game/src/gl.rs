@@ -44,6 +44,8 @@ struct Uniforms {
     cut_k: glow::UniformLocation,
     inside: glow::UniformLocation,
     top: glow::UniformLocation,
+    glow: glow::UniformLocation,
+    fill: glow::UniformLocation,
 }
 pub struct Gl {
     pub gl: glow::Context,
@@ -87,6 +89,9 @@ uniform int uInside;
 // Printing (docs/specs/13-furnace-and-surgeon.md): above uTop.x nothing yet; the uTop.y just
 // under it is molten, cooling to its paint through the dither. Off when uTop.z is 0.
 uniform vec3 uTop;
+// Pointed out (docs/specs/25-the-glow.md): the glow's colour, and how strong it is (0 off). uFill:
+// it stands as high as uFill.x, a bright line along its top, when uFill.y is 1.
+uniform vec4 uGlow; uniform vec2 uFill;
 uniform vec3 uFog; uniform vec2 uFogRange; uniform int uMode; uniform float uDither; uniform vec3 uZen; uniform vec3 uHor;
 uniform vec3 uShade; uniform int uCell; uniform int uWorld; uniform vec3 uRamp[9]; uniform vec3 uTone;
 // The pattern (`dither.rs`): a square of uPatN by uPatN thresholds, a byte each, tiled over the
@@ -150,6 +155,19 @@ void main() {
     c = mix(vCol * d * uShade, vCol, vEm);
     if (th2 < f) c = ramp(lum(uFog), th);
   }
+  if (uGlow.a > 0.0 && uWorld == 0 && uMode != 2 && vEm < 0.5) {
+    // Its edges most, its faces a little, over the fog, by the dither like everything else.
+    // (the face's way out worked out here, so only what glows pays for it)
+    vec3 n = normalize(cross(dFdx(vWp), dFdy(vWp)));
+    float rim = 1.0 - abs(dot(n, normalize(uEye - vWp)));
+    float a = uGlow.a * (0.16 + 0.8 * rim * rim);
+    if (uFill.y > 0.5) {
+      float under = uFill.x - vWp.y;
+      a = under < 0.0 ? a * 0.4 : (under < 0.5 ? 1.0 : 0.55);
+    }
+    if (uCell == 0) c = mix(c, uGlow.rgb, a);
+    else if (th2 < a) c = uGlow.rgb;
+  }
   if (uTop.z > 0.5) {
     float k = (uTop.x - vWp.y) / max(uTop.y, 1e-3);
     if (k < th2 * 0.5) c = vec3(1.0, 0.86, 0.42);
@@ -210,6 +228,8 @@ impl Gl {
                 cut_k: loc("uCutK")?,
                 inside: loc("uInside")?,
                 top: loc("uTop")?,
+                glow: loc("uGlow")?,
+                fill: loc("uFill")?,
             };
             gl.uniform_1_i32(Some(&u.inside), 0);
             gl.uniform_1_f32(Some(&u.cut_k), 0.);
@@ -309,6 +329,16 @@ impl Gl {
     pub fn print_top(&self, top: Option<(f32, f32)>) {
         let (y, band, on) = top.map_or((0., 0., 0.), |(y, b)| (y, b, 1.));
         unsafe { self.gl.uniform_3_f32(Some(&self.u.top), y, band, on) }
+    }
+    /// What's drawn next is pointed out (`stompy_sim::mark`): it glows `col`, this strong (0: no
+    /// glow), and up to height `fill` if there is one.
+    pub fn glow(&self, col: [f32; 3], k: f32, fill: Option<f32>) {
+        let (y, on) = fill.map_or((0., 0.), |y| (y, 1.));
+        unsafe {
+            self.gl
+                .uniform_4_f32(Some(&self.u.glow), col[0], col[1], col[2], k);
+            self.gl.uniform_2_f32(Some(&self.u.fill), y, on);
+        }
     }
     /// The line of sight to `at` through the ground: ground near the line from the eye to it,
     /// within `r` m (narrower near the eye), dithered away, as much as `k` (0 none, 1 most of

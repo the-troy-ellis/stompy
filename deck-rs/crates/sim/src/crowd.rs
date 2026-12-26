@@ -77,6 +77,8 @@ pub enum Job {
     Flat,
     /// Tumbling out of a home whose wall was shot out (`tumble`).
     Fall,
+    /// One of the crew of a part of a demigod (`works.rs`): on its way to it, or carrying it.
+    Crew,
 }
 /// A step of a route: where, and whether it's in a tunnel (on its floor) or over the ground.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -117,6 +119,9 @@ pub struct Bot {
     /// How it's falling (`Job::Fall`).
     pub vel: V3,
     pub camp: usize,
+    /// In a factory city (`works.rs`): the part it's carrying, and the post it's mining for.
+    pub crew: Option<u32>,
+    pub post: Option<usize>,
 }
 #[derive(Clone, Debug, Default)]
 pub struct Crowd {
@@ -211,11 +216,13 @@ fn spawn_at(g: &mut Game, c: usize, at: V3) {
         pace: 1.,
         vel: V3::ZERO,
         camp: c,
+        crew: None,
+        post: None,
     });
 }
 
 /// Whether a point on a floor is under the open sky (reachable over the ground).
-fn open(g: &Game, p: V3) -> bool {
+pub fn open(g: &Game, p: V3) -> bool {
     g.ter.height(p.x, p.z) < p.y + 1.5
 }
 
@@ -314,7 +321,7 @@ pub fn route(g: &Game, from: V3, to: V3) -> Option<Vec<Way>> {
 }
 /// Along the floor by chunk `s` from where they come to it to a place of their own: the one the
 /// fewest are at or going to, the nearest of those.
-fn round(g: &Game, s: usize) -> Vec<Way> {
+pub fn round(g: &Game, s: usize) -> Vec<Way> {
     let st = &g.crowd.spots[s].stands;
     if st.len() < 2 {
         return vec![];
@@ -344,7 +351,7 @@ fn round(g: &Game, s: usize) -> Vec<Way> {
     }
 }
 /// The same way back.
-fn back(route: &[Way], home: V3) -> Vec<Way> {
+pub fn back(route: &[Way], home: V3) -> Vec<Way> {
     let mut w: Vec<Way> = route.iter().rev().skip(1).copied().collect();
     w.push(Way {
         at: home,
@@ -421,7 +428,8 @@ fn bot(g: &mut Game, b: usize, dt: f32) {
         fall(g, b, dt);
         return;
     }
-    if bt.job != Job::Flat && (still || mood::act(g, b, dt)) {
+    let busy = matches!(bt.job, Job::Flat | Job::Crew);
+    if !busy && (still || mood::act(g, b, dt)) {
         return;
     }
     let bt = &mut g.crowd.bots[b];
@@ -437,6 +445,9 @@ fn bot(g: &mut Game, b: usize, dt: f32) {
                 return; // a rest after bringing ore home
             }
             let (from, c) = (bt.pos, bt.camp);
+            if works_of(g, c).is_some() {
+                return; // `works.rs` finds it something
+            }
             // The nearest face with ore left and room to work, by the way there.
             let mut best: Option<(usize, Vec<Way>, f32)> = None;
             for (s, spot) in g.crowd.spots.iter().enumerate() {
@@ -475,26 +486,38 @@ fn bot(g: &mut Game, b: usize, dt: f32) {
                 return;
             }
             let s = bt.spot.unwrap_or(0);
+            let take = if bt.post.is_some() {
+                crate::works::HANDFUL
+            } else {
+                1
+            };
             let got = g.crowd.spots.get_mut(s).is_some_and(|sp| {
                 let had = sp.left > 0;
-                sp.left = sp.left.saturating_sub(1);
+                sp.left = sp.left.saturating_sub(take);
                 had
             });
             let bt = &mut g.crowd.bots[b];
             (bt.carry, bt.load) = (got, Load::Ore);
-            bt.route = back(&bt.route, home);
+            let post = crate::works::way_home(g, b);
+            let bt = &mut g.crowd.bots[b];
+            bt.route = post.unwrap_or_else(|| back(&bt.route, home));
             (bt.job, bt.step) = (Job::Home, 0);
             let at = bt.pos;
             if got {
                 g.sfx(Sfx::Mined, Some(at));
             }
         }
-        Job::Out | Job::Home | Job::Tip => {
+        Job::Out | Job::Home | Job::Tip | Job::Crew => {
             walk(g, b, dt);
         }
     }
 }
 
+/// The pipes and parts of the factory city camp `c` feeds, if it does.
+fn works_of(g: &Game, c: usize) -> Option<&crate::works::Works> {
+    let f = g.crowd.camps[c].furnace?;
+    g.cities[f].works.as_deref()
+}
 /// Along its route at its pace: on a tunnel's floor between tunnel points, over the ground
 /// otherwise. At the end: mining at the ore, or home with it.
 fn walk(g: &mut Game, b: usize, dt: f32) {
@@ -539,13 +562,15 @@ fn walk(g: &mut Game, b: usize, dt: f32) {
             }
         }
     }
+    // (and over any pipe there)
+    let over = works_of(g, g.crowd.bots[b].camp).map_or(0., |w| w.climb(v3(x, 0., z)));
     let bt = &mut g.crowd.bots[b];
     // In a tunnel, along its floor; over the ground, on it.
     let y = if to.under || was_under {
         let k = go / d;
         bt.pos.y + (to.at.y - bt.pos.y) * k
     } else {
-        g.ter.height(x, z)
+        g.ter.height(x, z) + over
     };
     bt.pos = v3(x, y, z);
     bt.walked += go;
@@ -562,6 +587,7 @@ fn arrive(g: &mut Game, b: usize) {
                 bt.heading = (f.x - bt.pos.x).atan2(f.z - bt.pos.z);
             }
         }
+        Job::Home if bt.post.is_some() => crate::works::drop_ore(g, b),
         Job::Home => {
             let c = bt.camp;
             if bt.carry {

@@ -88,26 +88,45 @@ pub enum Kind {
     #[default]
     Home,
     Temple,
+    /// A factory city's (`works.rs`): the shops that make a demigod's parts, and the post that
+    /// robots drop the ore near it at.
+    Legs,
+    Body,
+    Guns,
+    Post,
 }
 impl Kind {
     pub const ALL: [Kind; 2] = [Kind::Home, Kind::Temple];
+    /// Whether it's built of storeys with plates, as homes are: everything but the temple.
+    pub fn plated(self) -> bool {
+        self != Kind::Temple
+    }
+    /// The storeys it's placed with.
+    pub fn storeys(self) -> u8 {
+        match self {
+            Kind::Legs | Kind::Body | Kind::Guns => 2,
+            _ => 1,
+        }
+    }
+    /// What a storey (or the temple) costs.
     pub fn cost(self) -> f32 {
         match self {
             Kind::Home => STOREY_METAL,
             Kind::Temple => TEMPLE_METAL,
+            k => crate::works::SHOP_METAL / k.storeys() as f32,
         }
     }
     pub fn time(self) -> f32 {
         match self {
-            Kind::Home => STOREY_T,
             Kind::Temple => TEMPLE_T,
+            _ => STOREY_T,
         }
     }
     /// One storey's (or the temple's) height.
     pub fn storey_h(self) -> f32 {
         match self {
-            Kind::Home => STOREY_H,
             Kind::Temple => TEMPLE_H,
+            _ => STOREY_H,
         }
     }
 }
@@ -147,6 +166,11 @@ pub struct Building {
     pub hurt_at: f32,
     /// Coming down with the ground gone from under it (`under.rs`).
     pub falling: Option<crate::under::Falling>,
+    /// A factory city's (`works.rs`): the metal it has taken off its pipe, the part it's making,
+    /// and the finished ones at its door.
+    pub tank: f32,
+    pub part: Option<u8>,
+    pub out: Vec<u8>,
 }
 /// A storey: its number (its looks: `homes::storey`), and what it can still take.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -186,8 +210,11 @@ impl Building {
             lost_at: 0.,
             hurt_at: f32::INFINITY,
             falling: None,
+            tank: 0.,
+            part: None,
+            out: vec![],
         };
-        b.set_storeys(1);
+        b.set_storeys(kind.storeys());
         b
     }
     /// It's to have `n` storeys: new ones on top (numbered after the highest it has had), or
@@ -233,8 +260,8 @@ impl Building {
     /// What one of its storeys (or the temple) can take, whole.
     pub fn most_hp(&self) -> f32 {
         match self.kind {
-            Kind::Home => STOREY_HP,
             Kind::Temple => TEMPLE_HP,
+            _ => STOREY_HP,
         }
     }
     /// How tall it is now, printed so far.
@@ -367,10 +394,19 @@ pub enum Plan {
     Storey {
         b: usize,
     },
+    /// Beside a pipe, in a factory city (`works.rs`).
+    Spot {
+        kind: Kind,
+        pos: V3,
+        yaw: f32,
+    },
 }
 /// The plan for `kind` nearest `at` in city `c`: the nearest free plot, or home with room for a
 /// storey more; the temple only on its own plot, and only if the city has none.
 pub fn plan(g: &Game, c: usize, kind: Kind, at: V3) -> Option<Plan> {
+    if g.cities[c].works.is_some() && kind != Kind::Temple {
+        return crate::works::plan(g, c, kind, at);
+    }
     match kind {
         Kind::Temple => temple(g, c).is_none().then(|| Plan::New {
             kind,
@@ -406,12 +442,13 @@ pub fn plan(g: &Game, c: usize, kind: Kind, at: V3) -> Option<Plan> {
             }
             best.map(|x| x.0)
         }
+        _ => None, // only a factory city has the rest
     }
 }
 /// Where a plan stands on the ground.
 pub fn plan_pos(g: &Game, c: usize, p: Plan) -> V3 {
     match p {
-        Plan::New { pos, .. } => pos,
+        Plan::New { pos, .. } | Plan::Spot { pos, .. } => pos,
         Plan::Storey { b } => g.cities[c].buildings[b].pos,
     }
 }
@@ -446,6 +483,14 @@ pub fn place(g: &mut Game, c: usize, p: Plan) {
             }
             let o = g.cities[c].pos;
             let mut b = Building::new(kind, ring, gap, slot, pos, (pos.x - o.x).atan2(pos.z - o.z));
+            b.queued = seq;
+            g.cities[c].buildings.push(b);
+        }
+        Plan::Spot { kind, pos, yaw } => {
+            // (its number is its looks, as a plot is a home's)
+            let n = g.cities[c].buildings.len();
+            let pos = crate::works::level(g, pos);
+            let mut b = Building::new(kind, 0, n, 0, pos, yaw);
             b.queued = seq;
             g.cities[c].buildings.push(b);
         }
@@ -507,7 +552,7 @@ pub fn site_height(g: &Game, at: V3) -> f32 {
 }
 /// Levels the site of a city whose furnace stands at `o` in the ground (`Terrain::level`), flat at
 /// the furnace's foot and graded back to the land round it, and lays its streets in paving.
-pub fn lay_site(g: &mut Game, o: V3) {
+pub fn lay_site(g: &mut Game, o: V3, streets: bool) {
     let out = SITE_R + SITE_GRADE_MAX;
     g.ter.level(
         (o.x - out, o.z - out),
@@ -519,7 +564,7 @@ pub fn lay_site(g: &mut Game, o: V3) {
                 return None;
             }
             let t = smooth(((r - SITE_R) / grade).clamp(0., 1.));
-            let paving = street(o, x, z).then_some(crate::ground::Mat::Paving);
+            let paving = (streets && street(o, x, z)).then_some(crate::ground::Mat::Paving);
             Some((lerp(o.y, undug, t), paving))
         },
     );
@@ -583,7 +628,7 @@ pub fn step(g: &mut Game, dt: f32) {
             b.done_t += dt;
             b.drop_t += dt;
         }
-        if g.build == Build::Auto {
+        if g.build == Build::Auto || g.cities[c].works.is_some() {
             auto(g, c);
         }
         for k in 0..ARMS {
@@ -601,12 +646,13 @@ pub fn auto(g: &mut Game, c: usize) {
     if g.cities[c].buildings.iter().any(|b| b.waiting()) {
         return;
     }
+    let laid_out = g.cities[c].works.is_some(); // it grows only as you lay it out
     let o = g.cities[c].pos;
     let p = if temple(g, c).is_none() {
         plan(g, c, Kind::Temple, o)
     } else if let Some(b) = lost(g, c) {
         Some(Plan::Storey { b })
-    } else if room(g, c) < people(g, c) + PER_STOREY {
+    } else if !laid_out && room(g, c) < people(g, c) + PER_STOREY {
         plan(g, c, Kind::Home, o)
     } else {
         None
@@ -621,6 +667,13 @@ pub fn auto(g: &mut Game, c: usize) {
 /// side's demigods are this near its middle (m).
 const QUIET_T: f32 = 10.;
 const QUIET_R: f32 = 110.;
+/// The most storeys building `bd` has.
+pub fn most(bd: &Building) -> u8 {
+    match bd.kind {
+        Kind::Home => MOST[bd.ring],
+        k => k.storeys(),
+    }
+}
 /// The home of city `c` nearest its furnace that has lost a storey and not had it back (the
 /// owner, 2026-12-09: "on auto it rebuilds"), once it's quiet.
 fn lost(g: &Game, c: usize) -> Option<usize> {
@@ -639,7 +692,7 @@ fn lost(g: &Game, c: usize) -> Option<usize> {
     (0..city.buildings.len())
         .filter(|&b| {
             let bd = &city.buildings[b];
-            bd.kind == Kind::Home && bd.lost > 0 && bd.storeys < MOST[bd.ring]
+            bd.kind.plated() && bd.lost > 0 && bd.storeys < most(bd)
         })
         .min_by(|&a, &b| off(&city.buildings[a]).total_cmp(&off(&city.buildings[b])))
 }
@@ -860,8 +913,8 @@ fn arm(g: &mut Game, c: usize, k: usize, dt: f32) {
         Some(b) => {
             let bd = &g.cities[c].buildings[b];
             let w = match bd.kind {
-                Kind::Home => HOME_W * 0.4,
                 Kind::Temple => TEMPLE_R * 0.7,
+                _ => HOME_W * 0.4,
             };
             let a = &g.cities[c].surgeon.arms[k];
             let (s, co) = (bd.yaw.sin(), bd.yaw.cos());

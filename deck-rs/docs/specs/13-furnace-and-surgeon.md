@@ -8,6 +8,10 @@
 | Depends on | `../vision.md` and `../world.md` (decided 2026-12-03), `10-city.md` (stepping in, going up, mending), `07-crowd.md` (the cultists), `08-buildings.md` (the buildings' look), `01-thunk.md` |
 | Browser specs read | 20 (build and fight), 23 (construction sites), 31 (the builder), 33 (production), 36 (the building registry); its `src/data/construct.js` for the numbers |
 
+> **Changed 2026-12-26** (`26-the-cursor.md`): what you steer is a quick cursor
+> that snaps, not the gaze; the surgeon's head follows it in its own time.
+> Where this says "the gaze", read the cursor.
+
 ## Summary
 
 The owner, 2026-12-03: "The central robot surgeon works like a 3d printer

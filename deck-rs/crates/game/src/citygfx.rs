@@ -67,6 +67,9 @@ pub struct CityMeshes {
     /// A plot's pad and the temple's (`pad`, `temple_pad`), pale, tinted with the ground's colour.
     pub pad: Mesh,
     pub temple_pad: Mesh,
+    /// Weapons a demigod carries in its body, as parts: a cannon and a rack of missiles.
+    pub cannon: Mesh,
+    pub rack: Mesh,
 }
 
 pub(crate) fn shade(c: [f32; 3], k: f32) -> [f32; 3] {
@@ -98,6 +101,10 @@ pub enum Class {
     Keeper,
     Priest,
     Overseer,
+    /// Not a home at all: a factory city's part shops, and its ore posts
+    /// (docs/specs/27-the-factory-city.md).
+    Shop,
+    Post,
 }
 impl Class {
     /// Who lives on ring `ring` of a city, walled or not.
@@ -110,7 +117,11 @@ impl Class {
         }
     }
     pub fn rich(self) -> bool {
-        self != Class::Plain
+        matches!(self, Class::Keeper | Class::Priest | Class::Overseer)
+    }
+    /// A place of work: a flat roof with what it's for on it, and no head.
+    pub fn works(self) -> bool {
+        matches!(self, Class::Shop | Class::Post)
     }
     /// The plates its storeys are printed in.
     fn plates(self) -> &'static [[f32; 3]] {
@@ -119,6 +130,8 @@ impl Class {
             Class::Keeper => &KEEPER,
             Class::Priest => &PRIEST,
             Class::Overseer => &RICH,
+            Class::Shop => &SHOP,
+            Class::Post => &POST,
         }
     }
     /// The colour its windows glow (times the lit colour): hot at the keepers'.
@@ -129,6 +142,9 @@ impl Class {
         }
     }
 }
+/// The shops' blue steel, the ore posts' rust.
+const SHOP: [[f32; 3]; 3] = [[0.27, 0.31, 0.37], [0.31, 0.35, 0.41], [0.24, 0.28, 0.34]];
+const POST: [[f32; 3]; 2] = [[0.5, 0.3, 0.17], [0.45, 0.28, 0.18]];
 /// The keepers' dark iron and copper, the priests' bone.
 const KEEPER: [[f32; 3]; 4] = [
     [0.3, 0.28, 0.27],
@@ -1373,6 +1389,12 @@ pub fn rubble_col(seed: u32, id: u8) -> [f32; 3] {
 fn finish(seed: u32, ids: &[u8], k: usize, class: Class) -> Storey {
     let mut s = storey(seed, ids, k);
     let k = ids[k] as usize;
+    if class.works() {
+        let p = class.plates();
+        s.col = p[Dice::new(seed, 200 + k as u32).pick(p.len())];
+        (s.boarded, s.rust, s.side_box) = (None, None, None);
+        s.balcony = false;
+    }
     if class.rich() {
         let p = class.plates();
         s.col = p[Dice::new(seed, 200 + k as u32).pick(p.len())];
@@ -1704,8 +1726,8 @@ fn home_parts(
     match match class {
         Class::Plain => legs,
         Class::Keeper => 3,
-        Class::Priest => 4,
-        Class::Overseer => 0,
+        Class::Priest | Class::Shop => 4,
+        Class::Overseer | Class::Post => 0,
     } {
         0..=2 => {
             for (x, z) in [(-1., -1.), (1., -1.), (-1., 1.), (1., 1.)] {
@@ -1989,6 +2011,10 @@ fn home_parts(
             );
         }
     }
+    if class.works() {
+        works_roof(&mut b, class, roof + 0.25, paint);
+        return (b, g);
+    }
     // One or two things at the back corners of the roof; the rich have their own.
     let side = d.sign();
     if rich {
@@ -2114,6 +2140,55 @@ fn home_parts(
     }
     (b, g)
 }
+/// What's on the roof (its top at `y`) of a shop, a stack and the cradle its sign stands in (the
+/// part it makes, `scene/works.rs`); and of an ore post, a hopper heaped with ore and its chute.
+fn works_roof(b: &mut Builder, class: Class, y: f32, paint: [f32; 3]) {
+    if class == Class::Shop {
+        let s = stompy_sim::works::STACK;
+        let (foot, top) = (v3(s.x, y, s.z), v3(s.x, y + s.y - 0.25, s.z));
+        b.rod(foot, top, 1.0, 8, shade(DARK, 1.6));
+        for k in [0.35, 0.75] {
+            let p = foot + (top - foot) * k;
+            b.rod(p, p + v3(0., 0.22, 0.), 1.2, 8, paint);
+        }
+        b.rod(top, top + v3(0., 0.25, 0.), 1.25, 8, DARK);
+        // The cradle.
+        b.bbox(t(0.6, y + 0.15, 0.4), v3(3.4, 0.3, 3.4), 0.06, 1., paint);
+        b.bbox(t(0.6, y + 0.35, 0.4), v3(2.6, 0.2, 2.6), 0.05, 1., DARK);
+        return;
+    }
+    // The hopper, wide at the top, on four legs.
+    for (x, z) in [(-1., -1.), (1., -1.), (-1., 1.), (1., 1.)] {
+        b.rod(
+            v3(x * 1.7, y, z * 1.7),
+            v3(x * 2.1, y + 2.6, z * 2.1),
+            0.3,
+            6,
+            DARK,
+        );
+    }
+    let wall = |b: &mut Builder, m: M4| b.bbox(m, v3(5.4, 2.2, 0.3), 0.05, 0.62, SHOP[1]);
+    for k in 0..4 {
+        // (its walls lean out, narrow end down)
+        let f = M4::ry(k as f32 * FRAC_PI_2) * t(0., 0., 0.);
+        wall(
+            b,
+            t(0., y + 2.3, 0.) * f * t(0., 0., 2.15) * M4::rx(0.42) * M4::rz(PI),
+        );
+    }
+    b.bbox(t(0., y + 1.15, 0.), v3(2.6, 0.5, 2.6), 0.05, 1., DARK);
+    for k in 0..4 {
+        let a = k as f32 * FRAC_PI_2;
+        let rim = t(0., y + 3.35, 0.) * M4::ry(a) * t(0., 0., 2.75);
+        b.bbox(rim, v3(5.9, 0.35, 0.35), 0.05, 1., paint);
+    }
+    for k in 0..9 {
+        let a = k as f32 * 2.4;
+        let r = 0.62 * (k as f32).sqrt();
+        let m = t(a.sin() * r, y + 3.35 - r * 0.25, a.cos() * r) * M4::ry(a) * M4::s1(1.35);
+        b.lump(m, shade(RUST, 0.8 + 0.1 * (k % 3) as f32), 0, 0.5, k as f32);
+    }
+}
 /// Copper, for the keepers' pipes.
 const COPPER: [f32; 3] = [0.62, 0.36, 0.22];
 /// What a class adds to storey `s` (number `k` of `n`) of its home; what glows, into `g`.
@@ -2131,7 +2206,7 @@ fn class_storey(
     let (sw, sh, sd, y0, dx) = (s.w, s.h, s.d, s.y0, s.dx);
     let fz = sd * 0.5;
     match class {
-        Class::Plain => {}
+        Class::Plain | Class::Shop | Class::Post => {}
         Class::Keeper => {
             // Iron straps up its front corners, and a seam glowing at its foot.
             for x in [-1., 1.] {
@@ -2315,6 +2390,7 @@ fn class_mass(
     let s0 = finish(seed, ids, 0, class);
     let fz = s0.d * 0.5;
     match class {
+        Class::Shop | Class::Post => {}
         Class::Plain => plain_mass(b, seed, ids),
         Class::Keeper => {
             let side = Dice::new(seed, 21).sign();
@@ -2796,6 +2872,7 @@ fn class_mass_far(b: &mut Builder, seed: u32, ids: &[u8], class: Class, paint: [
     let h = n as f32 * STOREY_H;
     let fz = finish(seed, ids, 0, class).d * 0.5;
     match class {
+        Class::Shop | Class::Post => {}
         Class::Plain => plain_mass_far(b, seed, ids),
         Class::Keeper => {
             let side = Dice::new(seed, 21).sign();
@@ -2858,7 +2935,7 @@ fn class_mass_far(b: &mut Builder, seed: u32, ids: &[u8], class: Class, paint: [
 fn class_roof(b: &mut Builder, g: &mut Builder, class: Class, at: V3, tw: f32, td: f32, side: f32) {
     let corner = |x: f32, z: f32, k: f32| at + v3(x * (tw * 0.5 - k), 0., z * (td * 0.5 - k));
     match class {
-        Class::Plain => {}
+        Class::Plain | Class::Shop | Class::Post => {}
         Class::Keeper => {
             // Two tall stacks at the back, hooped in brass, embers at their mouths.
             for x in [-1., 1.] {
@@ -2945,7 +3022,7 @@ fn class_roof(b: &mut Builder, g: &mut Builder, class: Class, at: V3, tw: f32, t
 /// the eye): a keeper's blinkers, a priest's halo, an overseer's spire and monocle.
 fn class_head(b: &mut Builder, class: Class, hf: M4, hs: V3, e: M4, er: f32) {
     match class {
-        Class::Plain => {}
+        Class::Plain | Class::Shop | Class::Post => {}
         Class::Keeper => {
             // Blinkers either side of its eye, and a visor over it, sooty.
             for x in [-1., 1.] {
@@ -3045,6 +3122,10 @@ pub fn home_far(seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> Builder
         t(top.dx, roof + 0.12, 0.) * M4::s(top.w + 0.5, 0.25, top.d + 0.5),
         shade(STEEL, 0.75),
     );
+    if class.works() {
+        works_roof(&mut b, class, roof + 0.25, paint);
+        return b;
+    }
     let mut d = Dice::new(seed, 5);
     let _ = d.chance(0.7);
     let side = d.sign();
@@ -3052,6 +3133,7 @@ pub fn home_far(seed: u32, ids: &[u8], paint: [f32; 3], class: Class) -> Builder
     let at = v3(top.dx, roof + 0.25, 0.);
     let corner = |x: f32, z: f32, k: f32| at + v3(x * (top.w * 0.5 - k), 0., z * (top.d * 0.5 - k));
     match class {
+        Class::Shop | Class::Post => {}
         Class::Plain => b.cube1(
             t(top.dx + side * top.w * 0.3, roof + 1.1, -top.d * 0.3) * M4::s(1.2, 1.7, 1.2),
             shade(STEEL, 0.9),
@@ -3314,6 +3396,39 @@ pub fn home_meshes(
         lit_all: all.upload(gl),
     }
 }
+/// A cannon on its own, lying along z, its middle at 0: what goes in a demigod's body.
+fn cannon() -> Builder {
+    let mut b = Builder::default();
+    b.bbox(t(0., 0., -1.), v3(1.5, 1.3, 1.9), 0.12, 1., BRASS);
+    b.rod(v3(0., 0., -0.2), v3(0., 0., 2.4), 0.8, 10, STEEL);
+    b.rod(v3(0., 0., 2.0), v3(0., 0., 2.6), 1.05, 10, DARK);
+    b.rod(v3(0., 0., 0.5), v3(0., 0., 0.8), 0.95, 10, DARK);
+    b.rod(v3(0.95, 0., -1.), v3(-0.95, 0., -1.), 0.8, 8, DARK);
+    b
+}
+/// A rack of missiles, six tubes facing +z.
+fn rack() -> Builder {
+    let mut b = Builder::default();
+    b.bbox(
+        t(0., 0., 0.),
+        v3(2.4, 1.7, 2.6),
+        0.12,
+        1.,
+        shade(PLATE, 1.2),
+    );
+    for x in [-0.72, 0., 0.72] {
+        for y in [-0.38, 0.38] {
+            disc(&mut b, t(x, y, 1.3), 0.29, 0., 0.06, 8, DARK);
+            b.cyl(
+                t(x, y, 1.32) * M4::rx(FRAC_PI_2) * M4::s(0.34, 0.5, 0.34),
+                [0.8, 0.25, 0.15],
+                6,
+                0.2,
+            );
+        }
+    }
+    b
+}
 pub fn build(gl: &Gl) -> CityMeshes {
     use stompy_sim::city::MAST_H;
     use stompy_sim::print::SHOULDER_DOWN;
@@ -3339,6 +3454,8 @@ pub fn build(gl: &Gl) -> CityMeshes {
         flange: flange.upload(gl),
         pad: pad().upload(gl),
         temple_pad: temple_pad().upload(gl),
+        cannon: cannon().upload(gl),
+        rack: rack().upload(gl),
     }
 }
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | part 1 built (2026-11-27): the dither and the ramps. Part 2 (more faces) next. **Deck check: open.** |
+| Status | part 1 built (2026-11-27): the dither and the ramps. Part 2 (more faces) next. **Deck check: open.** A second look to compare with it, painted things drawn from a palette, is specified in `24-palette-look.md`. |
 | Milestone | P2, the engine (`../parity.md`) |
 | Depends on | the browser version's `specs/14-look-and-performance.md` for what it kept and dropped |
 

@@ -98,7 +98,7 @@ impl Scene {
             .unwrap_or_else(|| (0..SHAPES).map(|k| chunk_mesh(k).upload(gl)).collect());
         let col = ore::col(g);
         let shape = |c: &Chunk| &shapes[c.seed as usize % SHAPES];
-        for c in &g.chunks {
+        for (i, c) in g.chunks.iter().enumerate() {
             let d = hypot2(c.pos.x - eye.x, c.pos.z - eye.z);
             // (all in the ground, it isn't there to see, even from a camera down in the ground)
             if d > fog_far + 10. || c.bare <= 0. {
@@ -106,7 +106,9 @@ impl Scene {
             }
             let flash = c.flash / ore::FLASH_T;
             let lit = col.map(|v| v + (1. - v) * flash * 0.8);
+            self.glow(gl, g, Thing::Chunk(i));
             gl.draw(shape(c), &place(c), lit, flash * 0.7);
+            self.no_glow(gl);
         }
         // The one the digger senses, through the ground: faint far off, plainer the nearer.
         let sensed = g.digger.as_ref().filter(|_| g.digging()).and_then(|d| {
@@ -123,6 +125,16 @@ impl Scene {
             gl.draw(shape(c), &place(c), col.map(|v| (v * 1.25).min(1.)), 0.25);
             gl.dither(1.);
             gl.depth(true, true);
+        }
+        // One pointed out: what's still in the ground of it shows through, in the glow's colour.
+        for (i, c) in g.chunks.iter().enumerate() {
+            if self.marked(Thing::Chunk(i)) {
+                gl.depth(false, false);
+                gl.dither(0.2 + 0.1 * (g.time * GLOW_BEAT).sin());
+                gl.draw(shape(c), &place(c), GLOW, 1.);
+                gl.dither(1.);
+                gl.depth(true, true);
+            }
         }
         self.chunks = Some(shapes);
     }

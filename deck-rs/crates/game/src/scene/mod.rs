@@ -7,6 +7,7 @@ use crate::mesh::*;
 use stompy_sim::data::*;
 use stompy_sim::gait::solve_knee;
 use stompy_sim::geom::{center_of, eye_of};
+use stompy_sim::mark::{Mark, Thing};
 use stompy_sim::math::*;
 use stompy_sim::melee::melee_pose;
 use stompy_sim::state::fog_of;
@@ -18,6 +19,7 @@ mod digger;
 mod effects;
 mod mechs;
 mod ore;
+mod works;
 
 /// How far round the line of sight to the digger the ground is dithered away, at the digger's
 /// end (half that at the camera's).
@@ -25,6 +27,10 @@ const CUT_R: f32 = 3.2;
 /// With the camera above (`digcam`'s `HIGH_BACK`), this wide: its tunnel round it and the ones
 /// near it show through the ground.
 const CUT_WIDE: f32 = 9.;
+/// What's pointed out glows this (nobody's paint, on nobody's ground), its beat this quick
+/// (rad/s).
+const GLOW: [f32; 3] = [0.55, 1., 0.85];
+const GLOW_BEAT: f32 = 4.;
 pub struct Scene {
     parts: Vec<Option<MechParts>>,
     /// The plain models, drawn far off (`LOD_FAR`).
@@ -87,6 +93,8 @@ pub struct Scene {
         (u64, crate::citygfx::HomeMeshes),
     >,
     home_builds: usize,
+    /// What's pointed out this frame.
+    marks: Vec<Mark>,
     /// Each city's wall and sprawl, if it has them (`sprawlgfx`), by city.
     sprawl: Vec<Option<crate::sprawlgfx::SprawlMeshes>>,
     /// Each mech's face (`pupil.rs`): its mood and how its pupils show it, by index.
@@ -443,6 +451,7 @@ impl Scene {
             homes: std::collections::HashMap::new(),
             hurt_homes: std::collections::HashMap::new(),
             home_builds: 0,
+            marks: vec![],
             sprawl: vec![],
         }
     }
@@ -664,6 +673,31 @@ impl Scene {
         let up = v3(roll.sin() * yaw.cos(), roll.cos(), -roll.sin() * yaw.sin());
         (e, dir_of(yaw, pitch - drop * 0.016), up, fov)
     }
+    fn marked(&self, t: Thing) -> bool {
+        self.marks.iter().any(|m| m.thing == t)
+    }
+    /// If `t` is pointed out, what's drawn next glows, until `no_glow`: a slow beat for what to go
+    /// to, steady for the one you have; a furnace's as high up it as it's along.
+    fn glow(&self, gl: &Gl, g: &Game, t: Thing) {
+        let Some(m) = self.marks.iter().find(|m| m.thing == t) else {
+            return;
+        };
+        let k = if m.beat {
+            0.62 + 0.38 * (g.time * GLOW_BEAT).sin()
+        } else {
+            1.
+        };
+        let fill = match t {
+            Thing::Furnace(c) => m
+                .fill
+                .map(|k| g.cities[c].pos.y + k * (stompy_sim::city::FURNACE_H + 1.)),
+            _ => None,
+        };
+        gl.glow(GLOW, k, fill);
+    }
+    fn no_glow(&self, gl: &Gl) {
+        gl.glow(GLOW, 0., None);
+    }
     fn setup(
         &mut self,
         gl: &mut Gl,
@@ -729,6 +763,7 @@ impl Scene {
             }
             None => self.cockpit(g, fov_deg),
         };
+        self.marks = stompy_sim::mark::marks(g);
         self.load_world(gl, g, eye);
         let vp = self.setup(gl, g, eye, dir, up, fov, w, h);
         let fog = fog_of(g);
@@ -748,12 +783,24 @@ impl Scene {
                 continue;
             }
             if hypot2(m.x - eye.x, m.z - eye.z) <= fog[1] + 30. {
+                // (one that glows on its own, not with the rest gathered)
+                let lit = self.marked(Thing::Mech(id));
+                if lit {
+                    self.flush(gl);
+                    self.glow(gl, g, Thing::Mech(id));
+                }
                 self.draw_mech(gl, g, id, false);
+                if lit {
+                    self.flush(gl);
+                    self.no_glow(gl);
+                }
             }
         }
         if let Some(d) = &g.digger {
             let blur = stompy_sim::digger::overspeed(g, d);
+            self.glow(gl, g, Thing::Digger);
             self.draw_digger(gl, d, blur);
+            self.no_glow(gl);
             self.draw_streaks(gl, g, d, blur, &vp);
         }
         self.draw_ore(gl, g, eye, fog[1]);

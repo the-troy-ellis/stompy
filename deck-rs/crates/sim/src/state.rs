@@ -610,6 +610,45 @@ pub fn city_mode(g: &mut Game) {
     }
     g.seat = Seat::Surgeon(0);
 }
+/// Free Play's FACTORY TEST (docs/specs/27-the-factory-city.md): one BARRY city of yours laid out
+/// by pipe, ore lying about it, and no rival: is making them faster fun on its own? You up at its
+/// surgeon, a demigod and the digger at its edge.
+pub fn factory_test(g: &mut Game) {
+    use crate::ore::{field, Field};
+    let team = g.p().team;
+    let c = crate::city::found_as(g, V3::ZERO, team, Ch::Kestrel, true);
+    let o = g.cities[c].pos;
+    g.cities[c].furnace.metal = FACTORY_METAL;
+    let mut r = g.rng.clone();
+    for (x, z, kind) in [
+        (105., -35., Field::Patch),
+        (70., -105., Field::Patch),
+        (-95., -75., Field::Patch),
+        (-120., 25., Field::Patch),
+        (105., 85., Field::Patch),
+        (-85., 110., Field::Rich),
+    ] {
+        let at = o + v3(x, 0., z);
+        if kind == Field::Patch {
+            crate::works::shelf(g, at);
+        }
+        field(g, at, kind, &mut r);
+    }
+    let at = v3(o.x - 60., 0., o.z - 95.);
+    let y = g.ter.height(at.x, at.z) + crate::digger::R;
+    g.digger = Some(crate::digger::Digger::new(v3(at.x, y, at.z), 0.));
+    let (x, z) = (o.x + 30., o.z - 120.);
+    let y = g.ter.height(x, z);
+    let p = g.pm();
+    (p.x, p.y, p.z, p.yaw) = (x, y, z, 0.);
+    gait::init_feet(&g.ter, &mut g.mechs[g.player]);
+    // The cursor starts by the end of the pipe that's there.
+    let at = g.cities[c].pos + v3(46., 0., 4.);
+    crate::city::point_at(g, c, at);
+    g.seat = Seat::Surgeon(c);
+}
+/// The metal it starts with: a first pipe, one of each shop and a post, and some over.
+pub const FACTORY_METAL: f32 = 200.;
 /// Free Play's CITY TEST, for working on the cities (the owner, 2026-12-06: "Lets make a new test
 /// map for city work"): one city of yours, built out (`print::fill`), where you'd start in the
 /// map's middle (flat), full of its robots, metal in its furnace, and no other city; you in your demigod at its edge,

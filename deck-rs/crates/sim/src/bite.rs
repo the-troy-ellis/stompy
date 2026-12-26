@@ -128,11 +128,7 @@ fn passes(o: V3, d: V3, max: f32, p: V3) -> f32 {
 pub fn ray(g: &Game, o: V3, d: V3, max: f32) -> Option<(f32, Struck)> {
     let mut best: Option<(f32, Struck)> = None;
     for (c, city) in g.cities.iter().enumerate() {
-        let reach = if city.shacks.is_empty() {
-            crate::print::SITE_R + 4.
-        } else {
-            sprawl::SPRAWL_MAX + 6.
-        };
+        let reach = city.edge() + 4.;
         let far = best.map_or(max, |b| b.0);
         let low = o.y.min(o.y + d.y * far);
         if low > city.pos.y + 60. || passes(o, d, far, city.pos) > reach {
@@ -155,8 +151,8 @@ pub fn ray(g: &Game, o: V3, d: V3, max: f32) -> Option<(f32, Struck)> {
         }
         for (b, bd) in city.buildings.iter().enumerate() {
             let wide = match bd.kind {
-                Kind::Home => HOME_W * 0.75,
                 Kind::Temple => crate::print::TEMPLE_R * 1.5,
+                _ => HOME_W * 0.75,
             };
             if bd.printed <= 0. || passes(o, d, max, bd.pos) > wide {
                 continue;
@@ -517,7 +513,7 @@ pub fn burn(g: &mut Game, dt: f32) {
                 if d < 60. && close.is_none_or(|(n, _)| d < n) {
                     close = Some((d, pos));
                 }
-                if bd.kind == Kind::Home && f.burn <= BURN {
+                if bd.kind.plated() && f.burn <= BURN {
                     f.hp -= BURN_DPS * dt;
                     if f.hp <= 0. {
                         fell.push((c, b, k));

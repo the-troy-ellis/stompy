@@ -14,6 +14,9 @@ use crate::spring::Spring;
 use crate::terrain::Terrain;
 use crate::wreck::{clear_of, Pad};
 
+/// In the air the legs hang bent: the soles are this far above the body's own place (its `y`),
+/// times its scale.
+pub const LEGS_UP: f32 = 1.4;
 /// Walking sideways (`Mech::walk`, docs/specs/14-aim-and-walk.md), a stride goes no further across
 /// than this many times the gap between the feet, so they never cross: short, quick side-steps.
 pub const SIDE_GAP: f32 = 1.7;
@@ -315,7 +318,7 @@ fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32, pads: &[Pad]) -> V
         // The legs hang under the body until touchdown.
         for i in 0..g.n_legs {
             let r = rest_foot(ter, m, i, 0.);
-            m.feet[i].pos = v3(r.x, m.y + 1.4 * s, r.z);
+            m.feet[i].pos = v3(r.x, m.y + LEGS_UP * s, r.z);
             m.feet[i].lifted = false;
             m.feet[i].yaw = m.yaw;
         }

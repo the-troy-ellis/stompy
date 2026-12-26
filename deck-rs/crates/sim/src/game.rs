@@ -4,6 +4,7 @@
 //! (the dead become wrecks), so an index is good for the match.
 use crate::data::names::Verdict;
 use crate::data::*;
+use crate::gait::LEGS_UP;
 use crate::math::*;
 use crate::rng::Rng;
 use crate::spring::Spring;
@@ -162,6 +163,8 @@ pub enum Sfx {
     Chirp(f32),
     /// Loose ground sliding into a hole.
     Settle,
+    /// A shop's thump, by what it makes (`works.rs`): legs, bodies, weapons.
+    Shop(u8),
     /// Ground cut free falling.
     Collapse,
     /// A storey (or a shack) giving way, k by what drops on it; a home flattened whole from the
@@ -246,6 +249,7 @@ impl Sfx {
             Sfx::Fork => "fork",
             Sfx::Chirp(_) => "chirp",
             Sfx::Settle => "settle",
+            Sfx::Shop(_) => "shop",
             Sfx::Collapse => "collapse",
             Sfx::Crunch(_) => "crunch",
             Sfx::Dent => "dent",
@@ -607,6 +611,15 @@ impl Mech {
         // Lying down, it's low.
         let lie = self.down.map_or(0., |d| d.pose.angle / DOWN_ANGLE);
         self.y + self.geo.height * self.ch.scale * (1. - 0.65 * lie)
+    }
+    /// The roof as drawn, where a stomp's soles land (`top` is the cylinder shots meet).
+    pub fn roof(&self) -> f32 {
+        self.y + (self.top() - self.y) * ROOF[self.key().i()] / self.geo.height
+    }
+    /// The soles: under it on the ground, up under the body in a jump or a fall.
+    pub fn soles(&self) -> f32 {
+        let hang = self.air && self.dash.is_none() && self.down.is_none();
+        self.y + if hang { LEGS_UP * self.ch.scale } else { 0. }
     }
 }
 

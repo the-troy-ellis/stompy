@@ -10,6 +10,7 @@
     clippy::should_implement_trait
 )]
 pub mod data;
+pub mod mark;
 pub mod math;
 pub mod rng;
 pub mod spring;
@@ -36,6 +37,7 @@ pub mod ground;
 pub mod haul;
 pub mod homes;
 pub mod jets;
+pub mod layouts;
 pub mod mech;
 pub mod melee;
 pub mod missiles;
@@ -55,6 +57,7 @@ pub mod under;
 pub mod update;
 pub mod voice;
 pub mod wheel;
+pub mod works;
 pub mod wreck;
 
 pub use game::*;

@@ -7,6 +7,7 @@ use crate::feel::feel;
 use crate::game::*;
 use crate::geom::center_of;
 use crate::math::*;
+use crate::melee::stomp_y;
 
 fn vy_of(t: &JetsDef, c: f32) -> f32 {
     t.vy[0] + (t.vy[1] - t.vy[0]) * (c.max(t.tap) - t.tap) / (1. - t.tap)
@@ -113,10 +114,10 @@ fn blast_ring(g: &mut Game, p: V3, c: f32, s: f32) {
         particle(g, pp, v, life, size, [0.3, 0.28, 0.26], PKind::Smoke, 0.);
     }
 }
-/// The speed along an aimed blast takes: to where `o` will be when a flight up at `vy` comes down on its top.
+/// The speed along an aimed blast takes: to where `o` will be when a flight up at `vy` comes down on its roof.
 fn aim_blast(m: &Mech, o: &Mech, vy: f32, t: &JetsDef) -> [f32; 2] {
     let y0 = m.y + 0.5;
-    let d = vy * vy + 36. * (y0 - o.top());
+    let d = vy * vy + 36. * (y0 - stomp_y(m, o));
     let tt = if d > 0. {
         (vy + d.sqrt()) / 18.
     } else {
@@ -249,7 +250,11 @@ fn flight(
         z += vz * h;
         if vy < 0. {
             for (i, o) in g.mechs.iter().enumerate() {
-                if i == id || !o.alive || y > o.top() + 0.5 || y <= o.top() - 2. {
+                if i == id || !o.alive {
+                    continue;
+                }
+                let on = stomp_y(&g.mechs[id], o);
+                if y > on || y <= on - 2.5 {
                     continue;
                 }
                 let v = ground_vel(o);

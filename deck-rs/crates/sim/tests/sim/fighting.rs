@@ -371,6 +371,56 @@ fn a_fall_onto_a_mech_stomps_it_and_a_hop_does_not() {
     assert_eq!(g.mechs[j].hp[Sec::T.i()], t0);
 }
 
+/// `a` dropped on `b` off a blast, from `fall` over it, up to the tick it stomps it: the game, `b`,
+/// and how far `a`'s soles were over its roof just before.
+fn drop_on(a: Ch, b: Ch, fall: f32) -> (Game, usize, f32) {
+    let mut g = flat_game(a, 9);
+    let j = foe(&mut g, b, 0., 0.5, 0.);
+    steps(&mut g, &input(), 5);
+    let y = g.mechs[j].top() + 1. + fall;
+    let p = g.pm();
+    (p.y, p.air, p.vy, p.air_t) = (y, true, 0., 0.);
+    (p.jet.blasted, p.jet.top) = (true, y);
+    for _ in 0..180 {
+        let gap = g.p().soles() - g.mechs[j].roof();
+        update(&mut g, &input(), DT);
+        if g.mechs[j].last_hit == Some(HitBy::Stomp) {
+            return (g, j, gap);
+        }
+    }
+    panic!("{a:?} never stomped {b:?}");
+}
+
+#[test]
+fn a_stomp_lands_when_the_feet_reach_the_roof() {
+    // Bug 16: it hit with the feet still up to 3 m clear of it.
+    for a in MECH_ORDER {
+        for b in MECH_ORDER {
+            let (_, _, gap) = drop_on(a, b, 12.);
+            assert!(
+                (-0.1..0.6).contains(&gap),
+                "{a:?} on {b:?}: {gap} m over it"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_stomp_that_kills_rides_the_wreck_down_and_one_that_does_not_hops_off() {
+    let (mut g, j, _) = drop_on(Ch::Kestrel, Ch::Warden, 12.);
+    assert!(!g.mechs[j].alive && g.p().vy < 0., "killed: on down");
+    let mut last = g.p().y;
+    for _ in 0..120 {
+        update(&mut g, &input(), DT);
+        assert!(g.p().y <= last + 0.01, "never back up");
+        last = g.p().y;
+    }
+    assert!(!g.p().air, "down on the ground");
+    // Not far enough for an insta-stomp: `stomp_fall` still reads a metre over its top.
+    let (g, j, _) = drop_on(Ch::Kestrel, Ch::Warden, 7.);
+    assert!(g.mechs[j].alive && g.p().vy > 0., "alive: off it");
+}
+
 #[test]
 fn the_oops_button_kills_and_the_reactor_pays() {
     let mut g = flat_game(Ch::Kestrel, 11);

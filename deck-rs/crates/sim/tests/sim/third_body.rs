@@ -62,7 +62,7 @@ fn off(g: &Game, c: usize, at: V3) -> f32 {
 fn the_digger_starts_by_your_first_city_and_waits() {
     let mut g = city_game(3);
     assert_eq!(g.seat, Seat::Surgeon(0));
-    assert!(off(&g, 0, dg(&g).pos) < city::REACH, "in the gaze's reach");
+    assert!(off(&g, 0, dg(&g).pos) < city::REACH, "in the arms' reach");
     steps(&mut g, &input(), 60);
     let at = dg(&g).pos;
     assert_eq!(dg(&g).phase, Phase::Rolling, "standing on the ground");
@@ -73,10 +73,10 @@ fn the_digger_starts_by_your_first_city_and_waits() {
 }
 
 #[test]
-fn up_steps_into_the_body_nearest_the_gaze_and_back_out_of_it() {
+fn up_steps_into_the_body_nearest_the_cursor_and_back_out_of_it() {
     let mut g = city_game(5);
     steps(&mut g, &input(), 60);
-    g.cities[0].surgeon.gaze = dg(&g).pos;
+    g.cities[0].surgeon.cursor = dg(&g).pos;
     assert_eq!(city::nearest_body(&g), Some(Body::Digger));
     update(&mut g, &press(|i| i.up = true), DT);
     assert_eq!(g.seat, Seat::Digger);
@@ -87,9 +87,9 @@ fn up_steps_into_the_body_nearest_the_gaze_and_back_out_of_it() {
     assert!((dg(&g).pos - from).len() > 2., "it walks");
     update(&mut g, &press(|i| i.up = true), DT);
     assert_eq!(g.seat, Seat::Surgeon(0), "back up at the nearest surgeon");
-    // The gaze by a demigod, it's that you step into.
+    // The cursor by a demigod, it's that you step into.
     let id = city::in_range(&g)[0];
-    g.cities[0].surgeon.gaze = g.mechs[id].pos();
+    g.cities[0].surgeon.cursor = g.mechs[id].pos();
     assert_eq!(city::nearest_body(&g), Some(Body::Mech(id)));
     // Too far from the surgeon, it's nobody's to step into.
     let o = g.cities[0].pos;

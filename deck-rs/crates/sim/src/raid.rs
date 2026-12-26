@@ -108,6 +108,8 @@ pub enum Order {
     Defend(usize),
     /// Keep by you.
     Follow,
+    /// March off from that city, over the hills (a factory city's: `works.rs`).
+    March(usize),
 }
 /// A raid under way.
 #[derive(Clone, Debug)]
@@ -158,6 +160,11 @@ pub fn goal(g: &Game, id: MechId) -> Option<(V3, f32)> {
         Order::Fetch(c) | Order::Raid(c) => (g.cities[c].pos, STAND_R - 5.),
         Order::Home(c) | Order::Defend(c) => (g.cities[c].pos, STAND_R + 14.),
         Order::Follow => (crate::digger::here(g), HEEL),
+        Order::March(c) => {
+            let (o, p) = (g.cities[c].pos, g.mechs[id].pos());
+            let out = v3(p.x - o.x, 0., p.z - o.z).norm();
+            (o + out * 1000., 0.)
+        }
     })
 }
 /// Whether demigod `id` could take an ember where it stands: by its own furnace, with none yet,
@@ -173,6 +180,32 @@ pub fn ember_here(g: &Game, id: MechId) -> Option<usize> {
         f.team == m.team && ready && away_from(g, id, c) < STAND_R
     })
 }
+/// The furnace you're working at in your demigod, and how far along it is (0 to 1): taking an
+/// ember, stamping a flame out, lighting yours.
+pub fn progress(g: &Game) -> Option<(usize, f32)> {
+    let (m, id) = (g.p(), g.player);
+    if g.away() || !m.alive {
+        return None;
+    }
+    let mine = |r: MechId| g.mechs[r].team == m.team;
+    let raided = (0..g.cities.len()).find(|&c| {
+        let f = &g.cities[c].flame;
+        f.raider.is_some_and(mine) && !f.held && away_from(g, id, c) < STAND_R
+    });
+    let Some(c) = raided else {
+        let c = ember_here(g, id).filter(|_| m.ember_t > 0.)?;
+        return Some((c, (m.ember_t / EMBER_T).min(1.)));
+    };
+    let f = &g.cities[c].flame;
+    if f.out() {
+        return (f.light > 0.).then_some((c, (f.light / LIGHT_T).min(1.)));
+    }
+    let top = match crate::mood::heart(g, c) {
+        Heart::Apathetic => LOW,
+        _ => 1.,
+    };
+    Some((c, (1. - f.heat / top).clamp(0., 1.)))
+}
 /// Whether every furnace burns your flame.
 pub fn all_yours(g: &Game) -> bool {
     let team = g.p().team;
@@ -180,8 +213,8 @@ pub fn all_yours(g: &Game) -> bool {
 }
 
 pub fn step(g: &mut Game, dt: f32) {
-    if g.stress {
-        return; // kept at its worst: its city never goes cold
+    if g.stress || g.cities.iter().any(|c| c.works.is_some()) {
+        return; // kept at its worst: its city never goes cold; or a test with no war in it
     }
     embers(g, dt);
     for c in 0..g.cities.len() {
@@ -517,6 +550,7 @@ fn orders(g: &mut Game) {
             }
             Some(Order::Follow) => !leading,
             Some(Order::Fetch(_) | Order::Raid(_)) => !raiding(g, id),
+            Some(Order::March(_)) => false,
         };
         if done {
             g.mechs[id].ai.order = None;

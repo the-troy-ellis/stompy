@@ -5,6 +5,7 @@
 use crate::combat::damage;
 use crate::data::*;
 use crate::feel::feel;
+use crate::gait::LEGS_UP;
 use crate::game::*;
 use crate::geom::{center_of, torso_frame};
 use crate::math::*;
@@ -379,21 +380,29 @@ pub fn melee_tick(g: &mut Game, id: MechId, dt: f32) {
         g.mechs[id].melee = None;
     }
 }
-/// Landing on a mech: a stomp, after `stomp_air` seconds in the air at least. From a blast-off high
-/// enough, an insta-stomp.
+/// How high `m` is when its soles meet `t`'s roof, coming down on it. One lying low is met just
+/// before the ground is (a landing snaps down from 1.2 m).
+pub fn stomp_y(m: &Mech, t: &Mech) -> f32 {
+    (t.roof() - LEGS_UP * m.ch.scale).max(t.y + 1.25)
+}
+/// How far below that it still lands on it, coming in from the side.
+const STOMP_IN: f32 = 1.;
+/// Riding a stomped wreck down: how fast it's still falling after the hit.
+const STOMP_THROUGH: f32 = 3.;
+/// Landing on a mech: a stomp as the soles meet its roof (bug 16), after `stomp_air` seconds in the
+/// air at least. From a blast-off high enough, an insta-stomp. One that kills goes on down through
+/// the wreck to the ground; one that doesn't hops off it.
 pub fn try_stomp(g: &mut Game, id: MechId, air_t: f32) -> Option<MechId> {
     let def = melee_of(&g.mechs[id]);
-    if air_t < def.stomp_air {
-        return None;
-    }
     let m = &g.mechs[id];
     let hit = (0..g.mechs.len()).find(|&i| {
         let t = &g.mechs[i];
         i != id
             && t.alive
             && hypot2(t.x - m.x, t.z - m.z) <= (m.radius() + t.radius()) * 1.2
-            && m.y >= t.top() - 1.5
-            && m.y <= t.top() + 1.
+            && (-STOMP_IN..=0.).contains(&(m.y - stomp_y(m, t)))
+            // Long enough up when its soles got there: a hop that sinks in beside it is no stomp.
+            && air_t - (stomp_y(m, t) - m.y) / (-m.vy).max(1.) >= def.stomp_air
     })?;
     let (m, t) = (&g.mechs[id], &g.mechs[hit]);
     let (dx, dz) = (t.x - m.x, t.z - m.z);
@@ -403,9 +412,11 @@ pub fn try_stomp(g: &mut Game, id: MechId, air_t: f32) -> Option<MechId> {
     } else {
         (1., 0.)
     };
-    let top = t.top();
+    let top = t.roof();
     let tp = v3(t.x, top - 0.5, t.z);
-    let insta = jets_def(m.jets).is_some_and(|j| m.jet.blasted && m.jet.top - m.y >= j.stomp_fall);
+    // How far it fell is read a metre over the target, as `stomp_fall` was tuned.
+    let fell = m.jet.top - (t.top() + 1.);
+    let insta = jets_def(m.jets).is_some_and(|j| m.jet.blasted && fell >= j.stomp_fall);
     let locked = m.jet.lock == Some(hit);
     g.mechs[hit].last_hit = Some(HitBy::Stomp);
     damage(
@@ -421,8 +432,9 @@ pub fn try_stomp(g: &mut Game, id: MechId, air_t: f32) -> Option<MechId> {
         g.hit_stop = 2. * HIT_STOP; // an aimed one: the clock stops for a beat
     }
     knock(g, hit, Some(id), def.stomp_knock, [nx, nz], true);
+    let killed = !g.mechs[hit].alive;
     let m = &mut g.mechs[id];
-    m.vy = 4.;
+    m.vy = if killed { -STOMP_THROUGH } else { 4. };
     m.push[0] -= nx * def.stomp_knock * 0.5;
     m.push[1] -= nz * def.stomp_knock * 0.5;
     let at = v3(tp.x, top, tp.z);

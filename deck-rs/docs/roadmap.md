@@ -26,9 +26,16 @@ Alongside, whenever the owner wants them: the weapons without ammo
 ([bugs.md](bugs.md)), and a thunkier way to build than place-and-print
 (ideas in [vision.md](vision.md)).
 
-**The demo** (2026-12-24, the owner's ask, specs/23-demo.md) is built, not yet
-played: one guided match through walking, shooting, the digger, the surgeon and
+**The demo** (2026-12-24, the owner's ask, specs/23-demo.md) is built and
+played once (2026-12-26: "ok"; what the lines meant wasn't always clear, nor
+that you were doing the right thing; so specs/25-the-glow.md): one guided match through walking, shooting, the digger, the surgeon and
 a raid. When the loop changes, it changes with it.
+
+**The factory city** (2026-12-26, specs/27-the-factory-city.md) is built as
+FACTORY TEST in Free Play, for the owner to play: a test of whether laying out
+pipes and part shops to make demigods faster is fun, before cities are built
+that way. Nothing past it is started before that. The surgeon view's new HUD
+waits for it.
 
 ## Waiting on the owner
 
