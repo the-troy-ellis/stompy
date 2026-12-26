@@ -158,6 +158,10 @@ free camera; hold View and press Y (or F3) for the readout. It comes before
 everything else on that page (`specs/04-big-battles.md`, "The stress
 test").
 
+And **FACTORY TEST** (2026-12-26, `specs/27-the-factory-city.md`): one city
+of yours and no rival, to see how fast you can get it making BARRYs. It comes
+before CITY TEST. Its controls are the surgeon's, below.
+
 In developer mode the title screen and main menu also show the version and
 which build it is, bottom right: the CI run's number and its commit (`0.2.0  BUILD 57
 1A2B3C4`), or LOCAL for a build of your own.
@@ -236,6 +240,13 @@ surgeon. (The crane and its hook are gone: the owner, 2026-12-03.)
 The city, small, is always on, top left: its metal, its robots, what's being
 made or stuck. A building that's stuck says why, over it, always. The city
 sits on the right third of the view; the left two thirds are for the menus.
+
+**In FACTORY TEST** the wheel has PIPE, HOME, LEG SHOP, BODY SHOP, WEAPON
+SHOP, ORE POST and REMOVE. With PIPE in hand, A starts it at the nearest pipe
+or the furnace, then sets each corner; B stops, and B again drops it. A
+building snaps to the side of the nearest pipe. REMOVE takes the building or
+the pipe's end under the cursor and gives its metal back. Point at a building
+to see what it's doing.
 
 **Embers and raids** (`specs/21-raids.md`) need no buttons. In a demigod,
 stand still by your own furnace and you take an ember. Stand by a rival's with

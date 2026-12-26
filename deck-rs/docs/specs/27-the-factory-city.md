@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Spec, not built** (2026-12-26). For the owner to read first. A test on its own in Free Play; nothing in CITY changes. |
+| Status | **Built, parts 1 to 3** (2026-12-26); part 4, the owner playing it, is open. Deck check: open. A test on its own in Free Play; nothing in CITY changes. |
 | Depends on | `13-furnace-and-surgeon.md`, `17-breaking-buildings.md`, `19-ore-and-the-third-body.md`, `25-the-glow.md`, `26-the-cursor.md` |
 
 The owner, 2026-12-26:
@@ -140,6 +140,28 @@ FACTORY TEST, in Free Play's developer rows, beside CITY TEST.
 - From the start, someone who knows how can reach one a minute in 10 minutes.
 - STRESS TEST and CITY draw and play as before.
 - Deck check: open. Left to the owner: speed, and the question at the top.
+
+## As built
+
+`works.rs` (the rules), `layouts.rs` (cities laid out ready, for the tests
+and the tools), `scene/works.rs` (the look). Where it differs from the above,
+or adds to it:
+
+- **Timed, with no player**: 120 s, 60 s and 30 s for the three layouts. From
+  the start, a player who knows how is at one a minute from about 8 minutes.
+- **What you place gets its metal before the shops do.** Without that, a city
+  with busy shops never had any left to grow with.
+- **Parts go in at the temple's sides**, not its gate: crews and new BARRYs
+  got in each other's way there.
+- **Robots at a post bring 2 ore a trip**, not 1, and some robots are kept
+  back from mining to carry, fewer when metal is short.
+- **Pipes don't stop robots**: they climb over. Careful feet step round a pipe.
+- **The ore runs out.** At top speed the test's fields last about 17 minutes;
+  then the factory stops. More ore, or richer ore, is a number to pick after
+  playing.
+- **To look at it**: `--factory N` (0 as it starts, 1 a shop of each, 2 top
+  speed, 3 with a pipe broken, 4 to 6 with something in hand, 7 a shop being
+  printed far out).
 
 ## If it's fun, next
 

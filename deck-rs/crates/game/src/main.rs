@@ -42,8 +42,8 @@
 //!                        --surgeon-close a close look at the furnace and the surgeon from the side;
 //!                        --wheel K the wheel held open on slice K; --city-full X held (the city's menus);
 //!                        --build auto|place how the cities' buildings come (DEVELOPER's BUILDING)
-//!   --factory N         free play's FACTORY TEST; laid out already and run: 0 not, 1 a shop of
-//!                       each, 2 at top speed, 3 broken here and there
+//!   --factory N          free play's FACTORY TEST: 0 as it starts, 1 with a shop of each, 2 at top
+//!                        speed, 3 with a pipe broken, 4 to 6 with something in hand, 7 a shop far out
 //!   --city-test          free play's CITY TEST: one city of yours built out, you at its edge
 //!   --stress             free play's STRESS TEST: the worst case (stompy_sim::stress), watched;
 //!                        --report prints the frames' timings at the end (with --shot);
