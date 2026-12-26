@@ -5,6 +5,7 @@ use crate::city;
 use crate::data::*;
 use crate::feel::feel;
 use crate::game::*;
+use crate::mark::Thing;
 use crate::math::*;
 use crate::ore::{self, Size};
 use crate::print::Kind;
@@ -184,6 +185,33 @@ pub fn may_make(g: &Game, c: usize) -> bool {
     first || (none && !away)
 }
 
+/// The one to step into from your surgeon: the big one, else any in reach.
+fn into(g: &Game) -> Option<MechId> {
+    let big = g.tour.as_ref()?.big.filter(|&id| in_reach(g, id));
+    big.or_else(|| (0..g.mechs.len()).find(|&id| in_reach(g, id)))
+}
+/// The thing the line is about, to glow (`mark.rs`).
+pub fn thing(g: &Game) -> Option<Thing> {
+    let t = g.tour.as_ref()?;
+    Some(match tip(g)?.0 {
+        // (from afar, the tallest thing in the city: its furnace may be behind a hill)
+        Tip::Walk | Tip::GoUp => Thing::Surgeon(YOURS),
+        Tip::March => Thing::Surgeon(RIVAL),
+        Tip::Ember => Thing::Furnace(YOURS),
+        Tip::Stamp | Tip::Light => Thing::Furnace(RIVAL),
+        Tip::Shoot => Thing::Mech(t.scout?),
+        Tip::Punch | Tip::Guards => Thing::Mech(guard(g)?),
+        Tip::Digger => Thing::Digger,
+        Tip::Dig => Thing::Chunk(t.chunk),
+        Tip::Big => Thing::Mech(t.big?),
+        Tip::StepIn => Thing::Mech(into(g)?),
+        Tip::Watch | Tip::Wait => {
+            let mut all = g.cities[YOURS].buildings.iter();
+            Thing::Building(YOURS, all.position(|b| b.kind == Kind::Temple)?)
+        }
+        Tip::Done => return None,
+    })
+}
 /// What to say now, and where it is.
 pub fn tip(g: &Game) -> Option<(Tip, Option<V3>)> {
     let t = g.tour.as_ref()?;
@@ -212,9 +240,7 @@ pub fn tip(g: &Game) -> Option<(Tip, Option<V3>)> {
     match g.seat {
         Seat::Digger => return Some((Tip::GoUp, None)),
         Seat::Surgeon(_) => {
-            let best = big.filter(|&id| in_reach(g, id));
-            let any = best.or_else(|| (0..g.mechs.len()).find(|&id| in_reach(g, id)));
-            return Some(match any {
+            return Some(match into(g) {
                 Some(id) => (Tip::StepIn, mech(id)),
                 None => (Tip::Wait, None),
             });
@@ -233,17 +259,20 @@ pub fn tip(g: &Game) -> Option<(Tip, Option<V3>)> {
         _ => raid_tip(g),
     })
 }
+/// The nearest of the rival's still by its furnace.
+fn guard(g: &Game) -> Option<MechId> {
+    let (p, city) = (g.p(), &g.cities[RIVAL]);
+    let off = |m: &Mech| hypot2(m.x - p.x, m.z - p.z);
+    let by = |m: &Mech| hypot2(m.x - city.pos.x, m.z - city.pos.z) < GUARD_R;
+    let there = |m: &Mech| m.alive && m.team == city.team && by(m);
+    (0..g.mechs.len())
+        .filter(|&id| there(&g.mechs[id]))
+        .min_by(|&a, &b| off(&g.mechs[a]).total_cmp(&off(&g.mechs[b])))
+}
 /// With an ember aboard: there, the guards, the flame.
 fn raid_tip(g: &Game) -> (Tip, Option<V3>) {
     let (p, city) = (g.p(), &g.cities[RIVAL]);
-    let off = |m: &Mech| hypot2(m.x - p.x, m.z - p.z);
-    let by = |m: &&Mech| hypot2(m.x - city.pos.x, m.z - city.pos.z) < GUARD_R;
-    let guard = g
-        .mechs
-        .iter()
-        .filter(|m| m.alive && m.team == city.team)
-        .filter(by)
-        .min_by(|a, b| off(a).total_cmp(&off(b)));
+    let guard = guard(g).map(|id| &g.mechs[id]);
     let far = hypot2(p.x - city.pos.x, p.z - city.pos.z);
     match guard {
         _ if far > WAKE_R => (Tip::March, Some(city.pos)),

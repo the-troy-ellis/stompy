@@ -158,7 +158,9 @@ impl Scene {
         let t = city.team.min(1) as usize;
         let one = [1., 1., 1.];
         let o = city.pos;
+        self.glow(gl, g, Thing::Furnace(c));
         gl.draw(&cm.furnace[t], &M4::t(o.x, o.y, o.z), one, 0.);
+        self.no_glow(gl);
         // The mouth: brighter the more metal in it, flaring when something goes in.
         let full = (city.furnace.metal / 80.).clamp(0., 1.);
         let fl = city.furnace.flare * city.furnace.flare_k;
@@ -194,6 +196,7 @@ impl Scene {
         }
         // The column, and the head turned to look at the gaze.
         let s = &city.surgeon;
+        self.glow(gl, g, Thing::Surgeon(c));
         gl.draw(&cm.column[t], &M4::t(o.x, o.y, o.z), one, 0.);
         let top = s.top() + v3(0., 2.5, 0.);
         let to = s.gaze - top;
@@ -230,11 +233,14 @@ impl Scene {
                 self.batch.fx(Fx::Cube, true, &m, HOT, 1.);
             }
         }
+        self.no_glow(gl);
         // The pads, then the buildings.
         self.draw_pads(gl, g, cm, c);
         let drawing = self.draw_tubes(gl, g, cm, c, city);
         for (b, bd) in city.buildings.iter().enumerate() {
+            self.glow(gl, g, Thing::Building(c, b));
             self.draw_building(gl, cm, c, t, city.wall, bd, eye);
+            self.no_glow(gl);
             if bd.kind == Kind::Temple && !bd.waiting() && bd.printed > 0. {
                 self.draw_temple(gl, city, bd, drawing.contains(&b), cm);
             }
@@ -878,9 +884,21 @@ impl Scene {
                 }
             };
             gl.mode(Mode::Emissive);
-            gl.dither(0.45);
+            // Its pad solid, and what would stand on it see-through, both in the glow's colour
+            // (docs/specs/25-the-glow.md).
+            let pad = match home {
+                None => &cm.temple_pad,
+                Some(_) => &cm.pad,
+            };
+            gl.draw(
+                pad,
+                &(M4::t(at.x, at.y + 0.12, at.z) * M4::ry(yaw)),
+                GLOW,
+                1.,
+            );
+            gl.dither(0.6);
             let m = M4::t(at.x, at.y, at.z) * M4::ry(yaw);
-            let ghost = [0.45, 0.95, 0.8];
+            let ghost = GLOW;
             match home {
                 None => gl.draw(&cm.temple[t], &m, ghost, 1.),
                 Some((seed, ids, ring)) => {

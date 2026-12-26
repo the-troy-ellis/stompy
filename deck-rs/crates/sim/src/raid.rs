@@ -173,6 +173,32 @@ pub fn ember_here(g: &Game, id: MechId) -> Option<usize> {
         f.team == m.team && ready && away_from(g, id, c) < STAND_R
     })
 }
+/// The furnace you're working at in your demigod, and how far along it is (0 to 1): taking an
+/// ember, stamping a flame out, lighting yours.
+pub fn progress(g: &Game) -> Option<(usize, f32)> {
+    let (m, id) = (g.p(), g.player);
+    if g.away() || !m.alive {
+        return None;
+    }
+    let mine = |r: MechId| g.mechs[r].team == m.team;
+    let raided = (0..g.cities.len()).find(|&c| {
+        let f = &g.cities[c].flame;
+        f.raider.is_some_and(mine) && !f.held && away_from(g, id, c) < STAND_R
+    });
+    let Some(c) = raided else {
+        let c = ember_here(g, id).filter(|_| m.ember_t > 0.)?;
+        return Some((c, (m.ember_t / EMBER_T).min(1.)));
+    };
+    let f = &g.cities[c].flame;
+    if f.out() {
+        return (f.light > 0.).then_some((c, (f.light / LIGHT_T).min(1.)));
+    }
+    let top = match crate::mood::heart(g, c) {
+        Heart::Apathetic => LOW,
+        _ => 1.,
+    };
+    Some((c, (1. - f.heat / top).clamp(0., 1.)))
+}
 /// Whether every furnace burns your flame.
 pub fn all_yours(g: &Game) -> bool {
     let team = g.p().team;

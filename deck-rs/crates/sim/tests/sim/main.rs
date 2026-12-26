@@ -24,6 +24,7 @@ mod furnace;
 mod hauling;
 mod knockdown;
 mod lasers;
+mod marks;
 mod moods;
 mod ore_chunks;
 mod ore_loop;

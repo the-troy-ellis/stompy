@@ -26,8 +26,9 @@ Alongside, whenever the owner wants them: the weapons without ammo
 ([bugs.md](bugs.md)), and a thunkier way to build than place-and-print
 (ideas in [vision.md](vision.md)).
 
-**The demo** (2026-12-24, the owner's ask, specs/23-demo.md) is built, not yet
-played: one guided match through walking, shooting, the digger, the surgeon and
+**The demo** (2026-12-24, the owner's ask, specs/23-demo.md) is built and
+played once (2026-12-26: "ok"; what the lines meant wasn't always clear, nor
+that you were doing the right thing; so specs/25-the-glow.md): one guided match through walking, shooting, the digger, the surgeon and
 a raid. When the loop changes, it changes with it.
 
 ## Waiting on the owner

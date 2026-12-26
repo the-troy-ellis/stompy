@@ -64,7 +64,11 @@ was already the tools' pilot.
 - `--tour` starts it for the tools; `--tour-at K` starts it at goal K
   (0 to 5; 6 is the end).
 
-Deck check: open.
+Played by the owner on the Deck, 2026-12-26: "ok, it wasn't always clear what
+the directions were referring to and there wasn't a ton of visual feedback
+that things were going right when you were doing the right thing ie lighting
+the flame". What the line is about now glows, and a furnace fills as you work
+at it (`25-the-glow.md`). The rest of what those notes ask for is listed there.
 
 ## Ask the owner
 

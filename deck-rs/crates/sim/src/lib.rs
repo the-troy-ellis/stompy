@@ -10,6 +10,7 @@
     clippy::should_implement_trait
 )]
 pub mod data;
+pub mod mark;
 pub mod math;
 pub mod rng;
 pub mod spring;
