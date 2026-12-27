@@ -163,7 +163,8 @@ read in a fight. In FACTORY TEST it becomes flat dark tiles:
 
 ## Not in this pass
 
-- Prints on the city's walls, and keeping old ones (that needs a save).
+- Prints of the real moment, keeping them, and the temple they hang in:
+  `29-legends.md`. On a city's own walls: later than that.
 - Titles a demigod earns (BREAKER OF HOMES), and a mark for each: also a save.
 - Pictures made of letters. Mocked up: foes got lost in it.
 
