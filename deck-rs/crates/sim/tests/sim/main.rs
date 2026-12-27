@@ -16,6 +16,7 @@ mod cities;
 mod city_menus;
 mod cursor;
 mod dash;
+mod deeds;
 mod devotion;
 mod digging;
 mod driving;

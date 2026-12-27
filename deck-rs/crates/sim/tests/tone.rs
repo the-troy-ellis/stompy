@@ -63,6 +63,25 @@ fn the_demos_lines_are_short_and_flat() {
     }
 }
 #[test]
+fn what_a_city_prints_is_short_and_flat() {
+    use stompy_sim::deeds::{Deed, Feeling};
+    for d in Deed::ALL {
+        for f in Feeling::ALL {
+            for &c in Ch::ALL {
+                let l = print_line(d, f, Some(c));
+                assert!(
+                    words(&l) <= 8 && !l.contains(['!', '?']),
+                    "{d:?} {f:?}: {l}"
+                );
+                assert!(
+                    l.ends_with('.') && l.to_uppercase() == l,
+                    "{d:?} {f:?}: {l}"
+                );
+            }
+        }
+    }
+}
+#[test]
 fn role_lines_and_verdicts() {
     for &c in Ch::ALL {
         assert!(!chassis_role(c).contains('!') && words(chassis_role(c)) <= 12);

@@ -32,9 +32,12 @@ pub enum Screen {
     Play,
     Pause,
     Debrief,
+    /// Every page a city can print (DEVELOPER's PRINTS, `--print`).
+    Prints,
 }
 mod dev;
 mod menus;
+mod paper;
 pub(crate) mod prefs;
 mod tools;
 pub use prefs::*;
@@ -64,6 +67,8 @@ pub struct App {
     raw_was: Raw,
     screen: Screen,
     sel: usize,
+    /// The page printed in dots, at the end of a battle (`paper`).
+    paper: paper::Paper,
     /// WHAT'S NEW: what came since you last played, and how far down it's scrolled.
     news: Vec<crate::changes::Change>,
     news_at: usize,
@@ -497,6 +502,7 @@ impl App {
         let audio = Audio::new(&plat.sdl, prefs.volume);
         let scene = Scene::new(&gl);
         let mut app = App {
+            paper: Default::default(),
             plat,
             gl,
             audio,
@@ -555,6 +561,14 @@ impl App {
             dig_rev: false,
             dig_open: None,
         };
+        if let Some((d, f)) = a.print {
+            app.prefs.chassis = MECH_ORDER[a.mech.unwrap_or(0) % MECH_ORDER.len()];
+            app.show_print(
+                d,
+                f,
+                MECH_ORDER[a.print_foe.unwrap_or(1) % MECH_ORDER.len()],
+            );
+        }
         tools::apply(&mut app, a);
         Ok(app)
     }
@@ -683,6 +697,7 @@ impl App {
                 }
                 if self.g.state == State::Debrief {
                     (self.screen, self.sel) = (Screen::Debrief, 0);
+                    self.paper.start(&self.gl, &self.g);
                     self.plat.relative_mouse(false);
                     if self.g.won && !self.tour {
                         if let Some(mi) = self.prefs.mission {
@@ -704,7 +719,9 @@ impl App {
             self.audio.tick(if in_match { Some(&self.g) } else { None });
             self.hud.begin(w, h);
             self.scene.cell = self.prefs.dither;
-            if in_match {
+            if matches!(self.screen, Screen::Debrief | Screen::Prints) {
+                self.draw_paper(dt as f32, w, h);
+            } else if in_match {
                 let pit = self.pit_cam.map(|c| {
                     let y = self
                         .g

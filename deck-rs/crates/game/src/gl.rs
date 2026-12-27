@@ -443,6 +443,14 @@ impl Gl {
     pub fn draw_plain(&mut self, m: &Mesh, model: &M4) {
         self.draw(m, model, [1., 1., 1.], 0.);
     }
+    /// Only its first `n` vertices (a page printing).
+    pub fn draw_first(&mut self, m: &Mesh, n: i32, model: &M4) {
+        let part = Mesh {
+            n: n.clamp(0, m.n),
+            ..*m
+        };
+        self.draw_plain(&part, model);
+    }
     /// Many copies of one shape: each instance is a matrix and a colour with its glow (20 floats).
     pub fn draw_inst(&mut self, m: &Mesh, inst: &[f32]) {
         let count = (inst.len() / 20) as i32;
@@ -468,6 +476,28 @@ impl Gl {
         }
         self.draws += 1;
         self.tris += m.n as usize / 3 * count as usize;
+    }
+    /// How far off each pixel is (m, along the view), top row first, for a view from `near` to
+    /// `far`.
+    pub fn read_far(&self, w: i32, h: i32, near: f32, far: f32) -> Vec<f32> {
+        let mut px = vec![0f32; (w * h) as usize];
+        unsafe {
+            // SAFETY: a float's bytes, written by GL; any pattern of them is a float.
+            let raw = std::slice::from_raw_parts_mut(px.as_mut_ptr() as *mut u8, px.len() * 4);
+            self.gl.pixel_store_i32(glow::PACK_ALIGNMENT, 1);
+            self.gl.read_pixels(
+                0,
+                0,
+                w,
+                h,
+                glow::DEPTH_COMPONENT,
+                glow::FLOAT,
+                glow::PixelPackData::Slice(raw),
+            );
+        }
+        let away = |d: f32| 2. * near * far / (far + near - (2. * d - 1.) * (far - near));
+        let rows = px.chunks(w as usize).rev();
+        rows.flat_map(|r| r.iter().map(|&d| away(d))).collect()
     }
     /// The frame as RGB, top row first.
     pub fn read_pixels(&self, w: i32, h: i32) -> Vec<u8> {

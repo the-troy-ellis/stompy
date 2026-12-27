@@ -211,6 +211,9 @@ pub fn update_pulses(g: &mut Game, dt: f32) {
             if g.mechs[pu.target].alive {
                 g.mechs[pu.target].hp[Sec::T.i()] = 0.;
                 destroy(g, pu.target, Some(pu.shooter));
+                if pu.shooter == g.player {
+                    crate::deeds::by_light(g);
+                }
             }
         }
         g.pulses[i] = pu;

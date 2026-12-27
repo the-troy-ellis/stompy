@@ -36,6 +36,9 @@
 //!   --tunnel-view N      as the digger, its camera underground: 0 above, 1 at 45, 2 behind (DEVELOPER's TUNNEL VIEW);
 //!   --ore-look           as the digger, an ore pit dug 20 m from its camp, the camp watched from above;
 //!                        --dig-view A looks at it from A radians round from its nose, 13 m off
+//!   --print D F          the page a city prints for deed D (0 stomp, 1 the OOPS BUTTON, 2 punch, 3 shot,
+//!                        4 lost, 5 nothing much), feeling F (0 devoted, 1 at ease, 2 afraid, 3
+//!                        apathetic), by --mech N, to --print-foe N
 //!   --tour               the demo; --tour-at K from its goal K (0 to 5; 6: the end);
 //!                        with --dig-walk, in the digger
 //!   --city               free play's CITY: your cities, their furnaces and surgeons, you up at
@@ -79,6 +82,7 @@ mod cockpit;
 mod controls;
 mod digcam;
 mod dither;
+mod dots;
 mod font;
 mod freecam;
 mod gl;
@@ -90,6 +94,7 @@ mod look;
 mod mesh;
 mod models;
 mod platform;
+mod prints;
 mod pupil;
 mod ragdoll;
 mod scene;
@@ -101,6 +106,8 @@ use app::{App, Args, Screen};
 
 fn main() {
     let mut a = Args {
+        print: None,
+        print_foe: None,
         w: 1280,
         h: 800,
         fullscreen: None,
@@ -311,6 +318,11 @@ fn main() {
                     _ => Some(Screen::Title),
                 }
             }
+            "--print" => {
+                let (d, f) = (num(it.next()) as usize, num(it.next()) as usize);
+                (a.print, a.screen) = (Some((d, f)), Some(Screen::Prints));
+            }
+            "--print-foe" => a.print_foe = Some(num(it.next()) as usize),
             other => eprintln!("stompy: ignoring {other}"),
         }
     }

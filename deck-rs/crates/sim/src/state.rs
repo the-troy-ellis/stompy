@@ -98,6 +98,8 @@ impl Game {
             punch_ready: false,
             death: DeathInfo::default(),
             last_kill: None,
+            deeds: vec![],
+            last_felt: None,
             voice: VoiceBook::default(),
         }
     }

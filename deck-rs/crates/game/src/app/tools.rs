@@ -18,6 +18,9 @@ pub struct Args {
     pub debug: bool,
     pub screen: Option<Screen>,
     pub mech: Option<usize>,
+    /// A page printed (`--print`: which deed, which feeling), and who to.
+    pub print: Option<(usize, usize)>,
+    pub print_foe: Option<usize>,
     /// The demo, from this goal (tools).
     pub tour: Option<usize>,
     /// Overrides the DITHER setting for this run (the tools).

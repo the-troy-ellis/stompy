@@ -198,6 +198,7 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
     if src == Some(g.player) {
         g.stats.kills += 1;
         g.last_kill = Some(how);
+        crate::deeds::felled(g, id, how);
         if g.mechs[id].team != g.p().team && !g.away() {
             let at = g.mechs[id].pos();
             crate::mood::victory(g, at);

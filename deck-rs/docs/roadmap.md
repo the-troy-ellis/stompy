@@ -38,9 +38,10 @@ that way. Its surgeon now rolls on track, does the jobs you queue, and raiders c
 break things; it has its own HUD. Nothing past that is
 started before the owner plays. CITY gets the HUD once the owner is happy with it.
 
-**Printed in dots** (2026-12-30, specs/28-printed-in-dots.md) is written, not built:
-menus and a picture at the end of each battle, printed the way your city feels
-about you, and flat tiles for FACTORY TEST's HUD.
+**Printed in dots** (2026-12-30, specs/28-printed-in-dots.md) has its first
+part built: a picture at the end of each battle, printed the way your city feels
+about you. Dots for the menus, and flat tiles for FACTORY TEST's HUD, wait until
+the owner has played it.
 
 ## Waiting on the owner
 

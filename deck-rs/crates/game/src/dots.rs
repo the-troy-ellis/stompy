@@ -1,0 +1,443 @@
+//! A page printed in dots (docs/specs/28-printed-in-dots.md): one grid of 256 by 160 for the
+//! words and the pictures, four sizes of dot, a few flat inks on a dark page. A page is worked
+//! out once into flat polygons, and printing it is only how much of them is drawn.
+use crate::gl::{Gl, Mesh, Mode};
+use crate::hud::{glyph, Col};
+use crate::scene::Shot;
+use stompy_sim::math::*;
+
+pub const W: usize = 256;
+pub const H: usize = 160;
+/// The print head's height: a line of print is this many dots deep.
+pub const HEAD: usize = 8;
+pub const LINES: usize = H / HEAD;
+
+pub const PAPER: Col = [0.11, 0.106, 0.149];
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ink {
+    /// You, and what's picked.
+    Yellow,
+    /// The other side.
+    Orange,
+    /// The facts, and the robots' eyes.
+    White,
+    /// A frightened city's.
+    Red,
+    /// A worn ribbon.
+    Grey,
+}
+impl Ink {
+    fn col(self) -> Col {
+        match self {
+            Ink::Yellow => [0.914, 0.812, 0.2],
+            Ink::Orange => [0.878, 0.439, 0.235],
+            Ink::White => [0.91, 0.91, 0.878],
+            Ink::Red => [0.753, 0.188, 0.122],
+            Ink::Grey => [0.56, 0.54, 0.5],
+        }
+    }
+}
+/// A dot's size, 1 to 4, for how much ink (0 to 1); none under the least.
+fn size(t: f32) -> u8 {
+    match t {
+        t if t <= 0.05 => 0,
+        t if t < 0.3 => 1,
+        t if t < 0.55 => 2,
+        t if t < 0.8 => 3,
+        _ => 4,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    None,
+    Body,
+    /// Where one part of it stands in front of another: left bare, so the parts read.
+    Edge,
+    Eye,
+}
+/// A figure cut out of a small drawing of a model: how much ink each dot takes, and what it is.
+pub struct Fig {
+    pub w: usize,
+    pub h: usize,
+    ink: Vec<f32>,
+    part: Vec<Part>,
+}
+/// How much of a dot a figure must cover to print there.
+const COVER: f32 = 0.42;
+impl Fig {
+    /// `shot` cropped to what's in it and brought to `h` dots tall, or `wide` across if that
+    /// comes first. `step`: how far (m) one part must stand behind another to be a line.
+    pub fn of(shot: &Shot, h: usize, wide: usize, step: f32) -> Option<Fig> {
+        let (sw, sh) = (shot.w, shot.h);
+        let on = |x: usize, y: usize| shot.far[y * sw + x] < FAR;
+        let (mut x0, mut x1, mut y0, mut y1) = (sw, 0, sh, 0);
+        for y in 0..sh {
+            for x in 0..sw {
+                if on(x, y) {
+                    (x0, x1) = (x0.min(x), x1.max(x + 1));
+                    (y0, y1) = (y0.min(y), y1.max(y + 1));
+                }
+            }
+        }
+        if x1 <= x0 || y1 <= y0 {
+            return None;
+        }
+        let (bw, bh) = ((x1 - x0) as f32, (y1 - y0) as f32);
+        let k = (h as f32 / bh).min(wide as f32 / bw);
+        let w = ((bw * k).round() as usize).max(1);
+        let h = ((bh * k).round() as usize).max(1);
+        let n = w * h;
+        let (mut lum, mut far) = (vec![0f32; n], vec![FAR; n]);
+        let mut part = vec![Part::None; n];
+        // Each dot takes the middle of what's under it.
+        let span = |i: usize, n: usize, a: usize, b: usize| {
+            let p = a + i * (b - a) / n;
+            p..(a + (i + 1) * (b - a) / n).max(p + 1).min(b.max(p + 1))
+        };
+        for y in 0..h {
+            for x in 0..w {
+                let (mut all, mut hit, mut eye) = (0f32, 0f32, 0f32);
+                let (mut l, mut d) = (0f32, 0f32);
+                for sy in span(y, h, y0, y1) {
+                    for sx in span(x, w, x0, x1) {
+                        all += 1.;
+                        if !on(sx, sy) {
+                            continue;
+                        }
+                        let i = sy * sw + sx;
+                        let c = [0, 1, 2].map(|c| shot.rgb[i * 3 + c] as f32);
+                        hit += 1.;
+                        l += 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+                        d += shot.far[i];
+                        // (a demigod's pupils and a robot's are teal light, and nothing else is)
+                        eye += (c[1] > 150. && c[2] > 125. && c[0] < c[1] * 0.75) as u8 as f32;
+                    }
+                }
+                if hit < all * COVER {
+                    continue;
+                }
+                let i = y * w + x;
+                (lum[i], far[i]) = (l / hit / 255., d / hit);
+                part[i] = if eye > hit * 0.3 {
+                    Part::Eye
+                } else {
+                    Part::Body
+                };
+            }
+        }
+        // The lines between its parts, on the one behind.
+        let deep = far.clone();
+        for y in 0..h {
+            for x in 0..w {
+                let i = y * w + x;
+                if part[i] != Part::Body {
+                    continue;
+                }
+                let near = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
+                    let (a, b) = (x as i32 + dx, y as i32 + dy);
+                    let inside = a >= 0 && b >= 0 && a < w as i32 && b < h as i32;
+                    inside && deep[i] - deep[b as usize * w + a as usize] > step
+                });
+                if near {
+                    part[i] = Part::Edge;
+                }
+            }
+        }
+        // From its own darkest to its own lightest, whatever its paint.
+        let mut all: Vec<f32> = (0..n)
+            .filter(|&i| part[i] != Part::None)
+            .map(|i| lum[i])
+            .collect();
+        all.sort_by(f32::total_cmp);
+        let at = |q: f32| all[((all.len() - 1) as f32 * q) as usize];
+        let (lo, hi) = if all.is_empty() {
+            (0., 1.)
+        } else {
+            (at(0.04), at(0.97))
+        };
+        let ink = lum
+            .iter()
+            .map(|l| ((l - lo) / (hi - lo + 1e-4)).clamp(0., 1.))
+            .collect();
+        Some(Fig { w, h, ink, part })
+    }
+    /// Turned a quarter: laid on its back.
+    pub fn laid(self) -> Fig {
+        let (w, h) = (self.h, self.w);
+        let at = |x: usize, y: usize| x * self.w + (self.w - 1 - y);
+        let each = || (0..h).flat_map(move |y| (0..w).map(move |x| (x, y)));
+        Fig {
+            w,
+            h,
+            ink: each().map(|(x, y)| self.ink[at(x, y)]).collect(),
+            part: each().map(|(x, y)| self.part[at(x, y)]).collect(),
+        }
+    }
+    /// Upside down.
+    pub fn over(mut self) -> Fig {
+        self.ink.reverse();
+        self.part.reverse();
+        self
+    }
+    /// A solid block (tests, where there's nothing to draw with).
+    #[cfg(test)]
+    pub fn block(w: usize, h: usize) -> Fig {
+        Fig {
+            w,
+            h,
+            ink: vec![1.; w * h],
+            part: vec![Part::Body; w * h],
+        }
+    }
+}
+/// Past this (m) there's nothing: the page behind the model.
+pub const FAR: f32 = 1500.;
+
+/// How a figure takes the ink.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Take {
+    /// Shaded: thick (0.4) to thin (1.4).
+    Shade(f32),
+    /// One size of dot all over, but its lines.
+    Flat(f32),
+    /// Only its outline, its lines faint, and its eye.
+    Line,
+    /// Cut out of the light behind it, its lines and eye lit.
+    Dark,
+}
+
+pub struct Page {
+    ink: Vec<f32>,
+    col: Vec<Ink>,
+}
+impl Default for Page {
+    fn default() -> Page {
+        Page {
+            ink: vec![0.; W * H],
+            col: vec![Ink::White; W * H],
+        }
+    }
+}
+impl Page {
+    pub fn dot(&mut self, x: i32, y: i32, t: f32, c: Ink) {
+        if x >= 0 && y >= 0 && (x as usize) < W && (y as usize) < H {
+            let i = y as usize * W + x as usize;
+            (self.ink[i], self.col[i]) = (t, c);
+        }
+    }
+    pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, t: f32, c: Ink) {
+        for b in y..y + h {
+            for a in x..x + w {
+                self.dot(a, b, t, c);
+            }
+        }
+    }
+    /// Words, `k` dots to a font pixel. `t` 0 cuts them out of what's there.
+    pub fn text(&mut self, x: i32, y: i32, k: i32, s: &str, t: f32, c: Ink) {
+        for (n, ch) in s.chars().enumerate() {
+            let Some(g) = glyph(ch) else { continue };
+            for (i, _) in g.iter().enumerate().filter(|(_, &b)| b == b'#') {
+                let (q, r) = (i as i32 % 5, i as i32 / 5);
+                self.rect(x + (n as i32 * 6 + q) * k, y + r * k, k, k, t, c);
+            }
+        }
+    }
+    /// A figure, its left edge at `x`, standing on row `foot`; `gap` bare dots kept round it.
+    pub fn put(&mut self, f: &Fig, x: i32, foot: i32, take: Take, c: Ink, eye: Ink, gap: i32) {
+        let y = foot - f.h as i32;
+        let part = |a: i32, b: i32| {
+            if a < 0 || b < 0 || a >= f.w as i32 || b >= f.h as i32 {
+                Part::None
+            } else {
+                f.part[b as usize * f.w + a as usize]
+            }
+        };
+        for b in -gap..f.h as i32 + gap {
+            for a in -gap..f.w as i32 + gap {
+                let near =
+                    || (-gap..=gap).any(|q| (-gap..=gap).any(|p| part(a + p, b + q) != Part::None));
+                if part(a, b) == Part::None && gap > 0 && near() {
+                    self.dot(x + a, y + b, 0., c);
+                }
+            }
+        }
+        for b in 0..f.h as i32 {
+            for a in 0..f.w as i32 {
+                let p = part(a, b);
+                if p == Part::None {
+                    continue;
+                }
+                let rim = || {
+                    [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                        .iter()
+                        .any(|&(p, q)| part(a + p, b + q) == Part::None)
+                };
+                let i = b as usize * f.w + a as usize;
+                let (t, c) = match (p, take) {
+                    (Part::Eye, _) => (1., eye),
+                    (Part::Edge, Take::Shade(_) | Take::Flat(_)) => (0., c),
+                    (_, Take::Shade(g)) => (0.12 + 0.88 * f.ink[i].powf(g), c),
+                    (_, Take::Flat(t)) => (t, c),
+                    (_, Take::Line) if rim() => (0.75, c),
+                    (Part::Edge, _) => (0.35, c),
+                    _ => (0., c),
+                };
+                self.dot(x + a, y + b, t, c);
+            }
+        }
+    }
+    /// The ribbon's worn: thinner, and these rows never took.
+    pub fn worn(&mut self, rows: std::ops::Range<usize>) {
+        for y in rows {
+            let missing = matches!(y % 41, 4 | 5 | 19 | 28 | 29 | 30);
+            for x in 0..W {
+                let t = &mut self.ink[y * W + x];
+                *t = if missing { 0. } else { t.min(0.6) };
+            }
+        }
+    }
+    /// The page as polygons, in the order a print head lays them down: a line of eight rows at a
+    /// time, there and back.
+    fn tris(&self) -> (Vec<f32>, Vec<i32>) {
+        // Each size as rectangles on a dot's five by five cell: x, y, w, h.
+        const SHAPE: [&[[f32; 4]]; 5] = [
+            &[],
+            &[[2., 2., 1., 1.]],
+            &[[1., 2., 3., 1.], [2., 1., 1., 3.]],
+            &[[1., 1., 3., 3.]],
+            &[[0., 1., 5., 3.], [1., 0., 3., 5.]],
+        ];
+        let (mut v, mut ends) = (vec![], vec![]);
+        for line in 0..LINES {
+            for q in 0..W {
+                let x = if line % 2 == 0 { q } else { W - 1 - q };
+                for y in line * HEAD..(line + 1) * HEAD {
+                    let i = y * W + x;
+                    let c = self.col[i].col();
+                    for r in SHAPE[size(self.ink[i]) as usize] {
+                        let (x0, y0) = (x as f32 + r[0] / 5., y as f32 + r[1] / 5.);
+                        let (x1, y1) = (x0 + r[2] / 5., y0 + r[3] / 5.);
+                        for (a, b) in [(x0, y0), (x1, y0), (x1, y1), (x0, y0), (x1, y1), (x0, y1)] {
+                            v.extend_from_slice(&[a, b, 0., 0., 0., 1., c[0], c[1], c[2]]);
+                        }
+                    }
+                }
+            }
+            ends.push((v.len() / 9) as i32);
+        }
+        (v, ends)
+    }
+    #[cfg(test)]
+    pub fn inked(&self) -> usize {
+        self.ink.iter().filter(|&&t| size(t) > 0).count()
+    }
+}
+
+/// A page on its way out of the printer.
+pub struct Print {
+    mesh: Mesh,
+    /// Vertices laid down by the end of each line.
+    ends: Vec<i32>,
+}
+impl Print {
+    pub fn new(gl: &Gl, p: &Page) -> Print {
+        let (v, ends) = p.tris();
+        Print {
+            mesh: gl.upload(&v),
+            ends,
+        }
+    }
+    /// Draws the first `lines` lines (the last of them part way along), on a cleared page.
+    /// `kick`: dots it's jumped up.
+    pub fn draw(&self, gl: &mut Gl, w: i32, h: i32, lines: f32, kick: f32) {
+        let n = lines.clamp(0., LINES as f32);
+        let k = (n as usize).min(LINES - 1);
+        let from = if k == 0 { 0 } else { self.ends[k - 1] };
+        let part = ((self.ends[k] - from) as f32 * (n - k as f32)) as i32 / 3 * 3;
+        let c = cell(w, h);
+        let (x, y) = (
+            ((w as f32 - W as f32 * c) / 2.).floor(),
+            ((h as f32 - H as f32 * c) / 2.).floor(),
+        );
+        gl.mode(Mode::Hud);
+        gl.camera(&M4::ortho(0., w as f32, h as f32, 0., -1., 1.), V3::ZERO);
+        let at = M4::t(x, y - kick * c, 0.) * M4::s(c, c, 1.);
+        gl.draw_first(&self.mesh, from + part, &at);
+    }
+    pub fn free(self, gl: &Gl) {
+        gl.free(self.mesh);
+    }
+}
+/// A dot's cell in pixels: the biggest whole number of them the page fits at.
+pub fn cell(w: i32, h: i32) -> f32 {
+    (w / W as i32).min(h / H as i32).max(1) as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn the_deck_gets_five_pixels_a_dot() {
+        assert_eq!(cell(1280, 800), 5.);
+        assert_eq!(cell(1920, 1080), 6.);
+        assert_eq!(cell(200, 100), 1.);
+    }
+    #[test]
+    fn it_prints_every_dot_a_line_at_a_time() {
+        let mut p = Page::default();
+        p.rect(0, 0, W as i32, H as i32, 0.5, Ink::Yellow);
+        let (v, ends) = p.tris();
+        assert_eq!(ends.len(), LINES);
+        assert_eq!(v.len() / 9, W * H * 12);
+        assert_eq!(*ends.last().unwrap() as usize, v.len() / 9);
+        assert!(ends
+            .windows(2)
+            .all(|e| e[1] - e[0] == (W * HEAD * 12) as i32));
+        // Nothing drawn outside the page.
+        assert!(v.chunks(9).all(|c| (0. ..=W as f32).contains(&c[0])));
+        assert!(v.chunks(9).all(|c| (0. ..=H as f32).contains(&c[1])));
+    }
+    #[test]
+    fn a_figure_is_cropped_and_brought_to_size() {
+        // A block of 20 by 40 in a drawing of 100 by 100, its right half behind its left.
+        let (w, h) = (100, 100);
+        let (mut rgb, mut far) = (vec![0u8; w * h * 3], vec![FAR + 1.; w * h]);
+        for y in 30..70 {
+            for x in 50..70 {
+                far[y * w + x] = if x < 60 { 10. } else { 12. };
+                rgb[(y * w + x) * 3] = 200;
+            }
+        }
+        let shot = Shot { w, h, rgb, far };
+        let f = Fig::of(&shot, 20, 100, 0.5).unwrap();
+        assert_eq!((f.w, f.h), (10, 20));
+        assert_eq!(f.part[4], Part::Body);
+        assert_eq!(
+            f.part[5],
+            Part::Edge,
+            "a line where a part stands behind another"
+        );
+        assert_eq!(f.part[6], Part::Body);
+        // Too wide: brought to the width instead.
+        let f = Fig::of(&shot, 20, 5, 0.5).unwrap();
+        assert_eq!((f.w, f.h), (5, 10));
+        let f = f.laid();
+        assert_eq!((f.w, f.h), (10, 5));
+    }
+    #[test]
+    fn a_gap_is_kept_round_a_figure() {
+        let mut p = Page::default();
+        p.rect(0, 0, 40, 40, 1., Ink::Orange);
+        p.put(
+            &Fig::block(10, 10),
+            10,
+            20,
+            Take::Flat(1.),
+            Ink::Yellow,
+            Ink::White,
+            2,
+        );
+        assert_eq!(p.inked(), 40 * 40 - 14 * 14 + 10 * 10);
+    }
+}

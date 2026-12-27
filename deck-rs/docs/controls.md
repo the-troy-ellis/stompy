@@ -103,6 +103,8 @@ needs to be organized and cleaned up").
   the cities' buildings come (`specs/13-furnace-and-surgeon.md`). On AUTO
   every city queues what it needs, after what you place with the wheel; on
   PLACE only what you place with the wheel (hold Y) is built. Right away.
+- PRINTS: press A to look through the pages a city prints after a battle; up
+  and down for what you did, left and right for its mood, A for another foe.
 
 **DEMO** (a placeholder name, `specs/23-demo.md`), the first line of the main
 menu, is one guided match through the whole game: a walk home, a fight, the

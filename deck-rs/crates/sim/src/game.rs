@@ -957,6 +957,10 @@ pub struct Game {
     pub punch_ready: bool,
     pub death: DeathInfo,
     pub last_kill: Option<Option<HitBy>>,
+    /// Every foe you brought down yourself, and how (`deeds.rs`).
+    pub deeds: Vec<crate::deeds::Did>,
+    /// How the last city you lost felt about you as it fell.
+    pub last_felt: Option<crate::deeds::Feeling>,
     pub voice: VoiceBook,
 }
 impl Game {

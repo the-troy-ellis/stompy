@@ -152,6 +152,37 @@ pub const CITY_TAKEN: &str = "City taken.";
 pub const CITY_LOST: &str = "City lost.";
 pub const ALL_YOURS: &str = "Every flame is yours.";
 pub const ALL_LOST: &str = "No flames left.";
+/// What a city prints of your battle (docs/specs/28-printed-in-dots.md), by how it feels about you.
+/// Drafts until the owner picks.
+pub fn print_line(d: crate::deeds::Deed, f: crate::deeds::Feeling, foe: Option<Ch>) -> String {
+    use crate::deeds::{Deed::*, Feeling::*};
+    let who = foe.map_or("FOE", chassis_name);
+    let plain = match d {
+        Lost => "IT LAY DOWN".to_string(),
+        Stomp => format!("IT STOOD ON A {who}"),
+        Light => "IT MADE A BIG LIGHT".to_string(),
+        Punch => format!("IT PUNCHED A {who}"),
+        Shot => format!("IT BROKE A {who}"),
+        Walk => "IT WENT FOR A WALK".to_string(),
+    };
+    match (f, d) {
+        (Devoted, Walk) | (AtEase, _) => plain + ".",
+        (Devoted, _) => plain + " FOR US.",
+        (Afraid, Lost) => "IT FELL DOWN. IT WILL GET UP.".into(),
+        (Afraid, Stomp | Shot) => "IT CAME BACK.".into(),
+        (Afraid, Light) => "IT MADE THE LIGHT.".into(),
+        (Afraid, Punch) => "IT HAS FISTS.".into(),
+        (Afraid, Walk) => "IT IS LOOKING.".into(),
+        (Apathetic, Lost) => "IT FELL DOWN.".into(),
+        (Apathetic, Stomp) => "SOMETHING HAPPENED.".into(),
+        (Apathetic, Light) => "IT WAS BRIGHT.".into(),
+        (Apathetic, Punch) => "THERE WAS A NOISE.".into(),
+        (Apathetic, Shot) => "SOMETHING BROKE.".into(),
+        (Apathetic, Walk) => "NOTHING HAPPENED.".into(),
+    }
+}
+/// Under a devoted city's line.
+pub const PRINT_SEEN: &str = "WE SAW IT.";
 /// The demo (docs/specs/23-demo.md): its name, and its lines. Drafts until the owner picks.
 pub const TOUR_NAME: &str = "DEMO";
 pub const TOUR_END: &str = "THAT IS THE DEMO. THERE IS MORE IN FREE PLAY.";

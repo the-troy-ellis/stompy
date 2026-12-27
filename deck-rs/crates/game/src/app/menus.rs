@@ -441,64 +441,8 @@ impl App {
                     self.resume();
                 }
             }
-            Screen::Debrief => {
-                self.hud.rect(0., 0., w, h, BLACK);
-                self.hud.flush(&mut self.gl, 0.5);
-                let g = &self.g;
-                let tour = g.tour.is_some();
-                let next =
-                    !tour && g.won && self.prefs.mission.is_some_and(|mi| mi + 1 < MISSIONS.len());
-                self.hud.text_c(
-                    cx,
-                    120. * s,
-                    6. * s,
-                    verdict(g.verdict()),
-                    if g.won { GREEN } else { RED },
-                );
-                let line = format!(
-                    "KILLS {}   HITS {} / {}   DEALT {}   TAKEN {}   TIME {}:{:02}",
-                    g.stats.kills,
-                    g.stats.hits as i32,
-                    g.stats.shots as i32,
-                    g.stats.dealt as i32,
-                    g.stats.taken as i32,
-                    g.time as i32 / 60,
-                    g.time as i32 % 60
-                );
-                self.hud.text_c(cx, 210. * s, 2. * s, &line, GREEN);
-                if g.farthest_shove > 0. {
-                    let t = format!("FARTHEST SHOVE {} M", (g.farthest_shove / 2.5) as i32);
-                    self.hud.text_c(cx, 240. * s, 2. * s, &t, DIM);
-                }
-                if tour && g.won {
-                    self.hud.text_c(cx, 266. * s, 2. * s, TOUR_END, AMBER);
-                }
-                let rows = [
-                    (if next { "NEXT MISSION" } else { "AGAIN" }, String::new()),
-                    ("REPLAY", String::new()),
-                    ("MAIN MENU", String::new()),
-                ];
-                self.rows(&rows, cx - 100. * s, 300. * s, s);
-                self.nav(m, 3);
-                if m.accept {
-                    self.click();
-                    match self.sel {
-                        2 => (self.screen, self.sel) = (Screen::Main, 0),
-                        1 => self.start(),
-                        _ => {
-                            if next {
-                                let n = self.prefs.mission.unwrap() + 1;
-                                self.prefs.mission = Some(n);
-                                if !MISSIONS[n].playable {
-                                    (self.screen, self.sel) = (Screen::Missions, n);
-                                    return;
-                                }
-                            }
-                            self.start();
-                        }
-                    }
-                }
-            }
+            Screen::Debrief => self.debrief(m),
+            Screen::Prints => self.prints(m),
             Screen::Play => {}
         }
     }

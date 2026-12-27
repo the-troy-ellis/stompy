@@ -61,7 +61,8 @@ A PR is done when all of these hold:
 - [ ] Punch a SKEDADDLE that gets close (R4): it skids. Get stomped or stomp.
 - [ ] Lose an arm (its weapon goes red), lose a leg (speed halves), die (the
       beat, the fall, the debrief).
-- [ ] Win: the debrief's verdict, AGAIN, REPLAY, MAIN MENU.
+- [ ] Win: the page prints; A finishes it, A again turns to the numbers; AGAIN,
+      REPLAY, MAIN MENU.
 - [ ] Pause and resume with Start.
 
 **Always**
