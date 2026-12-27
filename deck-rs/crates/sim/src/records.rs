@@ -1,5 +1,6 @@
-//! What you've done best, for the end wall of the Hall of Legends (docs/specs/29-legends.md): six
-//! records, each worked out from a battle once it's over. Nothing here changes a fight.
+//! What you've done, for the Hall of Legends (docs/specs/29-legends.md): six records, each worked
+//! out from a battle once it's over, and the odd things the tiny robots count, as they happen.
+//! Nothing here changes a fight.
 use crate::data::Ch;
 use crate::deeds::Deed;
 use crate::game::*;
@@ -91,4 +92,76 @@ pub fn enter(records: &mut [Record; 6], g: &Game) -> Vec<(Feat, Record)> {
         }
     }
     beaten
+}
+
+/// The odd things the tiny robots keep count of, on little signs. To add one: a line here and in
+/// `ALL`, its key, its name (`data/names.rs`), and an `odd` where it happens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Odd {
+    /// Shut down from the heat.
+    Naps,
+    /// Punches that hit only air.
+    Air,
+    /// The longest on your back before you got up (s).
+    Lie,
+    /// Tiny robots you squashed, whosever.
+    Small,
+    /// Your feet put down.
+    Steps,
+    /// Cheers, in the hall.
+    Cheers,
+}
+impl Odd {
+    /// (New ones go on the end: each one's sign has its own spot.)
+    pub const ALL: [Odd; 6] = [
+        Odd::Naps,
+        Odd::Air,
+        Odd::Lie,
+        Odd::Small,
+        Odd::Steps,
+        Odd::Cheers,
+    ];
+    pub const N: usize = Odd::ALL.len();
+    pub fn i(self) -> usize {
+        Odd::ALL.iter().position(|&o| o == self).unwrap()
+    }
+    /// Its name in the hall's file: never changed.
+    pub fn key(self) -> &'static str {
+        match self {
+            Odd::Naps => "naps",
+            Odd::Air => "air",
+            Odd::Lie => "lie",
+            Odd::Small => "small",
+            Odd::Steps => "steps",
+            Odd::Cheers => "cheers",
+        }
+    }
+    /// Counted for ever, or only the most at once.
+    fn adds(self) -> bool {
+        self != Odd::Lie
+    }
+}
+/// How much of each.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Odds(pub [f64; Odd::N]);
+impl Odds {
+    pub fn get(&self, o: Odd) -> f64 {
+        self.0[o.i()]
+    }
+    pub fn note(&mut self, o: Odd, v: f64) {
+        let n = &mut self.0[o.i()];
+        *n = if o.adds() { *n + v } else { n.max(v) };
+    }
+    /// Another lot put with these.
+    pub fn bank(&mut self, more: Odds) {
+        for o in Odd::ALL {
+            self.note(o, more.get(o));
+        }
+    }
+}
+/// `id` did one of them: counted if that's you, in it.
+pub fn odd(g: &mut Game, id: MechId, o: Odd, v: f32) {
+    if id == g.player && g.seat == Seat::Mech {
+        g.odds.note(o, v as f64);
+    }
 }

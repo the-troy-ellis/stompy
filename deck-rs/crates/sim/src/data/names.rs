@@ -224,6 +224,25 @@ pub fn feat_line(f: crate::records::Feat, v: f32) -> String {
         _ => n.to_string(),
     }
 }
+/// The odd things the tiny robots count (docs/specs/29-legends.md), on the hall's little signs:
+/// two lines of ten letters at most. Drafts until the owner picks.
+pub fn odd_name(o: crate::records::Odd) -> &'static str {
+    use crate::records::Odd;
+    match o {
+        Odd::Naps => "NAPS",
+        Odd::Air => "PUNCHED NOTHING",
+        Odd::Lie => "LONGEST LIE DOWN",
+        Odd::Small => "SMALL ONES STEPPED ON",
+        Odd::Steps => "STEPS",
+        Odd::Cheers => "CHEERS IN HERE",
+    }
+}
+pub fn odd_line(o: crate::records::Odd, v: f64) -> String {
+    match o {
+        crate::records::Odd::Lie => format!("{} S", v.ceil() as u64),
+        _ => (v as u64).to_string(),
+    }
+}
 /// The top of the numbers page when you left a city's battle still going.
 pub const WENT_HOME: &str = "WENT HOME";
 /// The demo (docs/specs/23-demo.md): its name, and its lines. Drafts until the owner picks.

@@ -958,6 +958,8 @@ pub struct Game {
     pub farthest_shove: f32,
     /// How many times you fell.
     pub fell: u32,
+    /// The odd things you did, till the hall has them (`records.rs`).
+    pub odds: crate::records::Odds,
     pub punch_ready: bool,
     pub death: DeathInfo,
     pub last_kill: Option<Option<HitBy>>,

@@ -18,6 +18,7 @@ use crate::game::*;
 use crate::haul::Load;
 use crate::math::*;
 use crate::mood::{self, Act, Mood};
+use crate::records::Odd;
 
 /// How many a camp starts with, the most it grows to, and the ore that grows one more.
 pub const START: usize = 16;
@@ -726,7 +727,7 @@ fn fall(g: &mut Game, b: usize, dt: f32) {
 fn stomp(g: &mut Game) {
     let mut crunch: Vec<V3> = vec![];
     // Under your own foot, by whose they were.
-    let mut yours = vec![0; g.crowd.camps.len()];
+    let (mut yours, mut small) = (vec![0; g.crowd.camps.len()], 0);
     let in_it = (g.seat == Seat::Mech).then_some(g.player);
     let Game { mechs, crowd, .. } = g;
     let standing = mechs.iter().enumerate();
@@ -740,6 +741,7 @@ fn stomp(g: &mut Game) {
                     continue;
                 }
                 mood::flatten(bt);
+                small += u32::from(in_it == Some(id));
                 if bt.team == m.team {
                     crowd.honoured += 1;
                     yours[bt.camp] += usize::from(in_it == Some(id));
@@ -756,6 +758,7 @@ fn stomp(g: &mut Game) {
             puff(g, at);
         }
     }
+    g.odds.note(Odd::Small, small as f64);
     felt(g, &yours);
 }
 /// A puff of ore dust out from under what flattened one, low and all round.
@@ -837,6 +840,7 @@ fn squish(g: &mut Game) {
     }
     if crunched > 0 {
         g.crowd.flattened += crunched;
+        g.odds.note(Odd::Small, crunched as f64);
         g.sfx(Sfx::Squish(crunched.min(5) as u8), None);
         puff(g, pos - v3(0., crate::digger::ROLL_R, 0.));
         felt(g, &yours);

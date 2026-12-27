@@ -165,6 +165,7 @@ fn the_digger_rolling_fast_flattens_tiny_robots_and_slow_nudges_them_aside() {
     let g = run(16.);
     assert_eq!(g.crowd.bots[0].job, Job::Flat);
     assert_eq!(g.crowd.flattened, 1);
+    assert_eq!(g.odds.get(stompy_sim::records::Odd::Small), 1.);
     assert!(sfx_count(&g, "squish") > 0);
     let g = run(4.);
     assert_ne!(g.crowd.bots[0].job, Job::Flat, "slow, nudged aside");
@@ -260,6 +261,8 @@ fn a_demigods_foot_flattens_tiny_robots_its_own_an_honour() {
     let g = stomp(1);
     assert_eq!(g.crowd.bots[0].job, Job::Flat);
     assert_eq!((g.crowd.stomped, g.crowd.honoured), (1, 0));
+    let small = stompy_sim::records::Odd::Small;
+    assert_eq!(g.odds.get(small), 0., "not your foot");
     let g = stomp(0);
     assert_eq!(
         (g.crowd.stomped, g.crowd.honoured),

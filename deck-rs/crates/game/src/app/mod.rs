@@ -629,6 +629,8 @@ impl App {
                 if take_pause(&mut m) {
                     (self.screen, self.sel) = (Screen::Pause, 0);
                     self.plat.relative_mouse(false);
+                    // (every way out of a battle but its end is from here)
+                    self.bank();
                 }
                 let mut i = to_input(&self.raw, &self.prefs.controls(), dt as f32);
                 if let Some(c) = &mut self.cam {
@@ -871,6 +873,7 @@ impl App {
                 }
             }
         }
+        self.bank();
         if !self.tool_run {
             self.prefs.save();
         }

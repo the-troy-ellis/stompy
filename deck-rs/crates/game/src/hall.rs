@@ -6,7 +6,7 @@ use crate::dots::Page;
 use std::path::{Path, PathBuf};
 use stompy_sim::data::*;
 use stompy_sim::deeds::{Deed, Feeling};
-use stompy_sim::records::Record;
+use stompy_sim::records::{Odd, Odds, Record};
 
 /// Where a legend hangs: a foe and how it was brought down, or by the door (you fell).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +96,7 @@ pub struct Hall {
     pub legends: Vec<Legend>,
     hung: Vec<(Place, String)>,
     pub records: [Record; 6],
+    pub odds: Odds,
 }
 const OWN: &str = "hall.txt";
 impl Hall {
@@ -124,6 +125,13 @@ impl Hall {
         for (k, v) in s.lines().filter_map(|l| l.split_once('=')) {
             if let Some(p) = k.strip_prefix("hung.").and_then(Place::parse) {
                 self.hung.push((p, v.into()));
+            } else if let Some(k) = k.strip_prefix("odd.") {
+                let o = Odd::ALL.into_iter().find(|o| o.key() == k);
+                // (never less than none, nor more than there could be)
+                let v = v.parse().ok().filter(|v| (0. ..1e12).contains(v));
+                if let (Some(o), Some(v)) = (o, v) {
+                    self.odds.0[o.i()] = v;
+                }
             } else if let Some(k) = k.strip_prefix("record.") {
                 let (Ok(k), Some((best, who))) = (k.parse::<usize>(), v.split_once(' ')) else {
                     continue;
@@ -145,6 +153,9 @@ impl Hall {
             if let Some(best) = r.best {
                 s += &format!("record.{k}={best} {}\n", r.who.map_or(0, |c| c.i()));
             }
+        }
+        for o in Odd::ALL.into_iter().filter(|&o| self.odds.get(o) > 0.) {
+            s += &format!("odd.{}={}\n", o.key(), self.odds.get(o));
         }
         let _ = std::fs::create_dir_all(&self.dir);
         let _ = std::fs::write(self.dir.join(OWN), s);
@@ -237,6 +248,8 @@ mod tests {
             best: Some(61.),
             who: Some(Ch::Warden),
         };
+        h.odds.note(Odd::Steps, 40_000_001.);
+        h.odds.note(Odd::Lie, 6.25);
         h.save_own();
         for (name, s) in [
             ("a.txt", "nonsense"),
@@ -252,6 +265,8 @@ mod tests {
         assert_eq!(h.shown(Place::Door), Some(1));
         assert_eq!(h.records[3].best, Some(61.));
         assert_eq!(h.records[3].who, Some(Ch::Warden));
+        assert_eq!(h.odds.get(Odd::Steps), 40_000_001.);
+        assert_eq!((h.odds.get(Odd::Lie), h.odds.get(Odd::Naps)), (6.25, 0.));
         let size = std::fs::metadata(d.join(&l.name)).unwrap().len();
         assert!(size < 45_000, "{size}");
         std::fs::remove_dir_all(&d).unwrap();

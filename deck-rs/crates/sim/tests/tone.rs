@@ -91,6 +91,23 @@ fn the_halls_records_fit_its_board() {
     }
 }
 #[test]
+fn the_halls_odd_ones_fit_their_little_signs() {
+    use stompy_sim::records::Odd;
+    for o in Odd::ALL {
+        let l = odd_name(o);
+        let mut lines = vec![0];
+        for w in l.split(' ') {
+            match lines.last_mut() {
+                Some(n) if *n == 0 => *n = w.len(),
+                Some(n) if *n + 1 + w.len() <= 10 => *n += 1 + w.len(),
+                _ => lines.push(w.len()),
+            }
+        }
+        assert!(lines.len() <= 2 && lines.iter().all(|&n| n <= 10), "{l}");
+        assert!(l.to_uppercase() == l && odd_line(o, 99_999_999.).len() <= 10);
+    }
+}
+#[test]
 fn role_lines_and_verdicts() {
     for &c in Ch::ALL {
         assert!(!chassis_role(c).contains('!') && words(chassis_role(c)) <= 12);

@@ -6,6 +6,8 @@ use crate::hall::{Place, WAYS};
 use stompy_sim::data::*;
 use stompy_sim::deeds::Deed;
 use stompy_sim::math::*;
+use stompy_sim::records::{Odd, Odds};
+
 use stompy_sim::rng::Rng;
 
 /// Half as wide as it is (m), how high, where the wall behind the eye is, and the door's.
@@ -36,6 +38,8 @@ pub enum What {
     Place(Place),
     /// Half of the records.
     Board(usize),
+    /// One of the odd things the tiny robots count.
+    Sign(Odd),
 }
 /// One page on a wall: its middle, the way it faces, and its up.
 #[derive(Clone, Copy, Debug)]
@@ -44,15 +48,21 @@ pub struct Panel {
     pub c: V3,
     pub n: V3,
     pub u: V3,
+    /// How big a dot of it is (m).
+    pub dot: f32,
 }
 impl Panel {
+    /// How big it is next to a page of the walls.
+    pub fn size(&self) -> f32 {
+        self.dot / DOT
+    }
     /// Its right, as you face it.
     pub fn right(&self) -> V3 {
         (-self.n).cross(self.u)
     }
     /// The page's own dots (x right, y down) onto the wall, `out` m off it.
     pub fn frame(&self, out: f32) -> M4 {
-        let (r, u, o) = (self.right() * DOT, self.u * DOT, self.n * out);
+        let (r, u, o) = (self.right() * self.dot, self.u * self.dot, self.n * out);
         let o = self.c + o - r * (crate::dots::W as f32 / 2.) + u * (crate::dots::H as f32 / 2.);
         M4::t(o.x, o.y, o.z) * M4::basis(r, -u, self.n)
     }
@@ -68,6 +78,7 @@ pub fn panels() -> Vec<Panel> {
             c: v3(side * (HALF - off), y, z),
             n: v3(-side * c, -s, 0.),
             u: v3(-side * s, c, 0.),
+            dot: DOT,
         }
     };
     let mut all = vec![];
@@ -98,8 +109,36 @@ pub fn panels() -> Vec<Panel> {
         c: v3(0., 9.6, DOOR - 1.),
         n: v3(0., -s, -c),
         u: v3(0., c, -s),
+        dot: DOT,
     });
     all
+}
+/// The ribs between the bays, where each is: the one past the records first.
+pub fn ribs() -> impl Iterator<Item = f32> {
+    let bays = (0..=MECH_ORDER.len()).map(|k| BAY0 + (k as f32 - 0.5) * BAY);
+    std::iter::once(BOARD_Z - 8.8).chain(bays)
+}
+/// The ribs' feet: how far in from the wall they reach, and how wide they are.
+pub const RIB_IN: f32 = 1.7;
+/// The little signs, for what's been counted at all: each on the foot of a rib, at a tiny robot's
+/// height, always the same one, and no two of the first few near each other.
+pub fn signs(odds: &Odds) -> Vec<Panel> {
+    let ribs: Vec<f32> = ribs().collect();
+    let done = |o: &Odd| odds.get(*o) > 0.;
+    let all = Odd::ALL.into_iter().filter(done);
+    all.map(|o| {
+        // (five along each time, and the other side: all sixteen before any's used twice)
+        let k = 6 + o.i() * 5;
+        let side = if o.i() % 2 == 0 { 1. } else { -1. };
+        Panel {
+            what: What::Sign(o),
+            c: v3(side * (HALF - RIB_IN - 0.07), 1.25, ribs[k % ribs.len()]),
+            n: v3(-side, 0., 0.),
+            u: v3(0., 1., 0.),
+            dot: 0.0064,
+        }
+    })
+    .collect()
 }
 /// Which of them you're looking at from `eye` along `dir`: the one most in the middle, the near
 /// ones first.
@@ -110,8 +149,9 @@ pub fn looked_at(panels: &[Panel], eye: V3, dir: V3) -> Option<usize> {
         let faces = p.n.dot(-to) > 0.;
         let a = clamp(to.norm().dot(dir), -1., 1.).acos();
         // (a page that fills your eyes is looked at from its edge too)
-        let a = (a - (4. / d.max(1.)).atan()).max(0.);
-        (faces && d < 45. && a < 0.18).then_some(a + d * 0.006)
+        let a = (a - (4. * p.size() / d.max(1.)).atan()).max(0.);
+        let near = if p.size() < 1. { 9. } else { 45. };
+        (faces && d < near && a < 0.18).then_some(a + d * 0.006)
     };
     let each = panels.iter().enumerate();
     each.filter_map(|(k, p)| Some((k, off(p)?)))
@@ -254,6 +294,15 @@ pub fn others(panels: &[Panel], legends: &[usize], rng: &mut Rng) -> Vec<Bot> {
         })
     };
     for (p, &n) in panels.iter().zip(legends) {
+        if let What::Sign(o) = p.what {
+            // One reads every other sign, from the side.
+            if o.i() % 2 == 0 {
+                let at = p.c + p.n * 1.6 + p.right() * 1.3;
+                let to = p.c - at;
+                add(v3(at.x, 0., at.z), to.x.atan2(to.z), false, rng);
+            }
+            continue;
+        }
         let high = p.c.y > 12.;
         for _ in 0..[0, 1, 2, 3, 3, 4][n.min(5)] {
             // (further off for one that's higher)
@@ -394,6 +443,29 @@ mod tests {
             let from = v3(p.c.x, 1.6, p.c.z) + flat * 11.;
             let got = looked_at(&all, from, (p.c - from).norm());
             assert_eq!(got, Some(k), "{p:?}");
+        }
+    }
+    #[test]
+    fn a_little_sign_is_only_there_once_theres_something_to_count() {
+        let mut odds = Odds::default();
+        assert!(signs(&odds).is_empty());
+        odds.note(Odd::Steps, 3.);
+        let one = signs(&odds);
+        assert_eq!(one.len(), 1);
+        for o in Odd::ALL {
+            odds.note(o, 1.);
+        }
+        let all = signs(&odds);
+        let steps = all.iter().find(|p| p.what == What::Sign(Odd::Steps));
+        assert!((steps.unwrap().c - one[0].c).len() < 1e-4, "it stays put");
+        let walls = [panels(), all.clone()].concat();
+        for (k, p) in all.iter().enumerate() {
+            assert!(all[..k].iter().all(|q| (q.c - p.c).len() > 10.), "{p:?}");
+            assert!((0.7..1.8).contains(&p.c.y), "at your height");
+            // Walked up to and looked at, it's what you're looking at.
+            let from = p.c + p.n * 4. + v3(0., 0.6, 0.);
+            let got = looked_at(&walls, from, (p.c - from).norm());
+            assert_eq!(got, Some(27 + k), "{p:?}");
         }
     }
     #[test]

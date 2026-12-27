@@ -6,6 +6,7 @@ use crate::effects::{dust_col, particle};
 use crate::feel::{feel, step_feel};
 use crate::game::*;
 use crate::math::*;
+use crate::records::{odd, Odd};
 use crate::voice::voice;
 use crate::{gait, jets, melee};
 
@@ -282,6 +283,7 @@ fn finish_step(g: &mut Game, id: MechId, dt: f32) {
         // Heat 100 shuts the reactor down.
         m.shutdown = true;
         feel(g, Feel::Shutdown, Some(id), 1., 0., None, at);
+        odd(g, id, Odd::Naps, 1.);
         if id == g.player {
             g.sfx(Sfx::Powerdown, None);
             voice(g, Vo::Shutdown, None, true, 0.);

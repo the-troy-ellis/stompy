@@ -141,7 +141,9 @@ impl Scene {
                 continue;
             }
             // Its own mesh for how far it is, or whichever it has till that's made.
-            let want = lod(to.len());
+            // (a little sign's drawn for its big letters: flat squares do, however near)
+            let small = p.size() < 1.;
+            let want = if small { 3 } else { lod(to.len()) };
             if h.lods[want].is_none() && (left > 0 || h.lods.iter().all(|l| l.is_none())) {
                 left = left.saturating_sub(1);
                 h.lods[want] = Some(gl.upload(&h.page.hung(CELLS[want])));
@@ -156,7 +158,7 @@ impl Scene {
             if let Some(mesh) = mesh {
                 gl.mode(Mode::Emissive);
                 gl.both_sides();
-                gl.draw_plain(mesh, &(*at * p.frame(0.12)));
+                gl.draw_plain(mesh, &(*at * p.frame(if small { 0.03 } else { 0.12 })));
             }
             if v.lit == Some(k) {
                 for m in edge(p, 0.35, 0.2, 0.56) {
@@ -183,7 +185,10 @@ impl Scene {
 }
 /// The four bars round a page, `out` m from its edge and `thick`, `off` m off the wall.
 fn edge(p: &Panel, out: f32, thick: f32, off: f32) -> [M4; 4] {
-    let (w, h) = (PW as f32 * DOT / 2. + out, PH as f32 * DOT / 2. + out);
+    // (a little sign's are a little thicker than they'd be, to see them)
+    let k = p.size();
+    let (out, thick, off) = (out * k, thick * k.powf(0.8), off * k);
+    let (w, h) = (PW as f32 * p.dot / 2. + out, PH as f32 * p.dot / 2. + out);
     let turn = M4::basis(p.right(), p.u, p.n);
     let bar = |x: f32, y: f32, sx: f32, sy: f32| {
         let c = p.c + p.right() * x + p.u * y + p.n * off;
@@ -246,8 +251,7 @@ fn room(panels: &[Panel]) -> (Builder, Builder) {
         shade(PLATE, 0.4),
     );
     // A rib between each bay and the next, over the top and down the other side, with a lamp.
-    let ribs = (0..=6).map(|k| BAY0 + (k as f32 - 0.5) * BAY);
-    for z in ribs.chain([BOARD_Z - 8.8]) {
+    for z in ribs() {
         for s in [-1., 1.] {
             b.bbox(
                 t(s * (HALF - 0.6), 11., z),
@@ -292,10 +296,12 @@ fn room(panels: &[Panel]) -> (Builder, Builder) {
         for m in edge(p, 0.35, 0.5, 0.14) {
             b.cube1(m, shade(STEEL, 1.05));
         }
-        let (w, h) = (PW as f32 * DOT + 0.7, PH as f32 * DOT + 0.7);
-        let back = p.c - p.n * 0.2;
+        let (w, h) = (PW as f32 * p.dot, PH as f32 * p.dot);
+        let (w, h) = (w + 0.7 * p.size(), h + 0.7 * p.size());
+        let deep = 0.4 * p.size();
+        let back = p.c - p.n * (deep / 2.);
         let turn = M4::basis(p.right(), p.u, p.n);
-        b.cube1(t(back.x, back.y, back.z) * turn * M4::s(w, h, 0.4), DARK);
+        b.cube1(t(back.x, back.y, back.z) * turn * M4::s(w, h, deep), DARK);
         if p.u.y < 0.97 {
             for x in [-0.36, 0.36] {
                 let a = p.c + p.right() * (x * w) + p.u * (h * 0.42);

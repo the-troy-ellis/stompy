@@ -10,7 +10,7 @@ use stompy_sim::data::names::{print_line, PRINT_ARMS, PRINT_SEEN};
 use stompy_sim::data::*;
 use stompy_sim::deeds::{Deed, Feeling, Moment};
 use stompy_sim::math::*;
-use stompy_sim::records::{Feat, Record};
+use stompy_sim::records::{Feat, Odd, Odds, Record};
 use stompy_sim::state::*;
 use stompy_sim::update::update;
 use stompy_sim::*;
@@ -726,6 +726,20 @@ pub fn board(records: &[Record], half: usize) -> Page {
             p.text(248 - who.len() as i32 * 6, y + 32, 1, who, 1., Ink::Orange);
         }
     }
+    p
+}
+
+/// One of the odd things the tiny robots count: what, and how many. Big enough to read off the
+/// little sign it's on, and set on every fourth dot, which is how that's drawn.
+pub fn sign(odds: &Odds, o: Odd) -> Page {
+    use stompy_sim::data::names::{odd_line, odd_name};
+    let mut p = Page::default();
+    for (k, l) in wrap(odd_name(o), 10).iter().enumerate() {
+        p.text(8, 8 + k as i32 * 36, 4, l, 1., Ink::White);
+    }
+    let much = odd_line(o, odds.get(o));
+    let k = if much.len() <= 5 { 8 } else { 4 };
+    p.text(8, 156 - 7 * k, k, &much, 1., Ink::Yellow);
     p
 }
 

@@ -9,6 +9,7 @@ use crate::models::{BOT_CHEER, BOT_STRIDE, BOT_WALK_FRAMES};
 use crate::prints;
 use crate::scene::{BotAt, HallView};
 use stompy_sim::deeds::Feeling;
+use stompy_sim::records::Odd;
 use stompy_sim::rng::Rng;
 
 /// How tall a tiny robot is (as in a match).
@@ -98,13 +99,15 @@ fn bot_at(pos: V3, heading: f32, shape: usize, walked: f32, going: bool, cheer: 
 impl App {
     /// In by the little door.
     pub(super) fn enter_hall(&mut self) {
-        let panels = panels();
+        let mut panels = panels();
+        panels.extend(signs(&self.hall.odds));
         let mut rng = Rng::new((self.plat.now() * 1e3) as u32 ^ 0x5eed);
         let n: Vec<usize> = panels
             .iter()
             .map(|p| match p.what {
                 What::Place(p) => self.hall.at(p).len(),
                 What::Board(_) => 1,
+                What::Sign(_) => 0,
             })
             .collect();
         let mut bare = vec![];
@@ -120,6 +123,7 @@ impl App {
                     }
                 },
                 What::Board(half) => prints::board(&self.hall.records, half),
+                What::Sign(o) => prints::sign(&self.hall.odds, o),
             };
             self.scene.hang(&self.gl, panels.len(), k, page);
         }
@@ -196,6 +200,16 @@ impl App {
         mind(&mut v.others, &v.you, cheered, &mut v.rng, dt);
         if cheered {
             self.audio.cheer(1.);
+            // (they count those, and its sign goes up as you watch)
+            self.hall.odds.note(Odd::Cheers, 1.);
+            if self.keeps {
+                self.hall.save_own();
+            }
+            let sign = What::Sign(Odd::Cheers);
+            if let Some(k) = v.panels.iter().position(|p| p.what == sign) {
+                let page = prints::sign(&self.hall.odds, Odd::Cheers);
+                self.scene.hang(&self.gl, v.panels.len(), k, page);
+            }
             // (it likes that)
             if hypot2(v.you.pos.x, v.you.pos.z) < 40. {
                 v.g.pm().kill_t = v.g.time;
@@ -231,7 +245,7 @@ impl App {
         let (eye, dir) = v.you.eye();
         v.lit = looked_at(&v.panels, eye, dir).filter(|&k| match v.panels[k].what {
             What::Place(p) => self.hall.shown(p).is_some(),
-            What::Board(_) => true,
+            What::Board(_) | What::Sign(_) => true,
         });
         let y = &v.you;
         let speed = (y.walked - was) / dt.max(1e-4);
@@ -279,7 +293,7 @@ impl App {
                         let at = all.iter().position(|&l| Some(l) == shown).unwrap_or(0);
                         (all, at)
                     }
-                    What::Board(_) => (vec![], 0),
+                    What::Board(_) | What::Sign(_) => (vec![], 0),
                 };
                 v.open = Some(Open {
                     panel: k,
@@ -368,6 +382,7 @@ impl App {
             let page = match (v.panels[o.panel].what, o.all.get(o.at)) {
                 (_, Some(&l)) => self.hall.legends[l].page.clone(),
                 (What::Board(half), _) => prints::board(&self.hall.records, half),
+                (What::Sign(o), _) => prints::sign(&self.hall.odds, o),
                 _ => Page::default(),
             };
             if let Some((old, _)) = o.print.replace((Print::new(&self.gl, &page), (w, h))) {
@@ -435,7 +450,7 @@ impl App {
         if let Some(k) = open {
             let all = match v.panels[k].what {
                 What::Place(p) => self.hall.at(p),
-                What::Board(_) => vec![],
+                What::Board(_) | What::Sign(_) => vec![],
             };
             v.open = Some(Open {
                 panel: k,

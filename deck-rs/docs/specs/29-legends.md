@@ -17,6 +17,9 @@
 - A place for each foe and each way, with bare patches: "Yes". The times you
   fell too: "Sure". And: "Its a hall of legends and records".
 - "I think the hall of legends is the only time you get to control a cultist".
+- Of the records: "I think we will want to add more records as we go. It would be funny
+  to have some weird obscure ones". Six of twelve offered were picked: "Go ahead and
+  build those first six".
 - Of the first real ones: "The fear versions need to be more ominous. The demigod
   is kind of small and not looming in those examples". And: "The ambivalent ones
   should just have the demigod insignificant in the background while the cultists
@@ -125,6 +128,30 @@ your demigod standing under it, and the legends on the walls, in dots.
   old one beside it. The first of anything goes up without a word. They're in one
   small file, `hall.txt`, with which legend hangs where.
 
+### The odd ones
+
+What the tiny robots count, that no demigod would brag about. Each is on a little
+sign at a tiny robot's height, on the foot of a rib between two bays. There's no
+sign until there's something to count; then it's simply there the next time you
+come in. Nothing after a battle mentions them.
+
+| Sign (draft names) | Counts |
+|---|---|
+| NAPS | Shut down from the heat, the OOPS BUTTON's too |
+| PUNCHED NOTHING | Punches that hit only air (into the ground isn't air) |
+| LONGEST LIE DOWN | From hitting the ground to being back on your feet, the longest |
+| SMALL ONES STEPPED ON | Tiny robots under your foot or your digger, whosever |
+| STEPS | Every foot you put down |
+| CHEERS IN HERE | Every cheer in the hall. Its sign goes up as you watch |
+
+- All but the lie down count for ever. Only what you do yourself counts, from inside
+  the demigod or the digger, never what it does while you're up at a surgeon.
+- They're saved when you pause and when a battle ends, so leaving early loses none.
+- **Adding one** is a line in `records.rs` (`Odd`), its name in `names.rs`, and one call
+  where it happens. New ones go on the end, so no sign moves. There's room for 16.
+- Offered and not built yet: STOOD THERE, MISSED IN A ROW, HOMES WALKED THROUGH, HIGHEST UP,
+  WON WITH NO ARMS, LONGEST STARE.
+
 ## Not in this pass
 
 - The same temple inside CITY, and legends on a city's own walls: once this one
@@ -140,7 +167,7 @@ your demigod standing under it, and the legends on the walls, in dots.
   `scene/shoot.rs`, which draws one model alone and reads it back; `prints.rs`
   lays the page out round what it finds. `--legend SEED HOW FEELING` plays a fight
   with a tool at the sticks and prints its legend.
-- `crates/sim/src/records.rs`: the six records, and which a battle beat.
+- `crates/sim/src/records.rs`: the six records, and which a battle beat; the odd ones.
 - `crates/game/src/hall.rs`: saving, loading, which place, which goes.
 - `crates/game/src/hallway.rs`: the hall as a place: where each page is, how you walk,
   and what the other robots do. No drawing, so it's tested.

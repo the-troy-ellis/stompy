@@ -9,6 +9,7 @@ use crate::gait::LEGS_UP;
 use crate::game::*;
 use crate::geom::{center_of, torso_frame};
 use crate::math::*;
+use crate::records::{odd, Odd};
 
 pub const KNOCK_MIN: f32 = 0.3;
 pub const KNOCK_MAX: f32 = 2.5;
@@ -250,6 +251,7 @@ fn flail_tick(g: &mut Game, id: MechId, dt: f32) {
     } else if f.out >= c.reach * sc {
         f.back = true;
         g.sfx_by(id, Sfx::Chain { back: true }, at);
+        odd(g, id, Odd::Air, 1.);
     }
     g.mechs[id].flail = Some(f);
 }
@@ -375,6 +377,7 @@ pub fn melee_tick(g: &mut Game, id: MechId, dt: f32) {
                 let c = center_of(&g.mechs[id]);
                 feel(g, Feel::Whiff, Some(id), 1., 0., None, None);
                 g.sfx_by(id, Sfx::Punch { hit: false }, c);
+                odd(g, id, Odd::Air, 1.);
             }
         }
     }

@@ -1,7 +1,7 @@
 //! The Hall of Legends' records (docs/specs/29-legends.md).
 use super::*;
 use stompy_sim::combat::destroy;
-use stompy_sim::records::{enter, Feat, Record};
+use stompy_sim::records::{enter, Feat, Odd, Odds, Record};
 
 /// A battle won against `n`, all of them stood on, in `time`.
 fn won(n: usize, time: f32) -> Game {
@@ -59,4 +59,46 @@ fn only_your_own_shove_counts() {
     assert!(sfx_count(&g, "punch") > 0, "it swung");
     assert_eq!(g.mechs[you].last_hit, Some(HitBy::Punch), "and hit");
     assert_eq!(Feat::Shove.of(&g), None);
+}
+#[test]
+fn the_odd_things_are_yours_alone_and_add_up() {
+    let mut g = flat_game(Ch::Puncher, 5);
+    let id = foe(&mut g, Ch::Puncher, 0., 200., PI);
+    let you = g.player;
+    // A walk, a punch at nothing, and too much heat: and the foe's own of each aren't yours.
+    let walk = Input { thr: 1., ..input() };
+    melee_press(&mut g, you);
+    melee_press(&mut g, id);
+    steps(&mut g, &walk, 240);
+    let feet = g.odds.get(Odd::Steps);
+    assert!((4. ..40.).contains(&feet), "{feet}");
+    assert_eq!(g.odds.get(Odd::Air), 1.);
+    assert_eq!(g.odds.get(Odd::Naps), 0.);
+    (g.mechs[you].heat, g.mechs[id].heat) = (120., 120.);
+    steps(&mut g, &input(), 30);
+    assert_eq!(g.odds.get(Odd::Naps), 1.);
+    // Put with an older lot: counts add, the longest is the longest.
+    let mut all = Odds::default();
+    all.note(Odd::Lie, 9.);
+    all.note(Odd::Naps, 3.);
+    let mut more = g.odds;
+    more.note(Odd::Lie, 4.);
+    all.bank(more);
+    assert_eq!((all.get(Odd::Lie), all.get(Odd::Naps)), (9., 4.));
+}
+#[test]
+fn a_lie_down_lasts_till_you_get_up() {
+    let mut g = flat_game(Ch::Kestrel, 6);
+    let you = g.player;
+    stompy_sim::down::knock_down(&mut g, you, [0., 1.]);
+    steps(&mut g, &input(), 240);
+    assert_eq!(g.odds.get(Odd::Lie), 0., "still down");
+    for k in 0..600 {
+        let jets = k % 8 < 4;
+        let i = Input { jets, ..input() };
+        steps(&mut g, &i, 1);
+    }
+    assert!(g.p().down.is_none());
+    let lay = g.odds.get(Odd::Lie);
+    assert!((3. ..14.).contains(&lay), "{lay}");
 }

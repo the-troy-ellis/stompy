@@ -189,7 +189,13 @@ impl App {
         self.plat.relative_mouse(false);
         self.paper.start(&self.gl, &self.g);
         self.paper.beaten = stompy_sim::records::enter(&mut self.hall.records, &self.g);
+        self.bank();
+    }
+    /// The odd things you did since last time go in the hall's file, with its records.
+    pub(super) fn bank(&mut self) {
+        let odds = std::mem::take(&mut self.g.odds);
         if self.keeps && !self.g.watching() {
+            self.hall.odds.bank(odds);
             self.hall.save_own();
         }
     }

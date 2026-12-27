@@ -10,6 +10,7 @@ use crate::effects::{dust_col, particle};
 use crate::feel::feel;
 use crate::game::*;
 use crate::math::*;
+use crate::records::{odd, Odd};
 use crate::spring::Spring;
 use crate::terrain::Terrain;
 use crate::wreck::{clear_of, Pad};
@@ -500,6 +501,7 @@ pub fn gait(g: &mut Game, id: MechId, dt: f32) {
         // The footfall pushes, and a push thumps harder.
         let push = crate::drive::footfall(&mut g.mechs[id]);
         foot_down(g, id, i, pace, 1. + DIG_IN * push);
+        odd(g, id, Odd::Steps, 1.);
     }
 }
 /// Touchdown: the sound, the cockpit jolt, a puff of dust; a heavy's steps felt nearby. `dig`
