@@ -9,6 +9,7 @@ use crate::gait::init_feet;
 use crate::game::*;
 use crate::geom::center_of;
 use crate::math::*;
+use crate::records::{odd, Odd};
 
 /// Whether this mech can be knocked down: two legs under it, on the ground, alive, not already.
 pub fn can_fall(m: &Mech) -> bool {
@@ -137,6 +138,7 @@ pub fn down_tick(g: &mut Game, id: MechId, dt: f32) {
             d.pose.buckle = 1. - v;
             d.pose.drop = d.pose.buckle * DOWN_DROP * hip * sc;
             if d.p >= 1. || d.rise > DOWN_RISE * 2. {
+                odd(g, id, Odd::Lie, d.t - d.lay);
                 stand(g, id);
                 return;
             }

@@ -157,6 +157,9 @@ columns to 30%; the mech still wobbles.
   wreck that pops and burns. The player's eye goes down with it.
 - **Punch and stomp.** The wind-up pose, the crunch, the shove, the camera
   kick on both ends; a stomp from a high blast-off is an insta-stomp.
+- **A page printing** (`28-printed-in-dots.md`). Each line a tick in the hands
+  and a short buzz; the last a thunk, and the page kicks up a dot. With REDUCED
+  MOTION, neither the kick nor anything in the hands.
 
 ## Acceptance criteria
 

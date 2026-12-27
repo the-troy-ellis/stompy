@@ -27,7 +27,7 @@ pub struct Hud {
     pub w: f32,
     pub h: f32,
 }
-fn glyph(c: char) -> Option<&'static [u8]> {
+pub(crate) fn glyph(c: char) -> Option<&'static [u8]> {
     let c = c.to_ascii_uppercase() as usize;
     if !(32..96).contains(&c) {
         return None;

@@ -27,6 +27,7 @@ pub(super) enum Dev {
     GroundDetail,
     GroundTest,
     Building,
+    Prints,
 }
 use Dev::*;
 
@@ -40,7 +41,7 @@ pub(super) const PAGES: [(&str, &[Dev]); 6] = [
         &[BallSteer, GyroClimb, TunnelView, TunnelSize, GentleBore],
     ),
     ("GROUND", &[Ground, GroundDetail, GroundTest]),
-    ("CITY", &[Building]),
+    ("CITY", &[Building, Prints]),
 ];
 
 /// When a switch takes.
@@ -73,6 +74,7 @@ impl Dev {
             Ground => "GROUND",
             GroundDetail => "GROUND DETAIL",
             GroundTest => "GROUND TEST",
+            Prints => "PRINTS",
             Building => "BUILDING",
         }
     }
@@ -106,7 +108,7 @@ impl Dev {
             GentleBore => on(p.dev_gentle).into(),
             Ground => pick(p.dev_old_ground, "OLD (NOTHING DIGS)", "NEW (DIGGABLE)").into(),
             GroundDetail => pick(p.dev_fine_ground, "2 M", "4 M").into(),
-            GroundTest => "PRESS A".into(),
+            GroundTest | Prints => "PRESS A".into(),
             Building => pick(p.dev_place, "PLACE (YOU PICK)", "AUTO (IT BUILDS ITSELF)").into(),
         }
     }
@@ -138,7 +140,7 @@ impl Dev {
             GentleBore => p.dev_gentle = !p.dev_gentle,
             Ground => p.dev_old_ground = !p.dev_old_ground,
             GroundDetail => p.dev_fine_ground = !p.dev_fine_ground,
-            GroundTest => {}
+            GroundTest | Prints => {}
             Building => p.dev_place = !p.dev_place,
         }
     }
@@ -162,6 +164,7 @@ impl Dev {
             GentleBore => "THE BORE EASES ROUND BENDS AND SLOPES.",
             Ground => "NEW GROUND DIGS. OLD GROUND DOES NOT.",
             GroundDetail => "HOW FINE THE DIGGABLE GROUND IS.",
+            Prints => "WHAT A CITY PRINTS. UP, DOWN: WHAT YOU DID. LEFT, RIGHT: ITS MOOD.",
             GroundTest => "MEASURES THE DIGGABLE GROUND. THE LINES SHOW BELOW.",
             Building => "AUTO, A CITY BUILDS WHAT IT NEEDS. PLACE, YOU PICK.",
         }
@@ -173,7 +176,7 @@ impl Dev {
             Foe | FoeAt | Seed | TunnelSize | GentleBore | Ground | GroundDetail => {
                 Takes::NextStart
             }
-            GroundTest => Takes::Press,
+            GroundTest | Prints => Takes::Press,
         }
     }
     /// Not as the game ships.
@@ -300,6 +303,11 @@ impl App {
             self.click();
             self.ground_wait = 2;
         }
+        if m.accept && k == Prints {
+            self.click();
+            self.show_print(0, 0, Ch::Jackal);
+            return;
+        }
         if m.back {
             self.click();
             (self.dev_page, self.sel) = (None, page);
@@ -310,7 +318,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: [Dev; 19] = [
+    const ALL: [Dev; 20] = [
         Readout,
         Detail,
         Camera,
@@ -330,6 +338,7 @@ mod tests {
         GroundDetail,
         GroundTest,
         Building,
+        Prints,
     ];
     #[test]
     fn every_switch_is_on_one_page() {

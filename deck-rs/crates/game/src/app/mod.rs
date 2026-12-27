@@ -32,9 +32,17 @@ pub enum Screen {
     Play,
     Pause,
     Debrief,
+    /// Every page a city can print (DEVELOPER's PRINTS, `--print`).
+    Prints,
+    /// Walking the Hall of Legends.
+    Hall,
 }
+/// The hall's row on the main menu.
+const HALL_ROW: usize = 3;
 mod dev;
+mod hall;
 mod menus;
+mod paper;
 pub(crate) mod prefs;
 mod tools;
 pub use prefs::*;
@@ -64,6 +72,14 @@ pub struct App {
     raw_was: Raw,
     screen: Screen,
     sel: usize,
+    /// The page printed in dots, at the end of a battle (`paper`).
+    paper: paper::Paper,
+    /// What the Hall of Legends has, and whether this run adds to it (the tools' don't, but in
+    /// a `--legends` of their own).
+    hall: crate::hall::Hall,
+    keeps: bool,
+    /// You, in it.
+    visit: Option<hall::Visit>,
     /// WHAT'S NEW: what came since you last played, and how far down it's scrolled.
     news: Vec<crate::changes::Change>,
     news_at: usize,
@@ -496,7 +512,15 @@ impl App {
         let gl = Gl::new(plat.gl())?;
         let audio = Audio::new(&plat.sdl, prefs.volume);
         let scene = Scene::new(&gl);
+        let tool_run = a.shot.is_some() || a.record.is_some();
+        let legends = a.legends.clone();
+        let keeps = legends.is_some() || !tool_run;
+        let legends = legends.unwrap_or_else(|| config_dir().join("legends"));
         let mut app = App {
+            paper: Default::default(),
+            hall: crate::hall::Hall::load(&legends),
+            keeps,
+            visit: None,
             plat,
             gl,
             audio,
@@ -525,7 +549,7 @@ impl App {
             report: a.report.then(Report::default),
             debug: a.debug,
             demo: a.demo,
-            tool_run: a.shot.is_some() || a.record.is_some(),
+            tool_run,
             tour: false,
             shot: a.shot.clone(),
             record: a.record.clone(),
@@ -555,7 +579,24 @@ impl App {
             dig_rev: false,
             dig_open: None,
         };
+        if let Some((d, f)) = a.print {
+            app.prefs.chassis = MECH_ORDER[a.mech.unwrap_or(0) % MECH_ORDER.len()];
+            app.show_print(
+                d,
+                f,
+                MECH_ORDER[a.print_foe.unwrap_or(1) % MECH_ORDER.len()],
+            );
+        }
+        if let Some([seed, how, feeling]) = a.legend {
+            tools::legend_fight(&mut app.g, seed, how);
+            app.show_legend(feeling);
+        }
+        let hall = a.hall;
+        let (open, walks) = (a.hall_open, a.hall_walk);
         tools::apply(&mut app, a);
+        if let Some(at) = hall {
+            app.tool_hall(at, open, walks);
+        }
         Ok(app)
     }
     pub fn run(&mut self) {
@@ -588,6 +629,8 @@ impl App {
                 if take_pause(&mut m) {
                     (self.screen, self.sel) = (Screen::Pause, 0);
                     self.plat.relative_mouse(false);
+                    // (every way out of a battle but its end is from here)
+                    self.bank();
                 }
                 let mut i = to_input(&self.raw, &self.prefs.controls(), dt as f32);
                 if let Some(c) = &mut self.cam {
@@ -682,8 +725,7 @@ impl App {
                     self.plat.rumble(0.15 * c, 0.1, 40); // charging the jets hums in the hands
                 }
                 if self.g.state == State::Debrief {
-                    (self.screen, self.sel) = (Screen::Debrief, 0);
-                    self.plat.relative_mouse(false);
+                    self.over();
                     if self.g.won && !self.tour {
                         if let Some(mi) = self.prefs.mission {
                             if mi as u32 + 1 > self.prefs.cleared {
@@ -704,7 +746,12 @@ impl App {
             self.audio.tick(if in_match { Some(&self.g) } else { None });
             self.hud.begin(w, h);
             self.scene.cell = self.prefs.dither;
-            if in_match {
+            if self.screen == Screen::Hall {
+                self.draw_hall(&m, dt as f32, w, h);
+                m = MenuPress::default(); // (used up)
+            } else if matches!(self.screen, Screen::Debrief | Screen::Prints) {
+                self.draw_paper(dt as f32, w, h);
+            } else if in_match {
                 let pit = self.pit_cam.map(|c| {
                     let y = self
                         .g
@@ -826,6 +873,7 @@ impl App {
                 }
             }
         }
+        self.bank();
         if !self.tool_run {
             self.prefs.save();
         }

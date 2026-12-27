@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Written, not built** (2026-12-30). Mocked up outside the game; the owner, of the dots: "Go ahead. I like this so far". |
+| Status | **Part 1 built**; parts 2 and 3 wait until the owner has played it. **Deck check: open.** The owner, of the mockups: "Go ahead. I like this so far". |
 | Milestone | Alongside (the look), `../roadmap.md`; the prints are M5's murals, begun early |
 | Depends on | `22-moods-that-last.md` (a city's mood), `27-the-factory-city.md` (its HUD), `01-thunk.md` |
 
@@ -31,6 +31,10 @@ the same battle, three ways.
 Mockups: the demigods and the robots are the game's own models, everything
 else was painted outside it.
 
+**Since then** (`29-legends.md`): the afraid page looks up at you from the ground,
+and the apathetic one is robots having lunch, with you a long way behind them, in
+place of a worn ribbon.
+
 ## The rules of the look
 
 1. **One grid.** 256 by 160 dots, 5 pixels each on the Deck. Words and pictures
@@ -38,8 +42,8 @@ else was painted outside it.
    of pixels that fits, with the page in the middle.
 2. **Four sizes of dot,** and no dot. That is all the shading there is.
 3. **A few flat inks** on one dark page: yellow is you and what's picked,
-   orange the other side, white the facts, red a frightened city's, grey a
-   worn ribbon.
+   orange the other side, white the facts, red a frightened city's, grey you, a
+   long way off.
 4. **One big thing to a page.** Small, busy things turn to mush.
 5. **Every figure is the game's own model,** in a pose it really takes.
 6. **Nothing that says nothing.** No borders, paper, holes, shadows, glows or
@@ -57,14 +61,16 @@ two of a kind it's the last one, since that is what they remember.
 
 | | Deed | Words, devoted | Afraid | Apathetic |
 |---|---|---|---|---|
-| 1 | Landed on a foe | IT STOOD ON A {FOE} FOR US. | IT CAME BACK. | SOMETHING HAPPENED. |
-| 2 | OOPS BUTTON took one down | IT MADE A BIG LIGHT FOR US. | IT MADE THE LIGHT. | IT WAS BRIGHT. |
-| 3 | Punched one down | IT PUNCHED A {FOE} FOR US. | IT HAS FISTS. | THERE WAS A NOISE. |
-| 4 | Shot one down | IT BROKE A {FOE} FOR US. | IT CAME BACK. | SOMETHING BROKE. |
-| 5 | Lost, and fell | IT LAY DOWN FOR US. | IT FELL DOWN. IT WILL GET UP. | IT FELL DOWN. |
-| 6 | Nothing much | IT WENT FOR A WALK. WE SAW IT. | IT IS LOOKING. | NOTHING HAPPENED. |
+| 1 | Landed on a foe | IT STOOD ON A {FOE} FOR US. | IT CAME BACK. | I DUNNO. I WAS MUNCHING. |
+| 2 | OOPS BUTTON took one down | IT MADE A BIG LIGHT FOR US. | IT MADE THE LIGHT. | WHO LEFT THE LIGHT ON. |
+| 3 | Punched one down | IT PUNCHED A {FOE} FOR US. | IT HAS FISTS. | I HEARD A NOISE. IT WAS LUNCH. |
+| 4 | Shot one down | IT BROKE A {FOE} FOR US. | IT CAME BACK. | I WAS ON MY BREAK. |
+| 5 | Lost, and fell | IT LAY DOWN FOR US. | IT FELL DOWN. IT WILL GET UP. | IT IS HAVING A NAP. SO AM I. |
+| 6 | Nothing much | IT WENT FOR A WALK. WE SAW IT. | IT IS LOOKING. | IT WENT OUT. WE HAD LUNCH. |
 
-Under a devoted city's line, WE SAW IT. All drafts: the words are the owner's.
+Under a devoted city's line, WE SAW IT. At ease, the devoted words without FOR
+US. All drafts: the words are the owner's. If you lose, the list still holds:
+they tell of the SKEDADDLE you stood on, and the next page says YOU LOST.
 
 **How each prints**
 
@@ -76,15 +82,23 @@ Under a devoted city's line, WE SAW IT. All drafts: the words are the owner's.
 | **Apathetic** | Small | A row, backs turned | Grey, lines missing | Slow, and it stops at your knees |
 
 **Which city prints.** The nearest one of yours to where you ended, however far
-off. If you have none (missions, plain Free Play), it's printed at ease.
+off. With no cities at all (missions, plain Free Play), it's printed at ease. If
+you've lost them all, it's printed as the last one felt when you lost it.
+
+**So for now most prints are at ease.** Only the demo and losing CITY end with
+a city to ask, since CITY goes on until your last flame is out. DEVELOPER, CITY,
+PRINTS shows every page: up and down for the deed, left and right for the mood,
+A for another foe.
 
 **A foe has to read at a glance.** In the mockup the squashed SKEDADDLE is an
-orange lump. So a foe is always drawn side on, its whole outline clear of
+orange lump. So a foe is always drawn whole and upright, side on with its face
+turned a little our way (dead side on, nobody has an eye), clear of
 yours, a gap of empty dots between you and it, and each kind keeps the one
 thing you know it by (SLOWPOKE's four legs, PURPLE PUNCHER's balls). If one
 still doesn't read, the picture is changed, not explained.
 
-**It prints.** From the top, a line at a time, about 1.2 seconds (0.8
+**It prints.** From the top, a line at a time (eight rows of dots, there and
+back like a print head), about 1.2 seconds (0.8
 devoted, 2 for the other two). Each line is a tick in the hands and a short
 buzz to hear; the last one is a thunk and the page kicks up a dot. A finishes
 it at once, and A again turns the page. It never holds you up.
@@ -130,16 +144,18 @@ read in a fight. In FACTORY TEST it becomes flat dark tiles:
 
 - **Still no textures.** For a print, the demigod is drawn once, small, off to
   the side of a frame that is about to be cleared, and its pixels are read
-  back. Those become a size and an ink for each dot, and the dots are drawn as
+  back. A figure a frame, so it never holds one up. Those become a size and an ink for each dot, and the dots are drawn as
   flat polygons in one mesh. The page then costs one draw.
 - **Printing** only moves how much of the mesh is drawn.
 - **`crates/sim/src/deeds.rs`:** a short log of what you did (what, to whom,
-  when), added to where the kills are counted, and `best(&log)`. It changes
+  when), added to where the kills are counted, and `best(&game)`. It changes
   nothing in the fight.
 - **`crates/game/src/dots.rs`:** the page: words, figures, inks, printing.
-  `prints.rs`: the pages for each deed and mood.
+  `prints.rs`: the pages for each deed and mood. `scene/shoot.rs`: one model
+  drawn alone and read back. `app/paper.rs`: the two pages and the buttons.
 - **Words** in `names.rs`, under the same test as every other line.
-- **Tools:** `--print DEED MOOD` for a still of any page.
+- **Tools:** `--print DEED MOOD` for a still of any page (`--mech`,
+  `--print-foe`).
 
 ## Slices
 
@@ -151,7 +167,8 @@ read in a fight. In FACTORY TEST it becomes flat dark tiles:
 
 ## Not in this pass
 
-- Prints on the city's walls, and keeping old ones (that needs a save).
+- Prints of the real moment, keeping them, and the temple they hang in:
+  `29-legends.md`. On a city's own walls: later than that.
 - Titles a demigod earns (BREAKER OF HOMES), and a mark for each: also a save.
 - Pictures made of letters. Mocked up: foes got lost in it.
 
@@ -173,4 +190,5 @@ read in a fight. In FACTORY TEST it becomes flat dark tiles:
 ## Ask the owner
 
 1. The words above: which to keep?
-2. Which first: the prints, or FACTORY TEST's tiles?
+2. Should leaving CITY from the pause menu print a page too? It's the one place
+   a city's mood is always there to print.

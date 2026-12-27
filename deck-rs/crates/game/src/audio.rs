@@ -1071,6 +1071,59 @@ impl Audio {
             });
         });
     }
+    /// A tiny robot's own foot (docs/specs/29-legends.md): a tick, one foot a little higher.
+    pub fn patter(&mut self, left: bool) {
+        let f = if left { 1250. } else { 1040. };
+        self.blip(Wave::Sine, f, f * 0.6, 0.028, 0.05, 0.);
+    }
+    /// A tiny robot's cheer: two notes up, `loud` 0 to 1.
+    pub fn cheer(&mut self, loud: f32) {
+        self.blip(Wave::Square, 620., 780., 0.09, 0.035 * loud, 0.);
+        self.blip(Wave::Square, 830., 1180., 0.16, 0.035 * loud, 0.1);
+    }
+    fn blip(&mut self, w: Wave, f0: f32, f1: f32, dur: f32, vol: f32, delay: f32) {
+        self.with(|s| {
+            if s.oscs.len() < 40 {
+                s.oscs.push(Osc {
+                    w,
+                    f0,
+                    f1,
+                    dur,
+                    t: 0.,
+                    vol,
+                    pan: 0.,
+                    delay,
+                    ph: 0.,
+                })
+            }
+        });
+    }
+    /// A page printing (docs/specs/28-printed-in-dots.md): a line's short buzz, and the thunk as
+    /// the last one lands.
+    pub fn print_line(&mut self, last: bool) {
+        self.with(|s| {
+            let mut osc = |w, f0, f1, dur, vol| {
+                if s.oscs.len() < 40 {
+                    s.oscs.push(Osc {
+                        w,
+                        f0,
+                        f1,
+                        dur,
+                        t: 0.,
+                        vol,
+                        pan: 0.,
+                        delay: 0.,
+                        ph: 0.,
+                    })
+                }
+            };
+            osc(Wave::Square, 176., 160., 0.035, 0.03);
+            if last {
+                osc(Wave::Sine, 96., 34., 0.22, 0.45);
+                osc(Wave::Square, 240., 90., 0.05, 0.05);
+            }
+        });
+    }
     /// The loops follow the state: the hum with speed and heat, the jets, the servo, your beam, being melted.
     pub fn tick(&mut self, g: Option<&Game>) {
         let mut w = Loops::default();

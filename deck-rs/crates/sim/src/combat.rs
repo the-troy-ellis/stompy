@@ -168,7 +168,9 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
     if id == g.player {
         end_guide(g, true);
         g.m_down = false;
+        g.fell += 1;
     }
+    let stood = (src == Some(g.player) && id != g.player).then(|| g.mechs[id].clone());
     begin_death(g, id);
     if let Some(s) = src {
         g.mechs[s].kill_t = g.time; // its eyes look pleased a beat after
@@ -198,6 +200,9 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
     if src == Some(g.player) {
         g.stats.kills += 1;
         g.last_kill = Some(how);
+        if let Some(stood) = stood {
+            crate::deeds::felled(g, id, how, stood);
+        }
         if g.mechs[id].team != g.p().team && !g.away() {
             let at = g.mechs[id].pos();
             crate::mood::victory(g, at);
@@ -212,7 +217,7 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
     let key = match how {
         Some(HitBy::Stomp) => Vo::KillStomp,
         Some(HitBy::Punch) => Vo::KillPunch,
-        None => Vo::Kill,
+        Some(HitBy::Light) | None => Vo::Kill,
     };
     voice(g, key, None, true, DEATH_BEAT * 1000.); // after the bang, not before
 }

@@ -9,6 +9,7 @@ use crate::gait::LEGS_UP;
 use crate::game::*;
 use crate::geom::{center_of, torso_frame};
 use crate::math::*;
+use crate::records::{odd, Odd};
 
 pub const KNOCK_MIN: f32 = 0.3;
 pub const KNOCK_MAX: f32 = 2.5;
@@ -250,6 +251,7 @@ fn flail_tick(g: &mut Game, id: MechId, dt: f32) {
     } else if f.out >= c.reach * sc {
         f.back = true;
         g.sfx_by(id, Sfx::Chain { back: true }, at);
+        odd(g, id, Odd::Air, 1.);
     }
     g.mechs[id].flail = Some(f);
 }
@@ -307,7 +309,13 @@ fn wreck(g: &mut Game, id: MechId, t: MechId, at: V3, dir: V3, c: &ChainDef) {
     if t == g.player {
         g.sfx(Sfx::Ring, None);
     }
-    g.farthest_shove = g.farthest_shove.max(v);
+    shoved(g, id, v);
+}
+/// The farthest you sent anybody (or, watching, that anybody did).
+fn shoved(g: &mut Game, by: MechId, v: f32) {
+    if by == g.player || g.watching() {
+        g.farthest_shove = g.farthest_shove.max(v);
+    }
 }
 pub fn melee_tick(g: &mut Game, id: MechId, dt: f32) {
     flail_tick(g, id, dt);
@@ -363,12 +371,13 @@ pub fn melee_tick(g: &mut Game, id: MechId, dt: f32) {
                     if t == g.player { None } else { Some(p) },
                 );
                 g.sfx_by(id, Sfx::Punch { hit: true }, p);
-                g.farthest_shove = g.farthest_shove.max(v);
+                shoved(g, id, v);
             }
             None => {
                 let c = center_of(&g.mechs[id]);
                 feel(g, Feel::Whiff, Some(id), 1., 0., None, None);
                 g.sfx_by(id, Sfx::Punch { hit: false }, c);
+                odd(g, id, Odd::Air, 1.);
             }
         }
     }

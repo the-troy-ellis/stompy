@@ -9,6 +9,7 @@ use crate::feel::feel;
 use crate::game::*;
 use crate::geom::{center_of, gun_at, ray_hit};
 use crate::math::*;
+use crate::records::{odd, Odd};
 
 fn fusion_weapon(m: &Mech) -> Option<usize> {
     m.w.iter()
@@ -132,6 +133,7 @@ pub fn fusion_fire(g: &mut Game, id: MechId, wi: usize, mz: V3, t: MechId) {
     m.shutdown = true;
     m.w[wi].cd = d.cd;
     m.fusion = FusionScan::default();
+    odd(g, id, Odd::Naps, 1.);
     feel(
         g,
         Feel::FusionFire,
@@ -210,6 +212,7 @@ pub fn update_pulses(g: &mut Game, dt: f32) {
             crate::bite::blast(g, pu.b, dmg, r, None, pu.shooter);
             if g.mechs[pu.target].alive {
                 g.mechs[pu.target].hp[Sec::T.i()] = 0.;
+                g.mechs[pu.target].last_hit = Some(HitBy::Light);
                 destroy(g, pu.target, Some(pu.shooter));
             }
         }

@@ -385,6 +385,9 @@ fn smoke(g: &mut Game, mouth: V3, dt: f32) {
 pub fn capture(g: &mut Game, c: usize, team: u8) {
     let (camp, was) = (g.cities[c].camp, g.cities[c].team);
     let mine = g.p().team;
+    if was == mine {
+        g.last_felt = Some(crate::deeds::feeling_of(g, c));
+    }
     let city = &mut g.cities[c];
     city.team = team;
     city.made.clear();

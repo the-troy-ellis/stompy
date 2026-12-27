@@ -326,6 +326,8 @@ pub struct Foot {
 pub enum HitBy {
     Punch,
     Stomp,
+    /// The OOPS BUTTON.
+    Light,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SwingPhase {
@@ -954,9 +956,19 @@ pub struct Game {
     pub mission: Option<usize>,
     pub stats: Stats,
     pub farthest_shove: f32,
+    /// How many times you fell.
+    pub fell: u32,
+    /// The odd things you did, till the hall has them (`records.rs`).
+    pub odds: crate::records::Odds,
     pub punch_ready: bool,
     pub death: DeathInfo,
     pub last_kill: Option<Option<HitBy>>,
+    /// Every foe you brought down yourself, and how (`deeds.rs`).
+    pub deeds: Vec<crate::deeds::Did>,
+    /// The two of you at the biggest of them.
+    pub moment: Option<Box<crate::deeds::Moment>>,
+    /// How the last city you lost felt about you as it fell.
+    pub last_felt: Option<crate::deeds::Feeling>,
     pub voice: VoiceBook,
 }
 impl Game {
@@ -984,7 +996,7 @@ impl Game {
         if self.won {
             if self.stats.taken <= 0. {
                 Verdict::Untouched
-            } else if matches!(self.last_kill, Some(Some(_))) {
+            } else if matches!(self.last_kill, Some(Some(HitBy::Punch | HitBy::Stomp))) {
                 Verdict::Punched
             } else {
                 Verdict::Won
