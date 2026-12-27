@@ -187,6 +187,11 @@ fn pipe_is_laid_corner_by_corner_from_the_wheel_and_a_shop_snaps_to_it() {
             py: a.cos(),
             ..input()
         };
+        let open = Input {
+            wheel: true,
+            ..input()
+        };
+        steps(g, &open, 1);
         steps(g, &i, 2);
         steps(g, &input(), 1);
     };

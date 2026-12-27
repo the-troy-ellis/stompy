@@ -1014,7 +1014,7 @@ fn surgeon_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, o: &HudOpt
     let wheel = city.surgeon.wheel;
     if wheel {
         let keys = if o.pad {
-            "RIGHT STICK POINT   LET GO OF Y TO TAKE IT"
+            "LEFT STICK POINT   LET GO OF Y TO TAKE IT"
         } else {
             "MOUSE OR ARROWS POINT   LET GO OF E TO TAKE IT"
         };

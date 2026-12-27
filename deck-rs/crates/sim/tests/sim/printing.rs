@@ -23,9 +23,10 @@ fn cap_temple(g: &mut Game, c: usize) {
     }
 }
 
-/// Y held, the right stick at slice `k` of the wheel, then let go: what it points at is in hand.
+/// Y held, the left stick at slice `k` of the wheel, then let go: what it points at is in hand.
 pub(crate) fn take(g: &mut Game, k: usize) {
     let a = k as f32 * std::f32::consts::TAU / wheel::SLICES.len() as f32;
+    update(g, &press(|i| i.wheel = true), DT);
     update(
         g,
         &press(|i| (i.wheel, i.px, i.py) = (true, a.sin(), a.cos())),

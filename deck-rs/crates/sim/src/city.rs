@@ -44,6 +44,8 @@ const CURSOR_STOP: f32 = 30.;
 /// that this fast (a share a second).
 pub const SNAP: [f32; 2] = [9., 20.];
 const SETTLE: f32 = 14.;
+/// After the wheel, the stick is let go once it leans less than this.
+const SPENT: f32 = 0.2;
 /// The head comes round to the cursor in its own time: a share a second, and at most this fast
 /// (rad/s).
 const HEAD: f32 = 3.;
@@ -156,6 +158,10 @@ pub struct Surgeon {
     pub wheel: bool,
     pub slice: usize,
     pub point: (f32, f32),
+    /// How the stick leant as the wheel opened: till it's moved from there it points at nothing.
+    pub leant: Option<(f32, f32)>,
+    /// The wheel had the stick: the cursor doesn't move till it's been let go.
+    pub spent: bool,
 }
 impl Surgeon {
     pub fn new(base: V3) -> Surgeon {
@@ -183,6 +189,8 @@ impl Surgeon {
             wheel: false,
             slice: 0,
             point: (0., 0.),
+            leant: None,
+            spent: false,
         }
     }
     pub fn top(&self) -> V3 {
@@ -547,7 +555,6 @@ pub fn control(g: &mut Game, i: &Input, dt: f32) {
     }
     let s = &mut g.cities[c].surgeon;
     if !s.wheel {
-        // (While the wheel is open the right stick points at it instead.)
         s.look += i.twist * LOOK_RATE * dt + i.twist_by;
         s.zoom = clamp(s.zoom - i.pitch * ZOOM_RATE * dt, 0., 1.);
     }
@@ -559,11 +566,13 @@ fn steer(g: &mut Game, c: usize, i: &Input, dt: f32) {
     let was = snapped(g, c);
     let was_on = g.cities[c].surgeon.on;
     let s = &mut g.cities[c].surgeon;
+    let (thr, turn) = if s.spent { (0., 0.) } else { (i.thr, i.turn) };
+    s.spent &= s.wheel || hypot2(i.thr, i.turn) > SPENT;
     let (f, l) = (
         v3(s.look.sin(), 0., s.look.cos()),
         v3(s.look.cos(), 0., -s.look.sin()),
     );
-    let lean = f * i.thr + l * i.turn;
+    let lean = f * thr + l * turn;
     let k = lean.len().min(1.);
     let pushed = k > 0.05;
     let (want, rate) = if pushed {

@@ -606,7 +606,12 @@ impl App {
                             stompy_sim::wheel::slices(&self.g, c).len()
                         });
                     let a = k as f32 * std::f32::consts::TAU / n as f32;
-                    (i.wheel, i.px, i.py) = (true, a.sin(), a.cos());
+                    // (open first, then pointed)
+                    let up = self.g.surgeon().map(|c| &self.g.cities[c].surgeon);
+                    i.wheel = true;
+                    if up.is_some_and(|s| s.wheel) {
+                        (i.px, i.py) = (a.sin(), a.cos());
+                    }
                 }
                 i.energy |= self.tool_zap;
                 i.city |= self.tool_city;

@@ -44,7 +44,13 @@ changes.
 - **Hold Y** and the wheel opens on the left (its middle about a quarter of
   the way across and halfway down, about 430 px across). The view and the
   gaze stay put.
-- **The right stick picks a slice** (pointed, past a dead zone; let go of the
+- **The left stick picks a slice** (it was the right one till 2026-12-27; the
+  owner: "it doesn't make any sense for the wheel button to be y and the wheel
+  control to be the right stick. Those two are right next to each other and
+  its hard to contort your hand to do that"). The cursor stays put meanwhile,
+  and after it till the stick is let go. Opened on the move, the wheel waits
+  for the stick to go some other way before it takes it for pointing.
+  (Pointed, past a dead zone; let go of the
   stick and the last one pointed at stays picked). The picked slice is
   amber; the rest are green, or dim if they aren't there yet.
 - **The middle says what it is**: its name, a board-book line ("MAKES
@@ -105,8 +111,8 @@ Up at the surgeon. Changed from `13-furnace-and-surgeon.md`:
 
 | Pad | Keys | Does |
 |---|---|---|
-| Left stick | WASD | The gaze, as now. With a plan in hand, it goes with it. |
-| Right stick | Arrows | Turn the view and zoom, as now. While Y is held, pick a slice. |
+| Left stick | WASD | The gaze, as now. With a plan in hand, it goes with it. While Y is held, pick a slice (the arrows and the mouse too). |
+| Right stick | Arrows | Turn the view and zoom, as now. |
 | Y held | E held | The wheel. Let go: the picked one is in hand. |
 | A | Space | Place what's in hand at the gaze. |
 | B | Tab | Drop what's in hand; with nothing in hand, over to your next city, as now. |

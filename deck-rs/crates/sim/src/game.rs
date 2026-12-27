@@ -54,7 +54,7 @@ pub struct Input {
     pub flick: i32,
     /// A press: a dash the way the left stick points (docs/specs/15-dash.md).
     pub dash: bool,
-    /// Up at a surgeon (docs/specs/16-city-menus.md): Y held, the wheel open; and the right stick
+    /// Up at a surgeon (docs/specs/16-city-menus.md): Y held, the wheel open; and the left stick
     /// as it leans (`px` right, `py` up, -1..1, no curve), what the wheel points at.
     pub wheel: bool,
     pub px: f32,

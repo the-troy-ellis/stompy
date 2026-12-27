@@ -1,5 +1,5 @@
 //! The surgeon's wheel (docs/specs/16-city-menus.md; the owner, 2026-12-04, of four mockups: "A",
-//! the wheel round the gaze). Hold Y and it opens; the right stick (or the mouse) points at a
+//! the wheel round the gaze). Hold Y and it opens; the left stick (or the mouse) points at a
 //! slice; let go and what it points at is in hand (`Surgeon::build`, `Surgeon::choice`): the
 //! plan stands at the cursor and goes with it, A places it, B drops it. STEP IN steps into the
 //! body the cursor is on, or the nearest to it, as you let go. Slices for what isn't there yet
@@ -55,6 +55,8 @@ pub const SHOPS: [Kind; 3] = [Kind::Legs, Kind::Body, Kind::Guns];
 /// A held this long puts a job first; B held this long takes something away (s).
 pub const HOLD: f32 = 0.4;
 pub const DROP: f32 = 0.6;
+/// How far the stick moves from how it leant as the wheel opened before it points.
+const MOVED: f32 = 0.35;
 /// The slices of city `c`'s wheel.
 pub fn slices(g: &Game, c: usize) -> &'static [Slice] {
     if g.cities[c].works.is_some() {
@@ -105,8 +107,8 @@ pub fn slice_of(n: usize, x: f32, y: f32) -> Option<usize> {
     Some(((a / (TAU / n as f32)).round() as usize) % n)
 }
 
-/// The wheel's presses up at city `c`'s surgeon. Returns whether it took the input (the right
-/// stick picks while the wheel is open, so it doesn't turn the view; B drops what's in hand
+/// The wheel's presses up at city `c`'s surgeon. Returns whether it took the input (the left
+/// stick picks while the wheel is open, so it doesn't move the cursor; B drops what's in hand
 /// rather than going to the next city).
 pub fn control(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
     let on = slices(g, c);
@@ -117,6 +119,7 @@ pub fn control(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
         if !s.wheel {
             s.wheel = true;
             s.point = (0., 0.);
+            (s.leant, s.spent) = (Some((i.px, i.py)), true);
             g.sfx(Sfx::Pick, None);
         }
         let s = &mut g.cities[c].surgeon;
@@ -127,8 +130,18 @@ pub fn control(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
         );
         let m = hypot2(mx, my).max(1.);
         s.point = (mx / m, my / m);
-        let at =
-            slice_of(on.len(), i.px, i.py).or_else(|| slice_of(on.len(), s.point.0, s.point.1));
+        // (as it leant when the wheel opened, it was moving the cursor, not pointing)
+        if s.leant
+            .is_some_and(|l| hypot2(i.px - l.0, i.py - l.1) > MOVED)
+        {
+            s.leant = None;
+        }
+        let stick = if s.leant.is_some() {
+            None
+        } else {
+            slice_of(on.len(), i.px, i.py)
+        };
+        let at = stick.or_else(|| slice_of(on.len(), s.point.0, s.point.1));
         if let Some(k) = at.filter(|&k| k != s.slice) {
             s.slice = k;
             g.sfx(Sfx::Pick, None);
