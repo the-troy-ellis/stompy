@@ -307,7 +307,13 @@ fn wreck(g: &mut Game, id: MechId, t: MechId, at: V3, dir: V3, c: &ChainDef) {
     if t == g.player {
         g.sfx(Sfx::Ring, None);
     }
-    g.farthest_shove = g.farthest_shove.max(v);
+    shoved(g, id, v);
+}
+/// The farthest you sent anybody (or, watching, that anybody did).
+fn shoved(g: &mut Game, by: MechId, v: f32) {
+    if by == g.player || g.watching() {
+        g.farthest_shove = g.farthest_shove.max(v);
+    }
 }
 pub fn melee_tick(g: &mut Game, id: MechId, dt: f32) {
     flail_tick(g, id, dt);
@@ -363,7 +369,7 @@ pub fn melee_tick(g: &mut Game, id: MechId, dt: f32) {
                     if t == g.player { None } else { Some(p) },
                 );
                 g.sfx_by(id, Sfx::Punch { hit: true }, p);
-                g.farthest_shove = g.farthest_shove.max(v);
+                shoved(g, id, v);
             }
             None => {
                 let c = center_of(&g.mechs[id]);

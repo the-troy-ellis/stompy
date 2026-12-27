@@ -40,6 +40,9 @@ const A_FRAME: usize = 2;
 const SMALL: (i32, i32) = (200, 150);
 const BIG: (i32, i32) = (640, 480);
 const FOV: f32 = 0.5;
+/// How much ground is left between you and one you shot (m, for one of size 1).
+const BETWEEN: f32 = 8.;
+
 /// The same from under you: square, and wide.
 const LOOM: i32 = 240;
 const LOOM_FOV: f32 = 1.7;
@@ -76,7 +79,30 @@ fn stood(m: &Moment) -> Game {
     for m in &mut g.mechs {
         m.flash.frame = 0; // (a muzzle's flash is a star on the page)
     }
+    // (shut down by then, as the OOPS BUTTON will do, its eye's as it was when it let go)
+    let you = &mut g.mechs[0];
+    (you.shutdown, you.heat) = (false, 0.);
+    if matches!(m.did.deed, Deed::Shot | Deed::Light) {
+        closer(&mut g);
+    }
     g
+}
+/// A shot can go a long way, and the two of you would be specks: the ground between you is left
+/// out of the picture. You stand and face just as you did.
+fn closer(g: &mut Game) {
+    let (you, foe) = (&g.mechs[0], &g.mechs[1]);
+    let apart = hypot2(foe.x - you.x, foe.z - you.z);
+    let want = you.radius() + foe.radius() + BETWEEN * you.ch.scale.max(foe.ch.scale);
+    if apart <= want {
+        return;
+    }
+    let by = (you.pos() - foe.pos()) * (1. - want / apart);
+    let foe = &mut g.mechs[1];
+    (foe.x, foe.y, foe.z) = (foe.x + by.x, foe.y + by.y, foe.z + by.z);
+    for f in &mut foe.feet {
+        (f.pos, f.from) = (f.pos + by, f.from + by);
+    }
+    foe.flail = None; // (its ball's where it was)
 }
 impl Search {
     pub fn new(m: &Moment, rooms: Vec<Room>, feeling: Feeling) -> Search {
@@ -212,15 +238,15 @@ fn cams(g: &Game, deed: Deed) -> Vec<Cam> {
     );
     let r = hypot2(across, high - low) / 2. * 1.1;
     let face = dir_of(you.view_yaw(), 0.);
-    // A punch is seen from the side, or its chain's a dot and the foe's in the way.
+    // All but a stomp are seen from the side, or a chain's a dot and the foe's in the way.
     let along = v3(foe.x - you.x, 0., foe.z - you.z).norm();
-    let punch = deed == Deed::Punch;
+    let from_side = deed != Deed::Stomp;
     let mut out = vec![];
     for up in UP {
         for k in 0..ROUND {
             let a = k as f32 / ROUND as f32 * TAU;
             let to = v3(a.sin() * up.cos(), up.sin(), a.cos() * up.cos());
-            let side = !punch || (up == UP[0] && to.dot(along).abs() < 0.9);
+            let side = !from_side || (up == UP[0] && to.dot(along).abs() < 0.9);
             if side && to.dot(face) > -0.35 {
                 out.push(Cam {
                     eye: at + to * (r / (FOV / 2.).sin()),
@@ -389,6 +415,50 @@ mod tests {
         for c in stomp.iter().chain(&punch) {
             assert!(c.eye.y > g.p().y, "never under the ground");
         }
+    }
+    #[test]
+    fn one_shot_from_a_long_way_off_is_brought_nearer_as_it_stood() {
+        let mut g = Game::new(3);
+        let (day, sky) = (TimeOfDay::Dusk, Weather::Clear);
+        start_free_play(
+            &mut g,
+            Biome::Dusk,
+            day,
+            sky,
+            1,
+            3,
+            Ch::Kestrel,
+            Diff::Normal,
+            true,
+        );
+        let mut foe = g.mechs[1].clone();
+        let was = foe.feet[0].pos - foe.pos();
+        foe.y += 60.;
+        for f in &mut foe.feet {
+            f.pos.y += 60.;
+        }
+        let far = (foe.pos() - g.p().pos()).norm();
+        let did = stompy_sim::deeds::Did {
+            deed: Deed::Shot,
+            foe: Some(foe.key()),
+            at: 5.,
+        };
+        let you = g.p().clone();
+        let yaw = foe.view_yaw();
+        let g = stood(&Moment {
+            did,
+            you,
+            foe,
+            frame: 9,
+        });
+        let foe = &g.mechs[1];
+        let to = foe.pos() - g.p().pos();
+        assert!(
+            hypot2(to.x, to.z) < 40. && to.norm().dot(far) > 0.999,
+            "{to:?}"
+        );
+        assert!((foe.feet[0].pos - foe.pos() - was).len() < 0.01 && foe.view_yaw() == yaw);
+        assert!(cams(&g, Deed::Shot).len() >= 6);
     }
     #[test]
     fn a_frightened_citys_picture_has_your_head_at_its_top_and_runs_off_it() {

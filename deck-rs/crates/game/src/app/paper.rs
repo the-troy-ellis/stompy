@@ -3,8 +3,10 @@
 //! PRINTS: every page there is, to look through.
 use super::*;
 use crate::dots::{Print, LINES, PAPER};
+use crate::hall::{name_now, Legend};
 use crate::prints::{self, Making, Order};
 use stompy_sim::deeds::{self, Deed, Feeling, Moment};
+use stompy_sim::records::{Feat, Record};
 
 #[derive(Default)]
 pub(super) struct Paper {
@@ -21,6 +23,11 @@ pub(super) struct Paper {
     making: Option<Making>,
     /// The page, and what it was made for: the picked choice, the screen's size.
     print: Option<(Print, (usize, i32, i32))>,
+    /// The picture's to be hung in the Hall of Legends once it's made; and it's been made.
+    keep: bool,
+    made: bool,
+    /// The records this battle beat, and what they were.
+    beaten: Vec<(Feat, Record)>,
 }
 /// The numbers come out quick, and never hold up the choice.
 const NUMBERS: f32 = 0.35;
@@ -42,10 +49,13 @@ impl Paper {
             arms: deeds::moment(g).map_or(0, |m| lost_arms(&m.you)),
         });
         self.show(gl, order, deeds::moment(g).cloned().map(Box::new));
+        self.keep = true;
     }
     fn show(&mut self, gl: &Gl, order: Option<Order>, moment: Option<Box<Moment>>) {
         (self.order, self.numbers) = (order, order.is_none());
         self.moment = moment;
+        (self.keep, self.made) = (false, false);
+        self.beaten.clear();
         self.again(gl);
     }
     /// The page there is thrown away, and the next printed from its top.
@@ -56,8 +66,12 @@ impl Paper {
             p.free(gl);
         }
     }
-    /// A on the picture: what's left of it comes out at once; all out, the page turns (true).
+    /// A on the picture: what's left of it comes out at once; all out, the page turns (true),
+    /// but never before it's been made, or there'd be no legend of it.
     fn press(&mut self) -> bool {
+        if !self.made {
+            return false;
+        }
         if self.t < self.secs() {
             self.t = self.secs();
             return false;
@@ -112,10 +126,26 @@ impl App {
                     }
                     page
                 }
-                _ => Some(prints::numbers(&self.g, &self.after().0, self.sel)),
+                _ => {
+                    let told = &self.paper.beaten;
+                    Some(prints::numbers(&self.g, &self.after().0, self.sel, told))
+                }
             };
             if let Some(page) = &page {
                 self.paper.making = None;
+                if let Some(o) = self.paper.order.filter(|_| !numbers) {
+                    self.paper.made = true;
+                    if std::mem::take(&mut self.paper.keep) && self.keeps {
+                        self.hall.keep(Legend {
+                            name: name_now(),
+                            deed: o.deed,
+                            feeling: o.feeling,
+                            you: o.you,
+                            foe: o.foe,
+                            page: page.clone(),
+                        });
+                    }
+                }
                 let new = (Print::new(&self.gl, page), key);
                 if let Some((p, _)) = self.paper.print.replace(new) {
                     p.free(&self.gl);
@@ -151,6 +181,16 @@ impl App {
         self.gl.begin(w, h, PAPER);
         if let Some((print, _)) = &self.paper.print {
             print.draw(&mut self.gl, w, h, out, kick as u8 as f32);
+        }
+    }
+    /// A battle's over (or left): its page, its legend, and the records it beat.
+    pub(super) fn over(&mut self) {
+        (self.screen, self.sel) = (Screen::Debrief, 0);
+        self.plat.relative_mouse(false);
+        self.paper.start(&self.gl, &self.g);
+        self.paper.beaten = stompy_sim::records::enter(&mut self.hall.records, &self.g);
+        if self.keeps && !self.g.watching() {
+            self.hall.save_own();
         }
     }
     /// The end of a battle: A finishes the picture, A again turns to the numbers.
@@ -248,6 +288,8 @@ mod tests {
                 t: 0.1,
                 ..Default::default()
             };
+            assert!(!p.press() && p.t == 0.1, "not before there's a page");
+            p.made = true;
             assert!(p.out() < LINES as f32);
             assert!(!p.press() && !p.numbers, "{feeling:?}");
             assert_eq!(p.out(), LINES as f32, "all of it, at once");

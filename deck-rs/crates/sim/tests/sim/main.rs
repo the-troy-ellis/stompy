@@ -32,6 +32,7 @@ mod ore_chunks;
 mod ore_loop;
 mod printing;
 mod raids;
+mod records;
 mod sticks;
 mod stress;
 mod strip;

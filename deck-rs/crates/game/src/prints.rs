@@ -10,6 +10,7 @@ use stompy_sim::data::names::{print_line, PRINT_ARMS, PRINT_SEEN};
 use stompy_sim::data::*;
 use stompy_sim::deeds::{Deed, Feeling, Moment};
 use stompy_sim::math::*;
+use stompy_sim::records::{Feat, Record};
 use stompy_sim::state::*;
 use stompy_sim::update::update;
 use stompy_sim::*;
@@ -165,6 +166,7 @@ fn plan_real(o: &Order, room: usize) -> Plan {
     p.puts
         .retain(|q| matches!(q.who, Who::Bot(..)) && (!under || q.x1 <= UNDER));
     p.shots.clear();
+    p.light = None;
     if matches!(o.feeling, Feeling::Devoted | Feeling::AtEase) {
         p.lines = words(o, under).0;
     }
@@ -489,7 +491,7 @@ impl Making {
         }
         (self.figs.len() == self.plan.puts.len()).then(|| {
             let real = self.found.as_ref().map(|f| (f, rooms(&self.order)[f.room]));
-            ink(&self.plan, &self.figs, real, self.order.feeling)
+            ink(&self.plan, &self.figs, real, &self.order)
         })
     }
 }
@@ -556,9 +558,9 @@ fn figure(
     }
 }
 /// The two of you as you really stood, the nearer one last, in ink for how the city feels.
-fn real(p: &mut Page, f: &Found, room: &Room, feeling: Feeling) {
+fn real(p: &mut Page, f: &Found, room: &Room, o: &Order) {
     let x = room.x0 + (room.x1 - room.x0 - f.you.w as i32) / 2;
-    let (you, foe) = match feeling {
+    let (you, mut foe) = match o.feeling {
         Feeling::Devoted => (
             (Take::Shade(0.45), Ink::Yellow, Ink::White),
             (Take::Shade(0.25), Ink::Orange, Ink::White),
@@ -579,33 +581,73 @@ fn real(p: &mut Page, f: &Found, room: &Room, feeling: Feeling) {
         ),
     };
     let Some(them) = &f.foe else { return };
+    let y = room.foot - f.you.h as i32;
+    let [x0, x1, y0, y1] = them.span();
+    let at = (x + (x0 + x1) / 2, y + (y0 + y1) / 2);
+    let bright = o.feeling != Feeling::Apathetic;
+    if o.deed == Deed::Light && bright {
+        // Dark against the big light.
+        let r = (x1 - x0).max(y1 - y0) / 2 + 6;
+        disc(p, at, r, Some(room));
+        foe.0 = Take::Dark;
+    }
     let mut both = [(them, foe), (&f.you, you)];
     if !f.near {
         both.reverse();
     }
     for (fig, (take, ink, eye)) in both {
-        p.put(fig, x, room.foot, take, ink, eye, 1);
+        let gap = if take == Take::Dark { 0 } else { 1 };
+        p.put(fig, x, room.foot, take, ink, eye, gap);
     }
-}
-fn ink(plan: &Plan, figs: &[Option<Fig>], found: Option<(&Found, Room)>, feeling: Feeling) -> Page {
-    let mut p = Page::default();
-    if let Some((cx, cy, r)) = plan.light {
-        for y in cy - r..=cy + r {
-            for x in cx - r..=cx + r {
-                if hypot2((x - cx) as f32, (y - cy) as f32) < r as f32 {
-                    p.dot(x, y, 1., Ink::White);
-                }
+    if o.deed == Deed::Shot && bright {
+        // What you hit it with, on its way across what's between you.
+        let [a0, a1, b0, b1] = f.you.span();
+        let right = at.0 > x + (a0 + a1) / 2;
+        let (from, to) = if right { (a1, x0) } else { (a0, x1) };
+        let (from, to) = (x + from, x + to);
+        let high = y + b0 + (b1 - b0) * 2 / 5;
+        if (to - from).abs() >= 10 && (to > from) == right {
+            for k in -1..=1 {
+                shot(p, [from, high + k * 7, to, at.1 + k * 5]);
             }
         }
     }
-    if feeling == Feeling::Apathetic {
+}
+/// The big light, kept inside `room` if there's one.
+fn disc(p: &mut Page, (cx, cy): (i32, i32), r: i32, room: Option<&Room>) {
+    for y in cy - r..=cy + r {
+        for x in cx - r..=cx + r {
+            let on = room.is_none_or(|m| x >= m.x0 && y >= m.y0 && y <= m.foot);
+            if on && hypot2((x - cx) as f32, (y - cy) as f32) < r as f32 {
+                p.dot(x, y, 1., Ink::White);
+            }
+        }
+    }
+}
+fn shot(p: &mut Page, [x0, y0, x1, y1]: [i32; 4]) {
+    let n = (x1 - x0).abs().max(1);
+    for k in (0..n).filter(|k| k % 6 < 4) {
+        p.dot(
+            x0 + k * (x1 - x0).signum(),
+            y0 + (y1 - y0) * k / n,
+            1.,
+            Ink::White,
+        );
+    }
+}
+fn ink(plan: &Plan, figs: &[Option<Fig>], found: Option<(&Found, Room)>, o: &Order) -> Page {
+    let mut p = Page::default();
+    if let Some((cx, cy, r)) = plan.light {
+        disc(&mut p, (cx, cy), r, None);
+    }
+    if o.feeling == Feeling::Apathetic {
         // The ground, a long way back.
         for x in (0..W as i32).step_by(3) {
             p.dot(x, FAR_OFF.foot, 0.3, Ink::Grey);
         }
     }
     if let Some((f, room)) = found {
-        real(&mut p, f, &room, feeling);
+        real(&mut p, f, &room, o);
     }
     for (put, f) in plan.puts.iter().zip(figs) {
         let Some(f) = f else { continue };
@@ -617,11 +659,8 @@ fn ink(plan: &Plan, figs: &[Option<Fig>], found: Option<(&Found, Room)>, feeling
         let gap = if put.take == Take::Dark { 0 } else { 2 };
         p.put(f, x, put.foot, put.take, put.ink, put.eye, gap);
     }
-    for &[x0, y0, x1, y1] in &plan.shots {
-        let n = (x1 - x0).max(1);
-        for k in (0..n).filter(|k| k % 6 < 4) {
-            p.dot(x0 + k, y0 + (y1 - y0) * k / n, 1., Ink::White);
-        }
+    for &s in &plan.shots {
+        shot(&mut p, s);
     }
     for &(x, y, r) in &plan.lunch {
         p.lunch(x, y, r, Ink::Orange);
@@ -633,16 +672,22 @@ fn ink(plan: &Plan, figs: &[Option<Fig>], found: Option<(&Found, Room)>, feeling
 }
 
 /// The second page: how it went, and what next. `rows` are the choices, `sel` the picked one.
-pub fn numbers(g: &Game, rows: &[&str], sel: usize) -> Page {
-    use stompy_sim::data::names::{verdict, TOUR_END};
+/// `told`: the records it beat, and what they were.
+pub fn numbers(g: &Game, rows: &[&str], sel: usize, told: &[(Feat, Record)]) -> Page {
+    use stompy_sim::data::names::{feat_line, feat_name, verdict, TOUR_END, WENT_HOME};
     let mut p = Page::default();
+    let left = g.state == State::Play;
     let (big, ink) = if g.won {
         ("YOU WON", Ink::Yellow)
+    } else if left {
+        (WENT_HOME, Ink::White)
     } else {
         ("YOU LOST", Ink::Red)
     };
-    p.text(8, 10, 5, big, 1., ink);
-    p.text(8, 52, 1, verdict(g.verdict()), 1., Ink::White);
+    p.text(8, 10, if left { 4 } else { 5 }, big, 1., ink);
+    if !left {
+        p.text(8, 52, 1, verdict(g.verdict()), 1., Ink::White);
+    }
     let t = g.time as i32;
     let mut facts = vec![
         ("TIME", format!("{}:{:02}", t / 60, t % 60)),
@@ -674,6 +719,19 @@ pub fn numbers(g: &Game, rows: &[&str], sel: usize) -> Page {
     if g.tour.is_some() && g.won {
         for (k, l) in wrap(TOUR_END, 40).iter().enumerate() {
             p.text(8, 142 + k as i32 * 9, 1, l, 1., Ink::Orange);
+        }
+    } else {
+        // (the first of anything is no news)
+        let news = told.iter().filter_map(|(f, was)| Some((f, was.best?)));
+        for (k, (f, was)) in news.take(2).enumerate() {
+            let now = f.of(g).unwrap_or(was);
+            let l = format!(
+                "{} {}  WAS {}",
+                feat_name(*f),
+                feat_line(*f, now),
+                feat_line(*f, was)
+            );
+            p.text(8, 143 + k as i32 * 9, 1, &l, 1., Ink::Yellow);
         }
     }
     p
@@ -772,7 +830,7 @@ mod tests {
             let plan = plan(&o);
             let stand_in = |q: &Put| Some(Fig::block((q.x1 - q.x0) as usize, q.h as usize));
             let figs: Vec<_> = plan.puts.iter().map(stand_in).collect();
-            let page = ink(&plan, &figs, None, o.feeling);
+            let page = ink(&plan, &figs, None, &o);
             assert!(page.inked() > 500, "{o:?}: {}", page.inked());
         }
     }
@@ -799,11 +857,18 @@ mod tests {
         g.stats.kills = 128;
         for won in [true, false] {
             g.won = won;
-            let p = numbers(&g, &["NEXT MISSION", "REPLAY", "MAIN MENU"], 0);
+            let p = numbers(&g, &["NEXT MISSION", "REPLAY", "MAIN MENU"], 0, &[]);
             assert!(p.inked() > 500);
         }
         // (the widest choice in its bar, the widest number short of the choices)
         assert!(168 + "NEXT MISSION".len() * 6 <= 164 + 88);
         assert!(104 + "9999 OF".len() * 6 <= 160);
+        // (and the longest record)
+        for f in Feat::ALL {
+            use stompy_sim::data::names::{feat_line, feat_name};
+            let n = feat_name(f).len() + 2 * feat_line(f, 9999.).len() + 7;
+            assert!(8 + n * 6 <= W, "{f:?}: {n}");
+        }
+        assert!(8 + stompy_sim::data::names::WENT_HOME.len() * 24 <= W);
     }
 }

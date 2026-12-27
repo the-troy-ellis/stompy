@@ -69,6 +69,10 @@ pub struct App {
     sel: usize,
     /// The page printed in dots, at the end of a battle (`paper`).
     paper: paper::Paper,
+    /// What the Hall of Legends has, and whether this run adds to it (the tools' don't, but in
+    /// a `--legends` of their own).
+    hall: crate::hall::Hall,
+    keeps: bool,
     /// WHAT'S NEW: what came since you last played, and how far down it's scrolled.
     news: Vec<crate::changes::Change>,
     news_at: usize,
@@ -501,8 +505,14 @@ impl App {
         let gl = Gl::new(plat.gl())?;
         let audio = Audio::new(&plat.sdl, prefs.volume);
         let scene = Scene::new(&gl);
+        let tool_run = a.shot.is_some() || a.record.is_some();
+        let legends = a.legends.clone();
+        let keeps = legends.is_some() || !tool_run;
+        let legends = legends.unwrap_or_else(|| config_dir().join("legends"));
         let mut app = App {
             paper: Default::default(),
+            hall: crate::hall::Hall::load(&legends),
+            keeps,
             plat,
             gl,
             audio,
@@ -531,7 +541,7 @@ impl App {
             report: a.report.then(Report::default),
             debug: a.debug,
             demo: a.demo,
-            tool_run: a.shot.is_some() || a.record.is_some(),
+            tool_run,
             tour: false,
             shot: a.shot.clone(),
             record: a.record.clone(),
@@ -570,7 +580,7 @@ impl App {
             );
         }
         if let Some([seed, how, feeling]) = a.legend {
-            tools::legend_fight(&mut app.g, seed, how == 1);
+            tools::legend_fight(&mut app.g, seed, how);
             app.show_legend(feeling);
         }
         tools::apply(&mut app, a);
@@ -700,9 +710,7 @@ impl App {
                     self.plat.rumble(0.15 * c, 0.1, 40); // charging the jets hums in the hands
                 }
                 if self.g.state == State::Debrief {
-                    (self.screen, self.sel) = (Screen::Debrief, 0);
-                    self.paper.start(&self.gl, &self.g);
-                    self.plat.relative_mouse(false);
+                    self.over();
                     if self.g.won && !self.tour {
                         if let Some(mi) = self.prefs.mission {
                             if mi as u32 + 1 > self.prefs.cleared {

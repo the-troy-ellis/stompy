@@ -435,6 +435,8 @@ impl App {
                     match self.sel {
                         0 => self.resume(),
                         1 => self.start(),
+                        // (a city's battle has no end but this: it's printed as you go)
+                        _ if self.g.city_game() && !self.g.deeds.is_empty() => self.over(),
                         _ => (self.screen, self.sel) = (Screen::Main, 0),
                     }
                 } else if m.back || m.pause {

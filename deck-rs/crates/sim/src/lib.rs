@@ -46,6 +46,7 @@ pub mod mood;
 pub mod ore;
 pub mod print;
 pub mod raid;
+pub mod records;
 pub mod report;
 pub mod sprawl;
 pub mod state;

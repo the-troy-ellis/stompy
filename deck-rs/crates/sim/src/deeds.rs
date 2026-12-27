@@ -68,14 +68,15 @@ pub fn felled(g: &mut Game, id: MechId, how: Option<HitBy>, stood: Mech) {
     let deed = match how {
         Some(HitBy::Stomp) => Deed::Stomp,
         Some(HitBy::Punch) => Deed::Punch,
+        Some(HitBy::Light) => Deed::Light,
         None => Deed::Shot,
     };
     let (foe, at) = (Some(g.mechs[id].key()), g.time);
     let did = Did { deed, foe, at };
     g.deeds.push(did);
-    // Only the one that would be printed is kept (stomps and punches, while it's a trial).
+    // Only the one that would be printed is kept.
     let kept = g.moment.as_ref().map(|m| m.did.deed);
-    if matches!(deed, Deed::Stomp | Deed::Punch) && kept.is_none_or(|k| deed <= k) {
+    if kept.is_none_or(|k| deed <= k) {
         g.moment = Some(Box::new(Moment {
             did,
             you: g.p().clone(),
@@ -94,13 +95,7 @@ pub fn times(g: &Game, d: &Did) -> usize {
     let same = |o: &&Did| (o.deed, o.foe) == (d.deed, d.foe);
     g.deeds.iter().filter(same).count()
 }
-/// The last one was the OOPS BUTTON's doing.
-pub fn by_light(g: &mut Game) {
-    let now = g.time;
-    if let Some(d) = g.deeds.last_mut().filter(|d| d.at == now) {
-        d.deed = Deed::Light;
-    }
-}
+
 /// The one to print: the biggest, the latest of two alike.
 pub fn best(g: &Game) -> Did {
     let lost = matches!(g.state, State::Over | State::Debrief) && !g.won;

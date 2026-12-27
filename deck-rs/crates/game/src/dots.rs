@@ -274,6 +274,15 @@ impl Fig {
         self
     }
     /// A solid block (tests, where there's nothing to draw with).
+    /// Where it is on its crop: from x, to x, from y, to y.
+    pub fn span(&self) -> [i32; 4] {
+        let mut b = [self.w, 0, self.h, 0];
+        for (i, _) in self.part.iter().enumerate().filter(|p| *p.1 != Part::None) {
+            let (x, y) = (i % self.w, i / self.w);
+            b = [b[0].min(x), b[1].max(x + 1), b[2].min(y), b[3].max(y + 1)];
+        }
+        b.map(|v| v as i32)
+    }
     #[cfg(test)]
     pub fn block(w: usize, h: usize) -> Fig {
         Fig {
@@ -301,10 +310,22 @@ pub enum Take {
     Dark,
 }
 
+#[derive(Clone, Debug)]
 pub struct Page {
     ink: Vec<f32>,
     col: Vec<Ink>,
 }
+/// The same dots, whatever ink they were worked out from.
+impl PartialEq for Page {
+    fn eq(&self, o: &Page) -> bool {
+        (0..W * H).all(|i| {
+            let (a, b) = (size(self.ink[i]), size(o.ink[i]));
+            a == b && (a == 0 || self.col[i] == o.col[i])
+        })
+    }
+}
+/// Every ink, in the order a saved page counts them (add at the end).
+const INKS: [Ink; 5] = [Ink::Yellow, Ink::Orange, Ink::White, Ink::Red, Ink::Grey];
 impl Default for Page {
     fn default() -> Page {
         Page {
@@ -314,6 +335,38 @@ impl Default for Page {
     }
 }
 impl Page {
+    /// The page as text, a character a dot, a line a row: how a legend is kept (`hall.rs`).
+    pub fn text_of(&self) -> String {
+        let mut s = String::with_capacity((W + 1) * H);
+        for (i, &t) in self.ink.iter().enumerate() {
+            let ink = INKS.iter().position(|&c| c == self.col[i]).unwrap() as u8;
+            s.push(match size(t) {
+                0 => '.',
+                n => (b'A' + ink * 4 + n - 1) as char,
+            });
+            if i % W == W - 1 {
+                s.push('\n');
+            }
+        }
+        s
+    }
+    /// A kept page; none if it isn't one.
+    pub fn parse(s: &str) -> Option<Page> {
+        let mut p = Page::default();
+        let mut rows = 0;
+        for (y, row) in s.lines().enumerate() {
+            if y >= H || row.len() != W {
+                return None;
+            }
+            rows += 1;
+            for (x, c) in row.bytes().enumerate().filter(|c| c.1 != b'.') {
+                let k = c.checked_sub(b'A')?;
+                let t = [0.2, 0.4, 0.7, 1.][k as usize % 4];
+                p.dot(x as i32, y as i32, t, *INKS.get(k as usize / 4)?);
+            }
+        }
+        (rows == H).then_some(p)
+    }
     pub fn dot(&mut self, x: i32, y: i32, t: f32, c: Ink) {
         if x >= 0 && y >= 0 && (x as usize) < W && (y as usize) < H {
             let i = y as usize * W + x as usize;

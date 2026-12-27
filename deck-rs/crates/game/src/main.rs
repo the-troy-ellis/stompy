@@ -89,6 +89,7 @@ mod gl;
 mod godcam;
 mod groundbench;
 mod groundgfx;
+mod hall;
 mod hud;
 mod legend;
 mod look;
@@ -110,6 +111,7 @@ fn main() {
         print: None,
         print_foe: None,
         legend: None,
+        legends: None,
         w: 1280,
         h: 800,
         fullscreen: None,
@@ -200,6 +202,7 @@ fn main() {
                 }
                 return;
             }
+            "--legends" => a.legends = it.next().map(Into::into),
             "--window" => a.fullscreen = Some(false),
             "--fullscreen" => a.fullscreen = Some(true),
             "--free" => a.free = true,

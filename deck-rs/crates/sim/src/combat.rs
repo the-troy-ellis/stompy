@@ -168,6 +168,7 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
     if id == g.player {
         end_guide(g, true);
         g.m_down = false;
+        g.fell += 1;
     }
     let stood = (src == Some(g.player) && id != g.player).then(|| g.mechs[id].clone());
     begin_death(g, id);
@@ -216,7 +217,7 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
     let key = match how {
         Some(HitBy::Stomp) => Vo::KillStomp,
         Some(HitBy::Punch) => Vo::KillPunch,
-        None => Vo::Kill,
+        Some(HitBy::Light) | None => Vo::Kill,
     };
     voice(g, key, None, true, DEATH_BEAT * 1000.); // after the bang, not before
 }

@@ -95,6 +95,7 @@ impl Game {
             mission: None,
             stats: Stats::default(),
             farthest_shove: 0.,
+            fell: 0,
             punch_ready: false,
             death: DeathInfo::default(),
             last_kill: None,

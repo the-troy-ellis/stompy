@@ -24,6 +24,8 @@ pub struct Args {
     /// A legend of a fight the tool plays itself (`--legend SEED HOW FEELING`; how: 0 a stomp, 1 a
     /// punch).
     pub legend: Option<[usize; 3]>,
+    /// The Hall of Legends kept here instead (`--legends DIR`).
+    pub legends: Option<std::path::PathBuf>,
     /// The demo, from this goal (tools).
     pub tour: Option<usize>,
     /// Overrides the DITHER setting for this run (the tools).
@@ -1161,9 +1163,10 @@ fn raid_look(g: &mut Game, k: usize) -> Option<Cam> {
 /// A fight for `--legend`: a tool at the sticks walks you at the nearest foe and jumps on it (or
 /// punches it), over and over, while they all shoot, until you've brought down `1 + seed % 3` of
 /// them that way. The foes come already worn down, or it would take minutes.
-pub(super) fn legend_fight(g: &mut Game, seed: usize, punch: bool) {
+pub(super) fn legend_fight(g: &mut Game, seed: usize, how: usize) {
     use stompy_sim::deeds::Deed;
-    let want = if punch { Deed::Punch } else { Deed::Stomp };
+    let want = [Deed::Stomp, Deed::Punch, Deed::Shot, Deed::Light][how % 4];
+    let punch = want == Deed::Punch;
     for go in 0..60u32 {
         let you = if punch {
             Ch::Puncher
@@ -1189,7 +1192,7 @@ pub(super) fn legend_fight(g: &mut Game, seed: usize, punch: bool) {
             }
         }
         for _ in 0..60 * 60 {
-            let Some(i) = tool_sticks(g, punch) else {
+            let Some(i) = tool_sticks(g, want) else {
                 break;
             };
             stompy_sim::update::update(g, &i, 1. / 60.);
@@ -1205,7 +1208,8 @@ pub(super) fn legend_fight(g: &mut Game, seed: usize, punch: bool) {
         }
     }
 }
-fn tool_sticks(g: &Game, punch: bool) -> Option<Input> {
+fn tool_sticks(g: &Game, want: stompy_sim::deeds::Deed) -> Option<Input> {
+    use stompy_sim::deeds::Deed;
     let m = g.p();
     let far = |e: &Mech| hypot2(e.x - m.x, e.z - m.z);
     let foe = g
@@ -1228,8 +1232,17 @@ fn tool_sticks(g: &Game, punch: bool) -> Option<Input> {
         },
         ..Default::default()
     };
-    if punch {
+    if want == Deed::Punch {
         i.punch = g.punch_ready;
+    } else if matches!(want, Deed::Shot | Deed::Light) {
+        let on = off.abs() < 0.08;
+        i.target = g.target.is_none_or(|t| !std::ptr::eq(&g.mechs[t], foe)) && g.frame % 30 == 0;
+        i.fusion = want == Deed::Light && on;
+        i.ballistic = want == Deed::Shot && on;
+        i.energy = i.ballistic && g.frame % 90 < 60;
+        if d < 45. {
+            i.thr = -0.4;
+        }
     } else {
         // (held till it's full, and let go with a foe to come down on)
         let ready = m.jet.charge >= 0.98 && m.jet.on;

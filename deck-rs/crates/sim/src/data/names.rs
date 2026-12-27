@@ -201,6 +201,31 @@ pub fn print_line(
 pub const PRINT_SEEN: &str = "WE SAW IT.";
 /// Under a line, when an arm was gone by then, or both.
 pub const PRINT_ARMS: [&str; 2] = ["IT HAD ONE ARM.", "IT HAD NO ARMS."];
+/// The Hall of Legends (docs/specs/29-legends.md): the owner's name for it, and its records'
+/// (drafts).
+pub const HALL_NAME: &str = "HALL OF LEGENDS";
+pub fn feat_name(f: crate::records::Feat) -> &'static str {
+    [
+        "FARTHEST SHOVE",
+        "MOST IN ONE BATTLE",
+        "MOST STOOD ON",
+        "QUICKEST WIN",
+        "MOST HURT AND STILL WON",
+        "TIMES IT FELL",
+    ][f.i()]
+}
+/// How good that was.
+pub fn feat_line(f: crate::records::Feat, v: f32) -> String {
+    use crate::records::Feat;
+    let n = v as i32;
+    match f {
+        Feat::Shove => format!("{n} M"),
+        Feat::Quick => format!("{}:{:02}", n / 60, n % 60),
+        _ => n.to_string(),
+    }
+}
+/// The top of the numbers page when you left a city's battle still going.
+pub const WENT_HOME: &str = "WENT HOME";
 /// The demo (docs/specs/23-demo.md): its name, and its lines. Drafts until the owner picks.
 pub const TOUR_NAME: &str = "DEMO";
 pub const TOUR_END: &str = "THAT IS THE DEMO. THERE IS MORE IN FREE PLAY.";

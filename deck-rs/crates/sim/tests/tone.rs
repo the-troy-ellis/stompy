@@ -82,6 +82,15 @@ fn what_a_city_prints_is_short_and_flat() {
     }
 }
 #[test]
+fn the_halls_records_fit_its_board() {
+    use stompy_sim::records::Feat;
+    for f in Feat::ALL {
+        let l = feat_name(f);
+        assert!(words(l) <= 5 && l.to_uppercase() == l, "{l}");
+        assert!(l.len() <= 24 && feat_line(f, 9999.).len() <= 8, "{l}");
+    }
+}
+#[test]
 fn role_lines_and_verdicts() {
     for &c in Ch::ALL {
         assert!(!chassis_role(c).contains('!') && words(chassis_role(c)) <= 12);

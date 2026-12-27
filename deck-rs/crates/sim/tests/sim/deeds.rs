@@ -64,6 +64,7 @@ fn the_oops_button_is_its_own_deed() {
     stompy_sim::fusion::fusion_fire(&mut g, you, wi, mz, id);
     steps(&mut g, &input(), 180);
     assert!(!g.mechs[id].alive);
+    assert_eq!(moment(&g).unwrap().did, best(&g), "and its moment's kept");
     assert_eq!(best(&g).deed, Deed::Light);
 }
 #[test]
@@ -183,8 +184,8 @@ fn only_the_one_that_would_be_printed_is_kept() {
     assert_eq!(times(&g, &best(&g)), 2);
 }
 #[test]
-fn a_shot_keeps_no_moment_yet() {
+fn a_shot_is_kept_too() {
     let mut g = flat_game(Ch::Kestrel, 7);
     fell(&mut g, Ch::Kestrel, None);
-    assert!(moment(&g).is_none() && best(&g).deed == Deed::Shot);
+    assert_eq!(moment(&g).unwrap().did.deed, Deed::Shot);
 }
