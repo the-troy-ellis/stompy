@@ -23,7 +23,7 @@ pub enum Ink {
     White,
     /// A frightened city's.
     Red,
-    /// A worn ribbon.
+    /// A long way off.
     Grey,
 }
 impl Ink {
@@ -62,6 +62,74 @@ pub struct Fig {
     pub h: usize,
     ink: Vec<f32>,
     part: Vec<Part>,
+    /// It runs on off its edges, which are no outline of it.
+    on: bool,
+}
+/// What's in a drawing: from x, to x, from y, to y.
+pub type Bounds = (usize, usize, usize, usize);
+pub fn bounds(shots: &[&Shot]) -> Option<Bounds> {
+    let (sw, sh) = (shots[0].w, shots[0].h);
+    let (mut x0, mut x1, mut y0, mut y1) = (sw, 0, sh, 0);
+    for y in 0..sh {
+        for x in 0..sw {
+            if shots.iter().any(|s| s.far[y * sw + x] < FAR) {
+                (x0, x1) = (x0.min(x), x1.max(x + 1));
+                (y0, y1) = (y0.min(y), y1.max(y + 1));
+            }
+        }
+    }
+    (x1 > x0 && y1 > y0).then_some((x0, x1, y0, y1))
+}
+impl Shot {
+    /// Whether it's there at pixel `i`, and nothing of `front` before it.
+    fn shows(&self, front: Option<&Shot>, i: usize) -> bool {
+        self.far[i] < FAR && front.is_none_or(|f| self.far[i] <= f.far[i])
+    }
+    /// (a demigod's pupils and a robot's are teal light, and nothing else is)
+    pub fn eye(&self, i: usize) -> bool {
+        let c = [0, 1, 2].map(|c| self.rgb[i * 3 + c] as f32);
+        c[1] > 150. && c[2] > 125. && c[0] < c[1] * 0.75
+    }
+}
+/// How many pixels of one of two there are, how many show, and how many of those are its eye.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Share {
+    pub all: usize,
+    pub seen: usize,
+    pub eye: usize,
+}
+/// Two seen from one place: the crop that holds them, and each one's share of it.
+pub struct Shares {
+    pub w: usize,
+    pub h: usize,
+    /// How far to one side of each other their middles are, of the crop's width.
+    pub aside: f32,
+    pub each: [Share; 2],
+}
+impl Shares {
+    pub fn of(a: &Shot, b: &Shot) -> Shares {
+        let (x0, x1, y0, y1) = bounds(&[a, b]).unwrap_or_default();
+        let share = |s: &Shot, front: &Shot| {
+            let mut n = Share::default();
+            for i in (0..s.far.len()).filter(|&i| s.far[i] < FAR) {
+                let shows = s.shows(Some(front), i);
+                n.all += 1;
+                n.seen += shows as usize;
+                n.eye += (shows && s.eye(i)) as usize;
+            }
+            n
+        };
+        let mid = |s: &Shot| {
+            let on = (0..s.far.len()).filter(|&i| s.far[i] < FAR);
+            on.clone().map(|i| (i % s.w) as f32).sum::<f32>() / on.count().max(1) as f32
+        };
+        Shares {
+            aside: (mid(a) - mid(b)).abs() / (x1 - x0).max(1) as f32,
+            w: x1 - x0,
+            h: y1 - y0,
+            each: [share(a, b), share(b, a)],
+        }
+    }
 }
 /// How much of a dot a figure must cover to print there.
 const COVER: f32 = 0.42;
@@ -69,20 +137,32 @@ impl Fig {
     /// `shot` cropped to what's in it and brought to `h` dots tall, or `wide` across if that
     /// comes first. `step`: how far (m) one part must stand behind another to be a line.
     pub fn of(shot: &Shot, h: usize, wide: usize, step: f32) -> Option<Fig> {
-        let (sw, sh) = (shot.w, shot.h);
-        let on = |x: usize, y: usize| shot.far[y * sw + x] < FAR;
-        let (mut x0, mut x1, mut y0, mut y1) = (sw, 0, sh, 0);
-        for y in 0..sh {
-            for x in 0..sw {
-                if on(x, y) {
-                    (x0, x1) = (x0.min(x), x1.max(x + 1));
-                    (y0, y1) = (y0.min(y), y1.max(y + 1));
-                }
-            }
-        }
-        if x1 <= x0 || y1 <= y0 {
-            return None;
-        }
+        Some(Fig::crop(shot, bounds(&[shot])?, h, wide, step, None))
+    }
+    /// Two in one picture, each cut where the other's in front: both on the crop that holds them,
+    /// and whether the first is the nearer.
+    pub fn pair(a: &Shot, b: &Shot, h: usize, wide: usize, step: f32) -> Option<(Fig, Fig, bool)> {
+        let all = bounds(&[a, b])?;
+        let far = |s: &Shot| {
+            let on = s.far.iter().filter(|&&f| f < FAR);
+            on.clone().sum::<f32>() / on.count().max(1) as f32
+        };
+        Some((
+            Fig::crop(a, all, h, wide, step, Some(b)),
+            Fig::crop(b, all, h, wide, step, Some(a)),
+            far(a) <= far(b),
+        ))
+    }
+    fn crop(
+        shot: &Shot,
+        (x0, x1, y0, y1): Bounds,
+        h: usize,
+        wide: usize,
+        step: f32,
+        front: Option<&Shot>,
+    ) -> Fig {
+        let sw = shot.w;
+        let on = |x: usize, y: usize| shot.shows(front, y * sw + x);
         let (bw, bh) = ((x1 - x0) as f32, (y1 - y0) as f32);
         let k = (h as f32 / bh).min(wide as f32 / bw);
         let w = ((bw * k).round() as usize).max(1);
@@ -110,8 +190,7 @@ impl Fig {
                         hit += 1.;
                         l += 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
                         d += shot.far[i];
-                        // (a demigod's pupils and a robot's are teal light, and nothing else is)
-                        eye += (c[1] > 150. && c[2] > 125. && c[0] < c[1] * 0.75) as u8 as f32;
+                        eye += shot.eye(i) as u8 as f32;
                     }
                 }
                 if hit < all * COVER {
@@ -160,7 +239,20 @@ impl Fig {
             .iter()
             .map(|l| ((l - lo) / (hi - lo + 1e-4)).clamp(0., 1.))
             .collect();
-        Some(Fig { w, h, ink, part })
+        Fig {
+            w,
+            h,
+            ink,
+            part,
+            on: false,
+        }
+    }
+    /// A window of a drawing (from x, to x, from y, to y), whatever's cut off by its edges.
+    pub fn framed(shot: &Shot, all: Bounds, h: usize, wide: usize, step: f32) -> Fig {
+        Fig {
+            on: true,
+            ..Fig::crop(shot, all, h, wide, step, None)
+        }
     }
     /// Turned a quarter: laid on its back.
     pub fn laid(self) -> Fig {
@@ -170,6 +262,7 @@ impl Fig {
         Fig {
             w,
             h,
+            on: self.on,
             ink: each().map(|(x, y)| self.ink[at(x, y)]).collect(),
             part: each().map(|(x, y)| self.part[at(x, y)]).collect(),
         }
@@ -186,6 +279,7 @@ impl Fig {
         Fig {
             w,
             h,
+            on: false,
             ink: vec![1.; w * h],
             part: vec![Part::Body; w * h],
         }
@@ -201,7 +295,7 @@ pub enum Take {
     Shade(f32),
     /// One size of dot all over, but its lines.
     Flat(f32),
-    /// Only its outline, its lines faint, and its eye.
+    /// Its outline and its eye, its lines faint, and only a glint of the rest of it.
     Line,
     /// Cut out of the light behind it, its lines and eye lit.
     Dark,
@@ -269,9 +363,11 @@ impl Page {
                     continue;
                 }
                 let rim = || {
-                    [(1, 0), (-1, 0), (0, 1), (0, -1)]
-                        .iter()
-                        .any(|&(p, q)| part(a + p, b + q) == Part::None)
+                    [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(p, q)| {
+                        let (a, b) = (a + p, b + q);
+                        let off = a < 0 || b < 0 || a >= f.w as i32 || b >= f.h as i32;
+                        part(a, b) == Part::None && !(f.on && off)
+                    })
                 };
                 let i = b as usize * f.w + a as usize;
                 let (t, c) = match (p, take) {
@@ -279,22 +375,38 @@ impl Page {
                     (Part::Edge, Take::Shade(_) | Take::Flat(_)) => (0., c),
                     (_, Take::Shade(g)) => (0.12 + 0.88 * f.ink[i].powf(g), c),
                     (_, Take::Flat(t)) => (t, c),
-                    (_, Take::Line) if rim() => (0.75, c),
+                    (_, Take::Line) if rim() => (1., c),
                     (Part::Edge, _) => (0.35, c),
+                    (_, Take::Line) if f.ink[i] > 0.72 => (0.2, c),
                     _ => (0., c),
                 };
                 self.dot(x + a, y + b, t, c);
             }
         }
     }
-    /// The ribbon's worn: thinner, and these rows never took.
-    pub fn worn(&mut self, rows: std::ops::Range<usize>) {
-        for y in rows {
-            let missing = matches!(y % 41, 4 | 5 | 19 | 28 | 29 | 30);
-            for x in 0..W {
-                let t = &mut self.ink[y * W + x];
-                *t = if missing { 0. } else { t.min(0.6) };
+    /// A lump of ore with bites out of it, held up to be eaten, and its crumbs.
+    pub fn lunch(&mut self, x: i32, y: i32, r: i32, c: Ink) {
+        let bite = r as f32 * 0.42;
+        let bites = [(0.55, -0.75), (0.05, -1.05)].map(|(a, b)| (a * r as f32, b * r as f32));
+        for b in -r - 2..=r + 2 {
+            for a in -r - 2..=r + 2 {
+                let (p, q) = (a as f32, b as f32);
+                // (lumpy: its edge in and out a little)
+                let edge = r as f32 + (q.atan2(p) * 5.).sin() * 0.9;
+                if hypot2(p, q) > edge + 1.5 {
+                    continue;
+                }
+                let gone = bites.iter().any(|&(u, v)| hypot2(p - u, q - v) < bite);
+                let t = if gone || hypot2(p, q) > edge {
+                    0.
+                } else {
+                    0.75 - 0.35 * (p + q) / r as f32
+                };
+                self.dot(x + a, y + b, t, c);
             }
+        }
+        for (a, b) in [(-3, 5), (4, 7), (0, 11), (7, 13), (-6, 14)] {
+            self.dot(x + a, y + r + b, 0.6, c);
         }
     }
     /// The page as polygons, in the order a print head lays them down: a line of eight rows at a

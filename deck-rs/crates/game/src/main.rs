@@ -90,6 +90,7 @@ mod godcam;
 mod groundbench;
 mod groundgfx;
 mod hud;
+mod legend;
 mod look;
 mod mesh;
 mod models;
@@ -108,6 +109,7 @@ fn main() {
     let mut a = Args {
         print: None,
         print_foe: None,
+        legend: None,
         w: 1280,
         h: 800,
         fullscreen: None,
@@ -321,6 +323,10 @@ fn main() {
             "--print" => {
                 let (d, f) = (num(it.next()) as usize, num(it.next()) as usize);
                 (a.print, a.screen) = (Some((d, f)), Some(Screen::Prints));
+            }
+            "--legend" => {
+                a.legend = Some([0; 3].map(|_| num(it.next()) as usize));
+                a.screen = Some(Screen::Prints);
             }
             "--print-foe" => a.print_foe = Some(num(it.next()) as usize),
             other => eprintln!("stompy: ignoring {other}"),

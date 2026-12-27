@@ -99,6 +99,7 @@ impl Game {
             death: DeathInfo::default(),
             last_kill: None,
             deeds: vec![],
+            moment: None,
             last_felt: None,
             voice: VoiceBook::default(),
         }

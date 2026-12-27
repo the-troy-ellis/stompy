@@ -21,6 +21,9 @@ pub struct Args {
     /// A page printed (`--print`: which deed, which feeling), and who to.
     pub print: Option<(usize, usize)>,
     pub print_foe: Option<usize>,
+    /// A legend of a fight the tool plays itself (`--legend SEED HOW FEELING`; how: 0 a stomp, 1 a
+    /// punch).
+    pub legend: Option<[usize; 3]>,
     /// The demo, from this goal (tools).
     pub tour: Option<usize>,
     /// Overrides the DITHER setting for this run (the tools).
@@ -1153,4 +1156,84 @@ fn raid_look(g: &mut Game, k: usize) -> Option<Cam> {
         fov: 0.9,
         roll: 0.,
     })
+}
+
+/// A fight for `--legend`: a tool at the sticks walks you at the nearest foe and jumps on it (or
+/// punches it), over and over, while they all shoot, until you've brought down `1 + seed % 3` of
+/// them that way. The foes come already worn down, or it would take minutes.
+pub(super) fn legend_fight(g: &mut Game, seed: usize, punch: bool) {
+    use stompy_sim::deeds::Deed;
+    let want = if punch { Deed::Punch } else { Deed::Stomp };
+    for go in 0..60u32 {
+        let you = if punch {
+            Ch::Puncher
+        } else {
+            MECH_ORDER[(seed + go as usize) % MECH_ORDER.len()]
+        };
+        let biomes = [Biome::Dusk, Biome::Ice, Biome::Dusk];
+        start_free_play(
+            g,
+            biomes[seed % biomes.len()],
+            TimeOfDay::Dusk,
+            Weather::Clear,
+            4,
+            seed as u32 * 31 + go * 977 + 5,
+            you,
+            Diff::Normal,
+            false,
+        );
+        for id in 1..g.mechs.len() {
+            let worn = g.rng.range(0.15, 0.6);
+            for hp in &mut g.mechs[id].hp {
+                *hp *= worn;
+            }
+        }
+        for _ in 0..60 * 60 {
+            let Some(i) = tool_sticks(g, punch) else {
+                break;
+            };
+            stompy_sim::update::update(g, &i, 1. / 60.);
+            if g.deeds.iter().filter(|d| d.deed == want).count() > seed % 3 {
+                return;
+            }
+            if !g.p().alive {
+                break;
+            }
+        }
+        if g.deeds.iter().any(|d| d.deed == want) {
+            return;
+        }
+    }
+}
+fn tool_sticks(g: &Game, punch: bool) -> Option<Input> {
+    let m = g.p();
+    let far = |e: &Mech| hypot2(e.x - m.x, e.z - m.z);
+    let foe = g
+        .mechs
+        .iter()
+        .filter(|e| e.alive && e.team != m.team)
+        .min_by(|a, b| far(a).total_cmp(&far(b)))?;
+    let d = far(foe);
+    let to = (foe.x - m.x).atan2(foe.z - m.z);
+    let off = wrap(to - m.view_yaw());
+    let level = (center_of(foe).y - g.eye.y).atan2(d);
+    let mut i = Input {
+        turn: clamp(wrap(to - m.yaw) * 3., -1., 1.),
+        twist: clamp(off * 4., -1., 1.),
+        pitch: clamp((level - m.pitch) * 4., -1., 1.),
+        thr: if wrap(to - m.yaw).abs() < 0.8 {
+            1.
+        } else {
+            0.2
+        },
+        ..Default::default()
+    };
+    if punch {
+        i.punch = g.punch_ready;
+    } else {
+        // (held till it's full, and let go with a foe to come down on)
+        let ready = m.jet.charge >= 0.98 && m.jet.on;
+        i.jets = !m.air && d < 160. && !ready;
+    }
+    Some(i)
 }

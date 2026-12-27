@@ -30,17 +30,17 @@ impl Scene {
         (self.anims, self.rags, self.faces) = kept;
         self.shot(gl, w, h)
     }
-    /// A tiny robot of `shape` in its `frame`, `pose` on top, `yaw` round from facing the camera.
+    /// A tiny robot of `shape` in its `frame`'s pose, `pose` on top, `yaw` round from facing the camera.
     pub fn shoot_bot(
         &mut self,
         gl: &mut Gl,
-        (shape, frame): (usize, usize),
+        (shape, frame): (usize, crate::models::BotPose),
         pose: &M4,
         yaw: f32,
         w: i32,
         h: i32,
     ) -> Shot {
-        use crate::models::{bot_frame, cultist_posed, cultist_pupils};
+        use crate::models::{cultist_posed, cultist_pupils};
         let cam = Cam {
             eye: v3(0., 1.3, 6.),
             at: v3(0., 0.65, 0.),
@@ -48,7 +48,7 @@ impl Scene {
             roll: 0.,
         };
         self.alone(gl, &cam, w, h);
-        let mesh = cultist_posed(shape, crate::look::paint(0), bot_frame(frame)).upload(gl);
+        let mesh = cultist_posed(shape, crate::look::paint(0), frame).upload(gl);
         let m = M4::ry(yaw) * *pose;
         gl.mode(Mode::Lit);
         gl.draw_plain(&mesh, &m);

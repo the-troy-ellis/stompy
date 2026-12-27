@@ -4,12 +4,14 @@
 use super::*;
 use crate::dots::{Print, LINES, PAPER};
 use crate::prints::{self, Making, Order};
-use stompy_sim::deeds::{self, Deed, Feeling};
+use stompy_sim::deeds::{self, Deed, Feeling, Moment};
 
 #[derive(Default)]
 pub(super) struct Paper {
     /// What the picture is of; none, straight to the numbers (you only watched).
     order: Option<Order>,
+    /// The two of you as you stood, if it was kept (docs/specs/29-legends.md).
+    moment: Option<Box<Moment>>,
     /// On the second page.
     numbers: bool,
     /// How long it's been printing, and the lines out so far.
@@ -24,6 +26,10 @@ pub(super) struct Paper {
 const NUMBERS: f32 = 0.35;
 /// The page kicks up as the last line lands (s).
 const KICK: f32 = 0.05;
+fn lost_arms(m: &Mech) -> usize {
+    let gone = |s: &&Sec| m.hp[s.i()] <= 0.;
+    [Sec::LA, Sec::RA].iter().filter(gone).count()
+}
 impl Paper {
     pub(super) fn start(&mut self, gl: &Gl, g: &Game) {
         let did = deeds::best(g);
@@ -32,11 +38,14 @@ impl Paper {
             feeling: deeds::feeling(g),
             you: g.p().key(),
             foe: did.foe,
+            n: deeds::times(g, &did),
+            arms: deeds::moment(g).map_or(0, |m| lost_arms(&m.you)),
         });
-        self.show(gl, order);
+        self.show(gl, order, deeds::moment(g).cloned().map(Box::new));
     }
-    fn show(&mut self, gl: &Gl, order: Option<Order>) {
+    fn show(&mut self, gl: &Gl, order: Option<Order>, moment: Option<Box<Moment>>) {
         (self.order, self.numbers) = (order, order.is_none());
+        self.moment = moment;
         self.again(gl);
     }
     /// The page there is thrown away, and the next printed from its top.
@@ -88,8 +97,20 @@ impl App {
             let t = self.plat.now();
             let page = match self.paper.order {
                 Some(o) if !numbers => {
-                    let m = self.paper.making.get_or_insert_with(|| Making::new(&o));
-                    m.step(&mut self.scene, &mut self.gl, w, h)
+                    let p = &mut self.paper;
+                    let moment = &p.moment;
+                    let m = p
+                        .making
+                        .get_or_insert_with(|| Making::new(&o, moment.clone()));
+                    let page = m.step(&mut self.scene, &mut self.gl, w, h);
+                    if let Some((s, real)) = m.score().filter(|_| self.tool_run && page.is_some()) {
+                        let how = if real { "as it was" } else { "posed" };
+                        println!(
+                            "legend: {s:.2} {how}, {} of them, {} arms gone",
+                            o.n, o.arms
+                        );
+                    }
+                    page
                 }
                 _ => Some(prints::numbers(&self.g, &self.after().0, self.sel)),
             };
@@ -170,9 +191,19 @@ impl App {
             feeling: Feeling::ALL[feeling % Feeling::ALL.len()],
             you: self.prefs.chassis,
             foe: Some(foe),
+            n: 1,
+            arms: 0,
         };
         self.screen = Screen::Prints;
-        self.paper.show(&self.gl, Some(order));
+        self.paper.show(&self.gl, Some(order), None);
+    }
+    /// A legend of a fight just played by the tool (`--legend`), printed as `feeling` would.
+    pub(super) fn show_legend(&mut self, feeling: usize) {
+        self.screen = Screen::Prints;
+        self.paper.start(&self.gl, &self.g);
+        if let Some(o) = &mut self.paper.order {
+            o.feeling = Feeling::ALL[feeling % Feeling::ALL.len()];
+        }
     }
     pub(super) fn prints(&mut self, m: &MenuPress) {
         let Some(o) = self.paper.order else { return };
@@ -211,6 +242,8 @@ mod tests {
                     feeling,
                     you: Ch::Kestrel,
                     foe: Some(Ch::Jackal),
+                    n: 1,
+                    arms: 0,
                 }),
                 t: 0.1,
                 ..Default::default()

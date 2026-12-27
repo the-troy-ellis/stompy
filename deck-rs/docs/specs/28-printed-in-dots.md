@@ -31,6 +31,10 @@ the same battle, three ways.
 Mockups: the demigods and the robots are the game's own models, everything
 else was painted outside it.
 
+**Since then** (`29-legends.md`): the afraid page looks up at you from the ground,
+and the apathetic one is robots having lunch, with you a long way behind them, in
+place of a worn ribbon.
+
 ## The rules of the look
 
 1. **One grid.** 256 by 160 dots, 5 pixels each on the Deck. Words and pictures
@@ -38,8 +42,8 @@ else was painted outside it.
    of pixels that fits, with the page in the middle.
 2. **Four sizes of dot,** and no dot. That is all the shading there is.
 3. **A few flat inks** on one dark page: yellow is you and what's picked,
-   orange the other side, white the facts, red a frightened city's, grey a
-   worn ribbon.
+   orange the other side, white the facts, red a frightened city's, grey you, a
+   long way off.
 4. **One big thing to a page.** Small, busy things turn to mush.
 5. **Every figure is the game's own model,** in a pose it really takes.
 6. **Nothing that says nothing.** No borders, paper, holes, shadows, glows or
@@ -57,12 +61,12 @@ two of a kind it's the last one, since that is what they remember.
 
 | | Deed | Words, devoted | Afraid | Apathetic |
 |---|---|---|---|---|
-| 1 | Landed on a foe | IT STOOD ON A {FOE} FOR US. | IT CAME BACK. | SOMETHING HAPPENED. |
-| 2 | OOPS BUTTON took one down | IT MADE A BIG LIGHT FOR US. | IT MADE THE LIGHT. | IT WAS BRIGHT. |
-| 3 | Punched one down | IT PUNCHED A {FOE} FOR US. | IT HAS FISTS. | THERE WAS A NOISE. |
-| 4 | Shot one down | IT BROKE A {FOE} FOR US. | IT CAME BACK. | SOMETHING BROKE. |
-| 5 | Lost, and fell | IT LAY DOWN FOR US. | IT FELL DOWN. IT WILL GET UP. | IT FELL DOWN. |
-| 6 | Nothing much | IT WENT FOR A WALK. WE SAW IT. | IT IS LOOKING. | NOTHING HAPPENED. |
+| 1 | Landed on a foe | IT STOOD ON A {FOE} FOR US. | IT CAME BACK. | I DUNNO. I WAS MUNCHING. |
+| 2 | OOPS BUTTON took one down | IT MADE A BIG LIGHT FOR US. | IT MADE THE LIGHT. | WHO LEFT THE LIGHT ON. |
+| 3 | Punched one down | IT PUNCHED A {FOE} FOR US. | IT HAS FISTS. | I HEARD A NOISE. IT WAS LUNCH. |
+| 4 | Shot one down | IT BROKE A {FOE} FOR US. | IT CAME BACK. | I WAS ON MY BREAK. |
+| 5 | Lost, and fell | IT LAY DOWN FOR US. | IT FELL DOWN. IT WILL GET UP. | IT IS HAVING A NAP. SO AM I. |
+| 6 | Nothing much | IT WENT FOR A WALK. WE SAW IT. | IT IS LOOKING. | IT WENT OUT. WE HAD LUNCH. |
 
 Under a devoted city's line, WE SAW IT. At ease, the devoted words without FOR
 US. All drafts: the words are the owner's. If you lose, the list still holds:

@@ -67,8 +67,8 @@ fn what_a_city_prints_is_short_and_flat() {
     use stompy_sim::deeds::{Deed, Feeling};
     for d in Deed::ALL {
         for f in Feeling::ALL {
-            for &c in Ch::ALL {
-                let l = print_line(d, f, Some(c));
+            for (c, n) in Ch::ALL.iter().flat_map(|&c| (1..=11).map(move |n| (c, n))) {
+                let l = print_line(d, f, Some(c), n);
                 assert!(
                     words(&l) <= 8 && !l.contains(['!', '?']),
                     "{d:?} {f:?}: {l}"

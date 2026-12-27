@@ -3,7 +3,7 @@
 use super::*;
 use crate::cities::city_game;
 use stompy_sim::combat::destroy;
-use stompy_sim::deeds::{best, feeling, printer, Deed, Did, Feeling};
+use stompy_sim::deeds::{best, feeling, moment, printer, times, Deed, Did, Feeling};
 use stompy_sim::mood::Heart;
 
 fn did(deed: Deed, foe: Ch, at: f32) -> Did {
@@ -130,4 +130,61 @@ fn with_no_city_its_at_ease_and_a_lost_one_is_remembered() {
         }
     }
     assert_eq!((printer(&g), feeling(&g)), (None, Feeling::Devoted));
+}
+/// You dropped on foe `j` off a high blast, till it's done for.
+fn stomp(g: &mut Game, j: usize) {
+    let (x, z, y) = (g.mechs[j].x, g.mechs[j].z, g.mechs[j].top() + 13.);
+    let p = g.pm();
+    (p.x, p.y, p.z, p.air, p.vy, p.air_t) = (x, y, z, true, 0., 0.);
+    (p.jet.blasted, p.jet.top) = (true, y);
+    for _ in 0..180 {
+        update(g, &input(), DT);
+        if !g.mechs[j].alive {
+            return;
+        }
+    }
+    panic!("never stomped it");
+}
+#[test]
+fn a_legend_is_of_the_two_of_you_as_you_stood() {
+    let go = |off: f32| {
+        let mut g = flat_game(Ch::Kestrel, 5);
+        let j = foe(&mut g, Ch::Warden, off, 0.5, 0.);
+        g.pm().hp[Sec::LA.i()] = 0.;
+        stomp(&mut g, j);
+        let m = moment(&g).expect("kept").clone();
+        // It's still up, and you're on its roof, short of your arm.
+        assert!(m.foe.alive && m.foe.dying.is_none() && !g.mechs[j].alive);
+        assert!((m.you.soles() - m.foe.roof()).abs() < 1., "on its roof");
+        assert!(m.you.hp[Sec::LA.i()] <= 0.);
+        (m.you.pos(), m.foe.pos(), m.did)
+    };
+    assert_eq!(go(0.), go(0.), "the same battle, the same legend");
+    assert_ne!(go(0.).1, go(60.).1);
+}
+#[test]
+fn only_the_one_that_would_be_printed_is_kept() {
+    let mut g = flat_game(Ch::Kestrel, 6);
+    assert!(moment(&g).is_none());
+    fell(&mut g, Ch::Kestrel, Some(HitBy::Punch));
+    assert_eq!(moment(&g).unwrap().did.deed, Deed::Punch);
+    g.time += 1.;
+    fell(&mut g, Ch::Kestrel, Some(HitBy::Stomp));
+    g.time += 1.;
+    fell(&mut g, Ch::Kestrel, Some(HitBy::Punch));
+    assert_eq!(moment(&g).unwrap().did, best(&g), "a stomp's bigger");
+    g.time += 1.;
+    fell(&mut g, Ch::Kestrel, Some(HitBy::Stomp));
+    assert_eq!(
+        moment(&g).unwrap().did.at,
+        g.time,
+        "the latest of two alike"
+    );
+    assert_eq!(times(&g, &best(&g)), 2);
+}
+#[test]
+fn a_shot_keeps_no_moment_yet() {
+    let mut g = flat_game(Ch::Kestrel, 7);
+    fell(&mut g, Ch::Kestrel, None);
+    assert!(moment(&g).is_none() && best(&g).deed == Deed::Shot);
 }

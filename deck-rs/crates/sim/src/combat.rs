@@ -169,6 +169,7 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
         end_guide(g, true);
         g.m_down = false;
     }
+    let stood = (src == Some(g.player) && id != g.player).then(|| g.mechs[id].clone());
     begin_death(g, id);
     if let Some(s) = src {
         g.mechs[s].kill_t = g.time; // its eyes look pleased a beat after
@@ -198,7 +199,9 @@ pub fn destroy(g: &mut Game, id: MechId, src: Option<MechId>) {
     if src == Some(g.player) {
         g.stats.kills += 1;
         g.last_kill = Some(how);
-        crate::deeds::felled(g, id, how);
+        if let Some(stood) = stood {
+            crate::deeds::felled(g, id, how, stood);
+        }
         if g.mechs[id].team != g.p().team && !g.away() {
             let at = g.mechs[id].pos();
             crate::mood::victory(g, at);

@@ -959,6 +959,8 @@ pub struct Game {
     pub last_kill: Option<Option<HitBy>>,
     /// Every foe you brought down yourself, and how (`deeds.rs`).
     pub deeds: Vec<crate::deeds::Did>,
+    /// The two of you at the biggest of them.
+    pub moment: Option<Box<crate::deeds::Moment>>,
     /// How the last city you lost felt about you as it fell.
     pub last_felt: Option<crate::deeds::Feeling>,
     pub voice: VoiceBook,

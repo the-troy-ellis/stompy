@@ -569,6 +569,10 @@ impl App {
                 MECH_ORDER[a.print_foe.unwrap_or(1) % MECH_ORDER.len()],
             );
         }
+        if let Some([seed, how, feeling]) = a.legend {
+            tools::legend_fight(&mut app.g, seed, how == 1);
+            app.show_legend(feeling);
+        }
         tools::apply(&mut app, a);
         Ok(app)
     }

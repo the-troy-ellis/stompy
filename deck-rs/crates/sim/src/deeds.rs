@@ -52,8 +52,16 @@ impl Feeling {
         Feeling::Apathetic,
     ];
 }
-/// You, from inside, brought down foe `id`.
-pub fn felled(g: &mut Game, id: MechId, how: Option<HitBy>) {
+/// The two of you as you stood when you did it, for its legend (docs/specs/29-legends.md).
+#[derive(Clone, Debug)]
+pub struct Moment {
+    pub did: Did,
+    pub you: Mech,
+    pub foe: Mech,
+    pub frame: u64,
+}
+/// You, from inside, brought down foe `id`, which stood as `stood`.
+pub fn felled(g: &mut Game, id: MechId, how: Option<HitBy>, stood: Mech) {
     if g.away() || g.mechs[id].team == g.p().team {
         return;
     }
@@ -63,7 +71,28 @@ pub fn felled(g: &mut Game, id: MechId, how: Option<HitBy>) {
         None => Deed::Shot,
     };
     let (foe, at) = (Some(g.mechs[id].key()), g.time);
-    g.deeds.push(Did { deed, foe, at });
+    let did = Did { deed, foe, at };
+    g.deeds.push(did);
+    // Only the one that would be printed is kept (stomps and punches, while it's a trial).
+    let kept = g.moment.as_ref().map(|m| m.did.deed);
+    if matches!(deed, Deed::Stomp | Deed::Punch) && kept.is_none_or(|k| deed <= k) {
+        g.moment = Some(Box::new(Moment {
+            did,
+            you: g.p().clone(),
+            foe: stood,
+            frame: g.frame,
+        }));
+    }
+}
+/// The moment of the one to print, if it was kept.
+pub fn moment(g: &Game) -> Option<&Moment> {
+    let did = best(g);
+    g.moment.as_deref().filter(|m| m.did == did)
+}
+/// How many of the same foe you brought down the same way as `d`.
+pub fn times(g: &Game, d: &Did) -> usize {
+    let same = |o: &&Did| (o.deed, o.foe) == (d.deed, d.foe);
+    g.deeds.iter().filter(same).count()
 }
 /// The last one was the OOPS BUTTON's doing.
 pub fn by_light(g: &mut Game) {

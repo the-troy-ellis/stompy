@@ -3,11 +3,12 @@
 //! with nothing drawn (so it's tested); `Making` poses the models, reads them back and inks them.
 use crate::dots::*;
 use crate::gl::Gl;
-use crate::models::{BOT_CHEER, CULTIST_SHAPES};
+use crate::legend::{Found, Room, Search};
+use crate::models::{bot_frame, BotPose as Baked, BOT_CHEER, CULTIST_SHAPES};
 use crate::scene::{Cam, Scene};
-use stompy_sim::data::names::{print_line, PRINT_SEEN};
+use stompy_sim::data::names::{print_line, PRINT_ARMS, PRINT_SEEN};
 use stompy_sim::data::*;
-use stompy_sim::deeds::{Deed, Feeling};
+use stompy_sim::deeds::{Deed, Feeling, Moment};
 use stompy_sim::math::*;
 use stompy_sim::state::*;
 use stompy_sim::update::update;
@@ -20,6 +21,10 @@ pub struct Order {
     pub feeling: Feeling,
     pub you: Ch,
     pub foe: Option<Ch>,
+    /// How many of them, that way.
+    pub n: usize,
+    /// Arms you'd lost by then.
+    pub arms: usize,
 }
 
 /// How a demigod stands, and from where it's seen.
@@ -27,8 +32,7 @@ pub struct Order {
 enum Pose {
     /// Mid stride, coming, from low down.
     Stride,
-    /// Right over you.
-    Loom,
+
     /// Side on, facing right (you) or left (a foe), its face a little our way.
     Side,
     /// Side on, its punch landing.
@@ -43,7 +47,8 @@ enum BotPose {
     Cheer,
     Look,
     Cower,
-    Away,
+    /// Its arms up to its face with something to eat, turned this way (tenths of a radian).
+    Munch(i32),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Who {
@@ -80,8 +85,8 @@ struct Plan {
     /// Shots on their way: from, to.
     shots: Vec<[i32; 4]>,
     lines: Vec<Line>,
-    /// A worn ribbon, giving up on the picture at this row.
-    worn: Option<usize>,
+    /// What's being eaten: its middle and how big.
+    lunch: Vec<(i32, i32, i32)>,
 }
 /// Where the words stop and the picture starts.
 const PICTURE: i32 = 144;
@@ -90,6 +95,8 @@ const WIDE: usize = 11;
 
 fn wrap(s: &str, wide: usize) -> Vec<String> {
     let mut out: Vec<String> = vec![];
+    // (FOR US. stays together)
+    let s = s.replace("FOR US.", "FOR_US.");
     for word in s.split(' ') {
         match out.last_mut() {
             Some(l) if l.len() + 1 + word.trim_end_matches('.').len() <= wide => {
@@ -99,7 +106,69 @@ fn wrap(s: &str, wide: usize) -> Vec<String> {
             _ => out.push(word.to_string()),
         }
     }
-    out
+    out.iter().map(|l| l.replace('_', " ")).collect()
+}
+/// The page's words; `wide`: over the picture, not beside it. And the first row under them.
+fn words(o: &Order, wide: bool) -> (Vec<Line>, i32) {
+    let mut lines = vec![];
+    let mut y = 6;
+    let mut say = |k: i32, at: usize, ink: Ink, s: &str| {
+        // (a little room between the big words and the small)
+        y += if k == 1 && y % 2 == 0 { 3 } else { 0 };
+        for text in wrap(s, at) {
+            lines.push(Line {
+                x: 4,
+                y,
+                k,
+                ink,
+                text,
+            });
+            y += 9 * k;
+        }
+    };
+    let line = print_line(o.deed, o.feeling, o.foe, o.n);
+    say(2, if wide { 20 } else { WIDE }, Ink::Yellow, &line);
+    if o.arms > 0 {
+        say(1, 20, Ink::White, PRINT_ARMS[o.arms.min(2) - 1]);
+    }
+    if o.feeling == Feeling::Devoted {
+        say(1, 20, Ink::White, PRINT_SEEN);
+    }
+    (lines, y)
+}
+/// Where you are on an apathetic city's page, whatever you did: a long way off, behind them.
+const FAR_OFF: Room = Room {
+    x0: 140,
+    x1: 186,
+    y0: 62,
+    foot: 100,
+};
+/// How far across a picture under the words starts: there's room for three robots beside it.
+const UNDER: i32 = 92;
+/// Where a picture of the real thing could go, as this city prints: beside the words, or under
+/// them.
+fn rooms(o: &Order) -> Vec<Room> {
+    let room = |x0, x1, y0, foot| Room { x0, x1, y0, foot };
+    match o.feeling {
+        Feeling::Devoted | Feeling::AtEase => {
+            let under = words(o, true).1 + 4;
+            vec![room(PICTURE, 254, 5, 159), room(UNDER, 254, under, 159)]
+        }
+        Feeling::Afraid => vec![room(92, W as i32, 0, H as i32)],
+        Feeling::Apathetic => vec![FAR_OFF],
+    }
+}
+/// The page round a picture of the real thing.
+fn plan_real(o: &Order, room: usize) -> Plan {
+    let mut p = plan(o);
+    let under = room == 1;
+    p.puts
+        .retain(|q| matches!(q.who, Who::Bot(..)) && (!under || q.x1 <= UNDER));
+    p.shots.clear();
+    if matches!(o.feeling, Feeling::Devoted | Feeling::AtEase) {
+        p.lines = words(o, under).0;
+    }
+    p
 }
 fn plan(o: &Order) -> Plan {
     let mut p = Plan {
@@ -107,9 +176,9 @@ fn plan(o: &Order) -> Plan {
         puts: vec![],
         shots: vec![],
         lines: vec![],
-        worn: None,
+        lunch: vec![],
     };
-    let words = print_line(o.deed, o.feeling, o.foe);
+    let line = print_line(o.deed, o.feeling, o.foe, o.n);
     let mut say = |k: i32, y: i32, wide: usize, ink: Ink, s: &str| {
         let mut y = y;
         for text in wrap(s, wide) {
@@ -122,48 +191,45 @@ fn plan(o: &Order) -> Plan {
             });
             y += 9 * k;
         }
-        y
     };
     match o.feeling {
         Feeling::Devoted => {
-            let y = say(2, 6, WIDE, Ink::Yellow, &words);
-            say(1, y + 4, 20, Ink::White, PRINT_SEEN);
+            p.lines = words(o, false).0;
             deed(&mut p, o, true);
         }
         Feeling::AtEase => {
-            say(2, 6, WIDE, Ink::Yellow, &words);
+            p.lines = words(o, false).0;
             deed(&mut p, o, false);
         }
         Feeling::Afraid => {
             let fell = o.deed == Deed::Lost;
-            say(1, if fell { 116 } else { 124 }, 14, Ink::White, &words);
+            say(1, if fell { 116 } else { 124 }, 14, Ink::White, &line);
             p.puts.push(Put {
-                who: Who::You(if fell { Pose::Laid } else { Pose::Loom }),
-                x0: if fell { 96 } else { 90 },
+                who: Who::You(if fell { Pose::Laid } else { Pose::Stride }),
+                x0: 96,
                 x1: 254,
-                foot: if fell { 158 } else { 184 },
-                h: if fell { 100 } else { 178 },
-                over: !fell,
+                foot: 158,
+                h: if fell { 100 } else { 154 },
+                over: false,
                 take: Take::Line,
                 ink: Ink::Red,
                 eye: Ink::Yellow,
             });
         }
         Feeling::Apathetic => {
-            say(2, 30, WIDE, Ink::Grey, &words);
+            say(2, 6, 20, Ink::White, &line);
             let fell = o.deed == Deed::Lost;
             p.puts.push(Put {
                 who: Who::You(if fell { Pose::Laid } else { Pose::Stride }),
-                x0: PICTURE + 4,
-                x1: 250,
-                foot: 116,
-                h: if fell { 60 } else { 96 },
+                x0: FAR_OFF.x0,
+                x1: FAR_OFF.x1,
+                foot: FAR_OFF.foot,
+                h: FAR_OFF.foot - FAR_OFF.y0,
                 over: false,
-                take: Take::Shade(1.2),
+                take: Take::Flat(0.75),
                 ink: Ink::Grey,
                 eye: Ink::Grey,
             });
-            p.worn = Some(if fell { 104 } else { 88 });
         }
     }
     crowd(&mut p, o);
@@ -267,11 +333,13 @@ fn crowd(p: &mut Plan, o: &Order) {
             }
         }
         Feeling::Apathetic => {
-            let row = [(0, 8), (1, 48), (2, 90), (3, 130), (4, 172), (5, 214)];
-            for (k, x) in row {
-                let h = 24 + (k as i32 * 7) % 9;
-                bot(k, BotPose::Away, x, 34, 157, h, Take::Flat(0.8), w, w);
+            // Big, in front, and busy.
+            let row = [(2, 0, 76, 92, 3), (5, 80, 58, 96, -4), (0, 186, 84, 86, -4)];
+            for (k, x, w, h, yaw) in row {
+                let take = Take::Shade(0.5);
+                bot(k, BotPose::Munch(yaw), x, w, 172, h, take, Ink::White, y);
             }
+            p.lunch = vec![(46, 127, 11), (105, 122, 10), (222, 115, 12)];
         }
     }
 }
@@ -313,7 +381,7 @@ fn posed(ch: Ch, team: u8, pose: Pose) -> (Game, Cam) {
         true,
     );
     let mut i = Input::default();
-    if matches!(pose, Pose::Stride | Pose::Loom) {
+    if pose == Pose::Stride {
         i.thr = 1.;
         // (on till a foot's well up in front)
         for _ in 0..40 {
@@ -358,7 +426,7 @@ fn posed(ch: Ch, team: u8, pose: Pose) -> (Game, Cam) {
     // (heights are the hull's: with its racks, a demigod stands about a third taller)
     let c = match pose {
         Pose::Stride => cam(v3(0.95, 0.14, 1.25), v3(0., 0.68, 0.), 1.0),
-        Pose::Loom => cam(v3(0.2, 0.1, 0.98), v3(0., 0.9, 0.), 1.3),
+
         _ => {
             // Turned a little our way, so you see its eye.
             let side = if team == 0 { -1. } else { 1. };
@@ -374,27 +442,68 @@ pub struct Making {
     order: Order,
     plan: Plan,
     figs: Vec<Option<Fig>>,
+    /// The real thing: the two of you as you stood, the look for a camera, and what it found.
+    moment: Option<Box<Moment>>,
+    search: Option<Search>,
+    found: Option<Found>,
 }
 impl Making {
-    pub fn new(o: &Order) -> Making {
+    pub fn new(o: &Order, moment: Option<Box<Moment>>) -> Making {
         Making {
             order: *o,
             plan: plan(o),
             figs: vec![],
+            search: match (o.feeling, moment.as_deref()) {
+                (Feeling::Afraid, _) if o.deed == Deed::Lost => None,
+                (Feeling::Afraid, m) => {
+                    let coming = posed(o.you, 0, Pose::Stride).0;
+                    Some(Search::under(m, coming, rooms(o)[0]))
+                }
+                (_, m) => m.map(|m| Search::new(m, rooms(o), o.feeling)),
+            },
+            moment,
+            found: None,
         }
+    }
+    /// How good the picture it found was, and whether it's on the page (tools).
+    pub fn score(&self) -> Option<(f32, bool)> {
+        self.search.as_ref().map(|s| s.score())
     }
     /// Draws its next figure, off a frame about to be cleared `w` by `h`; the page, once it has
     /// them all.
     pub fn step(&mut self, scene: &mut Scene, gl: &mut Gl, w: i32, h: i32) -> Option<Page> {
-        if let Some(put) = self.plan.puts.get(self.figs.len()) {
-            self.figs.push(figure(scene, gl, &self.order, put, w, h));
+        if let Some(s) = &mut self.search {
+            if !s.done() {
+                if let Some(found) = s.step(scene, gl, w, h) {
+                    if let Some(f) = &found {
+                        self.plan = plan_real(&self.order, f.room);
+                    }
+                    self.found = found;
+                }
+                return None;
+            }
         }
-        (self.figs.len() == self.plan.puts.len()).then(|| ink(&self.plan, &self.figs))
+        if let Some(put) = self.plan.puts.get(self.figs.len()) {
+            let m = self.moment.as_deref();
+            self.figs.push(figure(scene, gl, &self.order, put, m, w, h));
+        }
+        (self.figs.len() == self.plan.puts.len()).then(|| {
+            let real = self.found.as_ref().map(|f| (f, rooms(&self.order)[f.room]));
+            ink(&self.plan, &self.figs, real, self.order.feeling)
+        })
     }
 }
 /// How many pixels a dot is drawn at before it's inked.
 const OVER: i32 = 2;
-fn figure(scene: &mut Scene, gl: &mut Gl, o: &Order, put: &Put, w: i32, h: i32) -> Option<Fig> {
+fn figure(
+    scene: &mut Scene,
+    gl: &mut Gl,
+    o: &Order,
+    put: &Put,
+    moment: Option<&Moment>,
+    w: i32,
+    h: i32,
+) -> Option<Fig> {
     let (tall, wide) = (put.h as usize, (put.x1 - put.x0) as usize);
     // (over the right edge by a little at most, or a wide one's face goes too)
     let wide = if put.over { wide * 21 / 20 } else { wide };
@@ -404,7 +513,14 @@ fn figure(scene: &mut Scene, gl: &mut Gl, o: &Order, put: &Put, w: i32, h: i32) 
                 Who::Foe(_) => (o.foe.unwrap_or(Ch::Jackal), 1),
                 _ => (o.you, 0),
             };
-            let (g, cam) = posed(ch, team, pose);
+            let (mut g, cam) = posed(ch, team, pose);
+            // Short of the arms it was short of (without its legs, a pose is a heap).
+            if let Some(m) = moment {
+                let was = if team == 0 { &m.you } else { &m.foe };
+                for arm in [Sec::LA, Sec::RA] {
+                    g.pm().hp[arm.i()] = was.hp[arm.i()];
+                }
+            }
             let (w, h) = (w.min(320 * OVER), h.min(200 * OVER));
             let shot = scene.shoot(gl, &g, g.player, &cam, w, h);
             let step = 0.75 * g.p().ch.scale;
@@ -419,19 +535,59 @@ fn figure(scene: &mut Scene, gl: &mut Gl, o: &Order, put: &Put, w: i32, h: i32) 
         }
         Who::Bot(shape, pose) => {
             let (frame, m, yaw) = match pose {
-                BotPose::Cheer => (BOT_CHEER, M4::ID, 0.35),
-                BotPose::Look => (0, M4::ID, 0.9),
-                BotPose::Away => (1, M4::ID, PI - 0.3),
-                BotPose::Cower => (0, M4::rx(0.35) * M4::s(1.05, 0.66, 1.05), 0.5),
+                BotPose::Cheer => (bot_frame(BOT_CHEER), M4::ID, 0.35),
+                BotPose::Look => (bot_frame(0), M4::ID, 0.9),
+                BotPose::Cower => (bot_frame(0), M4::rx(0.35) * M4::s(1.05, 0.66, 1.05), 0.5),
+                BotPose::Munch(turn) => (
+                    Baked {
+                        step: 0.,
+                        cheer: 0.72,
+                    },
+                    M4::ID,
+                    turn as f32 * 0.1,
+                ),
             };
             let of = (shape % CULTIST_SHAPES, frame);
-            let (w, h) = (w.min(96 * OVER), h.min(60 * OVER));
+            let (tall_px, wide_px) = (put.h.max(30) * 2 * OVER, put.h.max(30) * 3 * OVER);
+            let (w, h) = (w.min(wide_px), h.min(tall_px));
             let shot = scene.shoot_bot(gl, of, &(m * M4::s1(1.6)), yaw, w, h);
             Fig::of(&shot, tall, wide, 0.12)
         }
     }
 }
-fn ink(plan: &Plan, figs: &[Option<Fig>]) -> Page {
+/// The two of you as you really stood, the nearer one last, in ink for how the city feels.
+fn real(p: &mut Page, f: &Found, room: &Room, feeling: Feeling) {
+    let x = room.x0 + (room.x1 - room.x0 - f.you.w as i32) / 2;
+    let (you, foe) = match feeling {
+        Feeling::Devoted => (
+            (Take::Shade(0.45), Ink::Yellow, Ink::White),
+            (Take::Shade(0.25), Ink::Orange, Ink::White),
+        ),
+        Feeling::AtEase => (
+            (Take::Shade(0.65), Ink::Yellow, Ink::White),
+            (Take::Shade(0.25), Ink::Orange, Ink::White),
+        ),
+        // Only you, and only the edges of you.
+        Feeling::Afraid => {
+            let (take, ink, eye) = (Take::Line, Ink::Red, Ink::Yellow);
+            p.put(&f.you, x, room.foot, take, ink, eye, 0);
+            return;
+        }
+        Feeling::Apathetic => (
+            (Take::Flat(0.75), Ink::Grey, Ink::Grey),
+            (Take::Flat(0.35), Ink::Grey, Ink::Grey),
+        ),
+    };
+    let Some(them) = &f.foe else { return };
+    let mut both = [(them, foe), (&f.you, you)];
+    if !f.near {
+        both.reverse();
+    }
+    for (fig, (take, ink, eye)) in both {
+        p.put(fig, x, room.foot, take, ink, eye, 1);
+    }
+}
+fn ink(plan: &Plan, figs: &[Option<Fig>], found: Option<(&Found, Room)>, feeling: Feeling) -> Page {
     let mut p = Page::default();
     if let Some((cx, cy, r)) = plan.light {
         for y in cy - r..=cy + r {
@@ -441,6 +597,15 @@ fn ink(plan: &Plan, figs: &[Option<Fig>]) -> Page {
                 }
             }
         }
+    }
+    if feeling == Feeling::Apathetic {
+        // The ground, a long way back.
+        for x in (0..W as i32).step_by(3) {
+            p.dot(x, FAR_OFF.foot, 0.3, Ink::Grey);
+        }
+    }
+    if let Some((f, room)) = found {
+        real(&mut p, f, &room, feeling);
     }
     for (put, f) in plan.puts.iter().zip(figs) {
         let Some(f) = f else { continue };
@@ -458,23 +623,11 @@ fn ink(plan: &Plan, figs: &[Option<Fig>]) -> Page {
             p.dot(x0 + k, y0 + (y1 - y0) * k / n, 1., Ink::White);
         }
     }
-    if let Some(stop) = plan.worn {
-        // (the robots are printed all the same: it's you it gave up on)
-        let robots = 122;
-        p.rect(
-            0,
-            stop as i32,
-            W as i32,
-            robots - stop as i32,
-            0.,
-            Ink::Grey,
-        );
+    for &(x, y, r) in &plan.lunch {
+        p.lunch(x, y, r, Ink::Orange);
     }
     for l in &plan.lines {
         p.text(l.x, l.y, l.k, &l.text, 1., l.ink);
-    }
-    if let Some(stop) = plan.worn {
-        p.worn(0..stop);
     }
     p
 }
@@ -530,16 +683,21 @@ pub fn numbers(g: &Game, rows: &[&str], sel: usize) -> Page {
 mod tests {
     use super::*;
     fn every() -> impl Iterator<Item = Order> {
-        let each = |deed| Feeling::ALL.into_iter().map(move |f| (deed, f));
+        let each = |deed| {
+            let many = move |f| [(1, 0), (3, 1), (12, 2)].map(|(n, arms)| (deed, f, n, arms));
+            Feeling::ALL.into_iter().flat_map(many)
+        };
         Deed::ALL
             .into_iter()
             .flat_map(each)
-            .flat_map(|(deed, feeling)| {
+            .flat_map(|(deed, feeling, n, arms)| {
                 Ch::ALL.iter().map(move |&foe| Order {
                     deed,
                     feeling,
                     you: Ch::Kestrel,
                     foe: Some(foe),
+                    n,
+                    arms,
                 })
             })
     }
@@ -564,10 +722,37 @@ mod tests {
                 }
             }
             for q in &p.puts {
-                assert!(q.x0 >= 0 && q.x1 <= W as i32, "{o:?}: {q:?}");
+                // (the ones having lunch are so near they're cut off)
+                let near = matches!(q.who, Who::Bot(_, BotPose::Munch(_)));
+                assert!(q.x0 >= 0 && (q.x1 <= W as i32 || near), "{o:?}: {q:?}");
                 let whole = q.foot <= H as i32 && q.foot >= q.h;
-                assert!(whole || q.over, "{o:?}: {q:?}");
+                assert!(whole || q.over || near, "{o:?}: {q:?}");
                 assert!(!q.over || matches!(q.who, Who::You(_)), "only you: {q:?}");
+            }
+        }
+    }
+    #[test]
+    fn a_picture_of_the_real_thing_is_clear_of_the_words_and_the_robots() {
+        for o in every() {
+            for (r, room) in rooms(&o).into_iter().enumerate() {
+                assert!(room.x0 >= 0 && room.x1 <= W as i32, "{o:?}: {room:?}");
+                assert!(room.y0 >= 0 && room.foot <= H as i32, "{o:?}: {room:?}");
+                let (wide, tall) = (room.x1 - room.x0, room.foot - room.y0);
+                let far_off = o.feeling == Feeling::Apathetic;
+                assert!(far_off || wide >= 100 && tall >= 70, "{o:?}: {room:?}");
+                let p = plan_real(&o, r);
+                let clear = |x0: i32, x1: i32, y0: i32, y1: i32| {
+                    x1 <= room.x0 || x0 >= room.x1 || y1 <= room.y0 || y0 >= room.foot
+                };
+                for l in &p.lines {
+                    let c = clear(l.x, l.x + width(l), l.y, l.y + 7 * l.k);
+                    assert!(c, "{o:?}: {l:?} over {room:?}");
+                    assert!(l.x + width(l) <= W as i32, "{o:?}: {l:?}");
+                }
+                for q in &p.puts {
+                    assert!(matches!(q.who, Who::Bot(..)), "only the robots are posed");
+                    assert!(clear(q.x0, q.x1, q.foot - q.h, q.foot), "{o:?}: {q:?}");
+                }
             }
         }
     }
@@ -587,7 +772,7 @@ mod tests {
             let plan = plan(&o);
             let stand_in = |q: &Put| Some(Fig::block((q.x1 - q.x0) as usize, q.h as usize));
             let figs: Vec<_> = plan.puts.iter().map(stand_in).collect();
-            let page = ink(&plan, &figs);
+            let page = ink(&plan, &figs, None, o.feeling);
             assert!(page.inked() > 500, "{o:?}: {}", page.inked());
         }
     }
