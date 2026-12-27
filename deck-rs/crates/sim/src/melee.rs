@@ -145,7 +145,7 @@ pub fn knock(
     let side = if side == 0. { 1. } else { side };
     let j = clamp(v / 10., 0., 1.);
     t.twist = clamp(t.twist + side * KNOCK_TWIST * j, -1.9, 1.9);
-    t.pitch = clamp(t.pitch + KNOCK_PITCH * j, -0.4, 0.45);
+    t.pitch = clamp(t.pitch + KNOCK_PITCH * j, PITCH_DOWN, PITCH_UP);
     v
 }
 /// A wrecking ball leaves its wrist down the aim: the player's crosshair, or an AI's target.

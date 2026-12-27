@@ -1269,11 +1269,11 @@ pub static FEEL: [FeelRow; Feel::N] = [
     // body jolted (the hitch in its stride), a short thud in the hands.
     fr(0.45, 0., 0.3, 0., 0., 0.2, 0.5, 0.7, 0.1, 2., 60., 0.),
     // Lasers (docs/specs/18-lasers.md). charge: a grain every 0.1 s while a laser charges, k by
-    // how full: no view, a shiver in the hands.
-    fr(0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 8., 0.),
-    // lance: a laser let go, k by its charge, on the shooter only: a small kick, a light shake, a
-    // short bass, a buzz in the hands.
-    fr(0.3, 0., 0.25, 0., 0.08, 0., 0.15, 0.45, 0.1, 0., 35., 0.),
+    // how full: the view trembles, a shiver in the hands.
+    fr(0., 0., 0.03, 0., 0., 0., 0., 0., 0., 0., 14., 0.),
+    // lance: a laser let go, k by its charge and its size: the guns slam back and the body rocks
+    // on its feet, a hard kick, a blink of white, a deep thump, a long buzz in the hands.
+    fr(1.0, 0., 0.6, 0., 0.12, 0.12, 0.6, 1.1, 0.4, 0., 75., 0.7),
     // Ore in chunks (docs/specs/19-ore-and-the-third-body.md). clonk: the digger hitting a chunk, k
     // by how fast: it doesn't give. A hard jolt, a deep thump, a strong buzz.
     fr(0.9, 0., 0.5, 0., 0., 0.3, 0.4, 1.0, 0.3, 1., 90., 0.),
@@ -1313,6 +1313,9 @@ pub const REDUCED_SCALE: f32 = 0.3;
 /// Knockback: how far a blow jolts the aim (radians at a 10 m/s impulse), and the skid's dust rate.
 pub const KNOCK_TWIST: f32 = 0.3;
 pub const KNOCK_PITCH: f32 = 0.1;
+/// How far down and up a demigod aims (rad: about 52 and 57 degrees).
+pub const PITCH_DOWN: f32 = -0.9;
+pub const PITCH_UP: f32 = 1.;
 pub const KNOCK_SKID_DUST: f32 = 12.;
 /// The body springs: stiffness and damping ratio.
 pub const SQUASH_K: f32 = 160.;

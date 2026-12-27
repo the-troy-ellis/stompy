@@ -67,9 +67,9 @@ a nudge, a soft thump, a puff of dust; the building squashes and wobbles as it
 settles), birth (a demigod walking out of its temple, less the further away:
 the ground shaken, a long low pulse). The crane's grab and drop went with the
 hook. Lasers (`18-lasers.md`): charge (a laser charging, a grain every
-0.1 s by how full: a shiver in the hands, the rising whine, nothing in the
-view), lance (let go, by its charge, on the shooter: a small kick, a light
-shake, a short bass, a buzz in the hands, the crack). Ore in
+0.1 s by how full: a shiver in the hands, the rising whine, a tremble of the
+view), lance (let go, by its charge and size, on the shooter: a hard kick, a
+blink of white, the body rocked and pushed back, a deep thump, a long buzz, the crack). Ore in
 chunks (`19-ore-and-the-third-body.md`): clonk (the digger hitting a chunk, by
 how fast: a hard jolt, the ball squashed, sparks, a clang that rings over a deep
 thump, a strong buzz; sliding round it uses climb), bare (a chunk dug out enough

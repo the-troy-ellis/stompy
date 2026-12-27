@@ -1,5 +1,5 @@
 //! The surgeon's wheel (docs/specs/16-city-menus.md; the owner, 2026-12-04, of four mockups: "A",
-//! the wheel round the gaze). Hold Y and it opens; the right stick (or the mouse) points at a
+//! the wheel round the gaze). Hold Y and it opens; the left stick (or the mouse) points at a
 //! slice; let go and what it points at is in hand (`Surgeon::build`, `Surgeon::choice`): the
 //! plan stands at the cursor and goes with it, A places it, B drops it. STEP IN steps into the
 //! body the cursor is on, or the nearest to it, as you let go. Slices for what isn't there yet
@@ -55,6 +55,8 @@ pub const SHOPS: [Kind; 3] = [Kind::Legs, Kind::Body, Kind::Guns];
 /// A held this long puts a job first; B held this long takes something away (s).
 pub const HOLD: f32 = 0.4;
 pub const DROP: f32 = 0.6;
+/// How far the stick moves from how it leant as the wheel opened before it points.
+const MOVED: f32 = 0.35;
 /// The slices of city `c`'s wheel.
 pub fn slices(g: &Game, c: usize) -> &'static [Slice] {
     if g.cities[c].works.is_some() {
@@ -105,16 +107,19 @@ pub fn slice_of(n: usize, x: f32, y: f32) -> Option<usize> {
     Some(((a / (TAU / n as f32)).round() as usize) % n)
 }
 
-/// The wheel's presses up at city `c`'s surgeon. Returns whether it took the input (the right
-/// stick picks while the wheel is open, so it doesn't turn the view; B drops what's in hand
+/// The wheel's presses up at city `c`'s surgeon. Returns whether it took the input (the left
+/// stick picks while the wheel is open, so it doesn't move the cursor; B drops what's in hand
 /// rather than going to the next city).
 pub fn control(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
     let on = slices(g, c);
+    crate::strip::put_back(g, c);
     if i.wheel {
+        g.cities[c].surgeon.strip = None;
         let s = &mut g.cities[c].surgeon;
         if !s.wheel {
             s.wheel = true;
             s.point = (0., 0.);
+            (s.leant, s.spent) = (Some((i.px, i.py)), true);
             g.sfx(Sfx::Pick, None);
         }
         let s = &mut g.cities[c].surgeon;
@@ -125,8 +130,18 @@ pub fn control(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
         );
         let m = hypot2(mx, my).max(1.);
         s.point = (mx / m, my / m);
-        let at =
-            slice_of(on.len(), i.px, i.py).or_else(|| slice_of(on.len(), s.point.0, s.point.1));
+        // (as it leant when the wheel opened, it was moving the cursor, not pointing)
+        if s.leant
+            .is_some_and(|l| hypot2(i.px - l.0, i.py - l.1) > MOVED)
+        {
+            s.leant = None;
+        }
+        let stick = if s.leant.is_some() {
+            None
+        } else {
+            slice_of(on.len(), i.px, i.py)
+        };
+        let at = stick.or_else(|| slice_of(on.len(), s.point.0, s.point.1));
         if let Some(k) = at.filter(|&k| k != s.slice) {
             s.slice = k;
             g.sfx(Sfx::Pick, None);
@@ -204,6 +219,9 @@ pub fn control(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
 /// With nothing in hand, A on something broken queues it, and on a job takes it off; B held takes
 /// away what's there. A held on puts what it's on first.
 fn in_works(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
+    if crate::strip::control(g, c, i, dt) {
+        return true;
+    }
     let build = g.cities[c].surgeon.build;
     let s = &mut g.cities[c].surgeon;
     if build && i.flick != 0 && s.tool == Tool::Place {
@@ -218,6 +236,7 @@ fn in_works(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
     if build && i.next_city {
         let s = &mut g.cities[c].surgeon;
         s.build = s.from.take().is_some();
+        s.drop_t = -1.; // (held on, it takes nothing away)
         g.sfx(Sfx::Pick, None);
     } else if i.place {
         let at = if build { put(g, c) } else { press(g, c) };
@@ -255,6 +274,12 @@ fn put(g: &mut Game, c: usize) -> Option<V3> {
     let q = &g.cities[c].works.as_ref()?.queue;
     let job = job.or_else(|| q.last().copied().filter(|_| q.len() > was));
     let s = &mut g.cities[c].surgeon;
+    if s.carry.is_some() {
+        if let Some(j) = job {
+            crate::strip::put_down(g, c, j);
+        }
+        return Some(at);
+    }
     (s.press, s.press_t) = (job.map(|j| (j, false)), 0.);
     Some(at)
 }

@@ -5,7 +5,7 @@ use crate::data::*;
 use crate::effects::{explode, hit_sparks, msg, particle, scorch, shed_part};
 use crate::feel::feel;
 use crate::game::*;
-use crate::geom::{center_of, muzzle_of, ray_hit, section_hit, torso_frame};
+use crate::geom::{center_of, gun_at, muzzle_of, ray_hit, section_hit, torso_frame};
 use crate::math::*;
 use crate::melee::knock;
 use crate::missiles::{blast, end_guide};
@@ -601,7 +601,10 @@ pub fn fire(g: &mut Game, id: MechId, wi: usize, aim: V3, target: Option<MechId>
     {
         return false;
     }
-    let mz = muzzle_of(m, &w);
+    let mz = match d.kind {
+        WKind::Shell => gun_at(g, id, &w, aim),
+        _ => muzzle_of(m, &w),
+    };
     let dir = (aim - mz).norm();
     let m = &mut g.mechs[id];
     m.w[wi].cd = d.cd;
@@ -661,7 +664,7 @@ pub fn step_bursts(g: &mut Game, dt: f32) {
             while g.mechs[id].w[wi].burst_left > 0 && g.mechs[id].w[wi].burst_t <= 0. {
                 let m = &g.mechs[id];
                 let w = m.w[wi];
-                let mz = muzzle_of(m, &w);
+                let mz = gun_at(g, id, &w, w.burst_aim);
                 round_out(g, id, wi, mz, (w.burst_aim - mz).norm());
                 if id == g.player {
                     g.stats.shots += 1.;

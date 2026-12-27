@@ -180,18 +180,28 @@ pub fn to_input(r: &Raw, p: &ControlPrefs, dt: f32) -> Input {
         place: r.p(Pb::A) || r.kp(Key::Space),
         place_held: r.h(Pb::A) || r.k(Key::Space),
         drop_held: r.h(Pb::B) || r.k(Key::Tab),
-        flick: i32::from(r.p(Pb::Rb) || r.kp(Key::R)) - i32::from(r.p(Pb::Lb) || r.kp(Key::F)),
+        flick: i32::from(r.p(Pb::Rb) || r.p(Pb::Right) || r.kp(Key::R))
+            - i32::from(r.p(Pb::Lb) || r.p(Pb::Left) || r.kp(Key::F)),
         dash: r.p(Pb::Ls) || r.p(Pb::P2) || r.kp(Key::Shift) || r.mb_press[Mb::X2 as usize],
         wheel: r.h(Pb::Y) || r.k(Key::E),
         px: 0.,
         py: 0.,
         city: r.h(Pb::X) || r.k(Key::R),
     };
-    // What the wheel points at: the right stick as it leans (up is up; its dead zone is the
-    // platform's), or the arrows.
+    // What the wheel points at: the left stick as it leans (up is up; its dead zone is the
+    // platform's): the right thumb is on Y. Or the arrows, or WASD.
+    let key = |a: Key, d: Key| b(r.k(a) || r.k(d));
     (i.px, i.py) = (
-        clamp(r.rx + b(r.k(Key::Right)) - b(r.k(Key::Left)), -1., 1.),
-        clamp(-r.ry + b(r.k(Key::Up)) - b(r.k(Key::Down)), -1., 1.),
+        clamp(
+            r.lx + key(Key::Right, Key::D) - key(Key::Left, Key::A),
+            -1.,
+            1.,
+        ),
+        clamp(
+            -r.ly + key(Key::Up, Key::W) - key(Key::Down, Key::S),
+            -1.,
+            1.,
+        ),
     );
     // The gyro: rad/s about the pad's axes. Held flat, the vertical axis (y) turns, the sideways one (x) pitches.
     if let Some(gy) = r.gyro {
@@ -329,6 +339,15 @@ mod tests {
         r.mdx = 100.;
         let i = to_input(&r, &P, 1. / 60.);
         assert!(i.thr == 1. && i.turn == 1. && i.punch && i.energy && i.twist_by < 0.);
+    }
+    #[test]
+    fn the_wheel_is_y_and_the_other_thumb() {
+        // Both on the right thumb is a hand no one has.
+        let mut r = raw();
+        r.held[Pb::Y as usize] = true;
+        (r.lx, r.ly, r.rx, r.ry) = (0.8, -0.6, -1., 1.);
+        let i = to_input(&r, &P, 1. / 60.);
+        assert!(i.wheel && (i.px, i.py) == (0.8, 0.6));
     }
     #[test]
     fn menus_flick_the_stick_once() {

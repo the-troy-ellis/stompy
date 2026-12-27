@@ -44,6 +44,8 @@ const CURSOR_STOP: f32 = 30.;
 /// that this fast (a share a second).
 pub const SNAP: [f32; 2] = [9., 20.];
 const SETTLE: f32 = 14.;
+/// After the wheel, the stick is let go once it leans less than this.
+const SPENT: f32 = 0.2;
 /// The head comes round to the cursor in its own time: a share a second, and at most this fast
 /// (rad/s).
 const HEAD: f32 = 3.;
@@ -147,12 +149,19 @@ pub struct Surgeon {
     pub press: Option<(crate::track::Job, bool)>,
     pub press_t: f32,
     pub drop_t: f32,
+    /// Going through its jobs in the strip (`strip.rs`); and one of them in hand, to go elsewhere.
+    pub strip: Option<crate::strip::Strip>,
+    pub carry: Option<crate::strip::Carry>,
     /// Its arms (`print.rs`).
     pub arms: [crate::print::Arm; ARMS],
     /// The wheel (`wheel.rs`): open, the slice picked, and the mouse's pointer (x right, y up).
     pub wheel: bool,
     pub slice: usize,
     pub point: (f32, f32),
+    /// How the stick leant as the wheel opened: till it's moved from there it points at nothing.
+    pub leant: Option<(f32, f32)>,
+    /// The wheel had the stick: the cursor doesn't move till it's been let go.
+    pub spent: bool,
 }
 impl Surgeon {
     pub fn new(base: V3) -> Surgeon {
@@ -173,11 +182,15 @@ impl Surgeon {
             shop: crate::print::Kind::Legs,
             press: None,
             press_t: 0.,
+            strip: None,
+            carry: None,
             drop_t: 0.,
             arms,
             wheel: false,
             slice: 0,
             point: (0., 0.),
+            leant: None,
+            spent: false,
         }
     }
     pub fn top(&self) -> V3 {
@@ -377,6 +390,9 @@ pub fn on(g: &Game, c: usize) -> Option<(crate::track::Point, V3)> {
     if s.build || s.wheel || s.on.is_some() {
         return None;
     }
+    if let Some(t) = s.strip {
+        return crate::strip::point(g, c, t.at);
+    }
     crate::track::pointed(g, c)
 }
 /// Puts city `c`'s cursor at `at` (as near as it goes), on the body there if there is one.
@@ -498,6 +514,7 @@ pub fn go_up(g: &mut Game) {
     g.guide = None;
     // The view turns to look from the surgeon toward the body you left.
     let s = &mut g.cities[c].surgeon;
+    s.strip = None;
     let to = at - s.base;
     if hypot2(to.x, to.z) > 1. {
         s.look = to.x.atan2(to.z);
@@ -538,7 +555,6 @@ pub fn control(g: &mut Game, i: &Input, dt: f32) {
     }
     let s = &mut g.cities[c].surgeon;
     if !s.wheel {
-        // (While the wheel is open the right stick points at it instead.)
         s.look += i.twist * LOOK_RATE * dt + i.twist_by;
         s.zoom = clamp(s.zoom - i.pitch * ZOOM_RATE * dt, 0., 1.);
     }
@@ -550,11 +566,13 @@ fn steer(g: &mut Game, c: usize, i: &Input, dt: f32) {
     let was = snapped(g, c);
     let was_on = g.cities[c].surgeon.on;
     let s = &mut g.cities[c].surgeon;
+    let (thr, turn) = if s.spent { (0., 0.) } else { (i.thr, i.turn) };
+    s.spent &= s.wheel || hypot2(i.thr, i.turn) > SPENT;
     let (f, l) = (
         v3(s.look.sin(), 0., s.look.cos()),
         v3(s.look.cos(), 0., -s.look.sin()),
     );
-    let lean = f * i.thr + l * i.turn;
+    let lean = f * thr + l * turn;
     let k = lean.len().min(1.);
     let pushed = k > 0.05;
     let (want, rate) = if pushed {
@@ -659,8 +677,10 @@ fn head(g: &mut Game, c: usize, dt: f32) {
 pub fn posts(g: &Game, c: usize) -> Vec<(V3, f32)> {
     let mut posts = vec![(g.cities[c].pos, FURNACE_R)];
     posts.extend(crate::print::solid(g, c));
-    if g.cities[c].works.is_some() {
-        posts.push((g.cities[c].surgeon.base, crate::track::BODY_R));
+    if let Some(w) = &g.cities[c].works {
+        // (the surgeon's up on its beam: only the legs are in the way)
+        let legs = w.legs().into_iter();
+        posts.extend(legs.map(|l| (l.2, crate::track::LEG_R)));
     }
     posts
 }

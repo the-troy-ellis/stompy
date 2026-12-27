@@ -129,3 +129,81 @@ fn lasers_dont_melt() {
     }
     assert_eq!(g.mechs[e].melt, 0.);
 }
+
+/// Let go, the guns slam back and the body rocks; the target's hit and not shoved, and full is
+/// said once.
+#[test]
+fn a_lance_kicks_whoever_fires_it() {
+    let (mut g, e) = range();
+    hold(&mut g, 150);
+    let pips = |g: &Game| {
+        let full = |e: &&Event| matches!(e, Event::Sfx { sfx: Sfx::Full, .. });
+        g.events.iter().filter(full).count()
+    };
+    assert_eq!(pips(&g), 1);
+    let at = (g.mechs[e].x, g.mechs[e].z);
+    steps(&mut g, &input(), 2);
+    let m = g.p();
+    assert!(
+        m.lanced.1 >= 1. && g.kick > 0.5,
+        "{:?} {}",
+        m.lanced,
+        g.kick
+    );
+    assert!(m.wob_p.x != 0. && m.push[1] < 0., "pushed back");
+    assert_eq!(at, (g.mechs[e].x, g.mechs[e].z));
+}
+/// Setting off with the body leaning into it, a lance still ends where the crosshair is.
+#[test]
+fn a_lance_goes_where_the_crosshair_is_on_the_move() {
+    let mut g = flat_game(Ch::Kestrel, 7);
+    let go = |energy| Input {
+        thr: 1.,
+        energy,
+        ..input()
+    };
+    steps(&mut g, &go(true), 40);
+    let sight = stompy_sim::geom::sight(&g);
+    steps(&mut g, &go(false), 1);
+    // How far its end is off the line you look along.
+    let (d, to) = ((sight - g.eye).norm(), g.lances[0].b - g.eye);
+    let off = (to - d * to.dot(d)).len();
+    // (a frame passes between the two)
+    assert!(off < 0.3 + 0.004 * to.len(), "{off} m off at {}", to.len());
+}
+/// It looks well up and well down, and stops there.
+#[test]
+fn the_aim_goes_far_up_and_down() {
+    let mut g = flat_game(Ch::Kestrel, 7);
+    for (p, to) in [(-1., PITCH_DOWN), (1., PITCH_UP)] {
+        let i = Input {
+            pitch: p,
+            ..input()
+        };
+        steps(&mut g, &i, 60 * 4);
+        assert_eq!(g.p().pitch, to);
+    }
+    assert!(PITCH_DOWN.to_degrees() < -50. && PITCH_UP.to_degrees() > 50.);
+}
+/// A home you see over is in the way of your guns, held lower than your eye: the shot goes where
+/// you look all the same (bug 19).
+#[test]
+fn what_you_see_over_doesnt_stop_your_shots() {
+    let (mut g, e) = range();
+    let at = g.p().pos() + v3(0., 0., 30.);
+    let team = g.p().team;
+    let c = stompy_sim::city::found(&mut g, at + v3(300., 0., 0.), team, Ch::Kestrel);
+    stompy_sim::print::fill(&mut g, c);
+    let mut b = g.cities[c].buildings[0].clone();
+    // One a little lower than the eye, between you and it.
+    (b.pos, b.yaw) = (v3(at.x, g.ter.height(at.x, at.z), at.z), 0.);
+    let eye = stompy_sim::geom::eye_of(g.p()).y;
+    b.pos.y = eye - 0.6 - b.height();
+    g.cities[c].buildings = vec![b];
+    g.cities[c].furnace.metal = 0.;
+    let hp = total_hp(&g.mechs[e]);
+    hold(&mut g, 60);
+    assert_eq!(g.aim_mech, Some(e), "you see it");
+    steps(&mut g, &input(), 1);
+    assert!(total_hp(&g.mechs[e]) < hp, "and hit it");
+}

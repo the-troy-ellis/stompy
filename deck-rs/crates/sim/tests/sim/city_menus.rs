@@ -26,16 +26,19 @@ fn the_wheel_points_where_the_stick_leans_clockwise_from_the_top() {
 }
 
 #[test]
-fn holding_the_wheel_the_right_stick_picks_and_doesnt_turn_the_view() {
+fn holding_the_wheel_the_left_stick_picks_and_nothing_else_moves() {
     let mut g = city_game(61);
     let look = surgeon(&g).look;
     let k = slice_of(Slice::Temple);
     let a = k as f32 * std::f32::consts::TAU / SLICES.len() as f32;
     let held = press(|i| {
         (i.wheel, i.px, i.py) = (true, a.sin(), a.cos());
-        i.twist = -a.sin();
+        (i.turn, i.thr, i.twist) = (-a.sin(), a.cos(), -a.sin());
     });
+    steps(&mut g, &press(|i| i.wheel = true), 60);
+    let at = surgeon(&g).cursor;
     steps(&mut g, &held, 30);
+    assert_eq!(surgeon(&g).cursor, at, "the cursor stayed put");
     assert!(surgeon(&g).wheel);
     assert_eq!(surgeon(&g).slice, k);
     assert_eq!(surgeon(&g).look, look, "the view stayed put");
@@ -44,6 +47,50 @@ fn holding_the_wheel_the_right_stick_picks_and_doesnt_turn_the_view() {
     assert_eq!(surgeon(&g).slice, k);
     update(&mut g, &input(), DT);
     assert!(!surgeon(&g).wheel);
+}
+
+#[test]
+fn letting_go_of_the_wheel_the_stick_moves_nothing_till_its_let_go() {
+    let mut g = city_game(61);
+    let lean = |wheel: bool| {
+        press(|i| {
+            (i.wheel, i.px, i.py) = (wheel, 0., 0.9); // HOME
+            i.thr = 0.9;
+        })
+    };
+    steps(&mut g, &press(|i| i.wheel = true), 60);
+    steps(&mut g, &lean(true), 10);
+    // (what it put in hand settles on its plot)
+    steps(&mut g, &lean(false), 60);
+    let s = surgeon(&g);
+    assert!(!s.wheel && s.build);
+    let at = s.cursor;
+    let off = |g: &Game| {
+        let p = surgeon(g).cursor;
+        hypot2(p.x - at.x, p.z - at.z)
+    };
+    steps(&mut g, &lean(false), 60);
+    assert!(off(&g) < 0.1, "still");
+    steps(&mut g, &input(), 1);
+    steps(&mut g, &lean(false), 30);
+    assert!(off(&g) > 3., "now it goes: {}", off(&g));
+}
+
+#[test]
+fn opened_on_the_move_the_wheel_waits_for_the_stick_to_point() {
+    let mut g = city_game(61);
+    let to = |px: f32, py: f32| {
+        press(|i| (i.wheel, i.px, i.py, i.turn, i.thr) = (true, px, py, -px, py))
+    };
+    let was = surgeon(&g).slice;
+    let down = wheel::slice_at(0., -1.).unwrap();
+    assert_ne!(was, down);
+    steps(&mut g, &to(0., -1.), 20);
+    assert_eq!(surgeon(&g).slice, was, "as it was going: not pointing");
+    steps(&mut g, &to(1., 0.), 2);
+    assert_eq!(surgeon(&g).slice, wheel::slice_at(1., 0.).unwrap());
+    steps(&mut g, &to(0., -1.), 2);
+    assert_eq!(surgeon(&g).slice, down, "and back that way counts now");
 }
 
 #[test]

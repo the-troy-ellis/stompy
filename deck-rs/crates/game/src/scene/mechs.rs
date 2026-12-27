@@ -93,7 +93,33 @@ impl Scene {
             }
             _ => None,
         };
-        let kick_of = |w: Kicked| kicked.filter(|k| k.0 == w).map_or(0., |k| k.1);
+        // Lasers let go: every arm with one slams back, by how full it was. Charging, they draw in
+        // and shiver.
+        let since = g.frame.saturating_sub(m.lanced.0);
+        let lanced = match an {
+            Some((pr, _)) if m.lanced.0 > 0 && since < 20 => {
+                anim::kick(pr, since, true) * (0.4 + 0.9 * m.lanced.1)
+            }
+            _ => 0.,
+        };
+        let drawn = if m.charge > 0. {
+            let shiver = (g.time * 67. + id as f32 * 1.7).sin();
+            stompy_sim::beams::charge_frac(m) * (0.22 + 0.05 * shiver)
+        } else {
+            0.
+        };
+        let zaps = |side: f32| {
+            let sec = if side > 0. { Sec::LA } else { Sec::RA };
+            m.w.iter()
+                .any(|w| w.mount == sec && w.def.charge > 0. && !w.dead)
+        };
+        let kick_of = |w: Kicked| {
+            let shot = kicked.filter(|k| k.0 == w).map_or(0., |k| k.1);
+            match w {
+                Kicked::Arm(s) if zaps(s) => shot.max(lanced) + drawn,
+                _ => shot,
+            }
+        };
         let p = if far {
             &self.boxes[ch]
         } else {

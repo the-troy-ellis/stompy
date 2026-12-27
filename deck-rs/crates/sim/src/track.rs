@@ -46,8 +46,15 @@ const RUN_MIN: f32 = 8.;
 const JOIN: f32 = 6.;
 /// The surgeon on its carriage is this much the size of one on a furnace.
 pub const SIZE: f32 = 0.55;
-/// Its carriage is this far across (radius), and how long it's out for once it's knocked (s).
-pub const BODY_R: f32 = 2.4;
+/// Track is a beam up on legs, over demigods' heads: how high its top is (m; about the furnace's rim),
+/// how far apart its legs are, about (m), and how wide one is (radius).
+pub const HIGH: f32 = 10.5;
+const SPAN: f32 = 13.;
+pub const LEG_R: f32 = 0.8;
+/// How far off a leg going knocks the surgeon out (m), and how long it's out for (s).
+const KNOCK_R: f32 = 9.;
+/// Legs keep this far off pipe (m).
+const LEG_OFF: f32 = 2.4;
 pub const KNOCK_T: f32 = 30.;
 /// Raiders: the first after this long, then this often (s); one more for every so many demigods
 /// It charges from this far off what it's after; by anything else (this near), it creeps (m).
@@ -315,12 +322,67 @@ impl Track {
         }
         seen.len() == rest.len()
     }
-    /// Where pipe crosses run `k` (how far along it).
-    pub fn crossings(&self, w: &Works, k: usize) -> Vec<f32> {
-        let (a, b) = (self.joints[self.runs[k].a], self.joints[self.runs[k].b]);
+    /// How many legs a run this long stands on.
+    fn spans(len: f32) -> usize {
+        (len / SPAN).round().max(1.) as usize
+    }
+    /// The top of the beam at `s`: level from one stretch's end to the next, whatever the ground
+    /// does between.
+    pub fn high(&self, ter: &crate::terrain::Terrain, s: Spot) -> V3 {
+        let len = self.len_of(s.run).max(1e-3);
+        let n = Self::spans(len) as f32;
+        let u = (s.t / len).clamp(0., 1.) * n;
+        let i = u.floor().min(n - 1.);
+        let y = |i: f32| {
+            let p = self.at(Spot {
+                run: s.run,
+                t: i / n * len,
+            });
+            ter.height(p.x, p.z)
+        };
+        let p = self.at(s);
+        v3(p.x, y(i) + (y(i + 1.) - y(i)) * (u - i) + HIGH, p.z)
+    }
+    /// Where pipe crosses a run from `a` to `b` (how far along it).
+    fn crossings(w: &Works, a: V3, b: V3) -> Vec<f32> {
         w.runs()
             .filter_map(|(_, p, q)| crossing(a, b, p, q))
             .collect()
+    }
+}
+impl Works {
+    /// How far along run `k` its legs stand, all laid: evenly, but clear of any pipe.
+    pub fn legs_of(&self, k: usize) -> Vec<f32> {
+        let r = &self.track.runs[k];
+        self.legs_between(self.track.joints[r.a], self.track.joints[r.b])
+    }
+    /// The same, for a run from `a` to `b` that needn't be there.
+    pub fn legs_between(&self, a: V3, b: V3) -> Vec<f32> {
+        let len = flat(a, b);
+        let n = Track::spans(len);
+        let cross = Track::crossings(self, a, b);
+        let clear = |mut t: f32| {
+            for &c in &cross {
+                if (t - c).abs() < LEG_OFF {
+                    t = c + if t < c { -LEG_OFF } else { LEG_OFF };
+                }
+            }
+            t.clamp(1., (len - 1.).max(1.))
+        };
+        (0..n)
+            .map(|i| clear((i as f32 + 0.5) * len / n as f32))
+            .collect()
+    }
+    /// Every leg standing: its run, how far along it, and where on the ground.
+    pub fn legs(&self) -> Vec<(usize, f32, V3)> {
+        let mut all = vec![];
+        for (k, a, b) in self.track.runs() {
+            let r = &self.track.runs[k];
+            let up = |t: &f32| *t <= r.laid && r.broken.is_none_or(|x| (x - t).abs() > 1.);
+            let legs = self.legs_of(k).into_iter().filter(up);
+            all.extend(legs.map(|t| (k, t, on_run(a, b, t))));
+        }
+        all
     }
 }
 /// How far along `a` to `b` the line from `p` to `q` crosses it.
@@ -334,11 +396,6 @@ fn crossing(a: V3, b: V3, p: V3, q: V3) -> Option<f32> {
     let (t, u) = ((x * s.1 - z * s.0) / den, (x * r.1 - z * r.0) / den);
     let on = |v: f32| (0. ..=1.).contains(&v);
     (on(t) && on(u)).then(|| t * hypot2(r.0, r.1))
-}
-/// How high the little bridge over the pipe at each of `cross` lifts the track `t` along it.
-pub fn lift(cross: &[f32], t: f32) -> f32 {
-    let up = |c: &f32| 1.7 * smooth((1. - ((t - c).abs() - 1.5).max(0.) / 6.).clamp(0., 1.));
-    cross.iter().map(up).fold(0., f32::max)
 }
 
 /// Something for the surgeon to do.
@@ -431,12 +488,16 @@ pub fn job_at(g: &Game, c: usize, j: Job) -> V3 {
     let p = match j {
         Job::Build(b) => city.buildings[b].pos,
         Job::Pipe(k) => pipe(k, w.nodes[k].laid),
-        Job::Track(k) => w.track.head(k),
+        // (up on the beam)
+        Job::Track(k) => {
+            let t = w.track.runs[k].laid;
+            return w.track.high(&g.ter, Spot { run: k, t });
+        }
         Job::MendPipe(k) => pipe(k, w.nodes[k].broken.unwrap_or(0.)),
-        Job::MendTrack(k) => w.track.at(Spot {
-            run: k,
-            t: w.track.runs[k].broken.unwrap_or(0.),
-        }),
+        Job::MendTrack(k) => {
+            let t = w.track.runs[k].broken.unwrap_or(0.);
+            return w.track.high(&g.ter, Spot { run: k, t });
+        }
         Job::Cut(id) => match g.wrecks.iter().find(|w| w.id == id) {
             Some(w) => v3(w.x, w.y, w.z),
             None => city.pos,
@@ -483,6 +544,11 @@ pub fn first(g: &mut Game, c: usize, j: Job) {
     let w = works_mut(g, c);
     w.queue.retain(|q| *q != j);
     w.queue.insert(0, j);
+}
+/// Moves `j` to place `to` in the queue.
+pub fn move_to(w: &mut Works, j: Job, to: usize) {
+    w.queue.retain(|q| *q != j);
+    w.queue.insert(to.min(w.queue.len()), j);
 }
 /// Takes `j` off the queue. What it hadn't begun is gone, its metal back; what it had stays as far
 /// as it got.
@@ -785,6 +851,60 @@ pub fn job_on(g: &Game, c: usize, p: Point) -> Option<Job> {
     };
     live(g, c, j).then_some(j)
 }
+/// What `j` is about, as the cursor would be on it.
+pub fn point_of(j: Job) -> Point {
+    match j {
+        Job::Build(b) => Point::Building(b),
+        Job::Pipe(k) | Job::MendPipe(k) => Point::Pipe(k),
+        Job::Track(k) | Job::MendTrack(k) => Point::Track(k),
+        Job::Cut(id) => Point::Wreck(id),
+    }
+}
+/// How far along `j` is, 0 to 1: laid, printed, mended or cut up.
+pub fn progress(g: &Game, c: usize, j: Job) -> f32 {
+    let city = &g.cities[c];
+    let w = works_of(g, c);
+    let side = |s: Side| {
+        let at = city.surgeon.arms.iter().find(|a| a.side == Some(s));
+        at.map_or(0., |a| a.side_t)
+    };
+    let k = match j {
+        Job::Build(b) => {
+            let bd = &city.buildings[b];
+            if bd.waiting() {
+                // (a storey more on a home is only that storey)
+                let from = if bd.kind == Kind::Home {
+                    (bd.storeys - 1) as f32
+                } else {
+                    0.
+                };
+                (bd.printed - from) / (bd.storeys as f32 - from)
+            } else if bd.lost > 0 {
+                0.
+            } else {
+                // How whole it is.
+                let n = bd.floors.len().max(1) as f32;
+                let hp = bd.floors.iter().map(|f| f.hp).sum::<f32>() / (n * bd.most_hp());
+                let out = |f: &crate::print::Floor| (f.holes | f.dents).count_ones();
+                let out = bd.floors.iter().map(out).sum::<u32>() as f32;
+                hp.min(1. - out / (n * 12.))
+            }
+        }
+        Job::Pipe(k) => w.nodes[k].laid / w.len_of(k).max(0.1),
+        Job::Track(k) => w.track.runs[k].laid / w.track.len_of(k).max(0.1),
+        Job::MendPipe(k) => w.nodes[k].mend / MEND_T,
+        Job::MendTrack(k) => w.track.runs[k].mend / MEND_T,
+        Job::Cut(id) => match g.wrecks.iter().position(|w| w.id == id) {
+            Some(i) => {
+                let wr = &g.wrecks[i];
+                let on = side(Side::Cut(i)) / print::CUT_T;
+                (wr.cut as f32 + on) / print::pieces(wr.ch) as f32
+            }
+            None => 1.,
+        },
+    };
+    clamp(k, 0., 1.)
+}
 /// What holding B on `p` takes away for all its metal back, if anything.
 pub fn removable(g: &Game, c: usize, p: Point) -> Option<works::Gone> {
     let w = works_of(g, c);
@@ -889,8 +1009,7 @@ pub fn step(g: &mut Game, c: usize, dt: f32) {
     (w.rolling, w.lead) = (rolling, lead.map(|l| l.0));
     w.way = way.map(|p| p.legs).unwrap_or_default();
     let w = works_of(g, c);
-    let (mut base, s) = (w.track.at(w.spot), w.spot);
-    base.y = g.ter.height(base.x, base.z) + lift(&w.track.crossings(w, s.run), s.t);
+    let base = w.track.high(&g.ter, w.spot);
     g.cities[c].surgeon.base = base;
     // Those still at theirs stay at it; the rest go to the arms with none.
     for k in 0..ARMS {
@@ -1075,12 +1194,14 @@ pub fn owed(city: &crate::city::City) -> f32 {
         })
         .sum()
 }
-/// Anything big running into it knocks it out for a while: it's never broken.
+/// A leg going right by it knocks it out for a while: it's never broken.
 fn knocks(g: &mut Game, c: usize, dt: f32) {
     let base = g.cities[c].surgeon.base;
-    let by = g.mechs.iter().any(|m| {
-        let fast = !crate::wreck::careful_at(m, m.speed.abs());
-        m.alive && !m.gone && !m.air && fast && flat(m.pos(), base) < m.radius() + BODY_R + 0.6
+    let w = works_of(g, c);
+    let by = w.track.runs().any(|(k, a, b)| {
+        let r = &w.track.runs[k];
+        let near = |t| flat(on_run(a, b, t), base) < KNOCK_R;
+        g.time - r.broke_at < 0.2 && r.broken.is_some_and(near)
     });
     let w = works_mut(g, c);
     w.knocked = (w.knocked - dt).max(0.);
@@ -1108,23 +1229,16 @@ pub fn tell(g: &mut Game, c: usize, line: &str) {
 
 // ---- What feet do ----
 
-/// Track with a foot come down on it too fast (`feet`) breaks. Where.
-pub fn tread(w: &mut Works, feet: &[V3], now: f32) -> Vec<V3> {
+/// Something big (where it is and how wide, `by`) running into a leg knocks it out, and the beam
+/// breaks there. Where.
+pub fn barge(w: &mut Works, by: &[(V3, f32)], now: f32) -> Vec<V3> {
     let mut broke = vec![];
-    for k in 0..w.track.runs.len() {
-        let r = w.track.runs[k];
-        if r.gone || r.broken.is_some() {
-            continue;
-        }
-        let (a, b) = (w.track.joints[r.a], w.track.joints[r.b]);
-        for f in feet {
-            let (t, off) = along(a, b, *f);
-            if off < WIDE / 2. - 0.4 && t > 0.5 && t < r.laid - 0.5 {
-                let r = &mut w.track.runs[k];
-                (r.broken, r.broke_at, r.mend) = (Some(t), now, 0.);
-                broke.push(*f);
-                break;
-            }
+    for (k, t, p) in w.legs() {
+        let hit = by.iter().any(|(m, r)| flat(*m, p) < r + LEG_R + 0.3);
+        if hit && w.track.runs[k].broken.is_none() {
+            let r = &mut w.track.runs[k];
+            (r.broken, r.broke_at, r.mend) = (Some(t), now, 0.);
+            broke.push(p);
         }
     }
     broke
@@ -1237,28 +1351,37 @@ fn quarry_at(g: &Game, c: usize, q: Quarry, from: V3) -> V3 {
             let a = w.nodes[w.nodes[k].up].pos;
             on(a, w.nodes[k].pos, w.nodes[k].laid)
         }
-        Quarry::Track(k) => {
-            let r = &w.track.runs[k];
-            on(w.track.joints[r.a], w.track.joints[r.b], r.laid)
-        }
+        // (a leg of it)
+        Quarry::Track(k) => leg_by(w, from, |r| r == k).unwrap_or(from),
         Quarry::Building(b) => g.cities[c].buildings[b].pos,
-        Quarry::Surgeon => g.cities[c].surgeon.base,
+        // (the leg it's by)
+        Quarry::Surgeon => {
+            let at = g.cities[c].surgeon.base;
+            leg_by(w, at, |_| true).unwrap_or(at)
+        }
     }
+}
+/// The leg nearest `p`, of the runs `of` says.
+fn leg_by(w: &Works, p: V3, of: impl Fn(usize) -> bool) -> Option<V3> {
+    let legs = w.legs().into_iter().filter(|l| of(l.0)).map(|l| l.2);
+    legs.min_by(|a, b| flat(*a, p).total_cmp(&flat(*b, p)))
 }
 fn pick(g: &Game, c: usize, from: V3) -> Option<Quarry> {
     let w = works_of(g, c);
     let o = g.cities[c].pos;
     let pipes = w.runs().map(|r| r.0).filter(|&k| w.nodes[k].laid > 6.);
     let track = w.track.runs().map(|r| r.0);
-    let track = track.filter(|&k| w.track.runs[k].laid > 6.);
+    let track = track.filter(|&k| leg_by(w, from, |r| r == k).is_some());
     let homes = (0..g.cities[c].buildings.len()).filter(|&b| {
         g.cities[c].buildings[b].kind.plated() && g.cities[c].buildings[b].storeys > 0
     });
+    let s = g.cities[c].surgeon.base;
+    let by_leg = leg_by(w, s, |_| true).is_some_and(|p| flat(p, s) < KNOCK_R);
     pipes
         .map(Quarry::Pipe)
         .chain(track.map(Quarry::Track))
         .chain(homes.map(Quarry::Building))
-        .chain([Quarry::Surgeon])
+        .chain([Quarry::Surgeon].into_iter().filter(|_| by_leg))
         .filter(|&q| still(g, c, q, lost_of(g, c, q)))
         .map(|q| (q, quarry_at(g, c, q, from)))
         // (nothing right by the furnace: it's solid)

@@ -140,7 +140,7 @@ impl Scene {
                 .min_by(|p, q| (p.0 - a).len().total_cmp(&(q.0 - a).len()));
             if let Some(&(_, tip)) = own.filter(|g| (g.0 - a).len() < 4.) {
                 a = tip;
-                w *= 0.6;
+                w *= 0.45;
             }
             b.fx(Fx::Beam, true, &beam_mat(a, cb.b, w), cb.col, 1.);
         }
@@ -154,6 +154,19 @@ impl Scene {
                 .min_by(|q, s| (q.0 - p).len().total_cmp(&(s.0 - p).len()));
             if let Some(&(_, tip)) = own.filter(|q| gl.muzzle && (q.0 - p).len() < 4.) {
                 (p, r) = (tip, r * 0.5);
+            }
+            // Charging: sparks drawn into it from all round, more and faster as it fills.
+            if gl.fill > 0. && (p - self.eye).len() < 160. {
+                let n = 3 + (7. * gl.fill) as usize;
+                let far = r * 5. + 0.3;
+                for i in 0..n {
+                    let turn = i as f32 * 2.4;
+                    let u = (g.time * (1.6 + 2.2 * gl.fill) + i as f32 * 0.618).fract();
+                    let out = v3(turn.sin(), (turn * 1.7).cos(), turn.cos()).norm();
+                    let (a, z) = (far * (1. - u), far * (1. - u) * 0.72);
+                    let m = beam_mat(p + out * a, p + out * z, r * 0.15 * (0.4 + 0.6 * u));
+                    b.fx(Fx::Beam, true, &m, gl.col, 1.);
+                }
             }
             b.fx(
                 Fx::Bolt,

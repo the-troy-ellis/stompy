@@ -9,7 +9,7 @@ here is in `crates/game/src/controls.rs` (pure, with unit tests) and
 | Control | Does |
 |---|---|
 | Left stick | Where to walk, as the view faces: up ahead, sideways a strafe, back a backpedal, and between, a little slower off ahead. A biped's legs swing round to walk that way, the torso holding the aim; pointed back, it backpedals. SLOWPOKE keeps facing the aim and side-steps (`specs/14-aim-and-walk.md`). |
-| Right stick | Turns the aim, as far round as you like and as fast for every demigod, and pitches it; past the torso's twist it drags the legs round. Fine control near the centre, speed at the edge. Steers a guided volley. |
+| Right stick | Turns the aim, as far round as you like and as fast for every demigod, and pitches it (57° up, 52° down); past the torso's twist it drags the legs round. Fine control near the centre, speed at the edge. Steers a guided volley. |
 | Gyro | Fine aim, added to the aim, while a finger rests on the **right trackpad** (GYRO: RIGHT PAD, the default). GYRO: ALWAYS and OFF are in SETTINGS. |
 | RT | Energy weapons: lasers charge while held and fire when let go; TOASTER stays on while held; bolts refire. |
 | RB | Ballistic weapons, held. |
@@ -231,7 +231,7 @@ surgeon. (The crane and its hook are gone: the owner, 2026-12-03.)
 |---|---|---|
 | Left stick | WASD | The cursor, a ring on the ground, as the view faces (`specs/26-the-cursor.md`). It snaps to a demigod or the digger near it, and stays on it. With something in hand, it snaps to the plots. |
 | Right stick | Arrows | Turn the view round the cursor; zoom in and out. |
-| Y (hold) | E (hold) | The wheel (`specs/16-city-menus.md`): the right stick (the mouse, or the arrows) points at a slice, HOME, TEMPLE, STEP IN (ORDERS and EMBER dim); let go and it's in hand, or STEP IN steps into the body the cursor is on, or the nearest, a demigod or the digger. The view stays put while it's open. |
+| Y (hold) | E (hold) | The wheel (`specs/16-city-menus.md`): the left stick (the mouse, WASD or the arrows) points at a slice, HOME, TEMPLE, STEP IN (ORDERS and EMBER dim); let go and it's in hand, or STEP IN steps into the body the cursor is on, or the nearest, a demigod or the digger. The view and the cursor stay put while it's open. |
 | A | Space | With something in hand, place it at the cursor: on the nearest free plot, or a storey on the nearest home with room. It stays in hand. |
 | B | Tab | With something in hand, drop it. Otherwise, over to your next city's surgeon. |
 | X (hold) | R (hold) | The city, all of it: the furnace, what's being made, the robots by job; and what every building is doing, over it. |
@@ -251,7 +251,17 @@ your order.
 | A (hold) | Space (hold) | Puts that job first |
 | B | Tab | Stops pipe or track, then puts down what's in hand |
 | B (hold) | Tab (hold) | With nothing in hand: takes away what the cursor is on, for all its metal |
-| LB, RB | F, R | With a shop in hand: leg, body or weapon |
+| LB, RB, D-pad sides | F, R | With a shop in hand: leg, body or weapon. With nothing in hand: into the strip of jobs along the bottom, and along it |
+
+In the strip:
+
+| Pad | Keys | Does |
+|---|---|---|
+| A | Space | Picks the job up, for LB and RB to move along the line; again, puts it down |
+| A (hold) | Space (hold) | Does it first |
+| B (hold) | Tab (hold) | Cancels it |
+| B | Tab | Puts it down, then back to the city |
+| Left stick | WASD | Back to the city. With a building picked up that nobody has begun: takes it there, to put somewhere else |
 
 **Embers and raids** (`specs/21-raids.md`) need no buttons. In a demigod,
 stand still by your own furnace and you take an ember. Stand by a rival's with

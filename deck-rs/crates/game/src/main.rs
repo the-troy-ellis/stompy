@@ -14,6 +14,8 @@
 //!   --record N K dir     save frames N to N+K-1 as dir/0000.ppm and on, then exit (clips)
 //!   --old-ground         play on the old height map, not the diggable ground; --ground-4m at 4 m;
 //!                        --craters N blasts N craters ahead of you during the first seconds
+//!   --zap S T            the energy trigger held from S seconds in for T; --pitch P the aim
+//!                        pitched to P radians
 //!   --hold X Y           the left stick held X left and Y ahead (-1 to 1) throughout; --dash S a
 //!                        dash pressed S seconds into the --skip (docs/specs/15-dash.md)
 //!   --place N            free play in place N (0 the desert, 1 the glacier, 2 volcanic, 3 forest);
@@ -92,6 +94,7 @@ mod pupil;
 mod ragdoll;
 mod scene;
 mod sprawlgfx;
+mod striphud;
 mod surface;
 
 use app::{App, Args, Screen};
@@ -138,6 +141,8 @@ fn main() {
         build: None,
         hold: None,
         dash_at: None,
+        zap: None,
+        pitch: None,
         curl_at: None,
         dig_open: None,
         crowd_look: None,
@@ -207,6 +212,8 @@ fn main() {
             "--dig-fork" => (a.digger, a.dig_fork) = (true, true),
             "--tunnel-view" => a.tunnel_view = Some(num(it.next()) as usize),
             "--hold" => a.hold = Some((num(it.next()) as f32, num(it.next()) as f32)),
+            "--zap" => a.zap = Some((num(it.next()) as f32, num(it.next()) as f32)),
+            "--pitch" => a.pitch = Some(num(it.next()) as f32),
             "--dash" => a.dash_at = Some(num(it.next()) as f32),
             "--dig-curl" => (a.digger, a.curl_at) = (true, Some(num(it.next()) as f32)),
             "--dig-open" => (a.digger, a.dig_open) = (true, Some(num(it.next()) as f32)),

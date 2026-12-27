@@ -7,7 +7,7 @@ use crate::data::*;
 use crate::effects::{explode, particle};
 use crate::feel::feel;
 use crate::game::*;
-use crate::geom::{center_of, muzzle_of, ray_hit};
+use crate::geom::{center_of, gun_at, ray_hit};
 use crate::math::*;
 
 fn fusion_weapon(m: &Mech) -> Option<usize> {
@@ -54,7 +54,7 @@ pub fn fusion_tick(g: &mut Game, id: MechId, dt: f32, on: bool) {
     }
     let wi = wi.unwrap();
     let d = m.w[wi].def;
-    let mz = muzzle_of(m, &m.w[wi]);
+    let mz = gun_at(g, id, &m.w[wi], g.aim);
     let dir = (g.aim - mz).norm();
     let hit = ray_hit(g, mz, dir, d.range, Some(id));
     let tgt = hit
@@ -101,7 +101,7 @@ pub fn fusion_tick(g: &mut Game, id: MechId, dt: f32, on: bool) {
         let want_twist = wrap((c.x - e.x).atan2(c.z - e.z) - m.yaw);
         let want_pitch = (c.y - e.y).atan2(hypot2(c.x - e.x, c.z - e.z));
         m.twist = clamp(m.twist + wrap(want_twist - m.twist) * k, -1.9, 1.9);
-        m.pitch = clamp(m.pitch + (want_pitch - m.pitch) * k, -0.4, 0.45);
+        m.pitch = clamp(m.pitch + (want_pitch - m.pitch) * k, PITCH_DOWN, PITCH_UP);
     }
     let p = if scan_mech.is_some() {
         (ft / d.scan).min(1.)

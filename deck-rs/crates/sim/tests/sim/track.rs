@@ -317,22 +317,83 @@ fn nothing_goes_further_from_track_than_it_reaches() {
     assert!(short(&g) < 0.1, "track that's queued counts");
 }
 
+/// The player at `p`, going at `pace` of its best.
+fn put_me(g: &mut Game, p: V3, pace: f32) {
+    let m = &mut g.mechs[g.player];
+    (m.x, m.y, m.z, m.air) = (p.x, g.ter.height(p.x, p.z), p.z, false);
+    m.speed = m.max_speed * pace;
+}
+/// The leg nearest `p`: its run, how far along, and where.
+fn leg_near(g: &Game, p: V3) -> (usize, f32, V3) {
+    let by = |a: &(usize, f32, V3)| hypot2(a.2.x - p.x, a.2.z - p.z);
+    let legs = w(g).legs().into_iter();
+    legs.min_by(|a, b| by(a).total_cmp(&by(b))).unwrap()
+}
+
 #[test]
-fn run_into_its_knocked_out_for_a_while_and_then_goes_on() {
+fn a_leg_knocked_out_by_it_knocks_it_out_for_a_while_and_then_it_goes_on() {
     let mut g = factory(5);
     let j = leak(&mut g, 1, 20.);
-    queue(&mut g, &[j]);
-    let base = g.cities[0].surgeon.base;
-    let id = g.player;
-    let m = &mut g.mechs[id];
-    (m.x, m.z, m.speed) = (base.x + 5., base.z, m.max_speed);
+    let leg = leg_near(&g, g.cities[0].surgeon.base);
+    put_me(&mut g, leg.2 + v3(1., 0., 0.), 1.);
+    stompy_sim::works::step(&mut g, 0, DT);
+    assert_eq!(w(&g).track.runs[leg.0].broken, Some(leg.1));
     tr::step(&mut g, 0, DT);
     assert!(matches!(tr::doing(&g, 0), At::Out(_)));
-    (g.mechs[id].x, g.mechs[id].speed) = (base.x + 100., 0.);
+    queue(&mut g, &[j]);
+    put_me(&mut g, leg.2 + v3(100., 0., 0.), 0.);
     steps(&mut g, &input(), 60 * 20);
     assert!(w(&g).nodes[1].broken.is_some(), "its arms hang");
-    steps(&mut g, &input(), 60 * 25);
+    steps(&mut g, &input(), 60 * 35);
     assert!(w(&g).nodes[1].broken.is_none());
+}
+
+#[test]
+fn demigods_go_under_the_beam_and_only_a_leg_breaks_it() {
+    let mut g = factory(5);
+    city(&mut g, [2, 2, 4], 4, 3, false);
+    let legs = w(&g).legs();
+    // Flat out, midway between two legs of a run: nothing.
+    let two = legs.windows(2).find(|l| l[0].0 == l[1].0).unwrap();
+    let mid = (two[0].2 + two[1].2) * 0.5;
+    let (k, at) = (two[0].0, two[0].2);
+    put_me(&mut g, mid, 1.);
+    stompy_sim::works::step(&mut g, 0, DT);
+    assert!(w(&g).track.runs[k].broken.is_none());
+    // Carefully, at a leg: it's in the way, and stands.
+    put_me(&mut g, at + v3(0.5, 0., 0.), 0.1);
+    stompy_sim::works::step(&mut g, 0, DT);
+    assert!(w(&g).track.runs[k].broken.is_none());
+    assert!(stompy_sim::city::posts(&g, 0)
+        .iter()
+        .any(|p| (p.0 - at).len() < 0.01));
+    // Flat out, at a leg: that's out, and it's not in the way any more.
+    put_me(&mut g, at + v3(0.5, 0., 0.), 1.);
+    stompy_sim::works::step(&mut g, 0, DT);
+    assert!(w(&g).track.runs[k].broken.is_some());
+    assert!(!w(&g).legs().iter().any(|l| (l.2 - at).len() < 0.01));
+}
+
+#[test]
+fn legs_stand_clear_of_pipe_and_the_beam_clear_of_heads() {
+    let mut g = factory(5);
+    city(&mut g, [2, 2, 4], 4, 3, true);
+    for (k, t, p) in w(&g).legs() {
+        let near = w(&g).pipe_near(p, 1.5);
+        assert!(near.is_none(), "run {k} at {t}: a leg on pipe");
+    }
+    for (k, ..) in w(&g).track.runs() {
+        for i in 0..=w(&g).track.len_of(k) as usize {
+            let s = tr::Spot {
+                run: k,
+                t: i as f32,
+            };
+            let p = w(&g).track.high(&g.ter, s);
+            // (its underside 1.5 m down; BARRY is 7.9 m tall)
+            let clear = p.y - 1.5 - g.ter.height(p.x, p.z);
+            assert!(clear > 7.9, "run {k} at {i}: {clear}");
+        }
+    }
 }
 
 #[test]
