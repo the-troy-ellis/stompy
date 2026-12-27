@@ -110,7 +110,9 @@ pub fn slice_of(n: usize, x: f32, y: f32) -> Option<usize> {
 /// rather than going to the next city).
 pub fn control(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
     let on = slices(g, c);
+    crate::strip::put_back(g, c);
     if i.wheel {
+        g.cities[c].surgeon.strip = None;
         let s = &mut g.cities[c].surgeon;
         if !s.wheel {
             s.wheel = true;
@@ -204,6 +206,9 @@ pub fn control(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
 /// With nothing in hand, A on something broken queues it, and on a job takes it off; B held takes
 /// away what's there. A held on puts what it's on first.
 fn in_works(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
+    if crate::strip::control(g, c, i, dt) {
+        return true;
+    }
     let build = g.cities[c].surgeon.build;
     let s = &mut g.cities[c].surgeon;
     if build && i.flick != 0 && s.tool == Tool::Place {
@@ -218,6 +223,7 @@ fn in_works(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
     if build && i.next_city {
         let s = &mut g.cities[c].surgeon;
         s.build = s.from.take().is_some();
+        s.drop_t = -1.; // (held on, it takes nothing away)
         g.sfx(Sfx::Pick, None);
     } else if i.place {
         let at = if build { put(g, c) } else { press(g, c) };
@@ -255,6 +261,12 @@ fn put(g: &mut Game, c: usize) -> Option<V3> {
     let q = &g.cities[c].works.as_ref()?.queue;
     let job = job.or_else(|| q.last().copied().filter(|_| q.len() > was));
     let s = &mut g.cities[c].surgeon;
+    if s.carry.is_some() {
+        if let Some(j) = job {
+            crate::strip::put_down(g, c, j);
+        }
+        return Some(at);
+    }
     (s.press, s.press_t) = (job.map(|j| (j, false)), 0.);
     Some(at)
 }

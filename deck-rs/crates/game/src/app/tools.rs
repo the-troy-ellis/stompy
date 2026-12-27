@@ -587,7 +587,8 @@ fn fork_tube(g: &mut stompy_sim::Game) {
 
 /// FACTORY TEST (`--factory`), laid out: 0 as it starts, 1 with a shop of each and a post, 2 as fast
 /// as it goes, 3 the same with a pipe broken; 4 to 7 with pipe, a body shop, track or STAY HERE in
-/// hand; 8 going well, the cursor on a shop; 9 with a long queue; 10 with raiders at it.
+/// hand; 8 going well, the cursor on a shop; 9 with a long queue; 10 with raiders at it; 11 to 13 as
+/// 9, a job picked in the strip, picked up, and with more jobs than fit.
 fn factory_look(g: &mut stompy_sim::Game, k: usize) {
     use stompy_sim::print::{self, Kind};
     use stompy_sim::track::{self, Job};
@@ -596,7 +597,7 @@ fn factory_look(g: &mut stompy_sim::Game, k: usize) {
     state::factory_test(g);
     match k {
         0 => {}
-        1 | 4..=7 | 9 => layouts::city(g, [1, 1, 1], 1, 1, false),
+        1 | 4..=7 | 9 | 11..=13 => layouts::city(g, [1, 1, 1], 1, 1, false),
         _ => layouts::city(g, [2, 2, 4], 4, 3, false),
     }
     // A pipe broken up by the shops: metal gets to the near ones only.
@@ -646,7 +647,7 @@ fn factory_look(g: &mut stompy_sim::Game, k: usize) {
             g.cities[0].works.as_mut().unwrap().stay = to;
             hand(g, 31., 46., 0.42);
         }
-        9 => {
+        9 | 11..=13 => {
             // A gap by the shops, two more shops, track further up and pipe out along it.
             let j = leak(g, 26., 50.);
             let start = track::start_at(g, 0, layouts::at(g, 44., 60.));
@@ -675,6 +676,24 @@ fn factory_look(g: &mut stompy_sim::Game, k: usize) {
                 track::first(g, 0, j);
             }
             hand(g, 34., 66., 0.55);
+            if k == 13 {
+                for b in 0..g.cities[0].buildings.len() {
+                    let bd = &mut g.cities[0].buildings[b];
+                    if bd.kind.plated() && bd.printed >= 1. {
+                        bd.floors[0].holes = 1;
+                        track::push(g.cities[0].works.as_mut().unwrap(), Job::Build(b));
+                    }
+                }
+            }
+            if k > 9 {
+                use stompy_sim::strip::{self, Tile};
+                g.cities[0].works.as_mut().unwrap().stay = Some(layouts::at(g, 44., 46.));
+                let all = strip::tiles(g.cities[0].works.as_ref().unwrap());
+                let last = |t: &Tile| strip::carries(g, 0, *t).is_some();
+                let i = all.iter().position(last).unwrap_or(0);
+                strip::pick(g, 0, all[i], i);
+                g.cities[0].surgeon.strip.as_mut().unwrap().held = k == 12;
+            }
         }
         10 => {
             let now = g.time;

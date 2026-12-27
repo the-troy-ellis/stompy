@@ -147,6 +147,9 @@ pub struct Surgeon {
     pub press: Option<(crate::track::Job, bool)>,
     pub press_t: f32,
     pub drop_t: f32,
+    /// Going through its jobs in the strip (`strip.rs`); and one of them in hand, to go elsewhere.
+    pub strip: Option<crate::strip::Strip>,
+    pub carry: Option<crate::strip::Carry>,
     /// Its arms (`print.rs`).
     pub arms: [crate::print::Arm; ARMS],
     /// The wheel (`wheel.rs`): open, the slice picked, and the mouse's pointer (x right, y up).
@@ -173,6 +176,8 @@ impl Surgeon {
             shop: crate::print::Kind::Legs,
             press: None,
             press_t: 0.,
+            strip: None,
+            carry: None,
             drop_t: 0.,
             arms,
             wheel: false,
@@ -377,6 +382,9 @@ pub fn on(g: &Game, c: usize) -> Option<(crate::track::Point, V3)> {
     if s.build || s.wheel || s.on.is_some() {
         return None;
     }
+    if let Some(t) = s.strip {
+        return crate::strip::point(g, c, t.at);
+    }
     crate::track::pointed(g, c)
 }
 /// Puts city `c`'s cursor at `at` (as near as it goes), on the body there if there is one.
@@ -498,6 +506,7 @@ pub fn go_up(g: &mut Game) {
     g.guide = None;
     // The view turns to look from the surgeon toward the body you left.
     let s = &mut g.cities[c].surgeon;
+    s.strip = None;
     let to = at - s.base;
     if hypot2(to.x, to.z) > 1. {
         s.look = to.x.atan2(to.z);

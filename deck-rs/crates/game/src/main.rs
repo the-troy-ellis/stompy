@@ -94,6 +94,7 @@ mod pupil;
 mod ragdoll;
 mod scene;
 mod sprawlgfx;
+mod striphud;
 mod surface;
 
 use app::{App, Args, Screen};

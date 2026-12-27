@@ -240,12 +240,44 @@ All starting values.
 | A | Space | With something in hand, places it: last in the queue. On something broken, or a fallen demigod: the same. On a job in the queue: takes it off. |
 | A (hold) | Space (hold) | Puts it first. |
 
-- **You see it in the city, not in a list.** Each job has its number over it,
-  and the track from the surgeon to the next one glows.
+- **You see it in the city:** each job has its number over it, and the track
+  from the surgeon to the next one glows. And in the strip, below.
 - **The cursor on the surgeon** says what it's at: ROLLING. PRINTING A LEG
   SHOP. WAITING FOR METAL. NOTHING TO DO.
 - **The view never waits for it.** The cursor goes where you push it, all over
   the city. The surgeon comes in its own time.
+
+### The strip
+
+**Built** (2026-12-27). Deck check: open. The owner: "I think the queue for the
+surgeon should be a strip of actions along the bottom of the screen so you can
+see progress and also go through and edit or cancel ones".
+
+- **A tile for each job, in order**, along the bottom: a picture of the thing,
+  the number it has in the city, and a bar for how far along it is. Amber, an
+  arm is at it; red, no track goes near it; a red mark, it's waiting for metal.
+  A white plate on the picture means it's a repair. STAY HERE is always last.
+- **It's only there when there's something in it.** With more than 14 jobs it
+  moves along with the one you're on, and says how many are off each end.
+- **The view goes to each job as you pick it**, so you see which it is.
+
+With nothing in hand:
+
+| Pad | Keys | Does |
+|---|---|---|
+| LB, RB, D-pad sides | F, R | Into the strip, and along it. With the cursor on a job, in at that one. |
+| A | Space | Picks the job up; again, puts it down. Picked up, LB and RB move it along the line. |
+| A (hold) | Space (hold) | Does it first |
+| B (hold) | Tab (hold) | Cancels it. One a hold; the next is picked. |
+| B | Tab | Puts it down; then back to the city |
+| Left stick | WASD | Back to the city |
+
+- **Put it somewhere else:** pick up a building nobody has begun and push the
+  left stick. It's in your hand, and the bumpers change which shop it is. Put
+  it down and it keeps its place in the line. Drop it (B) and it goes back
+  where it was.
+- **Cancelling** is taking it off, as before: what wasn't begun goes, its metal
+  back; what's laid of pipe or track stays; something broken stays broken.
 
 ### STAY HERE
 
@@ -312,7 +344,7 @@ feel". It shows the choices you're making and nothing else. No panels.
 | You're asking | Where it shows |
 |---|---|
 | What's slowing my BARRYs down? | The top: METAL 189, BARRY EVERY 0:34, WAITING ON LEGS (or AS FAST AS IT GOES) |
-| What's the surgeon doing next? | A number over each job; its way to the next one glows on the track |
+| What's the surgeon doing next? | The strip along the bottom; a number over each job; its way to the next one glows on the track |
 | What just broke? | Steam and torn ends on the thing, and a red mark till it's queued. Out of view, an arrow at the screen's edge |
 | What am I holding, can I afford it? | Under the cursor: green, yes; amber, not yet; red, it can't go there, and why |
 | Is my city all right while I'm in a mech? | One line in the cockpit: "Pipe broken." |
@@ -334,6 +366,8 @@ feel". It shows the choices you're making and nothing else. No panels.
 - **The surgeon** is the one from CITY at just over half its size, on a
   carriage.
 - **CITY, CITY TEST and STRESS TEST** draw the same, to the pixel.
+- **The strip** (`strip.rs`, `striphud.rs`): in it, what you're on is said over
+  its tile and not over the thing.
 
 ## If it's fun, next
 
@@ -363,3 +397,4 @@ city.
    Taken as yes, until you take it away.
 5. **The surgeon off its furnace**: how should it look, rolling? A shorter
    column on a carriage, to start with.
+6. **The numbers in the city**, now there's a strip: keep both?

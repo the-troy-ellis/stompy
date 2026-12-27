@@ -251,7 +251,17 @@ your order.
 | A (hold) | Space (hold) | Puts that job first |
 | B | Tab | Stops pipe or track, then puts down what's in hand |
 | B (hold) | Tab (hold) | With nothing in hand: takes away what the cursor is on, for all its metal |
-| LB, RB | F, R | With a shop in hand: leg, body or weapon |
+| LB, RB, D-pad sides | F, R | With a shop in hand: leg, body or weapon. With nothing in hand: into the strip of jobs along the bottom, and along it |
+
+In the strip:
+
+| Pad | Keys | Does |
+|---|---|---|
+| A | Space | Picks the job up, for LB and RB to move along the line; again, puts it down |
+| A (hold) | Space (hold) | Does it first |
+| B (hold) | Tab (hold) | Cancels it |
+| B | Tab | Puts it down, then back to the city |
+| Left stick | WASD | Back to the city. With a building picked up that nobody has begun: takes it there, to put somewhere else |
 
 **Embers and raids** (`specs/21-raids.md`) need no buttons. In a demigod,
 stand still by your own furnace and you take an ember. Stand by a rival's with

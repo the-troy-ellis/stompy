@@ -14,7 +14,7 @@ use stompy_sim::works::{self, Tool};
 use stompy_sim::{city, factory, Game};
 
 /// The plates' dark, drawn dithered so the ground shows through a little.
-const PLATE: Col = [0.02, 0.07, 0.04];
+pub const PLATE: Col = [0.02, 0.07, 0.04];
 const PLATE_DITHER: f32 = 0.6;
 /// Headings and hints: quieter than the green, but readable on a plate (DIM isn't).
 const HEAD: Col = [0.3, 0.75, 0.3];
@@ -301,14 +301,19 @@ fn factory_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
         return;
     }
     job_numbers(h, gl, g, vp, c, s);
+    crate::striphud::draw(h, gl, g, c, s);
+    let foot = h.h - crate::striphud::tall(g, c, s);
     if city.surgeon.build {
         // What's in hand, under the cursor.
         let (t, col) = hand_line(g, c);
         let at = city.surgeon.cursor + v3(0., 1., 0.);
         if let Some((x, y)) = project(vp, at, h.w, h.h) {
-            card(h, gl, x, y + 96. * s, &[(t, 2.4, col)], s);
+            card(h, gl, x, (y + 96. * s).min(foot), &[(t, 2.4, col)], s);
         }
         return;
+    }
+    if city.surgeon.strip.is_some() {
+        return; // (the strip says it, by the job's tile)
     }
     if let Some((p, at)) = city::on(g, c) {
         let (name, line, bad) = point_lines(g, c, p);
@@ -326,12 +331,12 @@ fn factory_ui(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
                 (name, 2.4, GREEN),
                 (line, 2., if bad { AMBER } else { GREEN }),
             ];
-            card(h, gl, x, y, &all, s);
+            card(h, gl, x, y.min(foot), &all, s);
         }
     }
 }
 /// Lines on a small plate, its foot at (`x`, `y`), kept on the screen.
-fn card(h: &mut Hud, gl: &mut Gl, x: f32, y: f32, lines: &[(String, f32, Col)], s: f32) {
+pub fn card(h: &mut Hud, gl: &mut Gl, x: f32, y: f32, lines: &[(String, f32, Col)], s: f32) {
     let wide = lines.iter().map(|l| Hud::text_w(l.1 * s, &l.0));
     let w = wide.fold(0., f32::max) + 24. * s;
     let tall = lines.iter().map(|l| l.1 * 11. * s).sum::<f32>() + 8. * s;
@@ -352,12 +357,13 @@ fn job_numbers(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
     let city = &g.cities[c];
     let Some(w) = &city.works else { return };
     let mut put: Vec<(f32, f32)> = vec![];
+    let foot = h.h - crate::striphud::tall(g, c, s);
     // What's broken and nobody's told it to mend: a mark on it.
     for (at, _) in broken_out(g, c) {
         let Some((x, y)) = project(vp, at + v3(0., 4., 0.), h.w, h.h) else {
             continue;
         };
-        if y < 60. * s || y > h.h - 40. * s {
+        if y < 60. * s || y > foot {
             continue;
         }
         put.push((x, y));
@@ -374,7 +380,7 @@ fn job_numbers(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, c: usize, s: f32) {
         let Some((x, y)) = project(vp, at, h.w, h.h) else {
             continue;
         };
-        if x < 0. || x > h.w || y < 60. * s || y > h.h - 40. * s {
+        if x < 0. || x > h.w || y < 60. * s || y > foot {
             continue;
         }
         // (one that would hide another goes over it)
@@ -450,7 +456,7 @@ fn surgeon_line(g: &Game, c: usize) -> (String, bool) {
     }
 }
 /// What the cursor is on, in two lines, and whether the second is something to fix.
-fn point_lines(g: &Game, c: usize, p: Point) -> (String, String, bool) {
+pub fn point_lines(g: &Game, c: usize, p: Point) -> (String, String, bool) {
     let Some(w) = &g.cities[c].works else {
         return Default::default();
     };
@@ -519,6 +525,9 @@ pub fn works_keys(g: &Game, c: usize, pad: bool) -> String {
     let s = &g.cities[c].surgeon;
     let (a, b) = if pad { ("A", "B") } else { ("SPACE", "TAB") };
     let mut all = vec![];
+    if let Some(t) = s.strip {
+        return crate::striphud::keys(g, c, t, pad);
+    }
     if s.build {
         let (do_a, do_b) = match (s.tool, s.from) {
             (Tool::Pipe | Tool::Track, None) => ("START", "DROP"),
@@ -548,6 +557,10 @@ pub fn works_keys(g: &Game, c: usize, pad: bool) -> String {
         if track::removable(g, c, p).is_some() {
             all.push(format!("HOLD {b} REMOVE"));
         }
+    }
+    let w = g.cities[c].works.as_ref();
+    if !s.build && w.is_some_and(|w| !w.queue.is_empty()) {
+        all.push(if pad { "LB RB JOBS" } else { "F R JOBS" }.into());
     }
     let rest = if pad {
         ["HOLD Y WHEEL", "LEFT STICK MOVE", "RIGHT STICK LOOK"]

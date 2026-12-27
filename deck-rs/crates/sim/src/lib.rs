@@ -50,6 +50,7 @@ pub mod sprawl;
 pub mod state;
 pub mod sticks;
 pub mod stress;
+pub mod strip;
 pub mod terrain;
 pub mod tour;
 pub mod track;

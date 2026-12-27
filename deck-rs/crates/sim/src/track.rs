@@ -545,6 +545,11 @@ pub fn first(g: &mut Game, c: usize, j: Job) {
     w.queue.retain(|q| *q != j);
     w.queue.insert(0, j);
 }
+/// Moves `j` to place `to` in the queue.
+pub fn move_to(w: &mut Works, j: Job, to: usize) {
+    w.queue.retain(|q| *q != j);
+    w.queue.insert(to.min(w.queue.len()), j);
+}
 /// Takes `j` off the queue. What it hadn't begun is gone, its metal back; what it had stays as far
 /// as it got.
 pub fn take_off(g: &mut Game, c: usize, j: Job) {
@@ -845,6 +850,60 @@ pub fn job_on(g: &Game, c: usize, p: Point) -> Option<Job> {
         Point::Surgeon | Point::Stay => return None,
     };
     live(g, c, j).then_some(j)
+}
+/// What `j` is about, as the cursor would be on it.
+pub fn point_of(j: Job) -> Point {
+    match j {
+        Job::Build(b) => Point::Building(b),
+        Job::Pipe(k) | Job::MendPipe(k) => Point::Pipe(k),
+        Job::Track(k) | Job::MendTrack(k) => Point::Track(k),
+        Job::Cut(id) => Point::Wreck(id),
+    }
+}
+/// How far along `j` is, 0 to 1: laid, printed, mended or cut up.
+pub fn progress(g: &Game, c: usize, j: Job) -> f32 {
+    let city = &g.cities[c];
+    let w = works_of(g, c);
+    let side = |s: Side| {
+        let at = city.surgeon.arms.iter().find(|a| a.side == Some(s));
+        at.map_or(0., |a| a.side_t)
+    };
+    let k = match j {
+        Job::Build(b) => {
+            let bd = &city.buildings[b];
+            if bd.waiting() {
+                // (a storey more on a home is only that storey)
+                let from = if bd.kind == Kind::Home {
+                    (bd.storeys - 1) as f32
+                } else {
+                    0.
+                };
+                (bd.printed - from) / (bd.storeys as f32 - from)
+            } else if bd.lost > 0 {
+                0.
+            } else {
+                // How whole it is.
+                let n = bd.floors.len().max(1) as f32;
+                let hp = bd.floors.iter().map(|f| f.hp).sum::<f32>() / (n * bd.most_hp());
+                let out = |f: &crate::print::Floor| (f.holes | f.dents).count_ones();
+                let out = bd.floors.iter().map(out).sum::<u32>() as f32;
+                hp.min(1. - out / (n * 12.))
+            }
+        }
+        Job::Pipe(k) => w.nodes[k].laid / w.len_of(k).max(0.1),
+        Job::Track(k) => w.track.runs[k].laid / w.track.len_of(k).max(0.1),
+        Job::MendPipe(k) => w.nodes[k].mend / MEND_T,
+        Job::MendTrack(k) => w.track.runs[k].mend / MEND_T,
+        Job::Cut(id) => match g.wrecks.iter().position(|w| w.id == id) {
+            Some(i) => {
+                let wr = &g.wrecks[i];
+                let on = side(Side::Cut(i)) / print::CUT_T;
+                (wr.cut as f32 + on) / print::pieces(wr.ch) as f32
+            }
+            None => 1.,
+        },
+    };
+    clamp(k, 0., 1.)
 }
 /// What holding B on `p` takes away for all its metal back, if anything.
 pub fn removable(g: &Game, c: usize, p: Point) -> Option<works::Gone> {
