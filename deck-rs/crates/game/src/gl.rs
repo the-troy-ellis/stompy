@@ -2,7 +2,7 @@
 //! per vertex, one light, the palette's sky and fog, and a 2D mode for the HUD.
 //! The ordered 4x4 dither is the look (`look.rs`): the ground, the sky and the fog
 //! land on the place's ramp of colours, a mech's light comes in steps, the fog
-//! creeps over things pixel by pixel, and the few things that fade do it by
+//! tints things in steps, and the few things that fade do it by
 //! skipping pixels. Never blending. Cell 0 turns the dither off (smooth shading).
 use glow::HasContext;
 use stompy_sim::math::*;
@@ -150,10 +150,12 @@ void main() {
     // The ground: lit and fogged, then onto the ramp, so shadow and distance walk its colours.
     c = ramp(lum(mix(vCol * vDiff * uShade, uFog, f)), th);
   } else {
-    // A mech, a shot, a spark: its own colour, the light in fifths, the fog dithered over it.
+    // A mech, a shot, a spark: its own colour, the light in fifths, the fog tinting it.
     float d = vEm < 1.0 ? max(floor(vDiff * 5.0 + th) / 5.0, 0.2) : vDiff;
     c = mix(vCol * d * uShade, vCol, vEm);
-    if (th2 < f) c = ramp(lum(uFog), th);
+    // (it tints them, in eighths with the dither between: dots of the bare sky on a dark building
+    // read as fairy lights)
+    c = mix(c, ramp(lum(uFog), th), floor(f * 8.0 + th2) / 8.0);
   }
   if (uGlow.a > 0.0 && uWorld == 0 && uMode != 2 && vEm < 0.5) {
     // Its edges most, its faces a little, over the fog, by the dither like everything else.

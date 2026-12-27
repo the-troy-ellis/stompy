@@ -210,10 +210,14 @@ fn homes(g: &mut Game, c: usize, dt: f32) {
 
 /// The temple's demigod, printed by the surgeon (`print_demigod`) while the city has fewer than
 /// `DEMIGODS` standing; done, it steps off the bed and walks out of the gate.
-fn temple(g: &mut Game, c: usize, _dt: f32) {
+fn temple(g: &mut Game, c: usize, dt: f32) {
     let Some(b) = crate::print::temple(g, c) else {
         return;
     };
+    if g.cities[c].works.is_some() && wants(g, c, b) {
+        // (a factory city's bolts them together by itself: its surgeon's away on its track)
+        print_demigod(g, c, b, dt);
+    }
     if !wants(g, c, b) {
         g.cities[c].buildings[b].making = 0.;
         return;

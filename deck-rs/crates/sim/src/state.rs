@@ -71,6 +71,7 @@ impl Game {
             chunks: vec![],
             rubble: vec![],
             print_seq: 0,
+            wreck_seq: 0,
             up_in: None,
             guide: None,
             m_down: false,
@@ -619,6 +620,10 @@ pub fn factory_test(g: &mut Game) {
     let c = crate::city::found_as(g, V3::ZERO, team, Ch::Kestrel, true);
     let o = g.cities[c].pos;
     g.cities[c].furnace.metal = FACTORY_METAL;
+    let raid_first = g.time + crate::track::RAID_FIRST;
+    if let Some(w) = g.cities[c].works.as_mut() {
+        w.raid_next = raid_first;
+    }
     let mut r = g.rng.clone();
     for (x, z, kind) in [
         (105., -35., Field::Patch),

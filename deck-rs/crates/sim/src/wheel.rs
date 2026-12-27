@@ -13,6 +13,7 @@ use crate::feel::feel;
 use crate::game::*;
 use crate::math::*;
 use crate::print::{self, Kind};
+use crate::track::{self, Job, Point};
 use crate::works::{self, Tool};
 
 /// What a slice does.
@@ -26,11 +27,11 @@ pub enum Slice {
     Ember,
     /// A factory city's (docs/specs/27-the-factory-city.md).
     Pipe,
-    Legs,
-    Body,
-    Guns,
+    Track,
+    /// A shop, whichever was last in hand: the bumpers flick through them.
+    Shop,
     Post,
-    Remove,
+    Stay,
 }
 /// The slices, clockwise from the top.
 pub const SLICES: [Slice; 5] = [
@@ -41,15 +42,19 @@ pub const SLICES: [Slice; 5] = [
     Slice::Ember,
 ];
 /// A factory city's.
-pub const WORKS: [Slice; 7] = [
+pub const WORKS: [Slice; 6] = [
     Slice::Pipe,
+    Slice::Track,
     Slice::Home,
-    Slice::Legs,
-    Slice::Body,
-    Slice::Guns,
+    Slice::Shop,
     Slice::Post,
-    Slice::Remove,
+    Slice::Stay,
 ];
+/// The shops, as the bumpers flick through them.
+pub const SHOPS: [Kind; 3] = [Kind::Legs, Kind::Body, Kind::Guns];
+/// A held this long puts a job first; B held this long takes something away (s).
+pub const HOLD: f32 = 0.4;
+pub const DROP: f32 = 0.6;
 /// The slices of city `c`'s wheel.
 pub fn slices(g: &Game, c: usize) -> &'static [Slice] {
     if g.cities[c].works.is_some() {
@@ -81,9 +86,6 @@ impl Slice {
         match self {
             Slice::Home => Some(Kind::Home),
             Slice::Temple => Some(Kind::Temple),
-            Slice::Legs => Some(Kind::Legs),
-            Slice::Body => Some(Kind::Body),
-            Slice::Guns => Some(Kind::Guns),
             Slice::Post => Some(Kind::Post),
             _ => None,
         }
@@ -106,7 +108,7 @@ pub fn slice_of(n: usize, x: f32, y: f32) -> Option<usize> {
 /// The wheel's presses up at city `c`'s surgeon. Returns whether it took the input (the right
 /// stick picks while the wheel is open, so it doesn't turn the view; B drops what's in hand
 /// rather than going to the next city).
-pub fn control(g: &mut Game, c: usize, i: &Input) -> bool {
+pub fn control(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
     let on = slices(g, c);
     if i.wheel {
         let s = &mut g.cities[c].surgeon;
@@ -140,13 +142,18 @@ pub fn control(g: &mut Game, c: usize, i: &Input) -> bool {
             g.sfx(Sfx::Place(false), None);
             return true;
         }
-        if let Some(kind) = slice.kind() {
+        let shop = g.cities[c].surgeon.shop;
+        let kind = slice
+            .kind()
+            .or_else(|| (slice == Slice::Shop).then_some(shop));
+        if let Some(kind) = kind {
             let s = &mut g.cities[c].surgeon;
             (s.build, s.choice, s.tool, s.from) = (true, kind, Tool::Place, None);
             g.sfx(Sfx::Pick, None);
         } else if let Some(tool) = match slice {
             Slice::Pipe => Some(Tool::Pipe),
-            Slice::Remove => Some(Tool::Remove),
+            Slice::Track => Some(Tool::Track),
+            Slice::Stay => Some(Tool::Stay),
             _ => None,
         } {
             let s = &mut g.cities[c].surgeon;
@@ -159,34 +166,16 @@ pub fn control(g: &mut Game, c: usize, i: &Input) -> bool {
         }
         return true;
     }
+    if g.cities[c].works.is_some() {
+        return in_works(g, c, i, dt);
+    }
     if !g.cities[c].surgeon.build {
         return false;
     }
     if i.next_city {
-        // (pipe under way stops there first)
         let s = &mut g.cities[c].surgeon;
-        s.build = s.from.take().is_some();
+        s.build = false;
         g.sfx(Sfx::Pick, None);
-        return true;
-    }
-    if i.place && g.cities[c].surgeon.tool != Tool::Place {
-        let s = &g.cities[c].surgeon;
-        let (at, tool) = (s.cursor, s.tool);
-        let did = match tool {
-            Tool::Pipe => works::press_pipe(g, c),
-            _ => {
-                let r = lerp(city::SNAP[0], city::SNAP[1], s.zoom);
-                let what = works::removable(g, c, at, r);
-                if let Some((what, _)) = what {
-                    works::remove(g, c, what);
-                }
-                what.is_some()
-            }
-        };
-        g.sfx(Sfx::Place(did), did.then_some(at));
-        if did {
-            feel(g, Feel::Place, None, 1., 0., None, None);
-        }
         return true;
     }
     if i.place {
@@ -208,4 +197,117 @@ pub fn control(g: &mut Game, c: usize, i: &Input) -> bool {
         return true;
     }
     false
+}
+
+/// A and B up at a factory city (docs/specs/27-the-factory-city.md). With something in hand, A
+/// places it, last in the queue, and B puts it down (pipe or track under way stops there first).
+/// With nothing in hand, A on something broken queues it, and on a job takes it off; B held takes
+/// away what's there. A held on puts what it's on first.
+fn in_works(g: &mut Game, c: usize, i: &Input, dt: f32) -> bool {
+    let build = g.cities[c].surgeon.build;
+    let s = &mut g.cities[c].surgeon;
+    if build && i.flick != 0 && s.tool == Tool::Place {
+        if let Some(k) = SHOPS.iter().position(|&k| k == s.choice) {
+            let n = SHOPS.len() as i32;
+            s.choice = SHOPS[(k as i32 + i.flick).rem_euclid(n) as usize];
+            s.shop = s.choice;
+            g.sfx(Sfx::Pick, None);
+        }
+    }
+    held(g, c, i, dt);
+    if build && i.next_city {
+        let s = &mut g.cities[c].surgeon;
+        s.build = s.from.take().is_some();
+        g.sfx(Sfx::Pick, None);
+    } else if i.place {
+        let at = if build { put(g, c) } else { press(g, c) };
+        g.sfx(Sfx::Place(at.is_some()), at);
+        if at.is_some() {
+            feel(g, Feel::Place, None, 1., 0., None, None);
+        }
+    }
+    true
+}
+/// What's in hand put down where the cursor is. Where, if it could be.
+fn put(g: &mut Game, c: usize) -> Option<V3> {
+    let s = &g.cities[c].surgeon;
+    let (at, tool, kind) = (s.cursor, s.tool, s.choice);
+    let was = g.cities[c].works.as_ref()?.queue.len();
+    let mut job = None;
+    match tool {
+        Tool::Pipe if !works::press_pipe(g, c) => return None,
+        Tool::Track if !works::press_track(g, c) => return None,
+        Tool::Pipe | Tool::Track => {}
+        Tool::Stay => {
+            let (.., p) = track::start_at(g, c, at)?;
+            let p = v3(p.x, g.ter.height(p.x, p.z), p.z);
+            g.cities[c].works.as_mut()?.stay = Some(p);
+            g.cities[c].surgeon.build = false; // (there's only one)
+        }
+        Tool::Place => {
+            let p = print::plan(g, c, kind, at)?;
+            print::place(g, c, p);
+            if let print::Plan::Storey { b } = p {
+                job = Some(Job::Build(b));
+            }
+        }
+    }
+    let q = &g.cities[c].works.as_ref()?.queue;
+    let job = job.or_else(|| q.last().copied().filter(|_| q.len() > was));
+    let s = &mut g.cities[c].surgeon;
+    (s.press, s.press_t) = (job.map(|j| (j, false)), 0.);
+    Some(at)
+}
+/// A with nothing in hand: STAY HERE taken away; something to do queued; or, on a job, what
+/// letting go will take off.
+fn press(g: &mut Game, c: usize) -> Option<V3> {
+    let (p, at) = city::on(g, c)?;
+    if p == Point::Stay {
+        g.cities[c].works.as_mut()?.stay = None;
+        return Some(at);
+    }
+    let j = track::job_on(g, c, p)?;
+    let w = g.cities[c].works.as_mut()?;
+    let had = w.queue.contains(&j);
+    track::push(w, j);
+    let s = &mut g.cities[c].surgeon;
+    (s.press, s.press_t) = (Some((j, had)), 0.);
+    Some(at)
+}
+/// A and B held, and let go.
+fn held(g: &mut Game, c: usize, i: &Input, dt: f32) {
+    let s = &mut g.cities[c].surgeon;
+    if let Some((j, had)) = s.press {
+        s.press_t += dt;
+        if !i.place_held && !i.place {
+            s.press = None;
+            if had {
+                track::take_off(g, c, j);
+                g.sfx(Sfx::Cut, None);
+            }
+        } else if s.press_t >= HOLD {
+            s.press = None;
+            track::first(g, c, j);
+            g.sfx(Sfx::Raise(0.5), None);
+        }
+    }
+    let gone = if i.drop_held && !g.cities[c].surgeon.build {
+        city::on(g, c).and_then(|p| track::removable(g, c, p.0))
+    } else {
+        None
+    };
+    let s = &mut g.cities[c].surgeon;
+    let Some(gone) = gone.filter(|_| s.drop_t >= 0.) else {
+        // (one a hold: let go, and hold again for the next)
+        if !i.drop_held {
+            s.drop_t = 0.;
+        }
+        return;
+    };
+    s.drop_t += dt;
+    if s.drop_t >= DROP {
+        s.drop_t = -1.;
+        works::remove(g, c, gone);
+        feel(g, Feel::Place, None, 1., 0., None, None);
+    }
 }

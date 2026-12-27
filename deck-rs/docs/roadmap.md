@@ -34,8 +34,9 @@ a raid. When the loop changes, it changes with it.
 **The factory city** (2026-12-26, specs/27-the-factory-city.md) is built as
 FACTORY TEST in Free Play, for the owner to play: a test of whether laying out
 pipes and part shops to make demigods faster is fun, before cities are built
-that way. Nothing past it is started before that. The surgeon view's new HUD
-waits for it.
+that way. Its surgeon now rolls on track, does the jobs you queue, and raiders come to
+break things; it has its own HUD. Nothing past that is
+started before the owner plays. CITY gets the HUD once the owner is happy with it.
 
 ## Waiting on the owner
 

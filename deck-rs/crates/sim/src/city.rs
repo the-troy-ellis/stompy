@@ -140,6 +140,13 @@ pub struct Surgeon {
     /// pipe goes on from, once it's started.
     pub tool: crate::works::Tool,
     pub from: Option<(usize, f32, V3)>,
+    /// The shop SHOP puts in hand (the bumpers flick through them).
+    pub shop: crate::print::Kind,
+    /// A held down: the job it's on, whether letting go takes it off the queue, and for how long
+    /// (s); and B held on something to take away.
+    pub press: Option<(crate::track::Job, bool)>,
+    pub press_t: f32,
+    pub drop_t: f32,
     /// Its arms (`print.rs`).
     pub arms: [crate::print::Arm; ARMS],
     /// The wheel (`wheel.rs`): open, the slice picked, and the mouse's pointer (x right, y up).
@@ -163,6 +170,10 @@ impl Surgeon {
             choice: crate::print::Kind::Home,
             tool: Default::default(),
             from: None,
+            shop: crate::print::Kind::Legs,
+            press: None,
+            press_t: 0.,
+            drop_t: 0.,
             arms,
             wheel: false,
             slice: 0,
@@ -342,8 +353,9 @@ fn plan_at(g: &Game, c: usize) -> Option<V3> {
         crate::works::Tool::Place => {}
         crate::works::Tool::Pipe if s.from.is_some() => return None, // it goes where you point
         crate::works::Tool::Pipe => return crate::works::start_at(g, c, s.cursor).map(|p| p.2),
-        crate::works::Tool::Remove => {
-            return crate::works::removable(g, c, s.cursor, snap_r(s)).map(|r| r.1)
+        crate::works::Tool::Track if s.from.is_some() => return None,
+        crate::works::Tool::Track | crate::works::Tool::Stay => {
+            return crate::track::start_at(g, c, s.cursor).map(|p| p.2)
         }
     }
     let p = crate::print::plan(g, c, s.choice, s.cursor)?;
@@ -356,13 +368,22 @@ pub fn snapped(g: &Game, c: usize) -> Option<V3> {
     if s.build {
         return plan_at(g, c).filter(|&at| flat(at, s.cursor) < snap_r(s));
     }
-    s.on.and_then(|b| body_at(g, b))
+    let body = s.on.and_then(|b| body_at(g, b));
+    body.or_else(|| on(g, c).map(|p| p.1))
+}
+/// What of factory city `c` the cursor is on, with nothing in hand (`track::pointed`), and where.
+pub fn on(g: &Game, c: usize) -> Option<(crate::track::Point, V3)> {
+    let s = &g.cities[c].surgeon;
+    if s.build || s.wheel || s.on.is_some() {
+        return None;
+    }
+    crate::track::pointed(g, c)
 }
 /// Puts city `c`'s cursor at `at` (as near as it goes), on the body there if there is one.
 pub fn point_at(g: &mut Game, c: usize, at: V3) {
-    let r = cursor_reach(&g.cities[c]);
+    let (r, o) = (cursor_reach(&g.cities[c]), g.cities[c].pos);
     let s = &mut g.cities[c].surgeon;
-    (s.cursor, s.cv, s.on) = (within(s.base, at, r), V3::ZERO, None);
+    (s.cursor, s.cv, s.on) = (within(o, at, r), V3::ZERO, None);
     s.cursor.y = g.ter.height(s.cursor.x, s.cursor.z);
     let on = body_under(g, c);
     g.cities[c].surgeon.on = on;
@@ -371,7 +392,13 @@ pub fn point_at(g: &mut Game, c: usize, at: V3) {
 fn body_under(g: &Game, c: usize) -> Option<Body> {
     let s = &g.cities[c].surgeon;
     let b = nearest_to(g, s.cursor)?;
-    (flat(body_at(g, b)?, s.cursor) < snap_r(s)).then_some(b)
+    let off = flat(body_at(g, b)?, s.cursor);
+    if g.cities[c].works.is_some() {
+        // (in a factory city there's plenty else to be on: only if it's the nearest)
+        let other = crate::track::pointed(g, c).map(|p| flat(p.1, s.cursor));
+        return (off < SNAP[0] && other.is_none_or(|o| off < o + 1.)).then_some(b);
+    }
+    (off < snap_r(s)).then_some(b)
 }
 /// How far out the cursor goes: to anything you could step into; with something in hand, only as
 /// far as the arms reach.
@@ -492,7 +519,7 @@ pub fn control(g: &mut Game, i: &Input, dt: f32) {
             return;
         }
     }
-    if crate::wheel::control(g, c, i) {
+    if crate::wheel::control(g, c, i, dt) {
         // The wheel took it.
     } else if i.next_city {
         let team = g.cities[c].team;
@@ -551,16 +578,17 @@ fn steer(g: &mut Game, c: usize, i: &Input, dt: f32) {
         let to = if s.build {
             plan_at(g, c)
         } else {
-            s.on.and_then(|b| body_at(g, b))
+            let body = s.on.and_then(|b| body_at(g, b));
+            body.or_else(|| on(g, c).map(|p| p.1))
         };
         if let Some(to) = to {
             let s = &mut g.cities[c].surgeon;
             s.cursor = s.cursor + (to - s.cursor) * (SETTLE * dt).min(1.);
         }
     }
-    let r = cursor_reach(&g.cities[c]);
+    let (r, o) = (cursor_reach(&g.cities[c]), g.cities[c].pos);
     let s = &mut g.cities[c].surgeon;
-    s.cursor = within(s.base, s.cursor, r);
+    s.cursor = within(o, s.cursor, r);
     s.cursor.y = g.ter.height(s.cursor.x, s.cursor.z);
     // A tick as it snaps to something else.
     let s = &g.cities[c].surgeon;
@@ -611,6 +639,7 @@ fn head(g: &mut Game, c: usize, dt: f32) {
     let s = &mut g.cities[c].surgeon;
     if !manned {
         (s.cv, s.on) = (V3::ZERO, None);
+        (s.press, s.drop_t) = (None, 0.);
     }
     let (to, from) = (s.cursor - s.base, s.gaze - s.base);
     let (d, was) = (hypot2(to.x, to.z), hypot2(from.x, from.z));
@@ -630,6 +659,9 @@ fn head(g: &mut Game, c: usize, dt: f32) {
 pub fn posts(g: &Game, c: usize) -> Vec<(V3, f32)> {
     let mut posts = vec![(g.cities[c].pos, FURNACE_R)];
     posts.extend(crate::print::solid(g, c));
+    if g.cities[c].works.is_some() {
+        posts.push((g.cities[c].surgeon.base, crate::track::BODY_R));
+    }
     posts
 }
 /// Demigods don't walk through a furnace, the temple (`print::solid`) or the wall

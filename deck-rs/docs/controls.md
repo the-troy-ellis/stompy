@@ -241,12 +241,17 @@ The city, small, is always on, top left: its metal, its robots, what's being
 made or stuck. A building that's stuck says why, over it, always. The city
 sits on the right third of the view; the left two thirds are for the menus.
 
-**In FACTORY TEST** the wheel has PIPE, HOME, LEG SHOP, BODY SHOP, WEAPON
-SHOP, ORE POST and REMOVE. With PIPE in hand, A starts it at the nearest pipe
-or the furnace, then sets each corner; B stops, and B again drops it. A
-building snaps to the side of the nearest pipe. REMOVE takes the building or
-the pipe's end under the cursor and gives its metal back. Point at a building
-to see what it's doing.
+**In FACTORY TEST** the wheel has PIPE, TRACK, HOME, SHOP, ORE POST and STAY
+HERE (docs/specs/27-the-factory-city.md). The surgeon does what you queue, in
+your order.
+
+| Pad | Keys | Does |
+|---|---|---|
+| A | Space | With something in hand, places it, last in the queue (PIPE and TRACK: starts it, then sets a corner). With nothing in hand: queues something broken or a fallen demigod; takes a job off the queue; takes STAY HERE away |
+| A (hold) | Space (hold) | Puts that job first |
+| B | Tab | Stops pipe or track, then puts down what's in hand |
+| B (hold) | Tab (hold) | With nothing in hand: takes away what the cursor is on, for all its metal |
+| LB, RB | F, R | With a shop in hand: leg, body or weapon |
 
 **Embers and raids** (`specs/21-raids.md`) need no buttons. In a demigod,
 stand still by your own furnace and you take an ember. Stand by a rival's with

@@ -18,9 +18,8 @@ ground is drawn, brighter, so they stand out and belong.
 - **Demigods, robots, homes and everything built** are drawn with a fixed
   set of colours, mixed by dots. Lit sides come out nearly solid, dark sides
   properly dark.
-- **Haze** tints a thing's colour first, and the dots draw the result. Now,
-  haze punches sky-coloured dots through it, which on a dark building read
-  as little lights.
+- **Haze** tints a thing's colour first, and the dots draw the result. (The
+  look as it is now tints too, since bug 18.)
 
 ## What doesn't
 
@@ -121,6 +120,6 @@ the Deck to say. Its speed there isn't known either.
 
 ## Ask the owner
 
-1. The haze fix would help the current look too. Only with PALETTE, or in
-   both? Taken as only with PALETTE, so NOW stays as it is to compare with.
+1. ~~The haze fix: only with PALETTE, or in both?~~ Both: the owner saw the
+   dots again on the Deck (2026-12-26), so NOW has its own (bug 18).
 2. The words on the switch: LOOK, NOW, PALETTE?

@@ -17,6 +17,7 @@ use crate::game::*;
 use crate::math::*;
 use crate::mood::Act;
 use crate::print::{self, Building, Kind, Plan, BED_Z, HOME_W, TEMPLE_HD, TEMPLE_R};
+use crate::track::{self, Job as Do, Spot, Track};
 
 /// How far from the furnace pipe goes (m), and a shop's or a post's metal. The numbers here are
 /// starting values, for the owner to tune.
@@ -24,11 +25,9 @@ pub const LAY: f32 = 150.;
 pub const SHOP_METAL: f32 = 20.;
 /// Pipe: metal a metre, and how fast it's laid (m/s).
 pub const PIPE_METAL: f32 = 0.1;
-const LAY_V: f32 = 14.;
+pub const LAY_V: f32 = 14.;
 /// The shortest run between two corners (m).
 const RUN_MIN: f32 = 5.;
-/// How long a break takes to mend (s).
-pub const MEND_T: f32 = 8.;
 /// A building's middle is this far from the pipe it stands beside, and takes metal from any
 /// within `TOUCH`; two of them are at least `APART` from middle to middle.
 pub const OFF: f32 = HOME_W / 2. + 1.6;
@@ -78,7 +77,9 @@ pub enum Tool {
     #[default]
     Place,
     Pipe,
-    Remove,
+    /// What the surgeon rolls on, and where on it it stays (`track.rs`).
+    Track,
+    Stay,
 }
 /// A part of a demigod: `LEG`, `BODY`, or a weapon (`GUN` and which of its hardpoints).
 pub const LEG: u8 = 0;
@@ -110,6 +111,7 @@ pub struct Node {
     pub laid: f32,
     /// Broken this far along, and how far into mending it (s).
     pub broken: Option<f32>,
+    pub broke_at: f32,
     pub mend: f32,
     /// Taken up.
     pub gone: bool,
@@ -141,23 +143,43 @@ pub struct Works {
     pub made_at: Vec<f32>,
     /// Those told to march off.
     pub leaving: Vec<MechId>,
+    /// The surgeon's (`track.rs`): its track, where on it it stands, what it's to do in order,
+    /// where it stays with nothing to do, and how much longer it's knocked out (s).
+    pub track: Track,
+    pub spot: Spot,
+    pub queue: Vec<Do>,
+    pub stay: Option<V3>,
+    pub knocked: f32,
+    /// What it's at or on its way to, the way there, and whether it's rolling.
+    pub lead: Option<Do>,
+    pub way: Vec<(usize, f32, f32)>,
+    pub rolling: bool,
+    /// Those come to break things, when the next do, and how many times they have.
+    pub raiders: Vec<crate::track::Raider>,
+    pub raid_next: f32,
+    pub raid_n: u32,
+    /// When the cockpit last said something was broken.
+    pub said: f32,
+    /// How much of the last while the temple has stood waiting for each part, and worked (last),
+    /// in seconds that fade: what's holding it up (`short_of`).
+    pub waits: Vec<f32>,
     look_t: f32,
     seq: u32,
     ground: Ground,
 }
 
-fn flat(a: V3, b: V3) -> f32 {
+pub(crate) fn flat(a: V3, b: V3) -> f32 {
     hypot2(a.x - b.x, a.z - b.z)
 }
 /// The nearest point to `p` on the run from `a` to `b`: how far along it (m), and how far off.
-fn along(a: V3, b: V3, p: V3) -> (f32, f32) {
+pub(crate) fn along(a: V3, b: V3, p: V3) -> (f32, f32) {
     let (dx, dz) = (b.x - a.x, b.z - a.z);
     let len = hypot2(dx, dz).max(1e-3);
     let t = (((p.x - a.x) * dx + (p.z - a.z) * dz) / len).clamp(0., len);
     let k = t / len;
     (t, hypot2(p.x - a.x - dx * k, p.z - a.z - dz * k))
 }
-fn on_run(a: V3, b: V3, t: f32) -> V3 {
+pub(crate) fn on_run(a: V3, b: V3, t: f32) -> V3 {
     a + (b - a) * (t / flat(a, b).max(1e-3))
 }
 impl Works {
@@ -166,6 +188,10 @@ impl Works {
         (1..self.nodes.len())
             .filter(|&k| !self.nodes[k].gone)
             .map(|k| (k, self.nodes[self.nodes[k].up].pos, self.nodes[k].pos))
+    }
+    /// Whether nothing goes on from run `k`.
+    pub fn is_end(&self, k: usize) -> bool {
+        self.runs().all(|(j, ..)| self.nodes[j].up != k)
     }
     pub fn len_of(&self, k: usize) -> f32 {
         flat(self.nodes[self.nodes[k].up].pos, self.nodes[k].pos)
@@ -263,7 +289,7 @@ pub fn shelf(g: &mut Game, at: V3) {
     });
 }
 /// How far `p` is outside the temple's floor (its court and the way out of its gate).
-fn off_temple(t: &Building, p: V3) -> f32 {
+pub(crate) fn off_temple(t: &Building, p: V3) -> f32 {
     let l = crate::homes::local(t, p);
     let (x, z) = (l.x.abs() - TEMPLE_R, (l.z - 5.).abs() - (TEMPLE_HD + 5.));
     if x < 0. && z < 0. {
@@ -287,7 +313,7 @@ fn clear(g: &Game, c: usize, p: V3, r: f32) -> bool {
         && !on_ore(g, c, p, r)
 }
 /// Whether a chunk of ore lying out is within `r` of `p`.
-fn on_ore(g: &Game, c: usize, p: V3, r: f32) -> bool {
+pub(crate) fn on_ore(g: &Game, c: usize, p: V3, r: f32) -> bool {
     let near = |k: &&crate::ore::Chunk| flat(k.pos, g.cities[c].pos) < LAY + 20. && k.left > 0;
     let out = |k: &crate::ore::Chunk| g.ter.height(k.pos.x, k.pos.z) < k.pos.y + k.r();
     let chunks = g.chunks.iter().filter(near);
@@ -344,7 +370,10 @@ pub fn plan(g: &Game, c: usize, kind: Kind, at: V3) -> Option<Plan> {
                     continue;
                 }
                 let on_pipe = |(_, a, b): (usize, V3, V3)| along(a, b, p).1 < OFF - 0.3;
-                if clear(g, c, p, APART / 2.) && !w.runs().any(on_pipe) && !steep(g, p) {
+                let by = OFF - PIPE_R + track::WIDE / 2.;
+                let on_track = |(_, a, b): (usize, V3, V3)| along(a, b, p).1 < by;
+                let free = !w.runs().any(on_pipe) && !w.track.runs().any(on_track);
+                if free && w.track.covers(p) && clear(g, c, p, APART / 2.) && !steep(g, p) {
                     best = Some((far, p, n.x.atan2(n.z)));
                 }
             }
@@ -394,6 +423,28 @@ pub fn run_to(g: &Game, c: usize, from: V3, at: V3) -> Option<V3> {
     if furnace || city.buildings.iter().filter(up).any(through) {
         return None;
     }
+    // Where the surgeon can get at all of it, and across its track, not along it.
+    let w = city.works.as_ref()?;
+    if !w.track.covers(from) {
+        return None;
+    }
+    let n = len.ceil() as usize;
+    let step = |i: usize| len * i as f32 / n as f32;
+    let short = (0..=n).find(|&i| !w.track.covers(on_run(from, at, step(i))));
+    let (at, len) = match short {
+        Some(i) => (on_run(from, at, step(i - 1)), step(i - 1)),
+        None => (at, len),
+    };
+    if len < RUN_MIN {
+        return None;
+    }
+    let wide = track::WIDE / 2. + 1.;
+    if w.track
+        .runs()
+        .any(|(_, p, q)| track::on_top(from, at, p, q, wide, 16.))
+    {
+        return None;
+    }
     Some(v3(at.x, g.ter.height(at.x, at.z), at.z))
 }
 /// Pipe laid from `start` (`start_at`) to `to`. The corner it ends at.
@@ -423,6 +474,15 @@ pub fn lay(g: &mut Game, c: usize, start: (usize, f32, V3), to: V3) -> usize {
             rest.up = mid;
             rest.laid = (rest.laid - t).max(0.);
             rest.broken = rest.broken.filter(|&x| x >= t).map(|x| x - t);
+            // Its jobs are the two halves'.
+            if let Some(i) = w.queue.iter().position(|q| *q == Do::Pipe(k)) {
+                w.queue.insert(i, Do::Pipe(mid));
+            }
+            if w.nodes[mid].broken.is_some() {
+                for q in w.queue.iter_mut().filter(|q| **q == Do::MendPipe(k)) {
+                    *q = Do::MendPipe(mid);
+                }
+            }
             mid
         };
     }
@@ -431,10 +491,13 @@ pub fn lay(g: &mut Game, c: usize, start: (usize, f32, V3), to: V3) -> usize {
         up,
         laid: 0.,
         broken: None,
+        broke_at: 0.,
         mend: 0.,
         gone: false,
     });
-    w.nodes.len() - 1
+    let k = w.nodes.len() - 1;
+    track::push(w, Do::Pipe(k));
+    k
 }
 /// A with pipe in hand: the first starts it, from the pipe there or the furnace; each after lays a
 /// run to where you point and goes on from there. Whether it did anything.
@@ -454,32 +517,30 @@ pub fn press_pipe(g: &mut Game, c: usize) -> bool {
     g.cities[c].surgeon.from = next;
     true
 }
-/// Something that can be taken away: a building, or an end run of pipe.
+/// The same with track in hand.
+pub fn press_track(g: &mut Game, c: usize) -> bool {
+    let s = &g.cities[c].surgeon;
+    let at = s.cursor;
+    let next = match s.from {
+        None => track::start_at(g, c, at),
+        Some(from) => track::run_to(g, c, from.2, at).and_then(|to| {
+            track::lay(g, c, from, to);
+            track::start_at(g, c, to)
+        }),
+    };
+    if next.is_none() {
+        return false;
+    }
+    g.cities[c].surgeon.from = next;
+    true
+}
+/// Something that can be taken away: a building, an end run of pipe, or track the rest does
+/// without.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Gone {
     Building(usize),
     Pipe(usize),
-}
-/// What REMOVE would take, nearest `at` within `r`, and where that is.
-pub fn removable(g: &Game, c: usize, at: V3, r: f32) -> Option<(Gone, V3)> {
-    let city = &g.cities[c];
-    let w = city.works.as_ref()?;
-    let end = |k: usize| w.runs().all(|(j, ..)| w.nodes[j].up != k);
-    let pipes = w.runs().filter(|r| end(r.0)).map(|(k, a, b)| {
-        let (t, off) = along(a, b, at);
-        (off + 2., Gone::Pipe(k), on_run(a, b, t))
-    });
-    let stands = |b: &Building| b.kind.plated() && (b.storeys > 0 || b.lost > 0);
-    (0..city.buildings.len())
-        .filter(|&b| stands(&city.buildings[b]))
-        .map(|b| {
-            let p = city.buildings[b].pos;
-            (flat(p, at), Gone::Building(b), p)
-        })
-        .chain(pipes)
-        .filter(|x| x.0 < r)
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, what, p)| (what, p))
+    Track(usize),
 }
 /// Takes `what` away and gives back all its metal: trying things is free.
 pub fn remove(g: &mut Game, c: usize, what: Gone) {
@@ -489,6 +550,10 @@ pub fn remove(g: &mut Game, c: usize, what: Gone) {
         Gone::Pipe(k) => {
             w.nodes[k].gone = true;
             (w.nodes[k].laid * PIPE_METAL, w.nodes[k].pos)
+        }
+        Gone::Track(k) => {
+            w.track.runs[k].gone = true;
+            (w.track.runs[k].laid * track::METAL, w.track.head(k))
         }
         Gone::Building(b) => {
             let bd = &mut city.buildings[b];
@@ -690,7 +755,10 @@ fn slot(h: &Haul, k: usize) -> V3 {
 
 // ---- Running it ----
 
-/// A factory city's start: the temple, a run of pipe, and four homes beside it, all standing.
+/// The track a factory city starts with, off its middle: beside its first pipe.
+const START: [(f32, f32); 2] = [(8., 13.), (48., 13.)];
+/// A factory city's start: the temple, a run of pipe, and four homes beside it, all standing, and
+/// the surgeon on its track.
 pub fn first(g: &mut Game, c: usize) {
     let kind = g.cities[c].kind;
     let o = g.cities[c].pos;
@@ -700,12 +768,35 @@ pub fn first(g: &mut Game, c: usize) {
             up: 0,
             laid: 0.,
             broken: None,
+            broke_at: 0.,
             mend: 0.,
             gone: false,
         }],
         stock: vec![0; set_of(kind).len()],
+        track: Track {
+            joints: START.map(|(x, z)| o + v3(x, 0., z)).to_vec(),
+            runs: vec![track::Run {
+                a: 0,
+                b: 1,
+                laid: START[1].0 - START[0].0,
+                ..Default::default()
+            }],
+        },
+        spot: Spot { run: 0, t: 14. },
+        raid_next: f32::INFINITY,
+        said: f32::NEG_INFINITY,
+        waits: vec![0.; set_of(kind).len() + 1],
         ..Default::default()
     }));
+    // The surgeon on it.
+    let w = g.cities[c].works.as_ref().unwrap();
+    let mut base = w.track.at(w.spot);
+    base.y = g.ter.height(base.x, base.z);
+    let s = &mut g.cities[c].surgeon;
+    s.base = base;
+    for (k, a) in s.arms.iter_mut().enumerate() {
+        a.tip = track::rest(base, k);
+    }
     if let Some(p) = print::plan(g, c, Kind::Temple, V3::ZERO) {
         print::place(g, c, p);
     }
@@ -726,17 +817,23 @@ pub fn first(g: &mut Game, c: usize) {
     for b in g.cities[c].buildings.iter_mut() {
         b.printed = b.storeys as f32;
     }
+    // (all there already: nothing for the surgeon to do)
+    if let Some(w) = g.cities[c].works.as_mut() {
+        w.queue.clear();
+    }
 }
 
 /// A frame of a factory city.
 pub fn step(g: &mut Game, c: usize, dt: f32) {
     survey(&mut g.cities[c]);
-    pipes(g, c, dt);
+    pipes(g, c);
     feeds(&mut g.cities[c]);
     shops(g, c, dt);
     homes(g, c, dt);
     crews(g, c, dt);
     smoke(g, c, dt);
+    waits(&mut g.cities[c], dt);
+    track::raids(g, c, dt);
     let w = g.cities[c].works.as_mut().unwrap();
     w.look_t -= dt;
     if w.look_t <= 0. {
@@ -748,8 +845,8 @@ pub fn step(g: &mut Game, c: usize, dt: f32) {
         march(g, c);
     }
 }
-/// Pipe being laid runs out from its start as the metal lasts; feet break it; a break is mended.
-fn pipes(g: &mut Game, c: usize, dt: f32) {
+/// Feet break pipe, and track.
+fn pipes(g: &mut Game, c: usize) {
     // Feet coming down on it, going too fast to be careful.
     let mut feet: Vec<V3> = vec![];
     for m in g.mechs.iter().filter(|m| m.alive && !m.gone) {
@@ -759,39 +856,32 @@ fn pipes(g: &mut Game, c: usize, dt: f32) {
         }
     }
     let o = g.cities[c].pos;
-    let City { works, furnace, .. } = &mut g.cities[c];
-    let w = works.as_mut().unwrap();
-    let mut broke = vec![];
+    let now = g.time;
+    let w = g.cities[c].works.as_mut().unwrap();
+    let mut broke = track::tread(w, &feet, now);
+    let line = if broke.is_empty() {
+        names::PIPE_BROKEN
+    } else {
+        names::TRACK_BROKEN
+    };
     for k in 1..w.nodes.len() {
-        if w.nodes[k].gone {
+        if w.nodes[k].gone || w.nodes[k].broken.is_some() {
             continue;
         }
         let (a, b) = (w.nodes[w.nodes[k].up].pos, w.nodes[k].pos);
-        let (len, fed) = (flat(a, b), w.reach(w.nodes[k].up).is_some());
         let n = &mut w.nodes[k];
-        if n.laid < len && fed {
-            let m = (LAY_V * dt).min(len - n.laid);
-            if furnace.metal >= m * PIPE_METAL {
-                furnace.metal -= m * PIPE_METAL;
-                n.laid += m;
-            }
-        }
-        if n.broken.is_some() {
-            n.mend += dt;
-            if n.mend >= MEND_T {
-                n.broken = None;
-            }
-            continue;
-        }
         for f in &feet {
             let (t, off) = along(a, b, *f);
             // (inside the furnace's foot there's no pipe to step on)
             if off < 1.6 && t < n.laid && flat(*f, o) > FURNACE_R + 1. {
-                (n.broken, n.mend) = (Some(t), 0.);
+                (n.broken, n.broke_at, n.mend) = (Some(t), now, 0.);
                 broke.push(*f);
                 break;
             }
         }
+    }
+    if !broke.is_empty() {
+        track::tell(g, c, line);
     }
     for at in broke {
         let near = 1. - ((at - g.eye).len() / 120.).min(1.);
@@ -811,14 +901,7 @@ fn works(bd: &Building) -> bool {
 /// The metal set aside for what the arms are printing and the pipe being laid: what you place comes
 /// before what the shops would take, or a busy city never grows.
 fn owed(city: &City) -> f32 {
-    let arms = city.surgeon.arms.iter().filter_map(|a| a.job);
-    let printing: f32 = arms
-        .map(|b| &city.buildings[b])
-        .map(|bd| (bd.printed.floor() + 1. - bd.printed) * bd.kind.cost())
-        .sum();
-    let w = city.works.as_ref().unwrap();
-    let laying: f32 = w.runs().map(|(k, ..)| w.len_of(k) - w.nodes[k].laid).sum();
-    printing + laying * PIPE_METAL
+    track::owed(city)
 }
 /// Everything's tank filled, the nearest the furnace first; every shop works on its part.
 fn shops(g: &mut Game, c: usize, dt: f32) {
@@ -1346,7 +1429,8 @@ pub fn used(g: &mut Game, c: usize) {
 /// A new demigod: in the place of one that marched off, if there is one (there are only so many
 /// places).
 pub fn fresh(g: &mut Game, ch: Ch, team: u8, at: V3, yaw: f32) -> Option<MechId> {
-    let old = (0..g.mechs.len()).find(|&id| id != g.player && g.mechs[id].gone);
+    let free = |m: &Mech| m.gone || !m.alive && m.dying.is_none();
+    let old = (0..g.mechs.len()).find(|&id| id != g.player && free(&g.mechs[id]));
     let Some(id) = old else {
         return crate::state::new_mech(g, ch, team, at.x, at.z, yaw);
     };
@@ -1409,41 +1493,57 @@ pub fn every(g: &Game, c: usize) -> Option<f32> {
 
 // ---- What's wrong ----
 
-/// The building under the cursor up at city `c`: what the line by it is about, and what glows.
-/// With nothing in hand, or REMOVE (then only what it would take).
+/// The building under the cursor up at city `c`, with nothing in hand: what the line by it is
+/// about, and what glows.
 pub fn under(g: &Game, c: usize) -> Option<usize> {
-    let city = &g.cities[c];
-    let s = &city.surgeon;
-    if city.works.is_none() || s.wheel {
-        return None;
+    match crate::city::on(g, c)? {
+        (track::Point::Building(b), _) => Some(b),
+        _ => None,
     }
-    if s.build {
-        let r = lerp(crate::city::SNAP[0], crate::city::SNAP[1], s.zoom);
-        return match (s.tool, removable(g, c, s.cursor, r)) {
-            (Tool::Remove, Some((Gone::Building(b), _))) => Some(b),
-            _ => None,
-        };
-    }
-    if s.on.is_some() {
-        return None; // (a body has it)
-    }
-    let off = |b: &Building| match b.kind {
-        Kind::Temple => {
-            let l = crate::homes::local(b, s.cursor);
-            let (x, z) = (l.x.abs() - TEMPLE_R, l.z.abs() - TEMPLE_HD);
-            x.max(z).max(0.) * 4.
-        }
-        _ => (flat(b.pos, s.cursor) - HOME_W * 0.5).max(0.),
+}
+
+/// What the temple has waited for most, of late, if it's been waiting enough to matter; or
+/// whether it's been hard at it (`Err(true)`).
+pub fn short_of(g: &Game, c: usize) -> Result<u8, bool> {
+    let Some(w) = &g.cities[c].works else {
+        return Err(false);
     };
-    (0..city.buildings.len())
-        .filter(|&b| city.buildings[b].storeys > 0 && off(&city.buildings[b]) < 3.)
-        .min_by(|&a, &b| off(&city.buildings[a]).total_cmp(&off(&city.buildings[b])))
+    let all: f32 = w.waits.iter().sum();
+    let n = w.waits.len().saturating_sub(1);
+    if all < 5. {
+        return Err(false);
+    }
+    if w.waits[n] > all * 0.85 {
+        return Err(true);
+    }
+    let p = (0..n).max_by(|&a, &b| w.waits[a].total_cmp(&w.waits[b]));
+    p.map(|p| p as u8).ok_or(false)
+}
+/// How long the temple has waited for what, over about the last minute (`Works::waits`).
+fn waits(city: &mut City, dt: f32) {
+    let set = set_of(city.kind);
+    let whole = whole(city);
+    let w = city.works.as_mut().unwrap();
+    for t in w.waits.iter_mut() {
+        *t *= 1. - dt / 60.;
+    }
+    let short = |p: usize| 1. - (w.stock[p] as f32 / set[p] as f32).min(1.);
+    let p = match whole {
+        true => set.len(),
+        false => (0..set.len())
+            .max_by(|&a, &b| short(a).total_cmp(&short(b)))
+            .unwrap_or(0),
+    };
+    w.waits[p] += dt;
 }
 
 /// What a building is doing, for the line by the cursor and for how it looks.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Doing {
     Building,
+    /// In the surgeon's queue; or broken, and not in it.
+    Queued,
+    Broken,
     /// Making its part (or a robot), so far along (0 to 1).
     Making(f32),
     NeedsMetal,
@@ -1467,7 +1567,12 @@ impl Doing {
     pub fn wrong(self) -> bool {
         matches!(
             self,
-            Doing::NeedsMetal | Doing::NoPipe | Doing::NoCrew | Doing::NoOre | Doing::Mining(0)
+            Doing::Broken
+                | Doing::NeedsMetal
+                | Doing::NoPipe
+                | Doing::NoCrew
+                | Doing::NoOre
+                | Doing::Mining(0)
         )
     }
 }
@@ -1478,7 +1583,14 @@ pub fn state_of(g: &Game, c: usize, b: usize) -> Doing {
     };
     let bd = &city.buildings[b];
     if !works(bd) {
-        return Doing::Building;
+        let j = Do::Build(b);
+        return if city.surgeon.arms.iter().any(|a| a.on == Some(j)) {
+            Doing::Building
+        } else if w.queue.contains(&j) {
+            Doing::Queued
+        } else {
+            Doing::Broken
+        };
     }
     let fed = w.feed.get(b).is_some_and(|f| f.is_some());
     match bd.kind {

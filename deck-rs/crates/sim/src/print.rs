@@ -285,6 +285,8 @@ pub struct Arm {
     /// Else what it's doing, and how far into the next plate or piece (s).
     pub side: Option<Side>,
     pub side_t: f32,
+    /// A factory city's (`track.rs`): the job in its surgeon's queue it's at.
+    pub on: Option<crate::track::Job>,
     /// The nozzle's sweep back and forth over the plot (rad), and whether it's waiting for metal.
     pub sweep: f32,
     pub dry: bool,
@@ -298,6 +300,7 @@ impl Arm {
             job: None,
             side: None,
             side_t: 0.,
+            on: None,
             sweep: 0.,
             dry: false,
         }
@@ -493,6 +496,7 @@ pub fn place(g: &mut Game, c: usize, p: Plan) {
             let mut b = Building::new(kind, 0, n, 0, pos, yaw);
             b.queued = seq;
             g.cities[c].buildings.push(b);
+            queue(g, c, n);
         }
         Plan::Storey { b } => {
             let bd = &mut g.cities[c].buildings[b];
@@ -501,7 +505,14 @@ pub fn place(g: &mut Game, c: usize, p: Plan) {
             }
             bd.set_storeys(bd.storeys + 1);
             bd.lost = bd.lost.saturating_sub(1);
+            queue(g, c, b);
         }
+    }
+}
+/// Building `b` is a job for a factory city's surgeon.
+fn queue(g: &mut Game, c: usize, b: usize) {
+    if let Some(w) = g.cities[c].works.as_mut() {
+        crate::track::push(w, crate::track::Job::Build(b));
     }
 }
 /// Whether (`x`, `z`) is on a street of the city round `o`: along a spoke from the furnace out
@@ -628,7 +639,12 @@ pub fn step(g: &mut Game, dt: f32) {
             b.done_t += dt;
             b.drop_t += dt;
         }
-        if g.build == Build::Auto || g.cities[c].works.is_some() {
+        if g.cities[c].works.is_some() {
+            // (it does what you queue, and nothing by itself)
+            crate::track::step(g, c, dt);
+            continue;
+        }
+        if g.build == Build::Auto {
             auto(g, c);
         }
         for k in 0..ARMS {
@@ -646,13 +662,12 @@ pub fn auto(g: &mut Game, c: usize) {
     if g.cities[c].buildings.iter().any(|b| b.waiting()) {
         return;
     }
-    let laid_out = g.cities[c].works.is_some(); // it grows only as you lay it out
     let o = g.cities[c].pos;
     let p = if temple(g, c).is_none() {
         plan(g, c, Kind::Temple, o)
     } else if let Some(b) = lost(g, c) {
         Some(Plan::Storey { b })
-    } else if !laid_out && room(g, c) < people(g, c) + PER_STOREY {
+    } else if room(g, c) < people(g, c) + PER_STOREY {
         plan(g, c, Kind::Home, o)
     } else {
         None
@@ -730,7 +745,7 @@ fn side_job(g: &Game, c: usize, k: usize) -> Option<Side> {
     })
 }
 /// Where arm `k`'s tip goes for its side job.
-fn side_at(g: &Game, c: usize, k: usize, s: Side) -> V3 {
+pub(crate) fn side_at(g: &Game, c: usize, k: usize, s: Side) -> V3 {
     let sweep = g.cities[c].surgeon.arms[k].sweep;
     match s {
         Side::Mend(b) => {
@@ -772,7 +787,7 @@ fn plate_to_mend(bd: &Building) -> (usize, usize) {
         })
 }
 /// Arm `k` at its side job for a frame: plates put back, or pieces cut off.
-fn side_work(g: &mut Game, c: usize, k: usize, s: Side, dt: f32) {
+pub(crate) fn side_work(g: &mut Game, c: usize, k: usize, s: Side, dt: f32) {
     let a = &mut g.cities[c].surgeon.arms[k];
     a.sweep += dt * 9.;
     a.side_t += dt;
@@ -910,28 +925,12 @@ fn arm(g: &mut Game, c: usize, k: usize, dt: f32) {
             let along = v3(s, 0., co) * ((a.sweep * 0.37).cos() * w * 0.5);
             bed(bd) + across + along + v3(0., bd.making / time * h + 1.2, 0.)
         }
-        Some(b) => {
-            let bd = &g.cities[c].buildings[b];
-            let w = match bd.kind {
-                Kind::Temple => TEMPLE_R * 0.7,
-                _ => HOME_W * 0.4,
-            };
-            let a = &g.cities[c].surgeon.arms[k];
-            let (s, co) = (bd.yaw.sin(), bd.yaw.cos());
-            let across = v3(co, 0., -s) * (a.sweep.sin() * w);
-            let along = v3(s, 0., co) * ((a.sweep * 0.37).cos() * w * 0.6);
-            bd.pos + across + along + v3(0., bd.height() + 1.2, 0.)
-        }
+        Some(b) => over(g, c, k, b),
         None => side.map_or_else(|| rest(base, k), |s| side_at(g, c, k, s)),
     };
-    // A critically damped spring to it.
-    let a = &mut g.cities[c].surgeon.arms[k];
-    let acc = (target - a.tip) * (ARM_W * ARM_W) - a.tv * (2. * ARM_W);
-    a.tv += acc * dt;
-    a.tip += a.tv * dt;
-    let near = hypot2(target.x - a.tip.x, target.z - a.tip.z) < ARM_NEAR;
+    let near = swing(&mut g.cities[c].surgeon.arms[k], target, dt);
     let Some(b) = job else {
-        a.dry = false;
+        g.cities[c].surgeon.arms[k].dry = false;
         if let Some(s) = side.filter(|_| near) {
             side_work(g, c, k, s, dt);
         }
@@ -949,7 +948,31 @@ fn arm(g: &mut Game, c: usize, k: usize, dt: f32) {
         }
         return;
     }
-    // Printing: a share of a storey a frame, and its share of the metal, if the furnace has it.
+    print_on(g, c, k, b, dt);
+}
+/// Where arm `k`'s tip goes to print building `b`: over it, back and forth.
+pub(crate) fn over(g: &Game, c: usize, k: usize, b: usize) -> V3 {
+    let bd = &g.cities[c].buildings[b];
+    let w = match bd.kind {
+        Kind::Temple => TEMPLE_R * 0.7,
+        _ => HOME_W * 0.4,
+    };
+    let a = &g.cities[c].surgeon.arms[k];
+    let (s, co) = (bd.yaw.sin(), bd.yaw.cos());
+    let across = v3(co, 0., -s) * (a.sweep.sin() * w);
+    let along = v3(s, 0., co) * ((a.sweep * 0.37).cos() * w * 0.6);
+    bd.pos + across + along + v3(0., bd.height() + 1.2, 0.)
+}
+/// Arm `a`'s tip swung toward `to`, a critically damped spring. Whether it's near enough to work.
+pub(crate) fn swing(a: &mut Arm, to: V3, dt: f32) -> bool {
+    let acc = (to - a.tip) * (ARM_W * ARM_W) - a.tv * (2. * ARM_W);
+    a.tv += acc * dt;
+    a.tip += a.tv * dt;
+    hypot2(to.x - a.tip.x, to.z - a.tip.z) < ARM_NEAR
+}
+/// Arm `k` prints building `b` for a frame: a share of a storey, and its share of the metal, if
+/// the furnace has it.
+pub(crate) fn print_on(g: &mut Game, c: usize, k: usize, b: usize, dt: f32) {
     let kind = g.cities[c].buildings[b].kind;
     let need = kind.cost() * dt / kind.time();
     let dry = !crate::factory::draw(g, c, crate::factory::For::Homes, need);

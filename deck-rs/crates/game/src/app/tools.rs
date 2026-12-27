@@ -575,49 +575,115 @@ fn fork_tube(g: &mut stompy_sim::Game) {
 }
 
 /// FACTORY TEST (`--factory`), laid out: 0 as it starts, 1 with a shop of each and a post, 2 as fast
-/// as it goes, 3 the same with a pipe broken; 4 to 6
-/// with pipe, a body shop or REMOVE in hand; 7 with a leg shop to print far out.
+/// as it goes, 3 the same with a pipe broken; 4 to 7 with pipe, a body shop, track or STAY HERE in
+/// hand; 8 going well, the cursor on a shop; 9 with a long queue; 10 with raiders at it.
 fn factory_look(g: &mut stompy_sim::Game, k: usize) {
+    use stompy_sim::print::{self, Kind};
+    use stompy_sim::track::{self, Job};
+    use stompy_sim::works::{self, Tool};
     use stompy_sim::{layouts, state};
     state::factory_test(g);
     match k {
         0 => {}
-        1 | 4.. => layouts::city(g, [1, 1, 1], 1, 1, false),
+        1 | 4..=7 | 9 => layouts::city(g, [1, 1, 1], 1, 1, false),
         _ => layouts::city(g, [2, 2, 4], 4, 3, false),
     }
-    if k == 3 {
-        // The shops' run broken half way along: metal gets to the near ones only.
+    // A pipe broken up by the shops: metal gets to the near ones only.
+    let leak = |g: &mut stompy_sim::Game, x: f32, z: f32| {
+        let at = layouts::at(g, x, z);
         let w = g.cities[0].works.as_mut().unwrap();
-        if let Some(n) = w.nodes.iter_mut().find(|n| n.laid > 45.) {
-            (n.broken, n.mend) = (Some(24.), -1e6);
-        }
+        w.pipe_near(at, 30.).map(|(k, t, _)| {
+            w.nodes[k].broken = Some(t);
+            Job::MendPipe(k)
+        })
+    };
+    if k == 3 {
+        leak(g, 26., 56.);
     }
-    if k == 7 {
-        // A shop being printed out past the arms' reach.
-        let at = layouts::at(g, 82., -28.);
-        if let Some(p) = stompy_sim::print::plan(g, 0, stompy_sim::print::Kind::Legs, at) {
-            stompy_sim::print::place(g, 0, p);
-        }
-        return;
-    }
-    // Something in hand: pipe under way, a body shop, REMOVE on a shop.
-    if k >= 4 {
-        use stompy_sim::works::{self, Tool};
-        let from = layouts::at(g, 26., 84.);
-        let start = works::start_at(g, 0, from);
-        let to = layouts::at(
-            g,
-            if k == 4 { 60. } else { 31. },
-            if k == 4 { 100. } else { 66. },
-        );
-        let legs = layouts::at(g, 21., 46.);
+    let hand = |g: &mut stompy_sim::Game, x: f32, z: f32, zoom: f32| {
+        let to = layouts::at(g, x, z);
         let s = &mut g.cities[0].surgeon;
-        (s.build, s.cursor, s.zoom) = (true, to, 0.4);
-        match k {
-            4 => (s.tool, s.from) = (Tool::Pipe, start),
-            5 => s.choice = stompy_sim::print::Kind::Body,
-            _ => (s.tool, s.cursor) = (Tool::Remove, legs),
+        (s.cursor, s.zoom, s.on) = (to, zoom, None);
+    };
+    match k {
+        4 => {
+            hand(g, 26., 108., 0.4);
+            let start = works::start_at(g, 0, layouts::at(g, 26., 84.));
+            let s = &mut g.cities[0].surgeon;
+            (s.build, s.tool, s.from) = (true, Tool::Pipe, start);
         }
+        5 => {
+            hand(g, 31., 66., 0.4);
+            let s = &mut g.cities[0].surgeon;
+            (s.build, s.choice) = (true, Kind::Body);
+        }
+        6 => {
+            hand(g, 70., 80., 0.4);
+            let start = track::start_at(g, 0, layouts::at(g, 44., 60.));
+            let s = &mut g.cities[0].surgeon;
+            (s.build, s.tool, s.from) = (true, Tool::Track, start);
+        }
+        7 => {
+            hand(g, 46., 40., 0.4);
+            let s = &mut g.cities[0].surgeon;
+            (s.build, s.tool) = (true, Tool::Stay);
+        }
+        8 => {
+            let to = track::start_at(g, 0, layouts::at(g, 45., 46.));
+            let to =
+                to.map(|t| layouts::at(g, t.2.x - g.cities[0].pos.x, t.2.z - g.cities[0].pos.z));
+            g.cities[0].works.as_mut().unwrap().stay = to;
+            hand(g, 31., 46., 0.42);
+        }
+        9 => {
+            // A gap by the shops, two more shops, track further up and pipe out along it.
+            let j = leak(g, 26., 50.);
+            let start = track::start_at(g, 0, layouts::at(g, 44., 60.));
+            let to = layouts::at(g, 40., 92.);
+            if let Some(start) = start {
+                if let Some(to) = track::run_to(g, 0, start.2, to) {
+                    track::lay(g, 0, start, to);
+                }
+            }
+            for (kind, x, z) in [
+                (Kind::Guns, 31., 60.),
+                (Kind::Legs, 31., 70.),
+                (Kind::Home, 21., 80.),
+            ] {
+                if let Some(p) = print::plan(g, 0, kind, layouts::at(g, x, z)) {
+                    print::place(g, 0, p);
+                }
+            }
+            let start = works::start_at(g, 0, layouts::at(g, 26., 84.));
+            if let Some(start) = start {
+                if let Some(to) = works::run_to(g, 0, start.2, layouts::at(g, 26., 112.)) {
+                    works::lay(g, 0, start, to);
+                }
+            }
+            if let Some(j) = j {
+                track::first(g, 0, j);
+            }
+            hand(g, 34., 66., 0.55);
+        }
+        10 => {
+            let now = g.time;
+            let layouts_at = layouts::at(g, 45., 40.);
+            let w = g.cities[0].works.as_mut().unwrap();
+            // (a second raid's worth, coming now)
+            (w.raid_next, w.raid_n) = (now, 1);
+            // (and two jobs left from the last)
+            let j = leak(g, 26., 50.);
+            let w = g.cities[0].works.as_mut().unwrap();
+            if let Some((s, ..)) = w.track.near(layouts_at) {
+                w.track.runs[s.run].broken = Some(s.t);
+                track::push(w, Job::MendTrack(s.run));
+            }
+            if let Some(j) = j {
+                track::push(g.cities[0].works.as_mut().unwrap(), j);
+            }
+            hand(g, 62., 18., 0.6);
+        }
+        _ => {}
     }
 }
 /// The tools' `--city-look`: in the first city, BUILD on, and homes placed (a storey on one of

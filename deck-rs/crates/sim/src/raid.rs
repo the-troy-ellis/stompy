@@ -110,6 +110,8 @@ pub enum Order {
     Follow,
     /// March off from that city, over the hills (a factory city's: `works.rs`).
     March(usize),
+    /// Break that city's pipes, track and shops (a factory city's raiders: `track.rs`).
+    Wreck(usize),
 }
 /// A raid under way.
 #[derive(Clone, Debug)]
@@ -160,6 +162,7 @@ pub fn goal(g: &Game, id: MechId) -> Option<(V3, f32)> {
         Order::Fetch(c) | Order::Raid(c) => (g.cities[c].pos, STAND_R - 5.),
         Order::Home(c) | Order::Defend(c) => (g.cities[c].pos, STAND_R + 14.),
         Order::Follow => (crate::digger::here(g), HEEL),
+        Order::Wreck(c) => (crate::track::raider_to(g, c, id), 0.),
         Order::March(c) => {
             let (o, p) = (g.cities[c].pos, g.mechs[id].pos());
             let out = v3(p.x - o.x, 0., p.z - o.z).norm();
@@ -550,7 +553,7 @@ fn orders(g: &mut Game) {
             }
             Some(Order::Follow) => !leading,
             Some(Order::Fetch(_) | Order::Raid(_)) => !raiding(g, id),
-            Some(Order::March(_)) => false,
+            Some(Order::March(_) | Order::Wreck(_)) => false,
         };
         if done {
             g.mechs[id].ai.order = None;

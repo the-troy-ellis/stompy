@@ -52,6 +52,7 @@ pub mod sticks;
 pub mod stress;
 pub mod terrain;
 pub mod tour;
+pub mod track;
 pub mod tube;
 pub mod under;
 pub mod update;
