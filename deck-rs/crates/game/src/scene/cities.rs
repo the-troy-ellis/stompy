@@ -208,7 +208,7 @@ impl Scene {
         // (a factory city's is a smaller one, on a carriage on its track: drawn about its own
         // foot, `put`, and what it reaches for brought into that)
         let (o, put) = match city.works {
-            Some(_) => (V3::ZERO, self.draw_carriage(city)),
+            Some(_) => (V3::ZERO, self.draw_carriage(g, city)),
             None => (o, M4::t(0., 0., 0.)),
         };
         let own = |p: V3| match city.works {

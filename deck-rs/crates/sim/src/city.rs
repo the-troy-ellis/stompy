@@ -659,8 +659,10 @@ fn head(g: &mut Game, c: usize, dt: f32) {
 pub fn posts(g: &Game, c: usize) -> Vec<(V3, f32)> {
     let mut posts = vec![(g.cities[c].pos, FURNACE_R)];
     posts.extend(crate::print::solid(g, c));
-    if g.cities[c].works.is_some() {
-        posts.push((g.cities[c].surgeon.base, crate::track::BODY_R));
+    if let Some(w) = &g.cities[c].works {
+        // (the surgeon's up on its beam: only the legs are in the way)
+        let legs = w.legs().into_iter();
+        posts.extend(legs.map(|l| (l.2, crate::track::LEG_R)));
     }
     posts
 }

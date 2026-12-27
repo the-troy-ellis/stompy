@@ -667,16 +667,19 @@ fn factory_look(g: &mut stompy_sim::Game, k: usize) {
         }
         10 => {
             let now = g.time;
-            let layouts_at = layouts::at(g, 45., 40.);
+            let by = layouts::at(g, 45., 40.);
             let w = g.cities[0].works.as_mut().unwrap();
             // (a second raid's worth, coming now)
             (w.raid_next, w.raid_n) = (now, 1);
             // (and two jobs left from the last)
             let j = leak(g, 26., 50.);
             let w = g.cities[0].works.as_mut().unwrap();
-            if let Some((s, ..)) = w.track.near(layouts_at) {
-                w.track.runs[s.run].broken = Some(s.t);
-                track::push(w, Job::MendTrack(s.run));
+            // (a leg out)
+            let off = |p: V3| hypot2(p.x - by.x, p.z - by.z);
+            let legs = w.legs().into_iter();
+            if let Some((k, t, _)) = legs.min_by(|a, b| off(a.2).total_cmp(&off(b.2))) {
+                w.track.runs[k].broken = Some(t);
+                track::push(w, Job::MendTrack(k));
             }
             if let Some(j) = j {
                 track::push(g.cities[0].works.as_mut().unwrap(), j);

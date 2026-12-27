@@ -196,22 +196,30 @@ what gets done first, or is it only waiting?
 
 ### Track
 
+**A beam up on legs** (2026-12-27; it was rails on the ground first). The
+owner: "The track looks a bit too locomotive like and not robot enough. How
+about it runs on an elevated monorail". The legs are robots' legs, bent at the
+knee, holding the beam in both hands.
+
 All starting values.
 
 | | |
 |---|---|
 | Costs | 3 metal for 10 m, three times what pipe does |
 | Goes | up to 150 m from the furnace, as pipe does |
-| Takes up | a street 6 m wide. Nothing stands on it. |
+| Takes up | a street 6 m wide. Nothing stands under it. |
+| Stands | its top 10.5 m up, by the furnace's rim. BARRY, 7.9 m, walks under. A leg about every 13 m, clear of any pipe |
 | The surgeon rolls | 3 m/s; a robot walks 2.5. The furnace to 120 m out is 40 s. |
 | You start with | 40 m, beside the first pipe |
 
 - **Laid like pipe:** A sets a corner, B stops. It can end on other track, so
   it can make a loop. The surgeon takes the shortest way round.
-- **It crosses pipe** on a small bridge. It doesn't go through buildings, the
-  temple or ore. Robots walk over it.
-- **Feet break it** as they break pipe. A gap in the surgeon's way is mended on
-  the way, as part of the job it's going to. So it's never stuck.
+- **It goes over pipe**, robots and demigods. It doesn't go over buildings, the
+  temple or ore.
+- **Only a leg breaks it.** Run into one and it's knocked out, and the beam
+  breaks there. Walking carefully, you're stopped by it. A gap in the
+  surgeon's way is mended on the way, as part of the job it's going to. So
+  it's never stuck.
 - **It lays its own**, from the end it's standing at.
 - **REMOVE** takes up track the surgeon isn't on, if the rest still joins up.
   A building left with no track near it works on, but can't be mended.
@@ -266,7 +274,8 @@ test is no longer peaceful:
   It goes for whatever is nearest: pipe, track, a shop, the surgeon.
 - **One more for every two BARRYs standing**, or they'd be shot before they
   broke anything.
-- **They can knock the surgeon out**, never kill it. Its arms hang for 30 s,
+- **They can knock the surgeon out**, never kill it: by a leg within 9 m of it
+  going. Its arms hang for 30 s,
   then it carries on where it was. Where you leave it matters.
 - Still no moods, and nobody takes the city.
 

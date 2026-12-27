@@ -790,8 +790,7 @@ pub fn first(g: &mut Game, c: usize) {
     }));
     // The surgeon on it.
     let w = g.cities[c].works.as_ref().unwrap();
-    let mut base = w.track.at(w.spot);
-    base.y = g.ter.height(base.x, base.z);
+    let base = w.track.high(&g.ter, w.spot);
     let s = &mut g.cities[c].surgeon;
     s.base = base;
     for (k, a) in s.arms.iter_mut().enumerate() {
@@ -845,20 +844,24 @@ pub fn step(g: &mut Game, c: usize, dt: f32) {
         march(g, c);
     }
 }
-/// Feet break pipe, and track.
+/// Feet break pipe, and running into a leg breaks track.
 fn pipes(g: &mut Game, c: usize) {
     // Feet coming down on it, going too fast to be careful.
     let mut feet: Vec<V3> = vec![];
+    let mut bodies: Vec<(V3, f32)> = vec![];
     for m in g.mechs.iter().filter(|m| m.alive && !m.gone) {
         if !crate::wreck::careful_at(m, m.speed.abs()) {
             let down = m.feet.iter().take(m.geo.n_legs).filter(|f| !f.lifted);
             feet.extend(down.map(|f| f.pos));
+            if !m.air {
+                bodies.push((m.pos(), m.radius()));
+            }
         }
     }
     let o = g.cities[c].pos;
     let now = g.time;
     let w = g.cities[c].works.as_mut().unwrap();
-    let mut broke = track::tread(w, &feet, now);
+    let mut broke = track::barge(w, &bodies, now);
     let line = if broke.is_empty() {
         names::PIPE_BROKEN
     } else {

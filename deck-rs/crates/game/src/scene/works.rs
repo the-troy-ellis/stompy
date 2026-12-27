@@ -22,12 +22,11 @@ const ONE: [f32; 3] = [1., 1., 1.];
 /// What can't be, or is going.
 const NO: [f32; 3] = [1., 0.25, 0.15];
 const GLOW_DIM: [f32; 3] = [0.25, 0.5, 0.42];
-/// The track's: half as wide as its rails are apart, how far apart its sleepers are (m), and what
-/// they're made of.
-const GAUGE: f32 = 1.75;
-const SLEEPER: f32 = 2.2;
-const RAIL: [f32; 3] = [0.5, 0.5, 0.55];
-const WOOD: [f32; 3] = [0.2, 0.14, 0.11];
+/// The surgeon's beam: its girder, its cap, a leg's joints; how far each side of a break is gone (m).
+const GIRDER: [f32; 3] = [0.27, 0.28, 0.33];
+const CAP: [f32; 3] = [0.55, 0.56, 0.62];
+const DARK: [f32; 3] = [0.13, 0.13, 0.16];
+const TORN: f32 = 2.4;
 /// How far the surgeon's model is let down onto its carriage, before it's made smaller (its foot
 /// stands on the furnace's rim in the model).
 const DOWN: f32 = 6.;
@@ -85,7 +84,7 @@ impl Scene {
         }
         let full = (city.furnace.metal / 80.).clamp(0., 1.);
         let live = mixc([0.35, 0.3, 0.26], MOLTEN, 0.35 + 0.5 * full);
-        self.draw_track(g, w);
+        self.draw_track(g, w, crate::look::paint(city.team));
         for (k, a, b) in w.runs() {
             let n = &w.nodes[k];
             let hot = w.runs_to(k);
@@ -418,87 +417,150 @@ impl Scene {
             }
         }
     }
-
-    /// Track along run `k` from `t0` to `t1`: two rails on sleepers, up over pipe it crosses.
-    fn rails(&mut self, g: &Game, w: &works::Works, k: usize, t0: f32, t1: f32) {
+    /// A box along the beam of run `k` from `t0` to `t1`: `wide` by `tall`, its middle `up` from the
+    /// beam's top.
+    #[allow(clippy::too_many_arguments)]
+    fn bar(
+        &mut self,
+        g: &Game,
+        w: &works::Works,
+        k: usize,
+        (t0, t1): (f32, f32),
+        (wide, tall, up): (f32, f32, f32),
+        col: [f32; 3],
+        lit: bool,
+    ) {
         if t1 - t0 < 0.05 {
             return;
         }
-        let (a, b, len) = ends(w, k);
-        let cross = w.track.crossings(w, k);
-        let d = (b - a) * (1. / len);
-        let side = v3(d.z, 0., -d.x);
-        let up = |t: f32| track::lift(&cross, t);
-        let on = |t: f32| {
-            let p = a + d * t;
-            v3(p.x, g.ter.height(p.x, p.z), p.z)
-        };
         let n = ((t1 - t0) / PIECE).ceil() as usize;
-        let at = |i: usize| t0 + (t1 - t0) * i as f32 / n as f32;
+        let at = |i: usize| {
+            let t = t0 + (t1 - t0) * i as f32 / n as f32;
+            w.track.high(&g.ter, track::Spot { run: k, t }) + v3(0., up, 0.)
+        };
         for i in 0..n {
-            let (p, q) = (at(i), at(i + 1));
-            let rise = |t: f32| on(t) + v3(0., up(t) + 0.62, 0.);
-            for s in [-GAUGE, GAUGE] {
-                let m = rod_m(rise(p) + side * s, rise(q) + side * s, 0.42);
-                self.batch.fx(Fx::Rod, false, &m, RAIL, 0.);
-            }
-        }
-        let yaw = d.x.atan2(d.z);
-        let mut t = (t0 / SLEEPER).ceil() * SLEEPER;
-        while t < t1 {
-            let (p, h) = (on(t), up(t) + 0.7);
-            let m = M4::t(p.x, p.y + h * 0.5 - 0.25, p.z) * M4::ry(yaw) * M4::s(5., h, 0.9);
-            self.batch.fx(Fx::Cube, false, &m, WOOD, 0.);
-            t += SLEEPER;
+            let m = box_m(at(i), at(i + 1), wide, tall);
+            let glow = if lit { 1. } else { 0. };
+            self.batch.fx(Fx::Cube, lit, &m, col, glow);
         }
     }
-    /// The surgeon's track; the way it's going, glowing; and where it stays.
-    fn draw_track(&mut self, g: &Game, w: &works::Works) {
+    /// A stretch of the surgeon's beam: a girder with a cap to grip, ribbed.
+    fn beam(&mut self, g: &Game, w: &works::Works, k: usize, t0: f32, t1: f32) {
+        self.bar(g, w, k, (t0, t1), (1.1, 1.3, -0.85), GIRDER, false);
+        self.bar(g, w, k, (t0, t1), (1.9, 0.3, -0.15), CAP, false);
+        let mut t = (t0 / 3.2).ceil() * 3.2;
+        while t < t1 - 0.3 {
+            self.bar(g, w, k, (t, t + 0.5), (1.5, 1.5, -0.85), DARK, false);
+            t += 3.2;
+        }
+    }
+    /// A leg holding the beam up, `t` along run `k`: a foot, an ankle, a bent knee and two hands.
+    /// Knocked out, the foot's left, and the rest lies by it.
+    fn beam_leg(
+        &mut self,
+        g: &Game,
+        w: &works::Works,
+        k: usize,
+        t: f32,
+        paint: [f32; 3],
+        up: bool,
+    ) {
+        let (a, b, _) = ends(w, k);
+        let top = w.track.high(&g.ter, track::Spot { run: k, t });
+        let foot = v3(top.x, g.ter.height(top.x, top.z), top.z);
+        let d = v3(b.x - a.x, 0., b.z - a.z).norm();
+        let side = v3(d.z, 0., -d.x);
+        let yaw = M4::ry(d.x.atan2(d.z));
+        let slab =
+            |p: V3, sx: f32, sy: f32, sz: f32| M4::t(p.x, p.y, p.z) * yaw * M4::s(sx, sy, sz);
+        let v = |y: f32| v3(0., y, 0.);
+        let cube = |sc: &mut Scene, m: M4, col| sc.batch.fx(Fx::Cube, false, &m, col, 0.);
+        let pin = |sc: &mut Scene, p: V3, r: f32, half: f32| {
+            let m = rod_m(p - side * half, p + side * half, r);
+            sc.batch.fx(Fx::Rod, false, &m, DARK, 0.);
+        };
+        cube(self, slab(foot + v(0.25), 2.2, 0.9, 2.8), DARK);
+        cube(self, slab(foot + d * 1.5 + v(0.2), 1.6, 0.7, 0.9), GIRDER);
+        let ankle = foot + v(0.9);
+        pin(self, ankle, 0.9, 0.85);
+        if !up {
+            // Over on its side, its knee still bent.
+            let knee = foot + side * 4.2 + d * 1.2;
+            let knee = v3(knee.x, g.ter.height(knee.x, knee.z) + 0.6, knee.z);
+            let hand = foot + side * 7.6 - d * 0.6;
+            let hand = v3(hand.x, g.ter.height(hand.x, hand.z) + 0.5, hand.z);
+            cube(self, box_m(ankle + side * 0.8, knee, 0.9, 0.9), GIRDER);
+            pin(self, knee, 1.3, 0.6);
+            cube(self, box_m(knee, hand, 1., 1.), paint);
+            return;
+        }
+        // (every other one bends the other way)
+        let bend = if (t / 9.) as i32 % 2 == 0 { 1.1 } else { -1.1 };
+        let hip = top - v(2.);
+        let knee = (ankle + hip) * 0.5 + d * bend;
+        cube(self, box_m(ankle, knee, 0.85, 0.95), GIRDER);
+        pin(self, knee, 1.35, 0.75);
+        cube(self, box_m(knee, hip, 1.05, 1.15), paint);
+        pin(self, hip, 1.1, 0.95);
+        // Its hands, round the girder.
+        for s in [-1., 1.] {
+            cube(self, slab(hip + side * s + v(0.7), 0.4, 1.9, 1.7), DARK);
+        }
+    }
+    /// The surgeon's track, a beam on legs; the way it's going, glowing; and where it stays.
+    fn draw_track(&mut self, g: &Game, w: &works::Works, paint: [f32; 3]) {
         let tr = &w.track;
         for (k, a, b) in tr.runs() {
             let r = &tr.runs[k];
             let len = tr.len_of(k);
-            let d = (b - a).norm();
-            let ground = |t: f32| {
-                let p = a + (b - a) * (t / len.max(1e-3));
-                v3(p.x, g.ter.height(p.x, p.z), p.z)
-            };
+            let d = v3(b.x - a.x, 0., b.z - a.z).norm();
+            let high = |t: f32| tr.high(&g.ter, track::Spot { run: k, t });
+            for t in w.legs_of(k).into_iter().filter(|&t| t <= r.laid) {
+                let up = r.broken.is_none_or(|x| (x - t).abs() > 1.);
+                self.beam_leg(g, w, k, t, paint, up);
+            }
+            // A round joint at its ends, for the corners.
+            for (t, there) in [(0., r.laid > 0.), (len, r.laid >= len)] {
+                if there {
+                    let p = high(t);
+                    let m = M4::t(p.x, p.y - 0.75, p.z) * M4::s(2.1, 1.7, 2.1);
+                    self.batch.fx(Fx::Rod, false, &m, GIRDER, 0.);
+                }
+            }
             let mut from = 0.;
             if let Some(t) = r.broken {
-                self.rails(g, w, k, 0., (t - 1.6).min(r.laid));
-                // Its ends torn up.
-                let side = v3(d.z, 0., -d.x);
-                for (e, s) in [(-1., -GAUGE), (-1., GAUGE), (1., -GAUGE), (1., GAUGE)] {
-                    let p = ground(clamp(t + 1.6 * e, 0., len)) + side * s + v3(0., 0.6, 0.);
-                    let q = p - d * (1.1 * e) + v3(0., 1.5 + 0.3 * s.signum() * e, 0.);
-                    self.batch.fx(Fx::Rod, false, &rod_m(p, q, 0.42), RAIL, 0.);
-                    let m = M4::t(q.x, q.y, q.z) * M4::s1(0.7);
+                self.beam(g, w, k, 0., (t - TORN).min(r.laid));
+                // Its ends bent down, still hot.
+                for e in [-1., 1.] {
+                    let p = high(clamp(t + TORN * e, 0., len)) - v3(0., 0.8, 0.);
+                    let q = p - d * (1.3 * e) - v3(0., 1.9 + 0.5 * e, 0.);
+                    self.batch
+                        .fx(Fx::Cube, false, &box_m(p, q, 1.1, 1.2), GIRDER, 0.);
+                    let m = M4::t(q.x, q.y, q.z) * M4::s1(1.1);
                     self.batch.fx(Fx::Cube, true, &m, HOT, 1.);
                 }
-                from = t + 1.6;
+                from = t + TORN;
             }
-            self.rails(g, w, k, from.min(r.laid), r.laid);
+            self.beam(g, w, k, from.min(r.laid), r.laid);
             if r.laid < len {
                 // Its end molten, being laid; what's to come, thin on the ground.
                 if r.laid > 0. {
-                    let p = ground(r.laid);
-                    let m =
-                        M4::t(p.x, p.y + 0.6, p.z) * M4::ry(d.x.atan2(d.z)) * M4::s(4.6, 0.8, 0.8);
-                    self.batch.fx(Fx::Cube, true, &m, HOT, 1.);
+                    let end = (r.laid - 0.4, r.laid + 0.4);
+                    self.bar(g, w, k, end, (2., 1.7, -0.75), HOT, true);
                 }
                 self.dashes(g, a, b, r.laid + 2.);
             }
         }
         for &(k, s, e) in &w.way {
-            let (a, b, _) = ends(w, k);
-            self.lay(g, a, b, s.min(e), s.max(e), GLOW, 1.);
+            self.bar(g, w, k, (s.min(e), s.max(e)), (2.1, 0.4, 0.), GLOW, true);
         }
         if let Some(p) = w.stay {
-            // A post with a light on it, beside the track, and a ring on the ground.
+            // A ring on the ground, and four lights up round the beam.
             let m = M4::t(p.x, p.y + 0.35, p.z) * M4::s(4.2, 1., 4.2);
             self.batch.fx(Fx::Ring, true, &m, GLOW_DIM, 1.);
-            for (x, z) in [(3.6, 0.), (-3.6, 0.), (0., 3.6), (0., -3.6)] {
-                let m = M4::t(p.x + x, p.y + 1.6, p.z + z) * M4::s1(0.7);
+            let y = tr.near(p).map_or(p, |n| tr.high(&g.ter, n.0)).y;
+            for (x, z) in [(3.2, 3.2), (-3.2, 3.2), (3.2, -3.2), (-3.2, -3.2)] {
+                let m = M4::t(p.x + x, y - 0.4, p.z + z) * M4::s1(0.8);
                 self.batch.fx(Fx::Cube, true, &m, GLOW, 1.);
             }
         }
@@ -529,33 +591,41 @@ impl Scene {
     }
     /// The carriage a factory city's surgeon rolls on. Returns where the surgeon is drawn from:
     /// its foot's frame (`own`).
-    pub(super) fn draw_carriage(&mut self, city: &City) -> M4 {
+    pub(super) fn draw_carriage(&mut self, g: &Game, city: &City) -> M4 {
         let base = city.surgeon.base;
         let foot = M4::t(base.x, base.y, base.z) * M4::s1(track::SIZE) * M4::t(0., -DOWN, 0.);
         let Some(w) = city.works.as_ref() else {
             return foot;
         };
-        let (a, b, _) = ends(w, w.spot.run);
-        let at = M4::t(base.x, base.y + 0.6, base.z) * M4::ry((b.x - a.x).atan2(b.z - a.z));
+        // Along the beam, as it slopes.
+        let (a, b, len) = ends(w, w.spot.run);
+        let d = v3(b.x - a.x, 0., b.z - a.z).norm();
+        let end = |t: f32| w.track.high(&g.ter, track::Spot { run: w.spot.run, t });
+        let t = clamp(w.spot.t, 0.5, len - 0.5);
+        let rise = (end(t + 0.5) - end(t - 0.5)).y;
+        let at = M4::t(base.x, base.y, base.z) * M4::ry(d.x.atan2(d.z)) * M4::rx(-rise.atan());
         let paint = crate::look::paint(city.team);
         let steel = [0.36, 0.36, 0.4];
-        for (x, y, z, sx, sy, sz, col) in [
-            (0., 1.25, 0., 5.2, 0.9, 7.6, steel),
-            (0., 1.75, 0., 4.2, 0.5, 6.4, paint),
-            (0., 1.1, 3.95, 4.4, 0.7, 0.5, paint),
-            (0., 1.1, -3.95, 4.4, 0.7, 0.5, paint),
-        ] {
+        let mut put = |x: f32, y: f32, z: f32, sx: f32, sy: f32, sz: f32, col| {
             let m = at * M4::t(x, y, z) * M4::s(sx, sy, sz);
             self.batch.fx(Fx::Cube, false, &m, col, 0.);
+        };
+        // A deck on top, and a belt round it.
+        put(0., 1.2, 0., 4.4, 1.2, 6.2, steel);
+        put(0., 1.95, 0., 3.6, 0.5, 5., paint);
+        // Four arms down past the beam, each with a hand under its lip.
+        for z in [-2.1, 2.1] {
+            for s in [-1., 1.] {
+                put(2. * s, -0.1, z, 0.7, 2., 1.5, paint);
+                put(1.75 * s, -1.2, z, 0.6, 0.7, 1.1, DARK);
+            }
         }
-        // Four wheels, turning as it goes.
-        let turn = w.spot.t / 0.65;
-        for (x, z) in [(-GAUGE, -2.3), (GAUGE, -2.3), (-GAUGE, 2.3), (GAUGE, 2.3)] {
-            let hub = at * M4::t(x, 0.65, z) * M4::rx(turn);
-            let m = hub * M4::rz(FRAC_PI_2) * M4::s(1.5, 0.6, 1.5);
-            self.batch.fx(Fx::Rod, false, &m, [0.13, 0.13, 0.15], 0.);
-            let m = hub * M4::s(0.7, 1.1, 0.3);
-            self.batch.fx(Fx::Cube, false, &m, steel, 0.);
+        // The rollers that take it along, turning as it goes.
+        let turn = w.spot.t / 0.55;
+        for z in [-2.6, 0., 2.6] {
+            let hub = at * M4::t(0., 0.5, z) * M4::rx(turn);
+            let m = hub * M4::rz(FRAC_PI_2) * M4::s(1.1, 2.2, 1.1);
+            self.batch.fx(Fx::Rod, false, &m, DARK, 0.);
         }
         foot
     }
@@ -568,17 +638,28 @@ impl Scene {
         };
         let gone = (city.surgeon.drop_t / stompy_sim::wheel::DROP).clamp(0., 1.);
         match p {
-            Point::Pipe(k) | Point::Track(k) => {
-                let (a, b, cut) = match p {
-                    Point::Pipe(_) => {
-                        let n = &w.nodes[k];
-                        (w.nodes[n.up].pos, n.pos, n.broken)
-                    }
-                    _ => {
-                        let (a, b, _) = ends(w, k);
-                        (a, b, w.track.runs[k].broken)
-                    }
-                };
+            Point::Track(k) => {
+                let (a, b, len) = ends(w, k);
+                let r = w.track.runs[k];
+                // (none of it up there yet: along the ground)
+                let shown = if r.laid > 0. { r.laid } else { len };
+                let red = shown * gone;
+                if let Some(t) = r.broken {
+                    self.hoop(g, a + (b - a) * (t / len), 4., GLOW);
+                } else if r.laid > 0. {
+                    self.bar(g, w, k, (red, shown), (2.1, 0.4, 0.), GLOW, true);
+                } else {
+                    self.lay(g, a, b, red, shown, GLOW, 1.);
+                }
+                if r.laid > 0. {
+                    self.bar(g, w, k, (0., red), (2.15, 0.45, 0.), NO, true);
+                } else {
+                    self.lay(g, a, b, 0., red, NO, 1.);
+                }
+            }
+            Point::Pipe(k) => {
+                let n = &w.nodes[k];
+                let (a, b, cut) = (w.nodes[n.up].pos, n.pos, n.broken);
                 let len = hypot2(b.x - a.x, b.z - a.z);
                 match cut {
                     Some(t) => self.hoop(g, a + (b - a) * (t / len.max(1e-3)), 4., GLOW),
@@ -661,6 +742,13 @@ impl Scene {
                     let side = v3(d.z, 0., -d.x) * (track::WIDE / 2.);
                     self.lay(g, from + side, end + side, 0., len, col, 1.);
                     self.lay(g, from - side, end - side, 0., len, col, 1.);
+                    // And where its legs would.
+                    for t in w.legs_between(from, end) {
+                        let p = from + d * t;
+                        let y = g.ter.height(p.x, p.z) + 0.5;
+                        let m = M4::t(p.x, y, p.z) * M4::ry(d.x.atan2(d.z)) * M4::s(2.4, 0.8, 3.);
+                        self.batch.fx(Fx::Cube, true, &m, col, 1.);
+                    }
                     self.reach(g, end, col);
                 } else {
                     self.lay(g, from, end, 0., len, col, 1.);
@@ -670,6 +758,15 @@ impl Scene {
             _ => {}
         }
     }
+}
+/// A box from `a` to `b`, `wide` across and `tall`, its top kept up.
+fn box_m(a: V3, b: V3, wide: f32, tall: f32) -> M4 {
+    let (d, m) = (b - a, (a + b) * 0.5);
+    let pitch = d.y.atan2(hypot2(d.x, d.z));
+    M4::t(m.x, m.y, m.z)
+        * M4::ry(d.x.atan2(d.z))
+        * M4::rx(-pitch)
+        * M4::s(wide, tall, d.len() + 0.05)
 }
 /// A run of track's ends, and how long it is.
 fn ends(w: &works::Works, k: usize) -> (V3, V3, f32) {

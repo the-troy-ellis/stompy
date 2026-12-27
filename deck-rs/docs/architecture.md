@@ -54,7 +54,7 @@ deck-rs/
 | `tour.rs` | The demo (`specs/23-demo.md`): the goals of one guided match, what to say next from wherever you are, and what is set out for it. The HUD draws the line. |
 | `factory.rs` | Every building a factory (`specs/13-furnace-and-surgeon.md`): homes making robots while there's room and metal, the temple making the city's kind of demigod up to its cap. |
 | `works.rs` | The factory city (`specs/27-the-factory-city.md`), for a city with `works`: its pipes as a tree from the furnace, what's fed and in what order, shops making parts, crews carrying them, posts and their miners, the temple bolting; laying, snapping and REMOVE. |
-| `track.rs` | A factory city's surgeon: its track (joints and runs, the shortest way over them), its queue of jobs and STAY HERE, its arms at them, what the cursor is on, and the raiders that come to break things |
+| `track.rs` | A factory city's surgeon: its track (a beam on legs: joints and runs, the shortest way over them, where its legs stand), its queue of jobs and STAY HERE, its arms at them, what the cursor is on, and the raiders that come to break things |
 | `layouts.rs` | Factory cities laid out ready, for the tests and the tools. |
 | `update.rs` | One frame: the player's controls into the mech, the aim ray, the lock, the triggers by category, every mech's think and step, beams, collisions, objectives, shots, deaths, pulses, particles, debris, wrecks, the camera numbers' decay. |
 | `geom.rs` | Frames, `muzzle_of`, `eye_of`, `center_of`, the upright-cylinder ray test, `ray_hit` (mechs, ground and buildings), `section_hit`, `lead_point`, line of sight. |
