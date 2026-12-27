@@ -44,7 +44,8 @@ about you. Dots for the menus, and flat tiles for FACTORY TEST's HUD, wait until
 the owner has played it.
 
 **Legends** (specs/29-legends.md) is written, not built: those prints made from
-what really happened, kept, and hung in a temple on the main menu.
+what really happened, kept, and hung in the HALL OF LEGENDS on the
+main menu.
 
 ## Waiting on the owner
 
