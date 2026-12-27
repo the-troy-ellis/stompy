@@ -116,6 +116,8 @@ pub struct App {
     /// X held up at a surgeon (the city, all of it); and the tools' `--wheel K`, `--city-full`.
     city_held: bool,
     tool_wheel: Option<usize>,
+    /// The energy trigger held (tools: `--zap`).
+    tool_zap: bool,
     tool_city: bool,
     /// The tools' dive (`--dig-dive`): it keeps boring, full ahead, through the shot; and
     /// `--dig-walk` and `--dig-rev`, held through it too.
@@ -544,6 +546,7 @@ impl App {
             no_hud: false,
             city_held: false,
             tool_wheel: None,
+            tool_zap: false,
             tool_city: false,
             dig_hold: false,
             dig_walk: false,
@@ -605,6 +608,7 @@ impl App {
                     let a = k as f32 * std::f32::consts::TAU / n as f32;
                     (i.wheel, i.px, i.py) = (true, a.sin(), a.cos());
                 }
+                i.energy |= self.tool_zap;
                 i.city |= self.tool_city;
                 self.city_held = i.city;
                 if self.dig_hold {

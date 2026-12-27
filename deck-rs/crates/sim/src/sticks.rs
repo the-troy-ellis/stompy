@@ -20,6 +20,7 @@
 //! rumble, not in slow turning: heavy, not slow. Its feet never slide: turning, they're planted
 //! where they were and the legs step round to catch up; walking any way, they're put down along
 //! it (`gait::rest_foot`).
+use crate::data::{PITCH_DOWN, PITCH_UP};
 use crate::game::*;
 use crate::math::*;
 use std::f32::consts::FRAC_PI_2;
@@ -93,7 +94,11 @@ fn turn_aim(m: &mut Mech, i: &Input, guiding: bool, slow: f32, dt: f32) -> f32 {
     let mut aim = m.yaw + m.twist;
     if !guiding {
         aim += (i.twist * AIM_RATE * dt + i.twist_by) * slow;
-        m.pitch = clamp(m.pitch + i.pitch * 0.9 * dt + i.pitch_by, -0.4, 0.45);
+        m.pitch = clamp(
+            m.pitch + i.pitch * 0.9 * dt + i.pitch_by,
+            PITCH_DOWN,
+            PITCH_UP,
+        );
     }
     let aim = wrap(aim);
     // The aim is never held back: past the twist, it drags the legs round (the feet stay put and

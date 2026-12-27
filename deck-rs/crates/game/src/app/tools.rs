@@ -76,6 +76,10 @@ pub struct Args {
     pub hold: Option<(f32, f32)>,
     /// A dash pressed this many seconds into the skip (tools; docs/specs/15-dash.md).
     pub dash_at: Option<f32>,
+    /// The energy trigger held from this long in, and for how long (s).
+    pub zap: Option<(f32, f32)>,
+    /// The aim pitched to this from the start (rad).
+    pub pitch: Option<f32>,
     /// X pressed this many seconds into the skip: the digger curls up (or stands up).
     pub curl_at: Option<f32>,
     /// The digger shown this far stood up (0 a ball, 1 standing), standing still (its pose).
@@ -451,6 +455,12 @@ pub(super) fn apply(app: &mut App, a: Args) {
             if let Some((x, y)) = a.hold {
                 (i.turn, i.thr) = (x, y);
             }
+            if let Some((from, held)) = a.zap {
+                i.energy |= (from..from + held).contains(&t);
+            }
+            if let Some(p) = a.pitch {
+                i.pitch_by = p - app.g.p().pitch;
+            }
             i.dash = a.dash_at.is_some_and(|d| (d..d + 1. / 60.).contains(&t));
             i.target |= a.curl_at.is_some_and(|d| (d..d + 1. / 60.).contains(&t));
             i.missile |= a.dig_rev || a.dig_fast;
@@ -466,6 +476,7 @@ pub(super) fn apply(app: &mut App, a: Args) {
             app.g.events.clear();
             t += 1. / 60.;
         }
+        app.tool_zap = a.zap.is_some_and(|(from, held)| from + held > a.skip);
     }
 }
 

@@ -449,11 +449,18 @@ impl Audio {
             Sfx::Laser { small } => {
                 let k = if small { 0.65 } else { 1. };
                 ns.push((0.05, 0.3 * k, 5200., 2500., High, 0.));
-                ns.push((0.22 * k, 0.07 * k, 3200., 1400., Band, 0.03));
+                ns.push((0.45 * k, 0.12 * k, 2600., 700., Band, 0.03));
                 os.extend([
+                    // (a deep thud under the crack: the gun slamming back)
+                    (Sine, 120., 34., 0.3 * k, 0.34 * k, 0.),
                     (Sine, 1500. / k, 140., 0.12, 0.22 * k, 0.),
                     (Saw, 900. / k, 90., 0.08, 0.08 * k, 0.),
                 ]);
+            }
+            // Full: two bright pips.
+            Sfx::Full => {
+                os.push((Square, 1320., 1320., 0.04, 0.05, 0.));
+                os.push((Square, 1980., 1980., 0.07, 0.05, 0.05));
             }
             // Let go too soon: a short dull tick.
             Sfx::Fizzle => {
@@ -1104,7 +1111,7 @@ impl Audio {
             let k = (beam_mult(g, p) - 1.) / (MELT_MAX - 1.);
             (w.beam, w.beam_k) = (if p.beaming { 0.03 + 0.025 * k } else { 0. }, k);
             let ck = if live { charge_frac(p) } else { 0. };
-            (w.charge, w.charge_k) = (if ck > 0. { 0.03 + 0.04 * ck } else { 0. }, ck);
+            (w.charge, w.charge_k) = (if ck > 0. { 0.05 + 0.09 * ck } else { 0. }, ck);
             let on_you = p.alive && g.beam_on_at.is_some_and(|t| g.time - t < 0.2);
             (w.sizzle, w.sizzle_k) = (
                 if on_you {

@@ -862,6 +862,15 @@ fn crack(b: &mut Builder, from: V3, dir: f32, steps: usize, seed: f32, branch: b
         p = q;
     }
 }
+/// When the next blink comes, put off while a trigger is held or was just let go (`fired`): it's
+/// never over a shot. One that has begun is finished.
+fn hold_blink(at: f32, now: f32, fired: f32) -> f32 {
+    if now < at && now - fired < 0.7 {
+        at.max(now + 0.3)
+    } else {
+        at
+    }
+}
 /// A blink, `t` seconds in: an aperture. It snaps shut in 0.05 s, holds, and opens in
 /// 0.1 s; 0 outside it.
 fn blink(t: f32) -> f32 {
@@ -2174,6 +2183,7 @@ impl Cockpit {
             let h = (self.blinks as f32 * 12.9898).sin() * 43758.547;
             self.blink_at = time + 2.5 + 4. * (h - h.floor());
         }
+        self.blink_at = hold_blink(self.blink_at, time, self.fired_at);
         let cue = Cue {
             attacking: time - self.fired_at < 1.2 || g.zoom,
             locked: g.target.is_some(),
@@ -2662,6 +2672,18 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn it_never_blinks_over_a_shot() {
+        // Due at 3 s, with the trigger held from 1 s to 5: nothing till well after it's let go.
+        let mut at = 3.;
+        for i in 60..360 {
+            let t = i as f32 / 60.;
+            at = hold_blink(at, t, t.min(5.));
+            assert!(t > 5.5 || blink(t - at) == 0., "shut at {t}");
+        }
+        assert!(at < 6.2, "and then it does");
+        assert_eq!(hold_blink(3., 3.01, 3.), 3., "one begun is finished");
     }
     #[test]
     fn the_lamps_jitter_with_the_nerves() {

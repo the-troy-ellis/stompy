@@ -78,6 +78,29 @@ pub struct Hit {
     pub built: Option<crate::bite::Struck>,
     pub point: V3,
 }
+/// What your crosshair is over: the point your shots go to, seen from where you are now.
+pub fn sight(g: &Game) -> V3 {
+    let p = g.p();
+    eye_of(p) + dir_of(p.view_yaw(), p.pitch) * (g.aim - g.eye).len()
+}
+/// Where weapon `w` of `id` fires from at `aim`: its muzzle; but yours, held lower than your eye,
+/// are lifted to it when something you see over is in their way (a lip of ground, a roof), so what
+/// the crosshair is on, a shot reaches (bug 19).
+pub fn gun_at(g: &Game, id: MechId, w: &Weapon, aim: V3) -> V3 {
+    let m = &g.mechs[id];
+    let mz = muzzle_of(m, w);
+    if id != g.player || g.away() {
+        return mz;
+    }
+    let eye = eye_of(m);
+    let clear = |p: &V3| {
+        let d = aim - *p;
+        let hit = ray_hit(g, *p, d.norm(), d.len() - 1.5, Some(id));
+        hit.is_none_or(|h| h.mech.is_some() && h.mech == g.aim_mech)
+    };
+    let from = [mz, v3(mz.x, eye.y, mz.z), eye];
+    from.into_iter().find(clear).unwrap_or(mz)
+}
 /// The first mech, building or ground along a ray, ignoring one mech.
 pub fn ray_hit(g: &Game, o: V3, d: V3, max_t: f32, ignore: Option<MechId>) -> Option<Hit> {
     let mut best: Option<(f32, Option<MechId>)> = None;

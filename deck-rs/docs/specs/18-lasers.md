@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Built, waiting for the owner to play it** (2026-12-19). The owner: "I think the lasers need to be reworked, they visually clutter the battlefield because they have to stay on to damage the target"; then, of the ways offered: "charge and fire, 2 not applicable anymore. 3 stay as is 4 crack and glow". |
+| Status | **Built, waiting for the owner to play it** (2026-12-19). The owner: "I think the lasers need to be reworked, they visually clutter the battlefield because they have to stay on to damage the target"; then, of the ways offered: "charge and fire, 2 not applicable anymore. 3 stay as is 4 crack and glow". Reworked 2026-12-27 after the owner played it: "The laser charge needs to be more obvious with more physicality when it fires.  The aiming seems off.  The range of motion for aiming up and down needs to be increased, it feels too restrictive." See "Played: more of it"; waiting for the owner to play that. |
 | Milestone | M1 (played, then tuned) |
 | Depends on | `00-core.md` (weapons, heat), `01-thunk.md` (two new rows), `beams.rs`, `ai.rs` |
 
@@ -57,6 +57,27 @@ hit, where your eye should be anyway.
 - **Several lasers** on one mech charge and fire together, each from its
   own muzzle. TOASTER on the same trigger burns while held as it always
   did; the lasers fire when you let go.
+
+## Played: more of it (2026-12-27)
+
+Where this differs from the sections around it, this is what's built.
+Damage, charge times and heat are as they were.
+
+- **The charge.** The glow at the muzzles is big from the start, in the
+  laser's own colour, and goes white only near full. Sparks are drawn in to
+  it. The guns pull back and shiver, the view narrows a little (up to 5%)
+  and trembles, the whine is louder. A ring closes round the crosshair from
+  below, and beats white when full, with two pips.
+- **The fire.** Every arm with a laser slams back; the body rocks and is
+  pushed back; the view kicks hard with a blink of white, a deep thump and
+  a long buzz. The lance is fatter, white at first and then its own colour,
+  and lasts 0.16 s. Your own is drawn thinner, so it doesn't cover what you
+  shot. Where it lands it bursts, and throws up ground.
+- **Still no shove** on what it hits (answer 4). The push is on the shooter.
+- **The cockpit never blinks over a shot**: with a trigger held or just let
+  go, the blink waits. It used to shut now and then as you fired.
+- **The crosshair is where the shot goes** (bug 19), for every weapon.
+- **Looking up and down** goes to 57° up and 52° down (it was 26° and 23°).
 
 ## Each laser
 
@@ -124,11 +145,16 @@ jolting": a lance jolts. TOASTER still sizzles.
 1. Holding charges with no lance drawn and no damage; heat comes in while
    charging and stops when full.
 2. Letting go fires one lance: damage on the target as the formula says, a
-   lance drawn for 0.12 s, the target's glow, no shove.
+   lance drawn for 0.16 s, the target's glow, no shove.
 3. A tap under the minimum fires nothing.
 4. A full charge held longer hits no harder.
 5. The AI charges and fires at a target in range.
 6. Lasers don't melt; TOASTER still does.
+7. A lance kicks whoever fires it and doesn't move the target; full is said
+   once.
+8. On the move, a lance goes where the crosshair is.
+9. Something you see over doesn't stop your shot.
+10. The aim reaches its limits, up and down.
 
 ## Ask
 
@@ -136,5 +162,6 @@ jolting": a lance jolts. TOASTER still sizzles.
    be quicker?
 2. Should holding a full charge cost heat, so you can't sit charged
    forever?
-3. Should the HUD show the charge (a ring round the crosshair), or is the
-   glow at the muzzle and the whine enough?
+3. ~~Should the HUD show the charge (a ring round the crosshair)?~~ Built
+   2026-12-27, since the owner asked for a more obvious charge.
+4. Is the kick of firing right, or too much with several lasers?

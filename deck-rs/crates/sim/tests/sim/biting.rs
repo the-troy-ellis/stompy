@@ -156,9 +156,8 @@ fn every_weapon_hurts_a_home() {
                 (i.energy, i.ballistic, i.missile) =
                     (set == 0 && on, set == 1 && on, set == 2 && on);
                 i.punch = set == 3 && t % 90 == 30;
-                if set == 3 {
-                    g.pm().pitch = -0.3;
-                }
+                // (at it: its roof is lower than your eye, and shots go where you look)
+                g.pm().pitch = if set == 3 { -0.3 } else { -0.1 };
                 steps(&mut g, &i, 1);
             }
             hurt |= total(&g, c) < all;

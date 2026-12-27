@@ -291,6 +291,7 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
         beam_mech: None,
         charge: 0.,
         charge_grain: 0.,
+        lanced: (0, 0.),
         hot: vec![],
         fusion: FusionScan::default(),
         melee: None,

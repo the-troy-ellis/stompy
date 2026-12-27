@@ -8,7 +8,7 @@ use crate::data::*;
 use crate::effects::particle;
 use crate::feel::feel;
 use crate::game::*;
-use crate::geom::{muzzle_of, ray_hit, torso_frame};
+use crate::geom::{gun_at, muzzle_of, ray_hit, torso_frame};
 use crate::math::*;
 
 /// Seconds of beam to melt armour fully; the damage multiplier at full melt; melt-seconds lost per second off the beam.
@@ -28,7 +28,9 @@ pub fn beam_mult(g: &Game, m: &Mech) -> f32 {
 /// A lance is drawn this long, thinning to nothing; a hot spot glows this long; the least charge
 /// that fires (s); a second charged is worth `dps` times this (the old melt's average over its
 /// three seconds); the most hot spots a mech shows.
-pub const LANCE_LIFE: f32 = 0.12;
+pub const LANCE_LIFE: f32 = 0.16;
+/// The burst at the muzzle as it goes (s).
+const BURST: f32 = 0.07;
 pub const HOT_T: f32 = 2.;
 pub const MIN_CHARGE: f32 = 0.15;
 pub const LANCE_K: f32 = 2.25;
@@ -42,12 +44,16 @@ fn is_laser(w: &Weapon) -> bool {
 }
 /// How full its lasers are, 0 to 1 (by the slowest to charge).
 pub fn charge_frac(m: &Mech) -> f32 {
+    charge_was(m, m.charge)
+}
+/// The same, charged for `t` seconds.
+fn charge_was(m: &Mech, t: f32) -> f32 {
     let full =
         m.w.iter()
             .filter(|w| is_laser(w))
             .fold(0f32, |f, w| f.max(w.def.charge));
     if full > 0. {
-        (m.charge / full).min(1.)
+        (t / full).min(1.)
     } else {
         0.
     }
@@ -80,8 +86,11 @@ pub fn laser_tick(g: &mut Game, id: MechId, dt: f32, hold: bool, aim: V3) {
         let k = charge_frac(m);
         // The glow at each muzzle, whiter as it fills, flickering when full.
         let full = k >= 1.;
+        if full && charge_was(m, was) < 1. && id == g.player && !g.away() {
+            g.sfx(Sfx::Full, None);
+        }
         let flick = if full {
-            0.8 + 0.35 * (g.time * 41.).sin().abs()
+            0.75 + 0.5 * (g.time * 41.).sin().abs()
         } else {
             1.
         };
@@ -92,9 +101,10 @@ pub fn laser_tick(g: &mut Game, id: MechId, dt: f32, hold: bool, aim: V3) {
             let kw = (now / w.def.charge).min(1.);
             g.glows.push(Glow {
                 p,
-                r: (0.12 + 0.3 * kw) * s * flick,
-                col: whiten(w.def.col, 0.15 + 0.7 * kw),
+                r: (0.4 + 0.4 * kw) * s * flick,
+                col: whiten(w.def.col, 0.8 * kw * kw * kw),
                 muzzle: true,
+                fill: kw,
             });
         }
         let m = &mut g.mechs[id];
@@ -120,6 +130,7 @@ pub fn laser_tick(g: &mut Game, id: MechId, dt: f32, hold: bool, aim: V3) {
     }
     let mut small = true;
     let mut kmax = 0f32;
+    let mut back = V3::ZERO;
     for wi in lasers {
         let m = &g.mechs[id];
         let w = m.w[wi];
@@ -127,17 +138,20 @@ pub fn laser_tick(g: &mut Game, id: MechId, dt: f32, hold: bool, aim: V3) {
         small &= def.tons < 5.;
         let k = (held / def.charge).min(1.);
         kmax = kmax.max(k);
-        let mz = muzzle_of(m, &w);
-        let dir = (aim - mz).norm();
-        let hit = ray_hit(g, mz, dir, def.range, Some(id));
-        let end = hit.map_or(mz + dir * def.range, |h| h.point);
+        // (drawn from its muzzle, wherever it's traced from)
+        let (mz, from) = (muzzle_of(m, &w), gun_at(g, id, &w, aim));
+        let dir = (aim - from).norm();
+        back = dir * -1.;
+        let hit = ray_hit(g, from, dir, def.range, Some(id));
+        let end = hit.map_or(from + dir * def.range, |h| h.point);
         g.lances.push(Lance {
             a: mz,
             b: end,
-            col: whiten(def.col, 0.3 + 0.55 * k),
-            w: def.w * (1.4 + 2.6 * k),
+            col: def.col,
+            w: def.w * (1.4 + 3.8 * k),
             t: 0.,
             stutter: def.stutter,
+            k,
         });
         if id == g.player {
             g.stats.shots += 1.;
@@ -147,14 +161,18 @@ pub fn laser_tick(g: &mut Game, id: MechId, dt: f32, hold: bool, aim: V3) {
             if let Some(what) = h.built {
                 crate::bite::strike(g, what, end, dir, lance_damage(def, held), false, id);
             }
-            // The ground: a spit of sparks.
-            for _ in 0..3 + (5. * k) as usize {
+            burst(g, end, k, def.col);
+            // The ground: clods thrown up.
+            let dust = crate::effects::dust_col(g, 0.8);
+            for _ in 0..(6. * k) as usize {
                 let r = &mut g.rng;
-                let v = v3(r.range(-4., 4.), r.range(2., 7.), r.range(-4., 4.));
-                particle(g, end, v, 0.3, 0.3 + 0.2 * k, def.col, PKind::Fire, 0.);
+                let v = v3(r.range(-5., 5.), r.range(6., 13.), r.range(-5., 5.));
+                let size = r.range(0.25, 0.6);
+                particle(g, end, v, 0.9, size, dust, PKind::Debris, 22.);
             }
             continue;
         };
+        burst(g, end, k, def.col);
         damage(g, t, end, lance_damage(def, held), Some(id), false, false);
         // The spot glows where it hit, riding on the armour.
         let tm = &mut g.mechs[t];
@@ -170,8 +188,20 @@ pub fn laser_tick(g: &mut Game, id: MechId, dt: f32, hold: bool, aim: V3) {
         tm.hot.push(spot);
     }
     g.sfx(Sfx::Laser { small }, at);
-    if id == g.player {
-        feel(g, Feel::Lance, Some(id), 0.4 + 0.6 * kmax, 0., None, None);
+    g.mechs[id].lanced = (g.frame, kmax);
+    // It rocks whoever fires it; the camera only when that's you.
+    let size = if small { 0.6 } else { 1. };
+    let k = (0.25 + 0.75 * kmax) * size;
+    feel(g, Feel::Lance, Some(id), k, 0., Some([back.x, back.z]), at);
+}
+/// Where a lance lands, by its charge: bits of it thrown off every way, white-hot and its colour.
+fn burst(g: &mut Game, p: V3, k: f32, col: [f32; 3]) {
+    for i in 0..4 + (12. * k) as usize {
+        let r = &mut g.rng;
+        let v = v3(r.range(-9., 9.), r.range(-1., 12.), r.range(-9., 9.)) * (0.6 + 0.8 * k);
+        let (life, size) = (r.range(0.2, 0.5), r.range(0.25, 0.5) * (0.7 + 0.6 * k));
+        let col = whiten(col, if i % 2 == 0 { 0.8 } else { 0.15 });
+        particle(g, p, v, life, size, col, PKind::Spark, 16.);
     }
 }
 /// Lances thin away, and hot spots cool: white, then orange, then dull red.
@@ -187,13 +217,23 @@ pub fn laser_glows(g: &mut Game, dt: f32) {
         } else {
             1.
         };
-        let w = l.w * (1. - l.t / LANCE_LIFE) * stut;
+        // White and fat as it goes, then its own colour as it thins.
+        let u = l.t / LANCE_LIFE;
         g.cbeams.push(CBeam {
             a: l.a,
             b: l.b,
-            col: l.col,
-            w,
+            col: whiten(l.col, 1. - 0.85 * (u * 1.6).min(1.)),
+            w: l.w * (1. - u * u) * stut,
         });
+        if l.t < BURST {
+            g.glows.push(Glow {
+                p: l.a,
+                r: (0.5 + 1.3 * l.k) * (1. - 0.6 * l.t / BURST),
+                col: whiten(l.col, 0.85),
+                muzzle: true,
+                fill: 0.,
+            });
+        }
     }
     for i in 0..g.mechs.len() {
         if g.mechs[i].hot.is_empty() {
@@ -216,6 +256,7 @@ pub fn laser_glows(g: &mut Game, dt: f32) {
                 r: (0.3 + 0.45 * h.k) * (1. - 0.4 * h.t / HOT_T),
                 col: hot_col(h.t / HOT_T),
                 muzzle: false,
+                fill: 0.,
             });
         }
     }

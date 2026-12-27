@@ -675,7 +675,24 @@ fn seat_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
         h.flush(gl, 1.);
         return;
     }
-    // The crosshair: four ticks and a dot; an X when a hit lands.
+    // The crosshair: four ticks and a dot; an X when a hit lands. It's over what a shot would hit,
+    // not the middle of the view: the body's lean, its step and the guns' kick move the view and
+    // not the aim (bug 19).
+    let on =
+        project(vp, stompy_sim::geom::sight(g), h.w, h.h).filter(|_| p.down.is_none() && p.alive);
+    let (mid, (cx, cy)) = ((cx, cy), on.unwrap_or((cx, cy)));
+    let full = stompy_sim::beams::charge_frac(p);
+    if full > 0. {
+        // The lasers' charge: a ring closing round it from below, white and beating when full.
+        let r = (30. - 6. * full) * s;
+        let (col, t) = if full >= 1. {
+            (WHITE, 4. + 1.5 * (g.time * 41.).sin())
+        } else {
+            (AMBER.map(|v| lerp(v, 1., full * 0.6)), 3.)
+        };
+        h.arc(cx, cy, r, 0., TAU, 1. * s, DIM);
+        h.arc(cx, cy, r, PI - PI * full, PI + PI * full, t * s, col);
+    }
     let (r, gap) = (14. * s, 6. * s);
     h.line(cx - r, cy, cx - gap, cy, 2. * s, GREEN);
     h.line(cx + gap, cy, cx + r, cy, 2. * s, GREEN);
@@ -687,6 +704,7 @@ fn seat_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
         h.line(cx - k, cy - k, cx + k, cy + k, 2. * s, WHITE);
         h.line(cx - k, cy + k, cx + k, cy - k, 2. * s, WHITE);
     }
+    let (cx, cy) = mid;
     if let Some(d) = p.down {
         // Knocked down: what to do, and how far the mashing has got.
         h.text_c(cx, cy - 70. * s, 4. * s, "DOWN", RED);

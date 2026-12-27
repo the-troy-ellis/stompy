@@ -72,6 +72,8 @@ pub enum Sfx {
     },
     /// A laser let go before the least charge: a tick, nothing fired.
     Fizzle,
+    /// Your lasers full.
+    Full,
     Cannon,
     Thunderclap,
     Bonker,
@@ -198,6 +200,7 @@ impl Sfx {
         match self {
             Sfx::Laser { .. } => "laser",
             Sfx::Fizzle => "fizzle",
+            Sfx::Full => "full",
             Sfx::Cannon => "cannon",
             Sfx::Thunderclap => "thunderclap",
             Sfx::Bonker => "bonker",
@@ -553,6 +556,8 @@ pub struct Mech {
     /// feel, and the spots lances have left glowing on it.
     pub charge: f32,
     pub charge_grain: f32,
+    /// Its lasers let go: the frame, and how full they were (the guns kick back by it).
+    pub lanced: (u64, f32),
     pub hot: Vec<HotSpot>,
     pub fusion: FusionScan,
     pub melee: Option<Swing>,
@@ -732,6 +737,8 @@ pub struct Lance {
     pub w: f32,
     pub t: f32,
     pub stutter: f32,
+    /// How full a charge it was, 0 to 1.
+    pub k: f32,
 }
 /// Where a lance hit, glowing on the armour: in the torso's frame, unscaled (`at`), how old (s),
 /// and how big a charge made it (0 to 1).
@@ -749,6 +756,8 @@ pub struct Glow {
     pub col: [f32; 3],
     /// At a muzzle (the renderer moves your own to the barrels you see).
     pub muzzle: bool,
+    /// Charging, how full (0 to 1): sparks are drawn into it.
+    pub fill: f32,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct CBeam {

@@ -26,8 +26,12 @@ fn apart(g: &mut Game) {
             }
             let (dx, dz) = (b.x - a.x, b.z - a.z);
             let (d, r) = (hypot2(dx, dz), a.radius() + b.radius());
-            let over = a.soles() > b.roof() - 1. || b.soles() > a.roof() - 1.; // one is clear above the other
-            if d < r && d > 0.01 && !over {
+            // Near first: with 256 of them, nearly every pair isn't (their roofs are the slow part).
+            if d >= r || d <= 0.01 {
+                continue;
+            }
+            // (unless one is clear above the other)
+            if a.soles() <= b.roof() - 1. && b.soles() <= a.roof() - 1. {
                 let gap = (r - d) * 0.5;
                 let (ox, oz) = (dx / d * gap, dz / d * gap);
                 g.mechs[i].x -= ox;

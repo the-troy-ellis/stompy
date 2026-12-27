@@ -632,6 +632,8 @@ impl Scene {
         let mut yaw = p.view_yaw() + p.wob_r.x * wv * 0.5 + jx;
         // (the hull leaning into the stick's ask, the new drive's: the view dips into a step)
         let mut pitch = p.pitch + p.wob_p.x * wv + jy + p.tilt_p.x * INERTIA_VIEW - p.drive_lean.x;
+        // (the view draws in a little as the lasers fill, and lets go with them)
+        fov *= 1. - 0.05 * smooth(stompy_sim::beams::charge_frac(p));
         let hot = if p.shutdown { 0. } else { hot_frac(p.heat) };
         if hot > 0. {
             fov *= 1. + HEAT_FOV * hot * (g.time * 2.6).sin();
