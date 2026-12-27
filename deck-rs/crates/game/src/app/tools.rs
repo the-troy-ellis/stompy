@@ -26,6 +26,12 @@ pub struct Args {
     pub legend: Option<[usize; 3]>,
     /// The Hall of Legends kept here instead (`--legends DIR`).
     pub legends: Option<std::path::PathBuf>,
+    /// In the hall, here and looking this way (`--hall X Z YAW PITCH`, degrees), and a page of
+    /// it open (`--hall-open K`).
+    pub hall: Option<[f32; 4]>,
+    pub hall_open: Option<usize>,
+    /// Walking down it (`--hall-walk`).
+    pub hall_walk: bool,
     /// The demo, from this goal (tools).
     pub tour: Option<usize>,
     /// Overrides the DITHER setting for this run (the tools).
@@ -1236,7 +1242,8 @@ fn tool_sticks(g: &Game, want: stompy_sim::deeds::Deed) -> Option<Input> {
         i.punch = g.punch_ready;
     } else if matches!(want, Deed::Shot | Deed::Light) {
         let on = off.abs() < 0.08;
-        i.target = g.target.is_none_or(|t| !std::ptr::eq(&g.mechs[t], foe)) && g.frame % 30 == 0;
+        i.target =
+            g.target.is_none_or(|t| !std::ptr::eq(&g.mechs[t], foe)) && g.frame.is_multiple_of(30);
         i.fusion = want == Deed::Light && on;
         i.ballistic = want == Deed::Shot && on;
         i.energy = i.ballistic && g.frame % 90 < 60;

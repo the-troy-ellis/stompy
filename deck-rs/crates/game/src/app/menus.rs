@@ -125,7 +125,7 @@ impl App {
             }
             Screen::Main => {
                 self.hud.text_c(cx, 70. * s, 6. * s, "STOMPY", GREEN);
-                let mut names = vec![TOUR_NAME, "CAMPAIGN", "FREE PLAY", "SETTINGS"];
+                let mut names = vec![TOUR_NAME, "CAMPAIGN", "FREE PLAY", HALL_NAME, "SETTINGS"];
                 if self.prefs.dev {
                     names.push("DEVELOPER");
                 }
@@ -146,6 +146,7 @@ impl App {
                                 (Screen::Missions, self.prefs.mission.unwrap_or(0))
                         }
                         "FREE PLAY" => (self.screen, self.sel) = (Screen::Free, 0),
+                        HALL_NAME => self.enter_hall(),
                         "SETTINGS" => (self.screen, self.sel) = (Screen::Settings, 0),
                         "DEVELOPER" => {
                             (self.screen, self.sel, self.dev_page) = (Screen::Dev, 0, None)
@@ -415,7 +416,7 @@ impl App {
                     if !self.tool_run {
                         self.prefs.save();
                     }
-                    (self.screen, self.sel) = (Screen::Main, 3);
+                    (self.screen, self.sel) = (Screen::Main, HALL_ROW + 1);
                 }
             }
             Screen::Dev => self.dev_screen(m, d, w, h, s),
@@ -445,7 +446,7 @@ impl App {
             }
             Screen::Debrief => self.debrief(m),
             Screen::Prints => self.prints(m),
-            Screen::Play => {}
+            Screen::Play | Screen::Hall => {}
         }
     }
 }

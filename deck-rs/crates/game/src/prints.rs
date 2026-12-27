@@ -671,6 +671,64 @@ fn ink(plan: &Plan, figs: &[Option<Fig>], found: Option<(&Found, Room)>, o: &Ord
     p
 }
 
+/// Your demigod as the Hall of Legends has it: standing there, in a game of its own.
+pub fn standing(ch: Ch) -> Game {
+    posed(ch, 0, Pose::Side).0
+}
+/// What hangs in a place with no legend yet: the picture with you missing from it, the foe's
+/// outline as it would be.
+pub fn bare(scene: &mut Scene, gl: &mut Gl, foe: Ch, deed: Deed, w: i32, h: i32) -> Page {
+    let o = Order {
+        deed,
+        feeling: Feeling::AtEase,
+        you: Ch::Kestrel,
+        foe: Some(foe),
+        n: 1,
+        arms: 0,
+    };
+    let plan = plan(&o);
+    let mut p = Page::default();
+    if let Some((cx, cy, r)) = plan.light {
+        for k in 0..r * 7 {
+            let a = k as f32 / (r * 7) as f32 * TAU;
+            let at = (a.cos() * r as f32, a.sin() * r as f32);
+            p.dot(
+                cx + at.0.round() as i32,
+                cy + at.1.round() as i32,
+                0.7,
+                Ink::Grey,
+            );
+        }
+    }
+    for put in plan.puts.iter().filter(|p| matches!(p.who, Who::Foe(_))) {
+        if let Some(f) = figure(scene, gl, &o, put, None, w, h) {
+            let x = put.x0 + (put.x1 - put.x0 - f.w as i32) / 2;
+            p.put(&f, x, put.foot, Take::Line, Ink::Grey, Ink::Grey, 0);
+        }
+    }
+    p
+}
+/// Half of the records, for the hall's end: what, how much, and who you were.
+pub fn board(records: &[Record], half: usize) -> Page {
+    use stompy_sim::data::names::{chassis_name, feat_line, feat_name};
+    let mut p = Page::default();
+    for (k, f) in Feat::ALL.into_iter().skip(half * 3).take(3).enumerate() {
+        let y = 8 + k as i32 * 52;
+        let r = records[f.i()];
+        p.text(8, y, 1, feat_name(f), 0.7, Ink::White);
+        match r.best {
+            Some(v) => p.text(8, y + 11, 4, &feat_line(f, v), 1., Ink::Yellow),
+            None => p.rect(8, y + 23, 20, 4, 0.7, Ink::Grey),
+        }
+        // (every fall counts, whoever you were)
+        if let Some(who) = r.who.filter(|_| f != Feat::Fell) {
+            let who = chassis_name(who);
+            p.text(248 - who.len() as i32 * 6, y + 32, 1, who, 1., Ink::Orange);
+        }
+    }
+    p
+}
+
 /// The second page: how it went, and what next. `rows` are the choices, `sel` the picked one.
 /// `told`: the records it beat, and what they were.
 pub fn numbers(g: &Game, rows: &[&str], sel: usize, told: &[(Feat, Record)]) -> Page {
@@ -704,7 +762,7 @@ pub fn numbers(g: &Game, rows: &[&str], sel: usize, told: &[(Feat, Record)]) -> 
         facts.push(("FARTHEST SHOVE", format!("{m} M")));
     }
     for (k, (what, much)) in facts.iter().enumerate() {
-        let y = 72 + k as i32 * 12;
+        let y = 72 + k as i32 * 11;
         p.text(8, y, 1, what, 0.6, Ink::White);
         p.text(104, y, 1, much, 1., Ink::White);
     }
@@ -731,7 +789,7 @@ pub fn numbers(g: &Game, rows: &[&str], sel: usize, told: &[(Feat, Record)]) -> 
                 feat_line(*f, now),
                 feat_line(*f, was)
             );
-            p.text(8, 143 + k as i32 * 9, 1, &l, 1., Ink::Yellow);
+            p.text(8, 140 + k as i32 * 9, 1, &l, 1., Ink::Yellow);
         }
     }
     p

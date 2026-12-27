@@ -40,6 +40,7 @@ deck-rs/
 | `terrain.rs` | The ground: a 96 by 96 grid of 24 m cells with value-noise heights and a flat zone round the start. `height` samples the same triangle split the mesh is built from. `ray` marches and bisects. |
 | `state.rs` | `Game::new`, `new_mech` (the stock loadout, the AI, the feet, the springs), `start_mission`, `start_free_play`, palettes by time of day, the fog. |
 | `deeds.rs` | What you did in the battle (each foe you brought down and how), the biggest of it with the two of you as you stood (`specs/29-legends.md`), and which city prints it, feeling how (`specs/28-printed-in-dots.md`). Only a record: it changes no fight. |
+| `records.rs` | The six records the Hall of Legends keeps, what a battle's worth in each, and which it beat (`specs/29-legends.md`). |
 | `mood.rs` | What the tiny robots make of the body you're in and of the other side's (`specs/20-the-crowd-answers.md`): cheering, kneeling, honours and fear, running and hiding. `crowd.rs` moves them. What lasts too: a city's devotion (`specs/22-moods-that-last.md`). |
 | `city.rs` | Cities (`specs/13-furnace-and-surgeon.md`): the furnace and its metal, the ramp the robots climb to tip things in, the surgeon's cursor and its head that follows it (`specs/26-the-cursor.md`), stepping into a body within range (a demigod or the digger) and going back up, mending near home, the furnace solid. |
 | `ore.rs` | Ore in chunks (`specs/19-ore-and-the-third-body.md`): the fields they lie in, how bare each one is and so how many robots can work it, where they stand round it, the drop when it's undermined, the nearest one still hidden. |
@@ -144,6 +145,7 @@ ELIMINATE is implemented.
 | `look.rs` | The look's table: a ramp of nine colours for each place at each time of day, and the tone range that spreads a place over it. |
 | `mesh.rs` | The builder (cube, cylinder, sphere, tri), every chassis's parts ported from the reference's `mesh/mechParts.js`, the effect shapes, the terrain in 16 chunks, the sky dome, the wrecks. |
 | `scene/` | `mod.rs`: the cockpit camera (kick, bob, shake, wobble, heat sway, squash, sag, the fall; the volley's nose camera), the world, each mech posed from its planted feet by IK, the cockpit's own arms, debris, wrecks, shots, beams, particles instanced by shape, shockwaves dithered away, the jets' landing ring. A file a subject, each its part of `Scene`: `mechs.rs` (each mech posed, the knocked-down, the ragdolls), `effects.rs` (particles, debris, shots, beams, glints), `digger.rs`, `crowd.rs`, `cities.rs`. |
+| `hall.rs`, `hallway.rs`, `app/hall.rs`, `scene/hall.rs` | The Hall of Legends (`specs/29-legends.md`): what's kept on disk; the hall as a place, you in it and the other robots; walking it and opening a page; drawing it. No match runs in it. |
 | `hud.rs`, `font.rs` | A 5 by 7 pixel font as quads, lines and arcs as quads; the ring (heat, jets, speed, the damage diagram), the weapons by category, the radar, the crosshair, the target's brackets, the compass, the messages, the dithered flashes. |
 
 ## Releases

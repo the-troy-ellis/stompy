@@ -304,6 +304,10 @@ impl Gl {
             }
         }
     }
+    /// What's drawn next shows from behind too (until the next `mode`).
+    pub fn both_sides(&self) {
+        unsafe { self.gl.disable(glow::CULL_FACE) }
+    }
     /// The look for this frame: the dither's cell in pixels (0: off), the place's ramp and its
     /// tone range (darkest, lightest, gamma).
     pub fn look(&self, cell: u32, ramp: &[[f32; 3]; crate::look::RAMP], tone: [f32; 3]) {

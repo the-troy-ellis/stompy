@@ -15,19 +15,9 @@ impl Scene {
             return;
         }
         use crate::models::{
-            bot_frame, cultist_posed, BOT_CHEER, BOT_FRAMES as F, BOT_WALK_FRAMES as W,
-            CULTIST_SHAPES as N,
+            BOT_CHEER, BOT_FRAMES as F, BOT_WALK_FRAMES as W, CULTIST_SHAPES as N,
         };
-        // Every shape in each side's paint in every frame (its walk, its cheer, its walk with its arms up), baked.
-        let bots = self.bots.take().unwrap_or_else(|| {
-            (0..2 * N * F)
-                .map(|k| {
-                    let (team, shape, frame) = (k / (N * F), (k / F) % N, k % F);
-                    cultist_posed(shape, crate::look::paint(team as u8), bot_frame(frame))
-                        .upload(gl)
-                })
-                .collect()
-        });
+        let bots = self.bot_meshes(gl);
         let rock = PALS[g.biome.i()].rock;
         let ore = [0, 1, 2].map(|k| (rock[k] * 1.4 + 0.12).min(1.));
         const H: f32 = 1.6;

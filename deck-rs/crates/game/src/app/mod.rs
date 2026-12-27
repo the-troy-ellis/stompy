@@ -34,8 +34,13 @@ pub enum Screen {
     Debrief,
     /// Every page a city can print (DEVELOPER's PRINTS, `--print`).
     Prints,
+    /// Walking the Hall of Legends.
+    Hall,
 }
+/// The hall's row on the main menu.
+const HALL_ROW: usize = 3;
 mod dev;
+mod hall;
 mod menus;
 mod paper;
 pub(crate) mod prefs;
@@ -73,6 +78,8 @@ pub struct App {
     /// a `--legends` of their own).
     hall: crate::hall::Hall,
     keeps: bool,
+    /// You, in it.
+    visit: Option<hall::Visit>,
     /// WHAT'S NEW: what came since you last played, and how far down it's scrolled.
     news: Vec<crate::changes::Change>,
     news_at: usize,
@@ -513,6 +520,7 @@ impl App {
             paper: Default::default(),
             hall: crate::hall::Hall::load(&legends),
             keeps,
+            visit: None,
             plat,
             gl,
             audio,
@@ -583,7 +591,12 @@ impl App {
             tools::legend_fight(&mut app.g, seed, how);
             app.show_legend(feeling);
         }
+        let hall = a.hall;
+        let (open, walks) = (a.hall_open, a.hall_walk);
         tools::apply(&mut app, a);
+        if let Some(at) = hall {
+            app.tool_hall(at, open, walks);
+        }
         Ok(app)
     }
     pub fn run(&mut self) {
@@ -731,7 +744,10 @@ impl App {
             self.audio.tick(if in_match { Some(&self.g) } else { None });
             self.hud.begin(w, h);
             self.scene.cell = self.prefs.dither;
-            if matches!(self.screen, Screen::Debrief | Screen::Prints) {
+            if self.screen == Screen::Hall {
+                self.draw_hall(&m, dt as f32, w, h);
+                m = MenuPress::default(); // (used up)
+            } else if matches!(self.screen, Screen::Debrief | Screen::Prints) {
                 self.draw_paper(dt as f32, w, h);
             } else if in_match {
                 let pit = self.pit_cam.map(|c| {

@@ -1071,6 +1071,33 @@ impl Audio {
             });
         });
     }
+    /// A tiny robot's own foot (docs/specs/29-legends.md): a tick, one foot a little higher.
+    pub fn patter(&mut self, left: bool) {
+        let f = if left { 1250. } else { 1040. };
+        self.blip(Wave::Sine, f, f * 0.6, 0.028, 0.05, 0.);
+    }
+    /// A tiny robot's cheer: two notes up, `loud` 0 to 1.
+    pub fn cheer(&mut self, loud: f32) {
+        self.blip(Wave::Square, 620., 780., 0.09, 0.035 * loud, 0.);
+        self.blip(Wave::Square, 830., 1180., 0.16, 0.035 * loud, 0.1);
+    }
+    fn blip(&mut self, w: Wave, f0: f32, f1: f32, dur: f32, vol: f32, delay: f32) {
+        self.with(|s| {
+            if s.oscs.len() < 40 {
+                s.oscs.push(Osc {
+                    w,
+                    f0,
+                    f1,
+                    dur,
+                    t: 0.,
+                    vol,
+                    pan: 0.,
+                    delay,
+                    ph: 0.,
+                })
+            }
+        });
+    }
     /// A page printing (docs/specs/28-printed-in-dots.md): a line's short buzz, and the thunk as
     /// the last one lands.
     pub fn print_line(&mut self, last: bool) {

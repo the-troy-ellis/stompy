@@ -273,6 +273,19 @@ In a demigod's cockpit, or in the digger, **D-pad up** (Q) goes back up to the
 nearest of your surgeons. In the digger the rest is as in DIGGER (*The digger*,
 above).
 
+### In the Hall of Legends (main menu)
+
+You're a tiny robot (`specs/29-legends.md`).
+
+| Control | Does |
+|---|---|
+| Left stick, right stick | Walk, look round. Keys: W A S D and the mouse. |
+| A, Enter | Look closer at the one with the lit edge: it prints again. Again: all at once, or from the top. |
+| Left, right | Another legend of the same place, up close. |
+| X | Hang that one on the wall instead. |
+| Y, E | Cheer. The others cheer back. |
+| B, Escape | Back; from the hall, out to the menu. |
+
 ### Aim and walk
 
 The owner (2026-12-03): "The range of motion is too restricted, we should

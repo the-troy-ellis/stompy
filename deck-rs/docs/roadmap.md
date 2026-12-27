@@ -45,7 +45,7 @@ the owner has played it.
 
 **Legends** (specs/29-legends.md): those prints made from what really happened,
 kept, and hung in the HALL OF LEGENDS on the main menu, which you walk as a tiny
-robot. The first part is built, as a trial: stomps and punches print as they were.
+robot, with your records. Built; the owner hasn't played it.
 
 ## Waiting on the owner
 

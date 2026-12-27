@@ -493,12 +493,72 @@ impl Page {
         }
         (v, ends)
     }
+    /// The page as it hangs on a wall (docs/specs/29-legends.md), its back and all, in its own
+    /// dots, x right and y down. `cell` 0: dot by dot, close to; else in flat cells that many
+    /// dots across, for further off, where single dots would crawl.
+    pub fn hung(&self, cell: usize) -> Vec<f32> {
+        let mut v = vec![];
+        let mut rect = |x0: f32, y0: f32, x1: f32, y1: f32, z: f32, c: Col| {
+            for (a, b) in [(x0, y0), (x1, y0), (x1, y1), (x0, y0), (x1, y1), (x0, y1)] {
+                v.extend_from_slice(&[a, b, z, 0., 0., 1., c[0], c[1], c[2]]);
+            }
+        };
+        rect(0., 0., W as f32, H as f32, 0., PAPER);
+        if cell == 0 {
+            // (a square each: on a wall nobody sees a dot's corners)
+            const WIDE: [f32; 5] = [0., 0.24, 0.44, 0.64, 0.92];
+            for (i, &t) in self.ink.iter().enumerate().filter(|t| size(*t.1) > 0) {
+                let half = WIDE[size(t) as usize] / 2.;
+                let (x, y) = ((i % W) as f32 + 0.5, (i / W) as f32 + 0.5);
+                let c = self.col[i].col();
+                rect(x - half, y - half, x + half, y + half, HUNG, c);
+            }
+            return v;
+        }
+        // How much of its cell each size of dot fills, as the eye has it.
+        const FILL: [f32; 5] = [0., 0.14, 0.32, 0.5, 0.88];
+        let tone = |x: usize, y: usize| {
+            let mut c = [0f32; 3];
+            for b in y..y + cell {
+                for a in x..x + cell {
+                    let i = b * W + a;
+                    let (k, ink) = (FILL[size(self.ink[i]) as usize], self.col[i].col());
+                    for n in 0..3 {
+                        c[n] += PAPER[n] + (ink[n] - PAPER[n]) * k;
+                    }
+                }
+            }
+            // (in steps, so cells alike run together)
+            c.map(|c| (c / (cell * cell) as f32 * 14.).round() as u8)
+        };
+        let bare = tone_of(PAPER);
+        for y in (0..H).step_by(cell) {
+            let mut x = 0;
+            while x < W {
+                let c = tone(x, y);
+                let from = x;
+                while x < W && tone(x, y) == c {
+                    x += cell;
+                }
+                if c != bare {
+                    let at = [from, y, x, y + cell].map(|n| n as f32);
+                    rect(at[0], at[1], at[2], at[3], HUNG, c.map(|c| c as f32 / 14.));
+                }
+            }
+        }
+        v
+    }
     #[cfg(test)]
     pub fn inked(&self) -> usize {
         self.ink.iter().filter(|&&t| size(t) > 0).count()
     }
 }
 
+/// How far a hung page's dots stand off its back (m).
+const HUNG: f32 = 0.03;
+fn tone_of(c: Col) -> [u8; 3] {
+    c.map(|c| (c * 14.).round() as u8)
+}
 /// A page on its way out of the printer.
 pub struct Print {
     mesh: Mesh,
@@ -547,6 +607,15 @@ mod tests {
         assert_eq!(cell(1280, 800), 5.);
         assert_eq!(cell(1920, 1080), 6.);
         assert_eq!(cell(200, 100), 1.);
+    }
+    #[test]
+    fn a_hung_page_costs_less_the_further_off_it_is() {
+        let mut p = Page::default();
+        assert_eq!(p.hung(2).len(), 6 * 9, "a bare one's only its back");
+        p.text(4, 4, 3, "IT STOOD ON THREE", 1., Ink::Yellow);
+        p.rect(20, 60, 100, 80, 0.6, Ink::Orange);
+        let n = [0, 1, 2, 4].map(|c| p.hung(c).len());
+        assert!(n.windows(2).all(|w| w[1] < w[0]), "{n:?}");
     }
     #[test]
     fn it_prints_every_dot_a_line_at_a_time() {

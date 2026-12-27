@@ -90,6 +90,7 @@ mod godcam;
 mod groundbench;
 mod groundgfx;
 mod hall;
+mod hallway;
 mod hud;
 mod legend;
 mod look;
@@ -112,6 +113,9 @@ fn main() {
         print_foe: None,
         legend: None,
         legends: None,
+        hall: None,
+        hall_open: None,
+        hall_walk: false,
         w: 1280,
         h: 800,
         fullscreen: None,
@@ -202,6 +206,9 @@ fn main() {
                 }
                 return;
             }
+            "--hall" => a.hall = Some([0; 4].map(|_| num(it.next()) as f32)),
+            "--hall-walk" => a.hall_walk = true,
+            "--hall-open" => a.hall_open = Some(num(it.next()) as usize),
             "--legends" => a.legends = it.next().map(Into::into),
             "--window" => a.fullscreen = Some(false),
             "--fullscreen" => a.fullscreen = Some(true),

@@ -17,10 +17,12 @@ mod cities;
 mod crowd;
 mod digger;
 mod effects;
+mod hall;
 mod mechs;
 mod ore;
 mod shoot;
 mod works;
+pub use hall::{BotAt, HallView};
 pub use shoot::Shot;
 
 /// How far round the line of sight to the digger the ground is dithered away, at the digger's
@@ -113,6 +115,8 @@ pub struct Scene {
     /// drawn; and a line-up of them for the tools' look at them (`--crowd-look`): where, facing,
     /// which shape, which side, how tall.
     bots: Option<Vec<Mesh>>,
+    /// The Hall of Legends, while you're in it.
+    hall: hall::HallGfx,
     /// The chunks of ore's shapes (`ore.rs`).
     chunks: Option<Vec<Mesh>>,
     /// The cities' furnaces, surgeons and buildings, built on first use.
@@ -446,6 +450,7 @@ impl Scene {
             streak_rng: 0x9e37_79b9,
             streak_carry: 0.,
             bots: None,
+            hall: Default::default(),
             chunks: None,
             cities: None,
             mock_crowd: vec![],
