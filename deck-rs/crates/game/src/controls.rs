@@ -61,8 +61,9 @@ pub enum Key {
     Tab,
     F3,
     Shift,
+    V,
 }
-pub const KEY_N: usize = 22;
+pub const KEY_N: usize = 23;
 /// Mouse buttons, in `Raw::mb`'s order.
 #[allow(dead_code)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -184,6 +185,8 @@ pub fn to_input(r: &Raw, p: &ControlPrefs, dt: f32) -> Input {
             - i32::from(r.p(Pb::Lb) || r.p(Pb::Left) || r.kp(Key::F)),
         dash: r.p(Pb::Ls) || r.p(Pb::P2) || r.kp(Key::Shift) || r.mb_press[Mb::X2 as usize],
         wheel: r.h(Pb::Y) || r.k(Key::E),
+        run: r.h(Pb::Ls) || r.h(Pb::P2) || r.k(Key::Shift) || r.mb[Mb::X2 as usize],
+        view: r.p(Pb::Right) || r.kp(Key::V),
         px: 0.,
         py: 0.,
         city: r.h(Pb::X) || r.k(Key::R),

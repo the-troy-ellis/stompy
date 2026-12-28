@@ -141,6 +141,9 @@ pub struct App {
     dig_walk: bool,
     /// The left stick held this way, sideways and ahead (tools' `--hold`).
     pub(super) hold: Option<(f32, f32)>,
+    /// The view at home, and the tools' `--home`.
+    home_cam: crate::homecam::HomeCam,
+    pub(super) home_look: Option<(f32, f32)>,
     /// The tools' lean while curled and driven ahead (`--dig-fork`: up its left wall).
     pub(crate) dig_lean: f32,
     dig_rev: bool,
@@ -300,6 +303,7 @@ impl App {
         let (p, on) = (&self.prefs, self.prefs.dev);
         self.g.build = build_of(p);
         self.g.no_dash = p.dev && p.dev_no_dash;
+        self.g.stroll.allow = self.outside();
         self.g.dig_opts.free = !(p.dev && p.dev_facing);
         self.g.dig_opts.climb = !(p.dev && p.dev_no_climb);
         self.debug = on && p.dev_readout;
@@ -313,6 +317,12 @@ impl App {
         self.scene.cockpit_pose = if on { p.dev_pose } else { None };
         self.scene.pattern = if on { p.dev_pattern } else { 0 };
     }
+    /// Whether the view comes out of your demigod at home (docs/specs/30-outside-at-home.md):
+    /// not in the demo, which says what to do from the cockpit, nor when it flies itself.
+    fn outside(&self) -> bool {
+        let p = &self.prefs;
+        !self.tour && !(p.dev && (p.dev_home_in || p.dev_demo))
+    }
     fn start(&mut self) {
         // The diggable ground, unless developer mode asks for the old one.
         self.g.grid_ground = !(self.prefs.dev && self.prefs.dev_old_ground);
@@ -322,6 +332,7 @@ impl App {
         self.g.build = build_of(&self.prefs);
         // The dash, unless developer mode turns it off.
         self.g.no_dash = self.prefs.dev && self.prefs.dev_no_dash;
+        self.g.stroll.allow = self.outside();
         // The digger's tunnels as they are, unless developer mode asks to try others.
         let p = &self.prefs;
         self.g.dig_opts = if p.dev {
@@ -480,8 +491,14 @@ impl App {
                 (None, _) => None,
             },
             Seat::Surgeon(c) => Some((self.god_cam.update(&self.g, c, dt), self.god_cam.yaw())),
-            Seat::Mech => None,
+            Seat::Mech => {
+                let cam = self.home_cam.update(&self.g, dt);
+                cam.map(|c| (c, self.g.stroll.yaw))
+            }
         };
+        // (you only see through what's built from out here)
+        self.scene.see_through =
+            (self.g.seat == Seat::Mech && self.view.is_some()).then(|| self.g.p().pos());
     }
     fn resume(&mut self) {
         self.screen = Screen::Play;
@@ -575,6 +592,8 @@ impl App {
             dig_hold: false,
             dig_walk: false,
             hold: None,
+            home_cam: Default::default(),
+            home_look: None,
             dig_lean: 0.,
             dig_rev: false,
             dig_open: None,
@@ -675,6 +694,10 @@ impl App {
                 if let Some((x, y)) = self.hold {
                     (i.turn, i.thr) = (x, y);
                 }
+                if let Some((round, down)) = self.home_look {
+                    self.g.stroll.yaw = self.g.p().yaw + round;
+                    self.g.stroll.tilt = down;
+                }
                 i.missile |= self.dig_rev;
                 if zoom_pressed(&self.raw) && self.g.surgeon().is_none() {
                     self.g.zoom = !self.g.zoom;
@@ -706,6 +729,7 @@ impl App {
                         i.pitch_by,
                     ) = (false, false, false, false, 0., 0.);
                     (i.up, i.next_city, i.place, i.flick) = (false, false, false, 0);
+                    i.view = false;
                 }
                 if n > 0 {
                     let ms = ((self.plat.now() - t_sim) * 1e3 / n as f64) as f32;
@@ -804,6 +828,8 @@ impl App {
                     draw_ms: self.draw_ms,
                     pad: self.plat.has_pad(),
                     city: self.city_held,
+                    outside: self.g.seat == Seat::Mech && self.view.is_some(),
+                    iris: crate::homecam::iris(&self.g),
                 };
                 if !self.no_hud {
                     draw_hud(&mut self.hud, &mut self.gl, &self.g, &vp, &o);

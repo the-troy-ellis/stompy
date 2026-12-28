@@ -52,6 +52,7 @@ impl Game {
             dig_opts: Default::default(),
             build: Default::default(),
             no_dash: false,
+            stroll: Default::default(),
             tour: None,
             stress: false,
             stress_t: 0.,
@@ -335,10 +336,11 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
 fn reset(g: &mut Game, seed: u32, biome: Biome, time: TimeOfDay, weather: Weather, flat: bool) {
     let (reduced, diff, grid, fine) = (g.reduced_motion, g.diff, g.grid_ground, g.grid_fine);
     let (dig_opts, build) = (g.dig_opts, g.build);
-    let no_dash = g.no_dash;
+    let (no_dash, outside) = (g.no_dash, g.stroll.allow);
     *g = Game::new(seed);
     (g.dig_opts, g.build) = (dig_opts, build);
     g.no_dash = no_dash;
+    g.stroll.allow = outside;
     g.reduced_motion = reduced;
     g.diff = diff;
     g.grid_ground = grid;

@@ -123,7 +123,7 @@ void main() {
   // Looking through the ground: a diagonal hatch, a line two cells thick every eighth (a cut
   // section's own pattern on a drawing), not the dither the rest of the world is drawn with.
   bool hatch = ((p.x + p.y) & 7) < 2;
-  if (uWorld == 1 && uCutK > 0.0) {
+  if (uCutK > 0.0) {
     vec3 dl = uCut.xyz - uEye;
     float len2 = dot(dl, dl);
     float t = dot(vWp - uEye, dl) / max(len2, 1e-4);
@@ -132,7 +132,8 @@ void main() {
       float r = uCut.w * mix(0.5, 1.0, t / stop);
       float dd = length(vWp - (uEye + dl * t));
       float cut = (1.0 - smoothstep(r * 0.5, r, dd)) * uCutK;
-      if (!hatch && th2 < cut) discard;
+      // (the ground leaves its hatch; what's built goes altogether, so you see your demigod clean)
+      if ((uWorld == 0 || !hatch) && th2 < cut) discard;
     }
   }
   if (uMode == 3) { o = vec4(vCol, 1.0); return; }
@@ -348,7 +349,8 @@ impl Gl {
     }
     /// The line of sight to `at` through the ground: ground near the line from the eye to it,
     /// within `r` m (narrower near the eye), dithered away, as much as `k` (0 none, 1 most of
-    /// it). Only the ground's drawn this way, and only short of `at` itself.
+    /// it). Only what's drawn while it's on, and only short of `at` itself: the ground, for the
+    /// digger; what's built, at home.
     pub fn cut(&self, at: V3, r: f32, k: f32) {
         unsafe {
             self.gl

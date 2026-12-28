@@ -36,6 +36,7 @@ mod records;
 mod sticks;
 mod stress;
 mod strip;
+mod stroll;
 mod third_body;
 mod tour;
 mod track;

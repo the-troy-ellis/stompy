@@ -88,6 +88,9 @@ pub struct Args {
     pub build: Option<stompy_sim::print::Build>,
     /// The left stick held this way, left and ahead, through the skip and after (tools).
     pub hold: Option<(f32, f32)>,
+    /// Outside your demigod at home, the view swung round from behind it by this, and looking
+    /// down this much (docs/specs/30-outside-at-home.md).
+    pub home: Option<(f32, f32)>,
     /// A dash pressed this many seconds into the skip (tools; docs/specs/15-dash.md).
     pub dash_at: Option<f32>,
     /// The energy trigger held from this long in, and for how long (s).
@@ -235,6 +238,8 @@ pub(super) fn apply(app: &mut App, a: Args) {
         app.g.build = b;
     }
     app.hold = a.hold;
+    app.home_look = a.home;
+    app.g.stroll.allow = a.home.is_some();
     if a.free || a.battle.is_some() {
         app.prefs.mission = None;
         app.g.grid_ground = !a.old_ground;

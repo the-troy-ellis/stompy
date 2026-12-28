@@ -48,6 +48,9 @@ pub struct Scene {
     cut_k: f32,
     /// The digger's camera back along its tunnel, as it was (the narrow cut, `CUT_R`).
     pub tunnel_low: bool,
+    /// Outside your demigod at home: where it stands. What's built between the camera and it is
+    /// dithered away (docs/specs/30-outside-at-home.md).
+    pub see_through: Option<V3>,
     /// The cockpit's own guns this frame: where the real muzzle is (the sim fires from it) and
     /// where the drawn barrel's tip is, so your beams leave the barrels you see (bug 2).
     cockpit_guns: Vec<(V3, V3)>,
@@ -436,6 +439,7 @@ impl Scene {
             aspect: 1.6,
             cut_k: 0.,
             tunnel_low: false,
+            see_through: None,
             up: v3(0., 1., 0.),
             jitter: 0.,
             cell: 2,
@@ -819,7 +823,16 @@ impl Scene {
         }
         self.draw_ore(gl, g, eye, fog[1]);
         self.draw_bots(gl, g, eye, fog[1]);
+        if let Some(at) = self.see_through {
+            self.flush(gl);
+            let tall = g.p().geo.height * g.p().ch.scale;
+            gl.cut(at + v3(0., tall * 0.6, 0.), tall * 0.8, 1.);
+        }
         self.draw_cities(gl, g, eye, fog[1]);
+        if self.see_through.is_some() {
+            self.flush(gl);
+            gl.cut(V3::ZERO, 0., 0.);
+        }
         self.draw_debris(gl, g);
         self.draw_shots(g);
         let p = g.p();

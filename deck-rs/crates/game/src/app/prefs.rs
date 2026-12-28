@@ -77,6 +77,8 @@ pub struct Prefs {
     pub dev_place: bool,
     /// No dashing (`stompy_sim::Game::no_dash`; docs/specs/15-dash.md).
     pub dev_no_dash: bool,
+    /// The cockpit at home too (docs/specs/30-outside-at-home.md).
+    pub dev_home_in: bool,
     /// The curled digger steered as it was, by the way it faces in its tunnels (`DigOpts::free`).
     pub dev_facing: bool,
     /// The gyro as it was before it climbed walls (`DigOpts::climb`).
@@ -133,6 +135,7 @@ impl Default for Prefs {
             dev_gentle: true,
             dev_place: false,
             dev_no_dash: false,
+            dev_home_in: false,
             dev_facing: false,
             dev_no_climb: false,
             dev_tunnel_view: 1,
@@ -281,6 +284,7 @@ impl Prefs {
                 "devGentle" => p.dev_gentle = v != 0.,
                 "devPlace" => p.dev_place = v != 0.,
                 "devNoDash" => p.dev_no_dash = v != 0.,
+                "devHomeIn" => p.dev_home_in = v != 0.,
                 "devFacing" => p.dev_facing = v != 0.,
                 "devNoClimb" => p.dev_no_climb = v != 0.,
                 // (devLowView, then devTunnelView, were before AT 45 was the default, the owner's
@@ -324,6 +328,7 @@ impl Prefs {
             + &format!("devGentle={}\n", b(self.dev_gentle))
             + &format!("devPlace={}\n", b(self.dev_place))
             + &format!("devNoDash={}\n", b(self.dev_no_dash))
+            + &format!("devHomeIn={}\n", b(self.dev_home_in))
             + &format!("devFacing={}\n", b(self.dev_facing))
             + &format!("devNoClimb={}\n", b(self.dev_no_climb))
             + &format!("devTunnelCam={}\n", self.dev_tunnel_view)

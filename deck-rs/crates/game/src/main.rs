@@ -91,6 +91,7 @@ mod groundbench;
 mod groundgfx;
 mod hall;
 mod hallway;
+mod homecam;
 mod hud;
 mod legend;
 mod look;
@@ -155,6 +156,7 @@ fn main() {
         gentle: false,
         build: None,
         hold: None,
+        home: None,
         dash_at: None,
         zap: None,
         pitch: None,
@@ -275,6 +277,7 @@ fn main() {
             "--dither-look" => a.dither_look = true,
             "--punch-look" => a.punch_look = true,
             "--no-hud" => a.no_hud = true,
+            "--home" => a.home = Some((num(it.next()) as f32, num(it.next()) as f32)),
             "--tour" => (a.free, a.tour) = (true, Some(0)),
             "--tour-at" => (a.free, a.tour) = (true, Some(num(it.next()) as usize)),
             "--city" => a.city = true,

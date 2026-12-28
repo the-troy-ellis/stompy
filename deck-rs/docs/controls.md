@@ -24,6 +24,7 @@ here is in `crates/game/src/controls.rs` (pure, with unit tests) and
 | R5 | As B, so the right thumb never leaves the stick. |
 | L5, D-pad down | Full stop. |
 | Start, View | Pause. |
+| At home, outside your demigod | In your own city the view comes out behind it (`specs/30-outside-at-home.md`). The left stick walks it the way you look, carefully; hold L4 (or the left stick's click) to run. The right stick swings the view, Y brings it nearer. Any trigger takes you back in. D-pad right (V on the keys) goes in and out by hand. |
 | View held + Y, or F3 | The debug readout: fps, draws, particles, shots; then mechs alive, the sim's and the 3D drawing's ms a frame, and triangles (for measuring battles). |
 
 Menus: D-pad or the left stick moves, A picks, B goes back, left and right
@@ -46,6 +47,8 @@ needs to be organized and cleaned up").
 - DETAIL: the models' detail (boxes, medium, full). Right away.
 - CAMERA: the cockpit, or outside following your mech (outside, behind,
   in front). Right away.
+- HOME VIEW: outside your demigod in your own city, or still in the cockpit
+  (`specs/30-outside-at-home.md`). Right away.
 - COCKPIT FACE: force what the head shows: the heat states, the faces, a
   blink, or zoomed in. Right away.
 - DITHER PATTERN: the dither's pattern, BAYER 4X4 (the look) or one of six

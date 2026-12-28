@@ -18,6 +18,7 @@ pub(super) enum Dev {
     FoeAt,
     Seed,
     Dash,
+    HomeView,
     BallSteer,
     GyroClimb,
     TunnelView,
@@ -33,7 +34,7 @@ use Dev::*;
 
 /// The pages, in order, and their switches.
 pub(super) const PAGES: [(&str, &[Dev]); 6] = [
-    ("VIEW", &[Readout, Detail, Camera, Face, Dither]),
+    ("VIEW", &[Readout, Detail, Camera, HomeView, Face, Dither]),
     ("TESTING", &[Autopilot, Foe, FoeAt, Seed]),
     ("MECHS", &[Dash]),
     (
@@ -66,6 +67,7 @@ impl Dev {
             FoeAt => "TEST FOE AT",
             Seed => "SEED",
             Dash => "DASH",
+            HomeView => "HOME VIEW",
             BallSteer => "BALL STEER",
             GyroClimb => "GYRO CLIMB",
             TunnelView => "TUNNEL VIEW",
@@ -101,6 +103,7 @@ impl Dev {
                 n => n.to_string(),
             },
             Dash => on(!p.dev_no_dash).into(),
+            HomeView => pick(p.dev_home_in, "COCKPIT", "OUTSIDE").into(),
             BallSteer => pick(p.dev_facing, "FACING", "FREE").into(),
             GyroClimb => on(!p.dev_no_climb).into(),
             TunnelView => ["ABOVE", "AT 45", "BEHIND"][p.dev_tunnel_view].into(),
@@ -133,6 +136,7 @@ impl Dev {
             FoeAt => p.dev_foe_dist = clamp(p.dev_foe_dist + di as f32 * 10., 20., 300.),
             Seed => p.dev_seed = (p.dev_seed as i32 + di).clamp(0, 999) as u32,
             Dash => p.dev_no_dash = !p.dev_no_dash,
+            HomeView => p.dev_home_in = !p.dev_home_in,
             BallSteer => p.dev_facing = !p.dev_facing,
             GyroClimb => p.dev_no_climb = !p.dev_no_climb,
             TunnelView => p.dev_tunnel_view = wrap(p.dev_tunnel_view as i32 + di, 3),
@@ -156,6 +160,7 @@ impl Dev {
             Foe => "A FOE STANDS IN FRONT OF YOU.",
             FoeAt => "HOW FAR AWAY THE TEST FOE STANDS.",
             Seed => "THE SAME WORLD EACH TIME, OR A NEW ONE.",
+            HomeView => "IN YOUR OWN CITY, OUTSIDE YOUR MECH, OR STILL IN IT.",
             Dash => "A HOP ON THE JETS, ON THE LEFT STICK'S CLICK.",
             BallSteer => "FREE, THE STICK PUSHES THE BALL. FACING, IT DRIVES WHERE IT FACES.",
             GyroClimb => "ON THE GYRO, THE BALL CLIMBS WALLS AND HANGS ON.",
@@ -171,7 +176,7 @@ impl Dev {
     }
     pub(super) fn takes(self) -> Takes {
         match self {
-            Readout | Detail | Camera | Face | Dither | Autopilot | Dash | BallSteer
+            Readout | Detail | Camera | Face | Dither | Autopilot | Dash | HomeView | BallSteer
             | GyroClimb | TunnelView | Building => Takes::Now,
             Foe | FoeAt | Seed | TunnelSize | GentleBore | Ground | GroundDetail => {
                 Takes::NextStart
@@ -318,7 +323,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: [Dev; 20] = [
+    const ALL: [Dev; 21] = [
         Readout,
         Detail,
         Camera,
@@ -329,6 +334,7 @@ mod tests {
         FoeAt,
         Seed,
         Dash,
+        HomeView,
         BallSteer,
         GyroClimb,
         TunnelView,
