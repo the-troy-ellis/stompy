@@ -2166,22 +2166,27 @@ fn climbs(g: &Game, d: &Digger, i: &Input) -> bool {
     let Some((want, m)) = stick(d, i) else {
         return false;
     };
-    let fwd = d.fwd();
-    // (in a tunnel, not its sides: facing across it, it's turning on the spot, and leaning is how
-    // it goes up them; its end, a bend or a shaft, yes)
+    let push = v3(want.sin(), 0., want.cos());
+    let mut ahead = d.fwd();
+    // (in a tunnel, not its sides: it looks along it, the way it's pushed, so its end, a bend or a
+    // shaft counts. Pushed or facing across it, it's turning on the spot, and leaning is how it
+    // goes up them)
     if let Some(t) = tube_way(g, d) {
         let flat = v3(t.x, 0., t.z);
-        if flat.len() > 1e-3 && flat.norm().dot(fwd).abs() < 0.7 {
-            return false;
+        if flat.len() > 1e-3 {
+            let way = flat.norm() * flat.dot(push).signum();
+            if way.dot(ahead).abs() < 0.7 || way.dot(push) < 0.7 {
+                return false;
+            }
+            ahead = way;
         }
     }
     m > 0.3
         && wrap(want - d.heading).cos() > 0.5
-        && (d.wall.is_some_and(|n| n.dot(fwd) < -0.3)
+        && (d.wall.is_some_and(|n| n.dot(ahead) < -0.3)
             || [0.8, 1.6, 2.4, 3.2].iter().any(|&k| {
-                g.ter.solid(d.pos + fwd * (ROLL_R + k))
-                    || g.ter
-                        .solid(d.pos + fwd * (ROLL_R + k) - v3(0., ROLL_R * 0.45, 0.))
+                let at = d.pos + ahead * (ROLL_R + k);
+                g.ter.solid(at) || g.ter.solid(at - v3(0., ROLL_R * 0.45, 0.))
             }))
 }
 /// The left stick on the surface, relative to the camera: the way it points (a yaw) and how far

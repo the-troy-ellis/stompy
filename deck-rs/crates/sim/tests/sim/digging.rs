@@ -2295,3 +2295,48 @@ fn out_in_the_open_the_gyro_builds_speed_too_but_less_than_in_a_tunnel() {
         "but not a tunnel's: {most}"
     );
 }
+
+#[test]
+fn stopped_in_its_tunnel_the_gyro_spins_up_on_the_spot_pushed_to_a_side() {
+    // Bug 20: turning to face the side, it took the wall at an angle ahead of it for one to climb,
+    // and shot off along the tunnel, the camera swinging round after it.
+    let spin = |g: &mut Game, turn: f32, thr: f32| {
+        let (p0, c0) = (dg(g).pos, dg(g).cam_yaw);
+        let i = Input {
+            missile: true,
+            turn,
+            thr,
+            ..input()
+        };
+        let (mut far, mut swung) = (0f32, 0f32);
+        for _ in 0..180 {
+            update(g, &i, DT);
+            far = far.max((dg(g).pos - p0).len());
+            swung = swung.max(wrap(dg(g).cam_yaw - c0).abs());
+        }
+        (far, swung)
+    };
+    // In one it bored, by its end: to either side.
+    for (turn, thr) in [(1., 0.), (-1., 0.), (0.95, 0.3), (-0.95, -0.3)] {
+        let mut g = rolled_to_a_stop_in_its_tunnel();
+        let h0 = dg(&g).heading;
+        let (far, swung) = spin(&mut g, turn, thr);
+        assert!(far < 1., "stays put: {far} m, {turn} {thr}");
+        assert!(swung < 0.3, "the camera too: {swung}, {turn} {thr}");
+        assert!(dg(&g).rev > 0.99, "spun up: {turn} {thr}");
+        let turned = wrap(dg(&g).heading - h0).abs();
+        assert!(turned > 1., "turned to aim: {turned}, {turn} {thr}");
+    }
+    // Along a straight one, nothing ahead: whichever way it's pushed.
+    for k in 0..24 {
+        let a = k as f32 * std::f32::consts::TAU / 24.;
+        let mut g = tunnel_game(14);
+        wide_tube(&mut g, 4., 0.);
+        let (far, swung) = spin(&mut g, a.sin(), a.cos());
+        assert!(far < 1. && swung < 0.3, "{k}: {far} m, swung {swung}");
+    }
+    // Pushed at the slope up out of it, it still climbs away, held.
+    let mut g = rolled_to_a_stop_in_its_tunnel();
+    let (far, _) = spin(&mut g, 0., 1.);
+    assert!(far > 10., "climbs out: {far}");
+}
