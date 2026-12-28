@@ -33,19 +33,14 @@ the assets but still flat-shaded, and palettes that look unlike each other.
   them in eighths, dithered between steps, toward its own ramp colour. (It was
   dots of the bare fog colour, which on dark buildings read as little lights:
   bug 18, 2026-12-26.)
-- **A dusk-to-night mission** blends its two ramps along the same clock as
-  its light.
 - **The dither's cell** is DITHER in SETTINGS: OFF (smooth, the old look, for
   comparing), FINE (1 px), CHUNKY (2 px, the default), CHUNKIER (3 px).
   Polygon edges stay at the screen's full resolution. `--dither N` sets it
   for a tools run.
-- **The dither's pattern** is the 4x4 ordered (Bayer) one. Others to compare
-  it against (the owner asked, 2026-12-01; not a decision): DITHER PATTERN in
-  DEVELOPER steps through BAYER 2X2, BAYER 8X8, DOTS (a halftone), LINES
-  (diagonal hatching), BLUE NOISE (void and cluster, no grid) and WHITE NOISE
-  (a new pattern every frame). The tables are in `crates/game/src/dither.rs`,
-  read by the shader from one uniform. `--pattern N` sets it for a tools run,
-  and `--dither-look` frames a scene with everything the dither touches: the
+- **The dither's pattern** is the 4x4 ordered (Bayer) one. Six others were
+  there to compare it against from 2026-12-01 (DITHER PATTERN); they went in the
+  clean-up of 2026-12-28.
+  `--dither-look` frames a scene with everything the dither touches: the
   sky, the ground, the fog, demigods from 25 m out to 420 m, tiny robots, a
   crater and a row of smoke puffs each further through dissolving. Error
   diffusion (Floyd-Steinberg, Atkinson) is left out: each pixel depends on the

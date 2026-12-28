@@ -53,6 +53,14 @@ is nice in itself, the first thing a draft of the whole game leans on
 (drafts/a-gentle-giant.md, not decided). Nothing else from the draft is started
 before the owner has played it.
 
+**The clean-up** (2026-12-28; the owner: "Campaign should go and there are plenty
+of vestigial options to clean up"). Gone: the campaign (its menu, missions,
+briefs, locks and NEXT MISSION); DEVELOPER's switches whose answer was already
+picked, with the old ways behind them (the old and the 4 m ground, the ground
+test, the digger's old steering, sharp bore, other tunnels and cameras, no gyro
+climbing, no dash, the other dithers, detail, forced cockpit faces); REPLAY,
+which did what AGAIN does. Free Play's seven switches are one choice, PLAY.
+
 ## Waiting on the owner
 
 From the Deck (M1):

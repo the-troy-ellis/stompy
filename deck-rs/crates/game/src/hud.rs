@@ -196,27 +196,25 @@ fn ring(h: &mut Hud, g: &Game, cx: f32, cy: f32, r: f32, s: f32) {
         hc,
     );
     // (A demigod without jump jets shows its dashing tank there: docs/specs/15-dash.md.)
-    if p.jets > 0 || !g.no_dash {
+    h.arc(
+        cx,
+        cy,
+        r,
+        0.75 * PI,
+        0.75 * PI - 0.5 * PI * p.fuel,
+        t * 2.2,
+        if p.fuel >= 1. { GREEN } else { DIM },
+    );
+    if p.jet.charge > 0. {
         h.arc(
             cx,
             cy,
-            r,
+            r - 6. * s,
             0.75 * PI,
-            0.75 * PI - 0.5 * PI * p.fuel,
-            t * 2.2,
-            if p.fuel >= 1. { GREEN } else { DIM },
+            0.75 * PI - 0.5 * PI * p.jet.charge,
+            t * 1.6,
+            WHITE,
         );
-        if p.jet.charge > 0. {
-            h.arc(
-                cx,
-                cy,
-                r - 6. * s,
-                0.75 * PI,
-                0.75 * PI - 0.5 * PI * p.jet.charge,
-                t * 1.6,
-                WHITE,
-            );
-        }
     }
     // Speed: reverse to full from left to right along the bottom, a tick at zero, the throttle's notch outside.
     // (Mid-dash its legs carry nothing: the speed it's going over the ground.)
@@ -245,18 +243,16 @@ fn ring(h: &mut Hud, g: &Game, cx: f32, cy: f32, r: f32, s: f32) {
     };
     tick(h, spa(zero), r - 7. * s, r + 7. * s, t, GREEN);
     // The dash's notch, half way up the jets: lit when there's fuel for one.
-    if !g.no_dash {
-        let ready = p.fuel >= stompy_sim::dash::DASH_FUEL;
-        let a = 0.75 * PI - 0.5 * PI * stompy_sim::dash::DASH_FUEL;
-        tick(
-            h,
-            a,
-            r - 7. * s,
-            r + 7. * s,
-            t,
-            if ready { GREEN } else { DIM },
-        );
-    }
+    let ready = p.fuel >= stompy_sim::dash::DASH_FUEL;
+    let a = 0.75 * PI - 0.5 * PI * stompy_sim::dash::DASH_FUEL;
+    tick(
+        h,
+        a,
+        r - 7. * s,
+        r + 7. * s,
+        t,
+        if ready { GREEN } else { DIM },
+    );
     tick(
         h,
         spa((clamp(p.throttle, -0.35, 1.) + 0.35) / 1.35),
@@ -745,12 +741,11 @@ fn seat_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
     ring(h, g, 110. * s, h.h - 125. * s + drop * 0.5, 72. * s, s);
     weapons(h, g, h.w - 215. * s, h.h - 185. * s + drop * 0.5, s);
     radar(h, g, h.w - 75. * s, 80. * s, 55. * s, s);
-    let free = if g.tour.is_some() {
+    let name = if g.tour.is_some() {
         TOUR_NAME
     } else {
         "FREE PLAY"
     };
-    let name = g.mission.map_or(free, |m| MISSION_NAMES[m]);
     h.text(16. * s, 14. * s, 2. * s, name, DIM);
     h.text(
         16. * s,

@@ -6,6 +6,10 @@
 | Milestone | P2, the engine, part 3 (`../parity.md`) |
 | Depends on | the browser version's `specs/18-voxel-ground.md`, `27-fine-dig.md` and `29-ground-4m.md` for what they learned; `04-big-battles.md` (the ground's budget, the dig table); `06-knockdown.md` (falling into a pit); `07-crowd.md` (cultists in the tubes); `08-buildings.md` (streets and plots); `../world.md` (the digger) |
 
+> **Since 2026-12-28** (the clean-up, `../roadmap.md`): only the new ground at 2 m, and the camera at 45°, are left. The old
+> ground, 4 m, the ground test and the other cameras, and the DEVELOPER switches
+> and flags for them, are history here.
+
 ## Summary
 
 The ground stops being a height map and becomes something you dig into,

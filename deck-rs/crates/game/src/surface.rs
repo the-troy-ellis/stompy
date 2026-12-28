@@ -1,9 +1,9 @@
 //! Drawing the diggable ground (docs/specs/09-ground.md): surface nets over a chunk's corners. One
 //! vertex inside each cell the surface crosses, at the average of where it crosses the cell's
 //! edges; one quad round each edge it crosses, flat-shaded. Faceted and chunky, not cubes, not
-//! smooth. CPU only (no GL), so it runs on a worker thread and in the measurements.
+//! smooth. CPU only (no GL), so it runs on a worker thread.
 use stompy_sim::data::PalDef;
-use stompy_sim::ground::{band, tint, Grid, Mat, MeshJob, CH};
+use stompy_sim::ground::{band, tint, Mat, MeshJob, CH};
 use stompy_sim::math::*;
 
 /// A chunk's drawn surface: 9 floats a vertex (position, normal, colour), three vertices a
@@ -11,11 +11,6 @@ use stompy_sim::math::*;
 #[derive(Default)]
 pub struct Surface {
     pub data: Vec<f32>,
-}
-impl Surface {
-    pub fn tris(&self) -> usize {
-        self.data.len() / 27
-    }
 }
 /// Scratch space reused between chunks, so meshing allocates nothing once warm.
 #[derive(Default)]
@@ -60,11 +55,6 @@ impl Paint {
     }
 }
 impl Mesher {
-    /// The surface of chunk `id` straight from the grid, in the desert's colours (the tools).
-    pub fn mesh(&mut self, g: &Grid, id: usize, out: &mut Surface) {
-        let paint = Paint::of(&stompy_sim::data::PALS[0]);
-        self.mesh_job(&g.job(id), &paint, out);
-    }
     /// A chunk's surface from its copied-out corners, into `out`: on any thread.
     pub fn mesh_job(&mut self, job: &MeshJob, paint: &Paint, out: &mut Surface) {
         out.data.clear();
@@ -232,6 +222,19 @@ impl Mesher {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use stompy_sim::ground::Grid;
+    impl Surface {
+        pub(super) fn tris(&self) -> usize {
+            self.data.len() / 27
+        }
+    }
+    impl Mesher {
+        /// The surface of chunk `id` straight from the grid, in the desert's colours.
+        pub(super) fn mesh(&mut self, g: &Grid, id: usize, out: &mut Surface) {
+            let paint = Paint::of(&stompy_sim::data::PALS[0]);
+            self.mesh_job(&g.job(id), &paint, out);
+        }
+    }
     use stompy_sim::terrain::Terrain;
     fn grid() -> Grid {
         Grid::from_terrain(&Terrain::new(3, false), 4., 192., 30.)
@@ -347,6 +350,7 @@ mod tests {
 #[cfg(test)]
 mod stale {
     use super::*;
+    use stompy_sim::ground::Grid;
     use stompy_sim::terrain::Terrain;
     /// Digging bit by bit and redrawing only the chunks the grid marks leaves every chunk drawn
     /// as a fresh drawing of the whole would (nothing left over from before: no cracks).

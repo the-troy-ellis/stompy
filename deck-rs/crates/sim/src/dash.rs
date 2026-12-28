@@ -47,8 +47,7 @@ const DASH_LAND: f32 = 0.25;
 pub fn can_dash(g: &Game, id: MechId) -> bool {
     let m = &g.mechs[id];
     let legs = m.hp[Sec::LL.i()] > 0. || m.hp[Sec::RL.i()] > 0.;
-    !g.no_dash
-        && m.alive
+    m.alive
         && !m.shutdown
         && !m.air
         && !m.thrown
@@ -74,9 +73,6 @@ pub fn way_of(face: f32, across: f32, along: f32) -> f32 {
 /// Dash demigod `id` the way `way` (world yaw). Returns whether it went; a press it can't
 /// answer is a flat tick (the player's only).
 pub fn dash(g: &mut Game, id: MechId, way: f32) -> bool {
-    if g.no_dash {
-        return false;
-    }
     if !can_dash(g, id) {
         if id == g.player {
             g.sfx(Sfx::Dash(false), None);
@@ -178,7 +174,7 @@ pub fn refuel(g: &mut Game, id: MechId, dt: f32) {
 pub fn back_in(g: &mut Game, id: MechId, was: f32) {
     let now = g.mechs[id].fuel;
     let crossed = |at: f32| was < at && now >= at;
-    if id == g.player && !g.no_dash && (crossed(DASH_FUEL) || crossed(1.)) {
+    if id == g.player && (crossed(DASH_FUEL) || crossed(1.)) {
         feel(g, Feel::DashBack, Some(id), 1., 0., None, None);
         g.sfx(Sfx::DashBack, None);
     }

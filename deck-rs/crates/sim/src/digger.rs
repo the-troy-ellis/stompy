@@ -23,38 +23,9 @@ use crate::tube::At;
 
 /// The ball's radius: its tunnel is 6 m across.
 pub const R: f32 = 3.;
-/// How its tunnels are bored and ridden (DEVELOPER's, to compare on the Deck; the owner,
-/// 2026-12-02, of the tunnels feeling unsatisfying: "Lets try those options"): the tunnel's
-/// radius (4 m: "8m tunnels have a good balance feel"; it was `R`, 3 m, which left the 2.2 m
-/// ball only 0.8 m of room), whether the bore turns and pitches gently at speed (`BEND_R`,
-/// `CREST_R`; on: "Gentle bore yes").
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DigOpts {
-    pub tunnel_r: f32,
-    pub gentle: bool,
-    /// Curled, the stick pushes it the way it points, from the camera, in its tunnels too (the
-    /// owner, 2026-12-04: "there is a 'direction' the ball is supposed to face to move instead
-    /// of just rolling freely"); or, as it was, in a tunnel the stick drives it on the way it
-    /// faces and leans it up the sides.
-    pub free: bool,
-    /// On the gyro it climbs walls (the owner, 2026-12-04: "if the gyro is engaged it should be
-    /// able to climb walls"): its buckets cling to anything, pushed at a wall it climbs from still,
-    /// it drives up under overhangs, leans further round a tunnel, and let go on a wall it's off up
-    /// it. Off, the gyro as it was before.
-    pub climb: bool,
-}
-impl Default for DigOpts {
-    fn default() -> Self {
-        DigOpts {
-            tunnel_r: TUNNEL_SIZES[1],
-            gentle: true,
-            free: true,
-            climb: true,
-        }
-    }
-}
-/// The tunnel sizes DEVELOPER offers (radius, m).
-pub const TUNNEL_SIZES: [f32; 3] = [3., 4., 5.];
+/// Its tunnels' radius (the owner: "8m tunnels have a good balance feel"; it was `R`, 3 m, which
+/// left the 2.2 m ball only 0.8 m of room).
+pub const TUNNEL_R: f32 = 4.;
 /// Gentle boring: at speed it turns along a curve no tighter than `BEND_R` m in radius, and goes over a crest or through a dip no tighter than `CREST_R` (at 12 m/s: 0.67
 /// rad/s of turn and 0.5 of pitch, against 1.7 and 2.2), so a ball can ride what it bores.
 const BEND_R: f32 = 18.;
@@ -323,9 +294,6 @@ const SOFT: f32 = 0.966;
 /// A scoop chains if pressed within this window after the last; at most this many in a chain.
 pub const CHAIN: (f32, f32) = (0.12, 0.75);
 pub const CHAIN_MAX: u32 = 4;
-/// How far the trail's points are apart, and how many it keeps (the camera follows it).
-const TRAIL_STEP: f32 = 1.5;
-const TRAIL_N: usize = 24;
 
 /// How deep a point is: metres under where the surface was.
 pub fn depth_at(g: &Game, p: V3) -> f32 {
@@ -430,8 +398,6 @@ pub struct Digger {
     pub dust: f32,
     /// What it is boring through.
     pub mat: Mat,
-    /// Where it has been lately, oldest first, a point every 1.5 m (the camera follows it).
-    pub trail: Vec<V3>,
     /// Thrown up by bursting out: it lands with the biggest thunk it makes.
     pub popped: bool,
     /// The body's squash on a spring (drawing).
@@ -455,9 +421,6 @@ pub struct Digger {
     pub carve: f32,
     /// A moment after coming out of the ground before it digs in again.
     pub dig_cool: f32,
-    /// Turned round in a tube by holding back, until the stick goes forward again. (Braked to a
-    /// stop with it held back counts too: it turns round only on a fresh pull back.)
-    pub turned: bool,
     /// Steered last frame the way the stick points as the camera faces (a free ball, the gyro's
     /// wheel, walking), not along its tunnel or its bore: then the camera mustn't chase its
     /// heading, which chases the camera (bug 10).
@@ -559,7 +522,6 @@ impl Digger {
             rush: 0.,
             dust: 0.,
             mat: Mat::Air,
-            trail: vec![pos],
             popped: false,
             squash: Spring::new(160., 0.35),
             open: 1.,
@@ -570,7 +532,6 @@ impl Digger {
             bank: 0.,
             carve: 0.,
             dig_cool: 0.,
-            turned: false,
             cam_steer: false,
             cam_line: None,
             cam_back: 0.,
@@ -820,12 +781,6 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     // (under half a second to curl and to stand: long enough to see it transform)
     d.open = clamp(d.open + if stand { dt * 2.2 } else { -dt * 2.4 }, 0., 1.);
     d.squash.step(dt, 0.);
-    if (d.pos - *d.trail.last().unwrap_or(&d.pos)).len() >= TRAIL_STEP {
-        d.trail.push(d.pos);
-        if d.trail.len() > TRAIL_N {
-            d.trail.remove(0);
-        }
-    }
     g.digger = Some(d);
 }
 
@@ -858,47 +813,12 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     let (mut thr, mut shove) = (0., 0.);
     let mut aim = None;
     d.cam_steer = false;
-    // In its tunnels (an assist: the half-pipe, the owner, 2026-12-01): it faces the way it's
-    // going, the stick up drives it on, sideways pushes it up that side of the wall (a steady
-    // push: full lean holds it about 35° up), held back brakes it and then turns it round.
-    // (pushed freely, as on open ground, unless DEVELOPER asks for this as it was)
-    let tunnel = !g.dig_opts.free && steers && d.ball && !braced && (d.roofed(g) || d.drawn > 0.);
-    let (f, l) = (clamp(i.thr, -1., 1.), clamp(i.turn, -1., 1.));
     if d.daze > 0. {
         // Dazed from a ram: no steering, no push.
     } else if flying {
-    } else if tunnel {
-        // (the way the tunnel goes, from its recorded line: riding up a wall, its own way
-        // points across the tunnel, which isn't where it's heading)
-        let h = match tube_way(g, d) {
-            Some(t) if v3(d.vel.x, 0., d.vel.z).len() > 2. => {
-                let t = if t.dot(d.vel) >= 0. { t } else { t * -1. };
-                v3(t.x, 0., t.z) * 10.
-            }
-            _ => v3(d.vel.x, 0., d.vel.z),
-        };
-        if h.len() > 2. && f >= 0. {
-            let s = if h.dot(d.fwd()) >= 0. { 1. } else { -1. };
-            let way = (h * s).x.atan2((h * s).z);
-            d.heading += wrap(way - d.heading) * (10. * dt).min(1.);
-        }
-        if f < -0.3 && along > 1. {
-            thr = f; // braking
-            d.turned = true; // and stopped, it stays facing on (bug 10): pull back again to turn
-        } else if f < -0.3 {
-            if !d.turned {
-                d.heading = wrap(d.heading + PI); // stopped: turned round
-                d.turned = true;
-            }
-        } else {
-            d.turned = false;
-            thr = f.max(0.);
-            shove = l;
-        }
     } else if let (Some((want, m)), true) = (
         stick(d, i),
-        g.dig_opts.free
-            && d.ball
+        d.ball
             && !braced
             && steers
             && (d.roofed(g) || d.drawn > 0.)
@@ -1000,7 +920,7 @@ fn surface(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool, pb: bool,
     if let Some(sp) = d.launch.take() {
         let n = d.floor.unwrap_or(v3(0., 1., 0.));
         let way = drive_dir(fwd, n);
-        if grounded && (d.roofed(g) || (g.dig_opts.climb && n.y < 0.45)) {
+        if grounded && (d.roofed(g) || n.y < 0.45) {
             // In a tunnel, off at once the way it faces, like a pinball off the plunger; hanging
             // on a wall on the gyro, off up it (its grip goes with the gyro: spun up the wall it
             // would only drop).
@@ -1194,7 +1114,7 @@ fn roll(
     let riding = frame.is_some() && thr > 0.1 && d.ball && !braced;
     let left_t = v3(0., 1., 0.).cross(way_t).norm();
     // (on the gyro, clinging: its buckets bite into anything)
-    let cling = gyro && g.dig_opts.climb;
+    let cling = gyro;
     let (push, drag) = if tunnel {
         (TUNNEL_PUSH_MAX, TUNNEL_DRAG)
     } else {
@@ -1293,7 +1213,7 @@ fn roll(
             if shove != 0. || riding {
                 // The speed up the wall that brings it to its line (easing in as it gets there),
                 // and its weight and the bend's pull held up there.
-                let room = g.dig_opts.tunnel_r - ROLL_R;
+                let room = TUNNEL_R - ROLL_R;
                 let line = if cling {
                     LEAN_LINE + (LEAN_LINE_GYRO - LEAN_LINE) * clamp(d.rev, 0., 1.)
                 } else {
@@ -1740,11 +1660,7 @@ fn against_ore(g: &mut Game, d: &mut Digger, push: f32, dt: f32) {
 /// `push` as for `against_ore`.
 fn against_town(g: &mut Game, d: &mut Digger, push: f32, dt: f32) {
     let under = d.phase == Phase::Under;
-    let body = if under {
-        g.dig_opts.tunnel_r + 0.5
-    } else {
-        ROLL_R
-    };
+    let body = if under { TUNNEL_R + 0.5 } else { ROLL_R };
     let iron = [0.85, 0.75, 0.55];
     for c in 0..g.cities.len() {
         let o = g.cities[c].pos;
@@ -1889,9 +1805,7 @@ fn skid(g: &mut Game, d: &mut Digger, slip: f32, dt: f32) {
     particle(g, under, v, 0.7, 1.3, col, PKind::Dust, -0.2);
 }
 /// How far under a tube's middle the digger rolls on its floor.
-fn drop(g: &Game) -> f32 {
-    g.dig_opts.tunnel_r - ROLL_R
-}
+const DROP: f32 = TUNNEL_R - ROLL_R;
 /// A tunnel's mouth, open to the sky, funnels it in: within this far of the mouth and heading
 /// in, its way turns toward the tunnel's (a share a second) and it's drawn toward the tube's line
 /// (m/s² a metre off it, at most 2 m's worth).
@@ -1932,8 +1846,8 @@ fn fork_ahead(g: &Game, d: &Digger, look: f32) -> Option<(f32, V3, Vec<V3>)> {
         return None;
     }
     let go = d.vel * (1. / sp);
-    let tr = g.dig_opts.tunnel_r;
-    let centre = d.pos + v3(0., drop(g), 0.);
+    let tr = TUNNEL_R;
+    let centre = d.pos + v3(0., DROP, 0.);
     let (mut a, _) = g
         .tubes
         .near(centre, tr + 1.)
@@ -1997,8 +1911,8 @@ fn tube_way(g: &Game, d: &Digger) -> Option<V3> {
 /// Where on its tunnel's recorded line it is, if it's in one: walled both sides (not an open
 /// trench or a cavern), and not a shaft going straight up or down.
 fn line_at(g: &Game, d: &Digger) -> Option<At> {
-    let tr = g.dig_opts.tunnel_r;
-    let centre = d.pos + v3(0., drop(g), 0.);
+    let tr = TUNNEL_R;
+    let centre = d.pos + v3(0., DROP, 0.);
     // (the nearest place on each tube)
     let mut near: Vec<(At, f32)> = vec![];
     for (a, dist) in g.tubes.near(centre, tr + 1.) {
@@ -2137,7 +2051,7 @@ fn ride_fork(g: &mut Game, d: &mut Digger, dt: f32) {
         // (turned up as far over the zone however fast it goes: quicker, it's there sooner)
         (FORK_UP, FORK_LIFT * (sp / FORK_LIFT_V).max(1.))
     } else {
-        (g.dig_opts.tunnel_r + 2., FORK_PULL)
+        (TUNNEL_R + 2., FORK_PULL)
     };
     if dist < zone && sp > 3. {
         let k = (rate * dt).min(1.);
@@ -2153,8 +2067,8 @@ fn funnel(g: &Game, d: &mut Digger, dt: f32) {
     if sp < 3. {
         return;
     }
-    let centre = d.pos + v3(0., drop(g), 0.);
-    for (at, dist) in g.tubes.near(centre, g.dig_opts.tunnel_r + 1.) {
+    let centre = d.pos + v3(0., DROP, 0.);
+    for (at, dist) in g.tubes.near(centre, TUNNEL_R + 1.) {
         let pts = &g.tubes.list[at.tube];
         let p = g.tubes.point(at);
         let t = g.tubes.along(at);
@@ -2207,7 +2121,7 @@ fn camera(g: &Game, d: &mut Digger, i: &Input, dt: f32) {
     }
     let tunnel = d.phase == Phase::Under || d.in_tube > 0. || d.roofed(g);
     let sp = d.speed();
-    if g.dig_opts.free && tunnel && d.ball && d.phase != Phase::Under {
+    if tunnel && d.ball && d.phase != Phase::Under {
         if let Some(at) = line_at(g, d) {
             d.cam_gap = 0.;
             line_camera(g, d, i, at, dt);
@@ -2246,7 +2160,7 @@ fn camera(g: &Game, d: &mut Digger, i: &Input, dt: f32) {
 /// roll up, the wall it's on, a tunnel's end or a shaft): it rolls to it and climbs it rather
 /// than bracing.
 fn climbs(g: &Game, d: &Digger, i: &Input) -> bool {
-    if !g.dig_opts.climb || !d.ball || d.rev <= 0. {
+    if !d.ball || d.rev <= 0. {
         return false;
     }
     let Some((want, m)) = stick(d, i) else {
@@ -2600,7 +2514,7 @@ fn dust_ring(g: &mut Game, at: V3, n: usize) {
 /// A dive on B: earth sprays where it goes in, and it goes in steeply until it's under a roof
 /// before it takes the stick's angle.
 fn dive(g: &mut Game, d: &mut Digger) {
-    let tr = g.dig_opts.tunnel_r;
+    let tr = TUNNEL_R;
     let at = d.pos - v3(0., tr * 0.5, 0.) + d.fwd() * tr;
     crater_by(g, at, tr + 0.5, true);
     dig_in(g, d, DIVE_PITCH);
@@ -2610,9 +2524,9 @@ fn dive(g: &mut Game, d: &mut Digger) {
 }
 /// It starts boring, at `pitch`: its tube starts here, and it carries its speed in.
 fn dig_in(g: &mut Game, d: &mut Digger, pitch: f32) {
-    let tr = g.dig_opts.tunnel_r;
+    let tr = TUNNEL_R;
     g.tubes.close(d.pos);
-    g.tubes.bore(d.pos + v3(0., drop(g), 0.));
+    g.tubes.bore(d.pos + v3(0., DROP, 0.));
     d.phase = Phase::Under;
     d.pitch = pitch;
     d.under_t = 0.;
@@ -2630,7 +2544,7 @@ fn dig_in(g: &mut Game, d: &mut Digger, pitch: f32) {
 /// Out of the ground on A, from any depth: straight up through the roof with a spray of what was
 /// over it.
 fn burst(g: &mut Game, d: &mut Digger) {
-    let tr = g.dig_opts.tunnel_r;
+    let tr = TUNNEL_R;
     let top = g.ter.height(d.pos.x, d.pos.z);
     // Its tube ends up the chimney, at the mouth on top.
     g.tubes.bore(d.pos);
@@ -2652,7 +2566,7 @@ fn burst(g: &mut Game, d: &mut Digger) {
 /// up and out. Digging up through the surface, it comes out; into open space with nothing to dig,
 /// it falls.
 fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
-    let tr = g.dig_opts.tunnel_r;
+    let tr = TUNNEL_R;
     if pa {
         burst(g, d);
         return;
@@ -2663,18 +2577,12 @@ fn under(g: &mut Game, d: &mut Digger, i: &Input, dt: f32, pa: bool) {
     } else {
         0.
     };
-    // Gently (DEVELOPER's), no tighter than a ball can ride at the speed it's boring.
-    // Slow, it turns quicker, on the spot from a stop (bug 11).
-    let (turn_rate, pitch_rate) = if g.dig_opts.gentle {
-        let sp = d.vel.len().max(1.);
-        let spot = BORE_TURN * clamp(1. - sp / SPOT_V, 0., 1.);
-        (
-            (sp / BEND_R).clamp(BEND_MIN, BORE_TURN).max(spot),
-            (sp / CREST_R).clamp(CREST_MIN, PITCH_RATE),
-        )
-    } else {
-        (BORE_TURN, PITCH_RATE)
-    };
+    // Gently, no tighter than a ball can ride at the speed it's boring (the owner: "Gentle bore
+    // yes"). Slow, it turns quicker, on the spot from a stop (bug 11).
+    let sp = d.vel.len().max(1.);
+    let spot = BORE_TURN * clamp(1. - sp / SPOT_V, 0., 1.);
+    let turn_rate = (sp / BEND_R).clamp(BEND_MIN, BORE_TURN).max(spot);
+    let pitch_rate = (sp / CREST_R).clamp(CREST_MIN, PITCH_RATE);
     d.heading += clamp(i.turn, -1., 1.) * turn_rate * dt;
     // The angle follows the stick, a little behind, so the tunnel bends; a dive goes in steeply.
     let mut want = want_pitch(d, i);

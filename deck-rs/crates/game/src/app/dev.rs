@@ -1,48 +1,26 @@
-//! The DEVELOPER screen: developer mode's switches, in pages by what they change. The first
-//! screen lists the pages, each with how many of its switches differ from how the game ships;
-//! a page lists its switches, the changed ones in amber, and under them what the picked one does
-//! and when it takes.
+//! The DEVELOPER screen: developer mode's switches, the changed ones in amber, and under them what
+//! the picked one does and when it takes. A switch that was there to compare goes once it's
+//! settled, and the loser's code with it.
 use super::*;
-use stompy_sim::digger::TUNNEL_SIZES;
 
 /// One of the DEVELOPER switches.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Dev {
     Readout,
-    Detail,
     Camera,
-    Face,
-    Dither,
     Autopilot,
     Foe,
     FoeAt,
     Seed,
-    Dash,
     HomeView,
-    BallSteer,
-    GyroClimb,
-    TunnelView,
-    TunnelSize,
-    GentleBore,
-    Ground,
-    GroundDetail,
-    GroundTest,
     Building,
     Prints,
 }
 use Dev::*;
 
-/// The pages, in order, and their switches.
-pub(super) const PAGES: [(&str, &[Dev]); 6] = [
-    ("VIEW", &[Readout, Detail, Camera, HomeView, Face, Dither]),
-    ("TESTING", &[Autopilot, Foe, FoeAt, Seed]),
-    ("MECHS", &[Dash]),
-    (
-        "DIGGER",
-        &[BallSteer, GyroClimb, TunnelView, TunnelSize, GentleBore],
-    ),
-    ("GROUND", &[Ground, GroundDetail, GroundTest]),
-    ("CITY", &[Building, Prints]),
+/// Every one, in the screen's order.
+const ALL: [Dev; 9] = [
+    Readout, Camera, HomeView, Autopilot, Foe, FoeAt, Seed, Building, Prints,
 ];
 
 /// When a switch takes.
@@ -58,24 +36,12 @@ impl Dev {
     pub(super) fn label(self) -> &'static str {
         match self {
             Readout => "READOUT",
-            Detail => "DETAIL",
             Camera => "CAMERA",
-            Face => "COCKPIT FACE",
-            Dither => "DITHER PATTERN",
             Autopilot => "AUTOPILOT",
             Foe => "TEST FOE",
             FoeAt => "TEST FOE AT",
             Seed => "SEED",
-            Dash => "DASH",
             HomeView => "HOME VIEW",
-            BallSteer => "BALL STEER",
-            GyroClimb => "GYRO CLIMB",
-            TunnelView => "TUNNEL VIEW",
-            TunnelSize => "TUNNEL SIZE",
-            GentleBore => "GENTLE BORE",
-            Ground => "GROUND",
-            GroundDetail => "GROUND DETAIL",
-            GroundTest => "GROUND TEST",
             Prints => "PRINTS",
             Building => "BUILDING",
         }
@@ -85,13 +51,7 @@ impl Dev {
         let pick = |b: bool, yes: &'static str, no: &'static str| if b { yes } else { no };
         match self {
             Readout => on(p.dev_readout).into(),
-            Detail => ["BOXES", "MEDIUM", "FULL"][p.dev_detail as usize].into(),
             Camera => DEV_CAMERAS[p.dev_camera].0.into(),
-            Face => p
-                .dev_pose
-                .map_or("AS IT IS", |n| POSE_NAMES[n as usize])
-                .into(),
-            Dither => crate::dither::NAMES[p.dev_pattern].into(),
             Autopilot => on(p.dev_demo).into(),
             Foe => p
                 .dev_foe
@@ -102,16 +62,8 @@ impl Dev {
                 0 => "NEW EACH TIME".into(),
                 n => n.to_string(),
             },
-            Dash => on(!p.dev_no_dash).into(),
             HomeView => pick(p.dev_home_in, "COCKPIT", "OUTSIDE").into(),
-            BallSteer => pick(p.dev_facing, "FACING", "FREE").into(),
-            GyroClimb => on(!p.dev_no_climb).into(),
-            TunnelView => ["ABOVE", "AT 45", "BEHIND"][p.dev_tunnel_view].into(),
-            TunnelSize => format!("{} M", TUNNEL_SIZES[p.dev_tunnel] as i32 * 2),
-            GentleBore => on(p.dev_gentle).into(),
-            Ground => pick(p.dev_old_ground, "OLD (NOTHING DIGS)", "NEW (DIGGABLE)").into(),
-            GroundDetail => pick(p.dev_fine_ground, "2 M", "4 M").into(),
-            GroundTest | Prints => "PRESS A".into(),
+            Prints => "PRESS A".into(),
             Building => pick(p.dev_place, "PLACE (YOU PICK)", "AUTO (IT BUILDS ITSELF)").into(),
         }
     }
@@ -120,14 +72,7 @@ impl Dev {
         let wrap = |i: i32, n: usize| i.rem_euclid(n as i32) as usize;
         match self {
             Readout => p.dev_readout = !p.dev_readout,
-            Detail => p.dev_detail = wrap(p.dev_detail as i32 + di, 3) as u8,
             Camera => p.dev_camera = wrap(p.dev_camera as i32 + di, DEV_CAMERAS.len()),
-            Face => {
-                // As it is, then each pose in turn.
-                let i = wrap(p.dev_pose.map_or(0, |n| n as i32 + 1) + di, POSES + 1);
-                p.dev_pose = (i > 0).then(|| (i - 1) as u8);
-            }
-            Dither => p.dev_pattern = wrap(p.dev_pattern as i32 + di, crate::dither::N),
             Autopilot => p.dev_demo = !p.dev_demo,
             Foe => {
                 let i = wrap(p.dev_foe.map_or(0, |k| k as i32 + 1) + di, Ch::N + 1);
@@ -135,16 +80,8 @@ impl Dev {
             }
             FoeAt => p.dev_foe_dist = clamp(p.dev_foe_dist + di as f32 * 10., 20., 300.),
             Seed => p.dev_seed = (p.dev_seed as i32 + di).clamp(0, 999) as u32,
-            Dash => p.dev_no_dash = !p.dev_no_dash,
             HomeView => p.dev_home_in = !p.dev_home_in,
-            BallSteer => p.dev_facing = !p.dev_facing,
-            GyroClimb => p.dev_no_climb = !p.dev_no_climb,
-            TunnelView => p.dev_tunnel_view = wrap(p.dev_tunnel_view as i32 + di, 3),
-            TunnelSize => p.dev_tunnel = wrap(p.dev_tunnel as i32 + di, TUNNEL_SIZES.len()),
-            GentleBore => p.dev_gentle = !p.dev_gentle,
-            Ground => p.dev_old_ground = !p.dev_old_ground,
-            GroundDetail => p.dev_fine_ground = !p.dev_fine_ground,
-            GroundTest | Prints => {}
+            Prints => {}
             Building => p.dev_place = !p.dev_place,
         }
     }
@@ -152,36 +89,21 @@ impl Dev {
     pub(super) fn help(self) -> &'static str {
         match self {
             Readout => "NUMBERS ON THE SCREEN. VIEW AND Y, OR F3, ANY TIME.",
-            Detail => "HOW MUCH OF EACH MODEL IS DRAWN.",
             Camera => "WHERE YOU WATCH YOUR MECH FROM.",
-            Face => "THE COCKPIT FACE HELD ON ONE LOOK.",
-            Dither => "THE DITHER. THE FIRST ONE IS THE LOOK.",
             Autopilot => "YOUR MECH DRIVES ITSELF.",
             Foe => "A FOE STANDS IN FRONT OF YOU.",
             FoeAt => "HOW FAR AWAY THE TEST FOE STANDS.",
             Seed => "THE SAME WORLD EACH TIME, OR A NEW ONE.",
             HomeView => "IN YOUR OWN CITY, OUTSIDE YOUR MECH, OR STILL IN IT.",
-            Dash => "A HOP ON THE JETS, ON THE LEFT STICK'S CLICK.",
-            BallSteer => "FREE, THE STICK PUSHES THE BALL. FACING, IT DRIVES WHERE IT FACES.",
-            GyroClimb => "ON THE GYRO, THE BALL CLIMBS WALLS AND HANGS ON.",
-            TunnelView => "ABOVE, OVER THE GROUND. AT 45, EVEN IN IT. BEHIND, IN THE TUNNEL.",
-            TunnelSize => "HOW WIDE THE DIGGER BORES ITS TUNNELS.",
-            GentleBore => "THE BORE EASES ROUND BENDS AND SLOPES.",
-            Ground => "NEW GROUND DIGS. OLD GROUND DOES NOT.",
-            GroundDetail => "HOW FINE THE DIGGABLE GROUND IS.",
             Prints => "WHAT A CITY PRINTS. UP, DOWN: WHAT YOU DID. LEFT, RIGHT: ITS MOOD.",
-            GroundTest => "MEASURES THE DIGGABLE GROUND. THE LINES SHOW BELOW.",
             Building => "AUTO, A CITY BUILDS WHAT IT NEEDS. PLACE, YOU PICK.",
         }
     }
     pub(super) fn takes(self) -> Takes {
         match self {
-            Readout | Detail | Camera | Face | Dither | Autopilot | Dash | HomeView | BallSteer
-            | GyroClimb | TunnelView | Building => Takes::Now,
-            Foe | FoeAt | Seed | TunnelSize | GentleBore | Ground | GroundDetail => {
-                Takes::NextStart
-            }
-            GroundTest | Prints => Takes::Press,
+            Readout | Camera | HomeView | Autopilot | Building => Takes::Now,
+            Foe | FoeAt | Seed => Takes::NextStart,
+            Prints => Takes::Press,
         }
     }
     /// Not as the game ships.
@@ -191,106 +113,26 @@ impl Dev {
 }
 
 impl App {
-    pub(super) fn dev_screen(&mut self, m: &MenuPress, d: f32, w: f32, h: f32, s: f32) {
-        let (x, top, row) = (80. * s, 120. * s, 24. * s);
-        let Some(page) = self.dev_page else {
-            // The pages.
-            let p = &self.prefs;
-            let rows: Vec<(&str, String)> = PAGES
-                .iter()
-                .map(|(name, sw)| {
-                    let n = sw.iter().filter(|k| k.changed(p)).count();
-                    let v = match n {
-                        0 => "AS IT SHIPS".to_string(),
-                        n => format!("{n} CHANGED"),
-                    };
-                    (*name, v)
-                })
-                .collect();
-            self.hud.text(x, 70. * s, 3. * s, "DEVELOPER", DIM);
-            for (i, (name, v)) in rows.iter().enumerate() {
-                let yy = top + i as f32 * row;
-                let sel = i == self.sel;
-                if sel {
-                    self.hud.text(x - 20. * s, yy, 2.2 * s, ">", AMBER);
-                }
-                let c = if sel { WHITE } else { GREEN };
-                self.hud.text(x, yy, 2.2 * s, name, c);
-                let vc = match (sel, v.as_str()) {
-                    (true, _) => WHITE,
-                    (_, "AS IT SHIPS") => DIM,
-                    _ => AMBER,
-                };
-                self.hud.text(x + 260. * s, yy, 2.2 * s, v, vc);
-            }
-            self.hud.text(
-                x,
-                h - 90. * s,
-                1.8 * s,
-                "EVERY MECH AND MISSION IS OPEN. TURN THIS OFF IN SETTINGS.",
-                DIM,
-            );
-            self.hud
-                .text(x, h - 60. * s, 1.8 * s, "A OPENS A PAGE. B GOES BACK.", DIM);
-            self.nav(m, PAGES.len());
-            if m.accept || d > 0. {
-                self.click();
-                (self.dev_page, self.sel) = (Some(self.sel), 0);
-            }
-            if m.back {
-                if !self.tool_run {
-                    self.prefs.save();
-                }
-                (self.screen, self.sel) = (Screen::Main, 4);
-            }
-            return;
-        };
-        let (name, switches) = PAGES[page];
-        self.hud
-            .text(x, 70. * s, 3. * s, &format!("DEVELOPER  {name}"), DIM);
-        for (i, k) in switches.iter().enumerate() {
+    pub(super) fn dev_screen(&mut self, m: &MenuPress, d: f32, h: f32, s: f32) {
+        let (x, top, row) = (80. * s, 140. * s, 24. * s);
+        self.hud.text(x, 70. * s, 3. * s, "DEVELOPER", DIM);
+        for (i, k) in ALL.iter().enumerate() {
             let yy = top + i as f32 * row;
             let sel = i == self.sel;
             if sel {
                 self.hud.text(x - 20. * s, yy, 2.2 * s, ">", AMBER);
             }
             let c = if sel { WHITE } else { GREEN };
-            let v = if *k == GroundTest {
-                if self.ground_wait > 0 {
-                    "RUNNING".into()
-                } else if self.ground_lines.is_empty() {
-                    "PRESS A".into()
-                } else {
-                    "PRESS A. LAST RUN BELOW".into()
-                }
-            } else {
-                k.value(&self.prefs)
-            };
             let vc = match (sel, k.changed(&self.prefs)) {
                 (true, _) => WHITE,
                 (_, true) => AMBER,
                 _ => GREEN,
             };
             self.hud.text(x, yy, 2.2 * s, k.label(), c);
+            let v = k.value(&self.prefs);
             self.hud.text(x + 260. * s, yy, 2.2 * s, &v, vc);
         }
-        let k = switches[self.sel.min(switches.len() - 1)];
-        // The ground test: run a frame after it shows RUNNING; its lines under the rows.
-        if self.ground_wait > 0 {
-            self.ground_wait -= 1;
-            if self.ground_wait == 0 {
-                self.ground_lines = crate::groundbench::run_and_save();
-            }
-        }
-        if k == GroundTest && !self.ground_lines.is_empty() {
-            let y0 = top + switches.len() as f32 * row + 16. * s;
-            let hh = self.ground_lines.len() as f32 * 17. * s + 16. * s;
-            self.hud.rect(x - 16. * s, y0, w - 128. * s, hh, BLACK);
-            for (i, line) in self.ground_lines.iter().enumerate() {
-                self.hud
-                    .text(x, y0 + 8. * s + i as f32 * 17. * s, 1.5 * s, line, GREEN);
-            }
-        }
+        let k = ALL[self.sel.min(ALL.len() - 1)];
         self.hud.text(x, h - 90. * s, 1.8 * s, k.help(), GREEN);
         let when = match k.takes() {
             Takes::Now => "TAKES RIGHT AWAY. B GOES BACK.",
@@ -298,15 +140,11 @@ impl App {
             Takes::Press => "B GOES BACK.",
         };
         self.hud.text(x, h - 60. * s, 1.8 * s, when, DIM);
-        self.nav(m, switches.len());
+        self.nav(m, ALL.len());
         if d != 0. && k.takes() != Takes::Press {
             self.click();
             k.change(&mut self.prefs, d as i32);
             self.apply_dev();
-        }
-        if m.accept && k == GroundTest && self.ground_wait == 0 {
-            self.click();
-            self.ground_wait = 2;
         }
         if m.accept && k == Prints {
             self.click();
@@ -314,8 +152,10 @@ impl App {
             return;
         }
         if m.back {
-            self.click();
-            (self.dev_page, self.sel) = (None, page);
+            if !self.tool_run {
+                self.prefs.save();
+            }
+            (self.screen, self.sel) = (Screen::Main, HALL_ROW + 2);
         }
     }
 }
@@ -323,40 +163,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: [Dev; 21] = [
-        Readout,
-        Detail,
-        Camera,
-        Face,
-        Dither,
-        Autopilot,
-        Foe,
-        FoeAt,
-        Seed,
-        Dash,
-        HomeView,
-        BallSteer,
-        GyroClimb,
-        TunnelView,
-        TunnelSize,
-        GentleBore,
-        Ground,
-        GroundDetail,
-        GroundTest,
-        Building,
-        Prints,
-    ];
-    #[test]
-    fn every_switch_is_on_one_page() {
-        for k in ALL {
-            let n = PAGES.iter().filter(|(_, sw)| sw.contains(&k)).count();
-            assert_eq!(n, 1, "{k:?}");
-        }
-        let total: usize = PAGES.iter().map(|(_, sw)| sw.len()).sum();
-        assert_eq!(total, ALL.len());
-        // (each page fits over the notes at the bottom, with room for the ground test's lines)
-        assert!(PAGES.iter().all(|(_, sw)| sw.len() <= 8));
-    }
     #[test]
     fn as_it_ships_nothing_is_changed() {
         let p = Prefs::default();

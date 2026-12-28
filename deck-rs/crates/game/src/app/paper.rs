@@ -8,6 +8,9 @@ use crate::prints::{self, Making, Order};
 use stompy_sim::deeds::{self, Deed, Feeling, Moment};
 use stompy_sim::records::{Feat, Record};
 
+/// The choices after a battle.
+const AFTER: [&str; 2] = ["AGAIN", "MAIN MENU"];
+
 #[derive(Default)]
 pub(super) struct Paper {
     /// What the picture is of; none, straight to the numbers (you only watched).
@@ -94,15 +97,6 @@ impl Paper {
     }
 }
 impl App {
-    /// The choices after a battle, and whether the first is the next mission.
-    fn after(&self) -> ([&'static str; 3], bool) {
-        let g = &self.g;
-        let next = g.tour.is_none()
-            && g.won
-            && self.prefs.mission.is_some_and(|mi| mi + 1 < MISSIONS.len());
-        let first = if next { "NEXT MISSION" } else { "AGAIN" };
-        ([first, "REPLAY", "MAIN MENU"], next)
-    }
     /// Makes the page if it isn't made, moves it on, and draws what's out of it.
     pub(super) fn draw_paper(&mut self, dt: f32, w: i32, h: i32) {
         let numbers = self.paper.numbers || self.paper.order.is_none();
@@ -128,7 +122,7 @@ impl App {
                 }
                 _ => {
                     let told = &self.paper.beaten;
-                    Some(prints::numbers(&self.g, &self.after().0, self.sel, told))
+                    Some(prints::numbers(&self.g, &AFTER, self.sel, told))
                 }
             };
             if let Some(page) = &page {
@@ -208,26 +202,14 @@ impl App {
             }
             return;
         }
-        let (rows, next) = self.after();
-        self.nav(m, rows.len());
+        self.nav(m, AFTER.len());
         if !m.accept {
             return;
         }
         self.click();
         match self.sel {
-            2 => (self.screen, self.sel) = (Screen::Main, 0),
-            1 => self.start(),
-            _ => {
-                if next {
-                    let n = self.prefs.mission.unwrap() + 1;
-                    self.prefs.mission = Some(n);
-                    if !MISSIONS[n].playable {
-                        (self.screen, self.sel) = (Screen::Missions, n);
-                        return;
-                    }
-                }
-                self.start();
-            }
+            1 => (self.screen, self.sel) = (Screen::Main, 0),
+            _ => self.start(),
         }
     }
     /// DEVELOPER's PRINTS: the deeds up and down, how the city feels left and right.

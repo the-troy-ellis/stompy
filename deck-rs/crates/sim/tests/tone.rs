@@ -7,37 +7,6 @@ fn words(s: &str) -> usize {
     s.split([' ', '.']).filter(|w| !w.is_empty()).count()
 }
 #[test]
-fn briefs_are_board_book() {
-    for m in &MISSIONS {
-        let b = m.intel;
-        assert!(
-            !b.contains('!') && !b.contains('?'),
-            "{}: no exclamation or question marks",
-            m.key
-        );
-        assert!(
-            !b.chars().any(|c| c.is_ascii_digit()),
-            "{}: numbers as words",
-            m.key
-        );
-        assert!(b.ends_with('.'));
-        let sentences: Vec<&str> = b
-            .split('.')
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .collect();
-        assert!(
-            (1..=4).contains(&sentences.len()),
-            "{}: {} sentences",
-            m.key,
-            sentences.len()
-        );
-        for s in sentences {
-            assert!(words(s) <= 8, "{}: \"{s}\" is over eight words", m.key);
-        }
-    }
-}
-#[test]
 fn the_voice_is_flat_and_short() {
     for &v in Vo::ALL {
         for l in voice_pool(v) {

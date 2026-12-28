@@ -785,16 +785,6 @@ fn punchers_only_is_all_purple_punchers_with_only_their_fists() {
 }
 
 #[test]
-fn missions_start_with_their_foes() {
-    for (k, m) in MISSIONS.iter().enumerate().filter(|(_, m)| m.playable) {
-        let mut g = Game::new(1);
-        start_mission(&mut g, k, Ch::Kestrel, Diff::Normal, false);
-        assert_eq!(g.enemies_left(), m.foes.len());
-        assert_eq!(g.state, State::Play);
-    }
-}
-
-#[test]
 fn two_armies_fight_each_other_not_just_the_player() {
     use stompy_sim::state::start_battle;
     let mut g = Game::new(3);

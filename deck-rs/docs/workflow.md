@@ -35,7 +35,7 @@ A PR is done when all of these hold:
 7. **Thunk**: anything that adds an action or an impact ships with its feel
    row, its sound, its rumble and its body reaction. A silent, still action
    is not done.
-8. **NAMING**: a PR that makes a new mech, weapon, mission or verdict visible
+8. **NAMING**: a PR that makes a new mech, weapon or verdict visible
    ends with a NAMING section (screenshots, one line on its personality,
    three to five candidates). Agents never pick the final name.
 
@@ -62,7 +62,7 @@ A PR is done when all of these hold:
 - [ ] Lose an arm (its weapon goes red), lose a leg (speed halves), die (the
       beat, the fall, the debrief).
 - [ ] Win: the page prints; A finishes it, A again turns to the numbers; AGAIN,
-      REPLAY, MAIN MENU.
+      MAIN MENU.
 - [ ] Pause and resume with Start.
 
 **Always**
@@ -71,11 +71,11 @@ A PR is done when all of these hold:
 
 ## Naming things
 
-The owner names mechs, weapons, missions and verdicts after seeing them.
+The owner names mechs, weapons and verdicts after seeing them.
 Keys are not names: code, saves and data use stable keys (`Ch::Light1`,
-`Wpn::Ppc`, `m07`); display names live in `crates/sim/src/data/names.rs` and nowhere else.
+`Wpn::Ppc`); display names live in `crates/sim/src/data/names.rs` and nowhere else.
 Build with a placeholder, show it, then ask in the PR's NAMING section.
-Confirmed so far: every chassis, every weapon, Act I's missions. The verdicts
+Confirmed so far: every chassis, every weapon. The verdicts
 are drafts.
 
 ## Things agents get wrong here

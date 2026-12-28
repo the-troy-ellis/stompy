@@ -311,7 +311,6 @@ fn back_through_a_winding_rising_and_falling_tunnel_it_never_catches() {
     // crests and lands hard; measured 2026-12-02, once from 19 to 8 m/s. Kept explicit here.)
     for gyro in [false, true] {
         let mut g = tunnel_game(13);
-        g.dig_opts.gentle = true;
         let dig = Input {
             thr: 1.,
             energy: true,

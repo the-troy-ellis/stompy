@@ -9,7 +9,7 @@ use stompy_sim::digger::{depth_at, Did, Phase, PITCH_MAX};
 /// slump into it): for the tests of rolling through tunnels, not of the ground falling in.
 pub(crate) fn tunnel_game(seed: u32) -> Game {
     let mut g = Game::new(seed);
-    (g.grid_ground, g.grid_fine) = (true, true);
+    g.grid_ground = true;
     start_free_play(
         &mut g,
         Biome::Forest,
@@ -28,7 +28,7 @@ pub(crate) fn tunnel_game(seed: u32) -> Game {
 }
 pub(crate) fn dig_game(seed: u32) -> Game {
     let mut g = Game::new(seed);
-    (g.grid_ground, g.grid_fine) = (true, true);
+    g.grid_ground = true;
     start_free_play(
         &mut g,
         Biome::Dusk,
@@ -170,10 +170,11 @@ fn the_right_stick_tilts_its_digging_and_centred_it_holds_its_depth() {
         was = p;
     }
     assert!((dg(&g).pitch + PITCH_MAX).abs() < 0.01);
-    steps(&mut g, &bore(-1.), 60);
+    steps(&mut g, &bore(-1.), 20);
+    let back = dg(&g).pos;
+    steps(&mut g, &bore(-1.), 40);
     assert!(depth(&g) > d2 + 6.);
     // It bored a tunnel behind it, under a roof.
-    let back = dg(&g).trail[dg(&g).trail.len() - 6];
     assert!(!g.ter.grid.as_deref().unwrap().solid(back));
     assert!(
         g.ter.height(back.x, back.z) > back.y + 4.,
@@ -294,7 +295,6 @@ fn the_bucket_wheel_spins_as_it_digs() {
 #[test]
 fn with_the_buckets_in_it_rolls_along_its_tunnel_without_digging() {
     let mut g = tunnel_game(10);
-    g.dig_opts.free = false; // (as it was: facing)
     let dig = Input {
         thr: 1.,
         energy: true,
@@ -331,14 +331,13 @@ fn with_the_buckets_in_it_rolls_along_its_tunnel_without_digging() {
         update(&mut g, &input(), DT);
         assert!((dg(&g).pos.y - y0).abs() < 0.5, "{} {y0}", dg(&g).pos.y);
     }
-    // Back along it (held back it turns round, then ahead): it rolls the length of its
-    // tunnel without cutting into the walls.
+    // Back along it (held back, the way the stick points from the camera): it rolls the length
+    // of its tunnel without cutting into the walls.
     let back = Input {
         thr: -1.,
         ..input()
     };
-    steps(&mut g, &back, 30);
-    steps(&mut g, &coast, 90);
+    steps(&mut g, &back, 80);
     assert!((dg(&g).pos - end).dot(fwd) < -8., "rolled back down it");
     assert!(dg(&g).roofed(&g), "still in it");
     assert_eq!(sfx_count(&g, "bore"), 0);
@@ -428,69 +427,6 @@ fn the_digger_is_slowest_digging_quicker_rolling_and_quickest_in_its_tunnels() {
 }
 
 #[test]
-fn it_rides_its_tubes_round_every_bend_at_speed_and_out_of_the_mouth() {
-    let mut g = tunnel_game(13);
-    g.dig_opts.free = false; // (as it was: facing)
-    let dig = Input {
-        thr: 1.,
-        energy: true,
-        ..input()
-    };
-    // Dive, down a way, and bore a winding tunnel.
-    tap(&mut g, b, &dig, 30);
-    steps(&mut g, &bore(-0.5), 30);
-    for k in 0..6 {
-        let turn = if k % 2 == 0 { 0.6 } else { -0.6 };
-        steps(&mut g, &Input { turn, ..dig }, 60);
-    }
-    assert_eq!(g.tubes.list.len(), 1, "its path, recorded");
-    assert!(g.tubes.list[0].len() > 20);
-    // Buckets in: it rolls on along its tunnel, against its walls, and comes to rest at the
-    // dead end (rocking a moment from the bump; in an 8 m tunnel it drops further onto the floor
-    // from the middle where it bored, and rolls back down it a little first: about 5 m/s,
-    // stopped in under 3 s).
-    steps(&mut g, &input(), 200);
-    assert!(dg(&g).in_tube > 0., "in its tube");
-    assert!(dg(&g).speed() < 0.5, "stopped at the dead end");
-    g.events.clear();
-    // Held back: it turns round. Then full ahead, back the way it came.
-    steps(
-        &mut g,
-        &Input {
-            thr: -1.,
-            ..input()
-        },
-        30,
-    );
-    let go = Input { thr: 1., ..input() };
-    let (mut top, mut slow_after_1s) = (0f32, f32::MAX);
-    let mut out = false;
-    for f in 0..400 {
-        update(&mut g, &go, DT);
-        let d = dg(&g);
-        if d.roofed(&g) {
-            top = top.max(d.vel.len());
-        }
-        if (60..150).contains(&f) {
-            slow_after_1s = slow_after_1s.min(d.vel.len());
-        }
-        if d.in_tube <= 0. && !d.roofed(&g) {
-            out = true;
-            break;
-        }
-    }
-    // (in the tunnel, from a standstill, 70 m of bends: 21.9 m/s measured, 2026-12-02; the old
-    // 22 counted the kicker's fling at the mouth, gone with the tricks)
-    assert!(top > 20., "flat out through the bends: {top}");
-    assert!(
-        slow_after_1s > 12.,
-        "never caught on a wall: {slow_after_1s}"
-    );
-    assert!(out, "out of the mouth it went in by");
-    assert_eq!(sfx_count(&g, "bore"), 0, "the ride digs nothing");
-}
-
-#[test]
 fn at_a_junction_the_stick_picks_the_way() {
     let ride = |turn: f32| {
         let mut g = tunnel_game(14);
@@ -508,13 +444,17 @@ fn at_a_junction_the_stick_picks_the_way() {
             .collect();
         for path in [&stem, &on, &off] {
             for w in path.windows(2) {
-                g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
+                g.ter.dig(w[0], w[1], stompy_sim::digger::TUNNEL_R);
             }
             g.tubes.list.push(path.clone());
         }
         let dd = g.digger.as_mut().unwrap();
         (dd.pos, dd.heading, dd.vel, dd.ball) = (
-            o - v3(0., g.dig_opts.tunnel_r - stompy_sim::digger::ROLL_R, 0.),
+            o - v3(
+                0.,
+                stompy_sim::digger::TUNNEL_R - stompy_sim::digger::ROLL_R,
+                0.,
+            ),
             0.,
             V3::ZERO,
             true,
@@ -559,7 +499,7 @@ fn a_tube_through_a_dug_out_cavity_lets_it_go_and_it_rolls_free() {
     let mut path: Vec<V3> = (0..=15).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
     path.extend((1..=16).map(|k| o + v3((k as f32 * 0.6).sin() * 10., 0., 30. + k as f32 * 2.)));
     for w in path.windows(2) {
-        g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
+        g.ter.dig(w[0], w[1], stompy_sim::digger::TUNNEL_R);
     }
     for x in -8..=8 {
         let x = x as f32 * 2.;
@@ -568,7 +508,11 @@ fn a_tube_through_a_dug_out_cavity_lets_it_go_and_it_rolls_free() {
     g.tubes.list.push(path);
     let dd = g.digger.as_mut().unwrap();
     (dd.pos, dd.heading, dd.vel, dd.ball) = (
-        o - v3(0., g.dig_opts.tunnel_r - stompy_sim::digger::ROLL_R, 0.),
+        o - v3(
+            0.,
+            stompy_sim::digger::TUNNEL_R - stompy_sim::digger::ROLL_R,
+            0.,
+        ),
         0.,
         V3::ZERO,
         true,
@@ -604,7 +548,7 @@ fn rolling_across_an_old_tube_in_a_dug_out_space_nothing_pulls_it() {
     let o = v3(d.pos.x, y, d.pos.z);
     let path: Vec<V3> = (0..=30).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
     for w in path.windows(2) {
-        g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
+        g.ter.dig(w[0], w[1], stompy_sim::digger::TUNNEL_R);
     }
     g.tubes.list.push(path);
     for x in -10..=10 {
@@ -642,12 +586,12 @@ fn a_mouth_funnels_it_in_from_off_to_the_side_and_it_keeps_its_speed() {
     let d = dg(&g).clone();
     let o = d.pos;
     // A tunnel's mouth 20 m ahead (+z) on the surface, going down into the ground.
-    let mouth = o + v3(0., g.dig_opts.tunnel_r - ROLL_R, 20.);
+    let mouth = o + v3(0., stompy_sim::digger::TUNNEL_R - ROLL_R, 20.);
     let path: Vec<V3> = (0..=30)
         .map(|k| mouth + v3(0., -0.42, 1.).norm() * (k as f32 * 2.))
         .collect();
     for w in path.windows(2) {
-        g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
+        g.ter.dig(w[0], w[1], stompy_sim::digger::TUNNEL_R);
     }
     g.tubes.list.push(path);
     // Rolling at it fast, 2 m off its line and a little across it.
@@ -858,12 +802,16 @@ fn spun_up_in_a_tube_it_shoots_off_like_a_plunger() {
     let o = v3(d.pos.x, y, d.pos.z);
     let path: Vec<V3> = (0..=40).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
     for w in path.windows(2) {
-        g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
+        g.ter.dig(w[0], w[1], stompy_sim::digger::TUNNEL_R);
     }
     g.tubes.list.push(path);
     let dd = g.digger.as_mut().unwrap();
     (dd.pos, dd.heading, dd.vel, dd.ball) = (
-        o - v3(0., g.dig_opts.tunnel_r - stompy_sim::digger::ROLL_R, 0.),
+        o - v3(
+            0.,
+            stompy_sim::digger::TUNNEL_R - stompy_sim::digger::ROLL_R,
+            0.,
+        ),
         0.,
         V3::ZERO,
         true,
@@ -976,11 +924,11 @@ fn the_stick_steers_relative_to_the_camera_and_the_camera_follows() {
 /// along it.
 pub(crate) fn on_tube(g: &mut Game, path: Vec<V3>, speed: f32) {
     for w in path.windows(2) {
-        g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
+        g.ter.dig(w[0], w[1], stompy_sim::digger::TUNNEL_R);
     }
     let t = (path[1] - path[0]).norm();
     let start = path[0] + t * 2.;
-    let r = g.dig_opts.tunnel_r;
+    let r = stompy_sim::digger::TUNNEL_R;
     g.tubes.list.push(path);
     let dd = g.digger.as_mut().unwrap();
     dd.pos = start - v3(0., r - stompy_sim::digger::ROLL_R, 0.);
@@ -1008,7 +956,6 @@ pub(crate) fn bend_path(g: &Game, r: f32, turn: f32) -> Vec<V3> {
 fn in_a_tube_it_swings_on_the_wall_like_a_half_pipe() {
     // The owner, 2026-12-01, picked the half-pipe for the tunnels.
     let mut g = tunnel_game(21);
-    g.dig_opts.free = false; // (as it was: facing)
     let path = bend_path(&g, 40., 0.1);
     on_tube(&mut g, path, 0.);
     steps(&mut g, &input(), 20);
@@ -1040,7 +987,6 @@ fn a_bend_at_speed_flings_it_up_the_outside_wall_and_carving_it_gains() {
     // Through a bend to the right at speed, it rides up the outside (left) wall.
     let ride = |lean: f32| {
         let mut g = tunnel_game(22);
-        g.dig_opts.free = false; // (as it was: facing)
         let path = bend_path(&g, 30., 1.4);
         let n = path.len();
         on_tube(&mut g, path, 26.);
@@ -1403,7 +1349,6 @@ fn let_go_on_a_wall_it_drops_off() {
 /// A straight tube 80 m ahead (+z), 14 m down, `r` in radius, and the digger curled on its floor
 /// at its start going `speed` along it; the tube's middle at the start.
 fn wide_tube(g: &mut Game, r: f32, speed: f32) -> V3 {
-    g.dig_opts.tunnel_r = r;
     let d = dg(g).clone();
     let o = v3(d.pos.x, g.ter.undug(d.pos.x, d.pos.z) - 14., d.pos.z);
     let path: Vec<V3> = (0..=40).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
@@ -1420,40 +1365,9 @@ fn wide_tube(g: &mut Game, r: f32, speed: f32) -> V3 {
 }
 
 #[test]
-fn in_a_wider_tunnel_it_rides_higher_up_the_walls() {
-    // The owner, 2026-12-02, of the tunnels: "maybe its the way the tunnels are structured?";
-    // "Lets try those options". A 6 m tunnel leaves the 4.4 m ball 0.8 m of room: leaning hard
-    // it barely rises. A 10 m one is a half-pipe.
-    let lean = |r: f32| {
-        let mut g = tunnel_game(14);
-        g.dig_opts.free = false; // (as it was: facing)
-        wide_tube(&mut g, r, 16.);
-        let y0 = dg(&g).pos.y;
-        let mut high = 0f32;
-        for _ in 0..90 {
-            let i = Input {
-                thr: 1.,
-                turn: 1.,
-                ..input()
-            };
-            update(&mut g, &i, DT);
-            high = high.max(dg(&g).pos.y - y0);
-        }
-        high
-    };
-    let (narrow, wide) = (lean(3.), lean(5.));
-    assert!(narrow < 1., "a 6 m tunnel: {narrow} m up its wall");
-    assert!(
-        wide > narrow + 1.,
-        "a 10 m one: {wide} m up, against {narrow}"
-    );
-}
-
-#[test]
 fn bored_gently_it_turns_and_pitches_no_tighter_than_a_ball_can_ride() {
-    let bore_turning = |gentle: bool| {
+    let bore_turning = || {
         let mut g = tunnel_game(10);
-        g.dig_opts.gentle = gentle;
         let dig = Input {
             thr: 1.,
             energy: true,
@@ -1471,8 +1385,7 @@ fn bored_gently_it_turns_and_pitches_no_tighter_than_a_ball_can_ride() {
         assert_eq!(dg(&g).phase, Phase::Under);
         (turned, pitched, dg(&g).vel.len())
     };
-    let (sharp_t, sharp_p, _) = bore_turning(false);
-    let (turned, pitched, sp) = bore_turning(true);
+    let (turned, pitched, sp) = bore_turning();
     // Half a second's turn and a quarter second's pitch, at the most a ball can ride.
     assert!(
         turned <= sp / 18. * 0.5 + 0.02,
@@ -1482,17 +1395,13 @@ fn bored_gently_it_turns_and_pitches_no_tighter_than_a_ball_can_ride() {
         pitched <= sp / 24. * 0.25 + 0.02,
         "pitched {pitched} at {sp} m/s"
     );
-    assert!(
-        sharp_t > turned * 1.5 && sharp_p > pitched * 1.5,
-        "{sharp_t} {sharp_p}"
-    );
 }
 
 /// A stem 40 m ahead (+z), 14 m down, then on straight, and a branch from its end going `branch`
 /// (a way, eased in over 20 m); tunnels at the size in force. The digger curled at the stem's
 /// start going 14 m/s. The stem's start.
 fn forked(g: &mut Game, branch: V3) -> V3 {
-    let r = g.dig_opts.tunnel_r;
+    let r = stompy_sim::digger::TUNNEL_R;
     let d = dg(g).clone();
     let o = v3(d.pos.x, g.ter.undug(d.pos.x, d.pos.z) - 14., d.pos.z);
     let stem: Vec<V3> = (0..=20).map(|k| o + v3(0., 0., k as f32 * 2.)).collect();
@@ -1620,58 +1529,6 @@ fn stopped_in_its_tunnel_it_turns_toward_a_branch_and_bores_off() {
     assert!(off(&g) > 10., "off the old tunnel: {}", off(&g));
     // Bored at speed, it still turns no tighter than a ball can ride
     // (`bored_gently_it_turns_and_pitches_no_tighter_than_a_ball_can_ride`).
-}
-
-#[test]
-fn in_its_tunnel_the_camera_only_swings_round_when_it_turns_round() {
-    // Bug 10, the owner, 2026-12-03: "The camera frequently swings around".
-    let mut g = rolled_to_a_stop_in_its_tunnel();
-    g.dig_opts.free = false; // (as it was: facing)
-    let h = dg(&g).heading;
-    g.digger.as_mut().unwrap().cam_yaw = h; // (the camera behind it, as facing has it)
-    let back = Input {
-        thr: -1.,
-        ..input()
-    };
-    // Stopped at its tunnel's end, pulled back: it turns round, and the camera comes round
-    // behind it.
-    let (h0, c0) = (dg(&g).heading, dg(&g).cam_yaw);
-    steps(&mut g, &back, 60);
-    assert!(wrap(dg(&g).heading - h0).abs() > 3., "turned round");
-    assert!(wrap(dg(&g).cam_yaw - c0).abs() > 2.5, "the camera after it");
-    // Back along it, then braked to a stop with the stick held back: it stays facing on, and so
-    // does the camera (it used to turn round the moment it stopped, and the camera with it).
-    steps(&mut g, &Input { thr: 1., ..input() }, 50);
-    assert!(dg(&g).speed() > 4., "rolling: {}", dg(&g).speed());
-    assert!(dg(&g).roofed(&g), "still under its roof");
-    let (h0, c0) = (dg(&g).heading, dg(&g).cam_yaw);
-    steps(&mut g, &back, 50);
-    assert!(dg(&g).speed() < 1., "braked to a stop");
-    steps(&mut g, &back, 60); // (and held there, on its tunnel's slope)
-    assert!(wrap(dg(&g).heading - h0).abs() < 0.3, "still facing on");
-    assert!(wrap(dg(&g).cam_yaw - c0).abs() < 0.3, "the camera stayed");
-    // Let go and pulled back again: now it turns round.
-    steps(&mut g, &input(), 10);
-    steps(&mut g, &back, 30);
-    assert!(wrap(dg(&g).heading - h0).abs() > 3., "turned round");
-    let mut g = rolled_to_a_stop_in_its_tunnel();
-    g.dig_opts.free = false; // (as it was: facing)
-    let h = dg(&g).heading;
-    g.digger.as_mut().unwrap().cam_yaw = h; // (the camera behind it, as facing has it)
-                                            // Stopped, spinning the gyro up (LT) with the stick to a side: it turns on the spot as the
-                                            // stick points from the camera, and the camera doesn't chase it round and round.
-    let c0 = dg(&g).cam_yaw;
-    let spin = Input {
-        missile: true,
-        turn: 1.,
-        ..input()
-    };
-    let mut most = 0f32;
-    for _ in 0..120 {
-        update(&mut g, &spin, DT);
-        most = most.max(wrap(dg(&g).cam_yaw - c0).abs());
-    }
-    assert!(most < 0.3, "the camera swung {most}");
 }
 
 #[test]
@@ -1956,45 +1813,10 @@ fn on_the_gyro_it_climbs_a_wall_and_hangs_on_with_the_stick_let_go() {
 }
 
 #[test]
-fn on_the_gyro_leaning_in_a_tunnel_takes_it_up_round_toward_the_roof() {
-    let lean = |gyro: bool| {
-        let mut g = tunnel_game(14);
-        g.dig_opts.free = false; // (as it was: facing)
-        let o = wide_tube(&mut g, 5., 16.);
-        if gyro {
-            g.digger.as_mut().unwrap().rev = 1.;
-        }
-        let mut high = f32::MIN;
-        for _ in 0..150 {
-            let i = Input {
-                thr: 1.,
-                turn: 1.,
-                missile: gyro,
-                ..input()
-            };
-            update(&mut g, &i, DT);
-            high = high.max(dg(&g).pos.y - o.y);
-        }
-        high
-    };
-    let (free, gyro) = (lean(false), lean(true));
-    // (the ball's middle starts 2.8 m under the tube's; level with it is halfway up the wall)
-    assert!(
-        gyro > 0.5,
-        "on the gyro, past halfway up: {gyro} m over the middle"
-    );
-    assert!(
-        gyro > free + 1.5,
-        "higher than without: {gyro} against {free}"
-    );
-}
-
-#[test]
 fn pushed_freely_it_rides_its_tubes_round_every_bend_and_back_out() {
     // The owner, 2026-12-04: "there is a 'direction' the ball is supposed to face to move instead
     // of just rolling freely. It becomes confusing which way to point the joystick".
     let mut g = tunnel_game(13);
-    assert!(g.dig_opts.free, "free by default");
     let dig = Input {
         thr: 1.,
         energy: true,
@@ -2112,30 +1934,6 @@ fn on_the_gyro_pushed_freely_in_a_tunnel_sideways_rides_it_up_that_side_and_on()
     assert!(d.vel.z > 20., "on along it: {}", d.vel.z);
 }
 
-#[test]
-fn with_gyro_climbing_off_the_gyro_braces_at_a_wall_and_doesnt_cling() {
-    // DEVELOPER's GYRO CLIMB: OFF, the gyro as it was before it climbed walls.
-    let mut g = dig_game(7);
-    assert!(g.dig_opts.climb, "on by default");
-    g.dig_opts.climb = false;
-    let (floor, _) = at_the_foot_of_a_wall(&mut g);
-    let lt = Input {
-        thr: 1.,
-        missile: true,
-        ..input()
-    };
-    let mut high = f32::MIN;
-    for _ in 0..60 * 3 {
-        update(&mut g, &lt, DT);
-        high = high.max(dg(&g).pos.y);
-    }
-    assert!(
-        high < floor + 1.5,
-        "braced at the foot of the wall: {} over the floor",
-        high - floor
-    );
-}
-
 /// Bug 13 (the owner, 2026-12-04: "Why does the camera swing around so much in the tunnels?"):
 /// in its tunnel the camera looks along the tunnel, not the way the ball rolls across and up its
 /// walls, and turns round only when the ball has rolled back along it a moment.
@@ -2251,7 +2049,7 @@ fn quarter_bend(g: &mut Game, rb: f32, speed: f32) -> f32 {
     let e = *path.last().unwrap();
     path.extend((1..=20).map(|k| e + v3(-2. * k as f32, 0., 0.)));
     on_tube(g, path, speed);
-    o.y - (g.dig_opts.tunnel_r - stompy_sim::digger::ROLL_R)
+    o.y - (stompy_sim::digger::TUNNEL_R - stompy_sim::digger::ROLL_R)
 }
 
 /// Its run along a tunnel: how often it was off the ground (frames), the furthest it rode up the
@@ -2381,7 +2179,7 @@ fn through_a_crossing_the_camera_keeps_to_its_tunnel() {
         let c = o + v3(-40., 0., 40.);
         let across: Vec<V3> = (0..=40).map(|k| c + v3(k as f32 * 2., 0., 0.)).collect();
         for w in across.windows(2) {
-            g.ter.dig(w[0], w[1], g.dig_opts.tunnel_r);
+            g.ter.dig(w[0], w[1], stompy_sim::digger::TUNNEL_R);
         }
         g.tubes.list.push(across);
         g.tubes.rebound();
@@ -2408,7 +2206,7 @@ fn through_a_crossing_the_camera_keeps_to_its_tunnel() {
 /// at `speed`.
 fn long_tube(g: &mut Game, len: f32, speed: f32) -> V3 {
     let d = dg(g).clone();
-    let r = g.dig_opts.tunnel_r;
+    let r = stompy_sim::digger::TUNNEL_R;
     let o = v3(d.pos.x, g.ter.undug(d.pos.x, d.pos.z) - 14., d.pos.z);
     let path: Vec<V3> = (0..=(len / 2.) as usize)
         .map(|k| o + v3(0., 0., k as f32 * 2.))

@@ -235,7 +235,7 @@ pub fn open(g: &Game, p: V3) -> bool {
 pub fn plan(g: &Game, from: V3) -> Vec<Option<Vec<Way>>> {
     let spots: Vec<V3> = g.crowd.spots.iter().map(|s| s.pos).collect();
     // How deep a tunnel's floor is under its middle (the digger's bore radius).
-    let floor = g.dig_opts.tunnel_r;
+    let floor = crate::digger::TUNNEL_R;
     // Every tunnel point, as a place on its floor, and which join which.
     let mut nodes: Vec<(usize, V3)> = vec![];
     for (t, pts) in g.tubes.list.iter().enumerate() {

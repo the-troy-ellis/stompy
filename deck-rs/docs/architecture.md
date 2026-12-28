@@ -35,10 +35,10 @@ deck-rs/
 |---|---|
 | `game.rs` | Every state type: `Game` (the whole state), `Mech`, `Weapon`, `Shot`, particles, debris, wrecks, pulses, beams, messages; `Input` (the per-frame snapshot) and `Event` (what the sim asks the outside world to do). |
 | `data/mod.rs` | The tables as typed statics: weapons, chassis, body plans and `geo_for`, gaits, melee, the feel table, jets, difficulty, AI tunables, palettes, weather, Act I. Keys are enums (`Ch`, `Wpn`, `Sec`, `Cat`...). |
-| `data/names.rs` | Every display name and line of text: chassis, weapons, roles, missions, verdicts, the voice's pools, the warnings. |
+| `data/names.rs` | Every display name and line of text: chassis, weapons, roles, verdicts, the voice's pools, the warnings. |
 | `math.rs`, `rng.rs`, `spring.rs` | `V3` and `M4` (column-major, OpenGL's layout), mulberry32, damped springs. |
 | `terrain.rs` | The ground: a 96 by 96 grid of 24 m cells with value-noise heights and a flat zone round the start. `height` samples the same triangle split the mesh is built from. `ray` marches and bisects. |
-| `state.rs` | `Game::new`, `new_mech` (the stock loadout, the AI, the feet, the springs), `start_mission`, `start_free_play`, palettes by time of day, the fog. |
+| `state.rs` | `Game::new`, `new_mech` (the stock loadout, the AI, the feet, the springs), `start_free_play`, palettes by time of day, the fog. |
 | `deeds.rs` | What you did in the battle (each foe you brought down and how), the biggest of it with the two of you as you stood (`specs/29-legends.md`), and which city prints it, feeling how (`specs/28-printed-in-dots.md`). Only a record: it changes no fight. |
 | `records.rs` | The six records the Hall of Legends keeps, what a battle's worth in each, and which it beat; and the odd things the tiny robots count (`Odd`), noted as they happen (`specs/29-legends.md`). |
 | `mood.rs` | What the tiny robots make of the body you're in and of the other side's (`specs/20-the-crowd-answers.md`): cheering, kneeling, honours and fear, running and hiding. `crowd.rs` moves them. What lasts too: a city's devotion (`specs/22-moods-that-last.md`). |
@@ -122,11 +122,7 @@ are no weapon groups by design.
 
 **Chassis** hold speed, turn, sink, scale, the AI's range, accuracy and
 profile, per-section hp, colours, the mechlab block (tons, frame, hardpoints
-locked to categories, stock systems), fists, a body plan override, the unlock.
-
-**Missions**: a biome, a seed, a time of day and weather, a ramp, the foes by
-polar [bearing, distance] from the centre, the objective, the brief. Only
-ELIMINATE is implemented.
+locked to categories, stock systems), fists, a body plan override.
 
 ## The game (`crates/game/src`)
 
@@ -220,5 +216,5 @@ sections and sitting down, the death beats, the autocannon, the shove by
 mass, the stomp, the fusion discharge and its slip, the jets, the missiles'
 lock and guide, springs, every feel row, reduced motion, knockback's aim
 jolt, the sag and overshoot, the AI's heat cap on each difficulty, line of
-sight, the heavies' line, the harasser's flip, the punch on HARD, the
-missions' starts, and the tone rules on every brief and voice line.
+sight, the heavies' line, the harasser's flip, the punch on HARD, and
+the tone rules on every voice line.

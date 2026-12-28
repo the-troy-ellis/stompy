@@ -6,6 +6,10 @@
 | Milestone | P2, part 4 (the digger, `09-ground.md`): a rewrite of how the curled digger moves |
 | Depends on | `09-ground.md` (the ground and its density; the digger as built), `01-thunk.md` (every feel row it fires), `../world.md` (the digger is all movement) |
 
+> **Since 2026-12-28** (the clean-up, `../roadmap.md`): what the owner picked is all there is: 8 m tunnels, bored gently, the
+> ball pushed freely, the gyro climbing. The DEVELOPER switches (`DigOpts`) and the
+> old ways behind them are history here.
+
 ## Summary
 
 The curled digger becomes **one physical model of a rolling ball**: a ball with

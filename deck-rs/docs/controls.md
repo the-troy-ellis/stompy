@@ -31,76 +31,25 @@ Menus: D-pad or the left stick moves, A picks, B goes back, left and right
 change a value.
 
 **Developer mode** is on by default while the game is being made (the
-owner, 2026-11-29): every mech and mission is open whatever has been
-cleared, and the main menu has DEVELOPER, the tools' options on the pad.
-DEVELOPER lists its pages, each with how many of its switches differ from
-how the game ships (AS IT SHIPS, or 2 CHANGED); A (or right) opens one, B
-goes back. On a page, left and right change the picked switch, changed
+owner, 2026-11-29): FREE PLAY has the tests too, and the main menu has
+DEVELOPER, the tools' options on the pad.
+DEVELOPER is one page: left and right change the picked switch, changed
 values show in amber, and the bottom says what it does and when it takes:
-right away, or at the next start (2026-12-04, the owner: "developer options
-needs to be organized and cleaned up").
-
-**VIEW**
+right away, or at the next start. A switch that was there to compare goes once
+it's settled, and the loser's code with it (the owner, 2026-12-28: "there are
+plenty of vestigial options to clean up").
 
 - READOUT: the debug readout from the start (View + Y or F3 still toggle it).
   Right away.
-- DETAIL: the models' detail (boxes, medium, full). Right away.
 - CAMERA: the cockpit, or outside following your mech (outside, behind,
   in front). Right away.
 - HOME VIEW: outside your demigod in your own city, or still in the cockpit
   (`specs/30-outside-at-home.md`). Right away.
-- COCKPIT FACE: force what the head shows: the heat states, the faces, a
-  blink, or zoomed in. Right away.
-- DITHER PATTERN: the dither's pattern, BAYER 4X4 (the look) or one of six
-  others to compare it against (`specs/02-look.md`). Right away.
-
-**TESTING**
-
 - AUTOPILOT: the mech flies itself (the demo pilot). Right away.
 - TEST FOE and TEST FOE AT: an aware foe of that kind, that far in front
   of you at the start. Next start.
 - SEED: a fixed seed for Free Play and battles, or a new one each time.
   Next start.
-
-**MECHS**
-
-- DASH: ON (the default) or OFF, the dash on the left stick's click
-  (`specs/15-dash.md`). Right away.
-
-**DIGGER** (`specs/11-digger-engine.md`)
-
-- BALL STEER: FREE (the default) or FACING, the curled digger in its
-  tunnels. Free, the stick pushes it the way it points, from the camera, as
-  on open ground. Facing, as it was: up drives it on the way it faces,
-  sideways leans it up a wall. Right away.
-- GYRO CLIMB: ON (the default) or OFF. On, the gyro (LT) climbs walls: its
-  buckets cling to anything, pushed at a wall it climbs from still, it hangs
-  on with the stick let go, leans further round a tunnel, and let go of LT
-  on a wall it's off up it. Off, the gyro as it was before. Right away.
-- TUNNEL VIEW: AT 45 (the default, the owner's pick), ABOVE or BEHIND.
-  Above, underground the camera looks down on the digger from over the
-  ground, so its tunnels show against the surface and each other; deep down,
-  it looks down more steeply from further off. At 45, it always looks down
-  at 45° from 18 m off, in the ground if it's deep. Behind, as it was: back
-  along its tunnel. Right away.
-- TUNNEL SIZE: the digger's tunnels 6 M, 8 M (the default, the owner's pick)
-  or 10 M across. Next start.
-- GENTLE BORE: boring at speed, the digger turns and pitches no tighter than
-  a ball can ride, so its tunnels come out as gentle curves; slow, it
-  turns quicker, nearly on the spot from a stop. On by default (the
-  owner's pick); off to bore sharply. Next start.
-
-**GROUND** (`specs/09-ground.md`)
-
-- GROUND: NEW (diggable, the default) or OLD (the height map, nothing
-  digs). Next start.
-- GROUND DETAIL: 2 M (the default) or 4 M, the diggable ground's cells.
-  Next start.
-- GROUND TEST: press A to measure the diggable ground (part 1); the lines
-  show under the switches while it's picked and are saved as
-  `~/.config/stompy-rs/ground-test.txt`. It takes a few seconds.
-
-**CITY**
 
 - BUILDING: AUTO (IT BUILDS ITSELF, the default) or PLACE (YOU PICK), how
   the cities' buildings come (`specs/13-furnace-and-surgeon.md`). On AUTO
@@ -115,15 +64,23 @@ digger, a new body from the surgeon, an ember and the rival's city. What to do
 next is on the screen with the buttons for it, the pad's or the keys'. For the
 tools: `--tour`, `--tour-at K`.
 
-In developer mode, FREE PLAY also has **PUNCHERS ONLY** (the owner,
-2026-11-29, for testing): you and everyone else are PURPLE PUNCHERs with
-every gun and the fusion cannon taken off, only the wrecking-ball fists
-left. It works with the allies, enemies and WATCH settings, and skips
-picking a mech.
+**FREE PLAY** starts with PLAY, what it is (2026-12-28; it was a switch each,
+which overrode one another). Under it is only what makes a difference to it,
+and a line saying what it is.
 
-And **DIGGER** (`specs/09-ground.md`, part 4): you play the digger, a
-placeholder ball, instead of a mech. Free play as a sandbox: the enemies
-are there to trip, and it never ends.
+| PLAY | |
+|---|---|
+| CITY | Your two cities, their furnaces and surgeons, and a rival's. Never ends. |
+| BATTLE | You against up to 128 foes, with allies or without. |
+| WATCH | The same battle, with a free camera (below). |
+| DIGGER | You in the digger (below). Never ends. |
+| CITY TEST, FACTORY TEST, PUNCHERS ONLY, STRESS TEST | Developer mode's, to test with (below). |
+
+ENEMIES can be 0, for a quiet look round, in everything that isn't a battle.
+
+**PUNCHERS ONLY** (the owner, 2026-11-29, for testing): you and everyone else
+are PURPLE PUNCHERs with every gun and the fusion cannon taken off, only the
+wrecking-ball fists left.
 
 In a city (any city, yours or a rival's), walk slowly, under half your top
 speed, and your demigod picks its way round the homes: its feet land clear of
@@ -152,20 +109,19 @@ furnace, the priests round the temple, the overseers by the wall
 works, a temple, a watch house ("Inside, the shapes"). You
 start in your demigod past the sprawl's edge, facing it; ENEMIES sets how many come (0 for a quiet look round). The
 wall stops you; walk in through a gate (the great one, on the temple's
-spoke, takes any demigod). It comes before
-CITY and DIGGER, and never ends.
+spoke, takes any demigod). It
+never ends.
 
 And **STRESS TEST** (the owner, 2026-12-10: "i want to always have a perf
 stress test scenario"): the worst case, to measure. CITY TEST's city with
 every home burning and every bed full, and as many demigods as the game
 holds fighting through it, topped up as they fall. You watch it with the
-free camera; hold View and press Y (or F3) for the readout. It comes before
-everything else on that page (`specs/04-big-battles.md`, "The stress
-test").
+free camera; hold View and press Y (or F3) for the readout. (`specs/04-big-battles.md`, "The
+stress test").
 
 And **FACTORY TEST** (2026-12-26, `specs/27-the-factory-city.md`): one city
-of yours and no rival, to see how fast you can get it making BARRYs. It comes
-before CITY TEST. Its controls are the surgeon's, below.
+of yours and no rival, to see how fast you can get it making BARRYs. Its
+controls are the surgeon's, below.
 
 In developer mode the title screen and main menu also show the version and
 which build it is, bottom right: the CI run's number and its commit (`0.2.0  BUILD 57
@@ -185,7 +141,7 @@ to the title. `--screen changes` opens it with all of them, for screenshots.
 SETTINGS, DEVELOPER MODE turns it all off. A tools run's flags always win
 over these.
 
-### Watching a battle (Free Play, VIEW: WATCH)
+### Watching a battle (Free Play, WATCH)
 
 | Pad | Keys and mouse | |
 |---|---|---|
@@ -200,7 +156,7 @@ over these.
 Your own mech is parked off the field and nobody targets it; the battle ends
 when either side is gone.
 
-### The digger (Free Play, DIGGER: ON)
+### The digger (Free Play, DIGGER)
 
 Third person. Your mech is parked off the field and nobody targets it. The
 digger starts standing: it walks on its feet, slow and sure-footed, and curls
@@ -209,9 +165,9 @@ up into a ball to roll, dig and ride its tunnels.
 | Pad | Keys and mouse | On the surface | Underground |
 |---|---|---|---|
 | X | R | Curl up into a ball, or stand up (rolling fast, it brakes first, then stands). Standing, it walks; curled, it rolls. Curling from standing it leaps, the way the left stick points (or the way it faces), about 7 m, and lands rolling. | |
-| LT held | F, or the middle button | The gyro: it curls and spins up the wheel in its middle (the SPIN bar, full in 0.8 s). Still, it braces and spins in place (the left stick aims it); moving, it rolls on as a wheel, upright (a free ball rolls any way, and knocked hard bounces and tumbles; on the gyro it doesn't), leaning into curves, glancing off tunnel walls without losing speed, steering stiffer, and it climbs walls (DEVELOPER's GYRO CLIMB, on by default): its buckets hold it to anything, overhangs and a tunnel's roof too. Pushed at a wall (within 3 m, even from still) it rolls up it; the stick let go, it hangs there. Leaning in a tunnel takes it up round toward the roof. Held on the move, it builds speed, about 13 km/h a second, past its usual top to 212 km/h in a tunnel (less in the open: about 11 km/h a second, to 138); past its top, the hands buzz harder, the view shudders, streaks rush past and the ball smears. Let go and the spin dumps: from still a launch up to 108 km/h, moving a burst of 50 km/h more on top, in a tube off along it at once, hanging on a wall off up it, in the air held till it lands and then off it goes. A blip does nothing. | |
+| LT held | F, or the middle button | The gyro: it curls and spins up the wheel in its middle (the SPIN bar, full in 0.8 s). Still, it braces and spins in place (the left stick aims it); moving, it rolls on as a wheel, upright (a free ball rolls any way, and knocked hard bounces and tumbles; on the gyro it doesn't), leaning into curves, glancing off tunnel walls without losing speed, steering stiffer, and it climbs walls: its buckets hold it to anything, overhangs and a tunnel's roof too. Pushed at a wall (within 3 m, even from still) it rolls up it; the stick let go, it hangs there. Leaning in a tunnel takes it up round toward the roof. Held on the move, it builds speed, about 13 km/h a second, past its usual top to 212 km/h in a tunnel (less in the open: about 11 km/h a second, to 138); past its top, the hands buzz harder, the view shudders, streaks rush past and the ball smears. Let go and the spin dumps: from still a launch up to 108 km/h, moving a burst of 50 km/h more on top, in a tube off along it at once, hanging on a wall off up it, in the air held till it lands and then off it goes. A blip does nothing. | |
 | RT held | Left button held | The buckets out: digging engaged (it curls up if it's standing). Pushing into a wall or bank, it bores into it at the right stick's angle; the right stick tilted down digs it in where it is. | Bores the way it faces, at the right stick's angle. Let go and the buckets go in: it gets on its tunnel's path and rides it (below). Pressed again in a tunnel, it bores on from where it is. |
-| Left stick | W A S D | Points where to go, relative to the camera: it turns that way and goes (pulled back, it turns round and comes toward the camera; rolling fast, it brakes first). Standing, it walks and stops where it's let go, even on a slope. Curled, it's a ball: pushed the way the stick points, it rolls any way at all, faster downhill, and slows when let go; turning is pushing against the way it's going, so at speed it swings round wide. On the gyro it's a wheel instead: it turns to face where the stick points and grips across its way. Curled and held into a wall, it climbs it (at the angle it's held), over the top, and drops off when let go. | Boring: up pushes; sideways steers and creeps it on as it turns (slow, it turns quicker: stopped in a tunnel, buckets out, pushed toward a branch, it comes round in about a second and a half and bores off). Rolling in a tunnel (freely, against its walls: there's no track): as on open ground, pushed the way the stick points, from the camera, which looks along the tunnel (not the way the ball rocks across it) and round the bends ahead: up rolls it on, back slows it and rolls it back toward the camera (let go rolling back, the camera comes round behind it), sideways leans it up that side of the wall and holds it there (leaning into a bend's outside wall carves it and gains speed), and let go it swings back down. Held on round a bend, it rides up the outside wall as far as the bend throws it, and back down after; let go, it swings up and settles. On the gyro, leaning takes it further round, toward the roof. Where tunnels meet, the camera keeps to the one it was on. (DEVELOPER's BALL STEER: FACING, as it was: up drives it on the way it faces, sideways is the line it rides, full over about 70°, held back it brakes and stays facing on, stopped, let go and pulled back again, it turns round.) At a fork, the line it rides picks the way on: up a side wall, that side's branch; in the middle, the straightest; hopped at speed, a branch rising out of the roof. A fork coming is told with a chime and a tick in the hands, FORK and its distance on the screen with an arrow the way it would take, and the view looking a little that way. A tunnel's mouth funnels it in when it rolls at it. |
+| Left stick | W A S D | Points where to go, relative to the camera: it turns that way and goes (pulled back, it turns round and comes toward the camera; rolling fast, it brakes first). Standing, it walks and stops where it's let go, even on a slope. Curled, it's a ball: pushed the way the stick points, it rolls any way at all, faster downhill, and slows when let go; turning is pushing against the way it's going, so at speed it swings round wide. On the gyro it's a wheel instead: it turns to face where the stick points and grips across its way. Curled and held into a wall, it climbs it (at the angle it's held), over the top, and drops off when let go. | Boring: up pushes; sideways steers and creeps it on as it turns (slow, it turns quicker: stopped in a tunnel, buckets out, pushed toward a branch, it comes round in about a second and a half and bores off). Rolling in a tunnel (freely, against its walls: there's no track): as on open ground, pushed the way the stick points, from the camera, which looks along the tunnel (not the way the ball rocks across it) and round the bends ahead: up rolls it on, back slows it and rolls it back toward the camera (let go rolling back, the camera comes round behind it), sideways leans it up that side of the wall and holds it there (leaning into a bend's outside wall carves it and gains speed), and let go it swings back down. Held on round a bend, it rides up the outside wall as far as the bend throws it, and back down after; let go, it swings up and settles. On the gyro, leaning takes it further round, toward the roof. Where tunnels meet, the camera keeps to the one it was on. At a fork, the line it rides picks the way on: up a side wall, that side's branch; in the middle, the straightest; hopped at speed, a branch rising out of the roof. A fork coming is told with a chime and a tick in the hands, FORK and its distance on the screen with an arrow the way it would take, and the view looking a little that way. A tunnel's mouth funnels it in when it rolls at it. |
 | Right stick up and down, or the gyro | The mouse up and down, or Up and Down | With the buckets out, tilted down, dig in at that angle. | Boring: the digging angle, up or down, as steep as 66° at full tilt; centred, level, so it holds its depth. Dug up through the surface, it comes out. |
 | A | Space | Hop, off whatever it's on (standing, a jump; it lands on its feet; on a wall, away from it). | Boring: burst straight up and out, from any depth. In a tunnel: hop. |
 | B | C | With the buckets out, dive in: steeply, down under a roof, then at the right stick's angle. | |
@@ -227,7 +183,7 @@ robots come for it, more of them the more you clear
 
 A pit or a caved-in tunnel under a demigod knocks it down.
 
-### Up at a city's surgeon (Free Play, CITY: ON)
+### Up at a city's surgeon (Free Play, CITY)
 
 `specs/13-furnace-and-surgeon.md`. You start up at your first city's
 surgeon. (The crane and its hook are gone: the owner, 2026-12-03.)

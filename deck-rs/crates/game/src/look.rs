@@ -64,19 +64,13 @@ fn lum(c: [f32; 3]) -> f32 {
 /// horizon), so every place spreads over its whole ramp whatever its light.
 pub fn look_for(g: &Game) -> ([[f32; 3]; RAMP], [f32; 3]) {
     let b = g.biome.i();
-    let (a, z, t) = match (g.ramp_tod, g.ramp) {
-        (Some((a, z)), Some((_, _, secs))) => (a, z, (g.time / secs).min(1.)),
-        _ => (g.time_of_day, g.time_of_day, 0.),
-    };
-    let (ra, rz) = (&RAMPS[b][slot(a)], &RAMPS[b][slot(z)]);
+    let ramp = &RAMPS[b][slot(g.time_of_day)];
     let mut cols = [[0.; 3]; RAMP];
-    for (i, c) in cols.iter_mut().enumerate() {
-        let (x, y) = (rgb(ra.cols[i]), rgb(rz.cols[i]));
-        *c = [0, 1, 2].map(|k| x[k] + (y[k] - x[k]) * t);
+    for (c, &of) in cols.iter_mut().zip(&ramp.cols) {
+        *c = rgb(of);
     }
-    let gamma = ra.gamma + (rz.gamma - ra.gamma) * t;
+    let gamma = ramp.gamma;
     let (p, l) = (&PALS[b], g.pal);
-    // g.pal is the light now, already blended along any ramp.
     let shade = lum(l.shade);
     let lo = lum(l.zen).min(lum(p.rock) * 0.2 * shade);
     let hi = lum(l.hor).max(lum(p.high) * 1.1 * shade);

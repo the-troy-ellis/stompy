@@ -193,13 +193,6 @@ fn no_dash_when_it_cant() {
     g.events.clear();
     update(&mut g, &press(1., 0.), DT);
     assert_eq!(sfx_count(&g, "dash"), 1);
-    // DEVELOPER's DASH OFF: a press does nothing at all, and it's kept through a reset.
-    let mut g = aim_game(Ch::Kestrel);
-    g.no_dash = true;
-    update(&mut g, &press(1., 0.), DT);
-    assert!(g.p().dash.is_none());
-    city_mode(&mut g);
-    assert!(g.no_dash);
 }
 
 #[test]

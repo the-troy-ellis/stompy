@@ -13,7 +13,6 @@ use crate::math::*;
 use crate::mech::step_mech;
 use crate::melee::{can_punch, melee_press, melee_target, melee_tick};
 use crate::missiles::{cycle_target, fire_cat, missile_trigger, steer_volley};
-use crate::state::blend_pal;
 use crate::voice::voice;
 
 /// Mechs don't walk through each other.
@@ -42,8 +41,8 @@ fn apart(g: &mut Game) {
         }
     }
 }
-/// ELIMINATE: the match is won when no enemy is left.
-fn tick_objectives(g: &mut Game) {
+/// The battle is won when no enemy is left.
+fn tick_over(g: &mut Game) {
     if g.state != State::Play {
         return;
     }
@@ -119,9 +118,6 @@ fn drive(g: &mut Game, i: &Input, dt: f32) {
 }
 pub fn update(g: &mut Game, i: &Input, dt: f32) {
     g.time += dt;
-    if let Some((a, b, secs)) = g.ramp {
-        g.pal = blend_pal(&a, &b, (g.time / secs).min(1.)); // dusk into night
-    }
     g.cbeams.clear();
     g.glows.clear();
     g.frame += 1;
@@ -270,7 +266,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     laser_glows(g, dt);
     apart(g);
     crate::city::solid(g);
-    tick_objectives(g);
+    tick_over(g);
     step_bursts(g, dt);
     step_shots(g, dt);
     step_dying(g, dt);

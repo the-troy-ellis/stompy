@@ -92,7 +92,7 @@ fn the_stress_test_starts_full_and_stays_full() {
 #[ignore]
 fn stress_cost() {
     let mut g = Game::new(5);
-    (g.grid_ground, g.grid_fine) = (true, true);
+    g.grid_ground = true;
     stompy_sim::stress::start(
         &mut g,
         Biome::Dusk,

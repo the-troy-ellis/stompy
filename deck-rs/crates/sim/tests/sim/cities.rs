@@ -156,7 +156,7 @@ fn losing_your_demigod_takes_you_back_up_not_out() {
 /// A city game on the diggable ground, 2 m a corner as it's played.
 fn city_ground_game(seed: u32) -> Game {
     let mut g = Game::new(seed);
-    (g.grid_ground, g.grid_fine) = (true, true);
+    g.grid_ground = true;
     start_free_play(
         &mut g,
         Biome::Dusk,
@@ -256,7 +256,7 @@ fn digging_a_street_cuts_through_its_paving() {
 /// Free Play's CITY TEST on the diggable ground, as the game starts it.
 fn city_test_game(seed: u32, foes: usize) -> Game {
     let mut g = Game::new(seed);
-    (g.grid_ground, g.grid_fine) = (true, true);
+    g.grid_ground = true;
     start_free_play(
         &mut g,
         Biome::Dusk,

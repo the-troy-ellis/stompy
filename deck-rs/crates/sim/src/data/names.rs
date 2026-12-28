@@ -85,13 +85,6 @@ pub fn chassis_kit(c: Ch) -> &'static str {
         Ch::Sniper1 => "BIG BONKER - ANGRY ZAPPER - LIL ZAPPER - OOPS BUTTON",
     }
 }
-/// Act I's, the owner's.
-pub const MISSION_NAMES: [&str; 4] = [
-    "LIL SNOOZERS",
-    "TOWER TOPPLER",
-    "HELPLESS LIL BUDDIES",
-    "FOUR LEGS BAD",
-];
 pub fn cat_label(c: Cat) -> &'static str {
     ["ENERGY", "BALLISTIC", "MISSILE", "FUSION"][c.i()]
 }

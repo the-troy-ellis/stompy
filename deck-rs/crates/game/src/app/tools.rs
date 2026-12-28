@@ -50,10 +50,6 @@ pub struct Args {
     pub cockpit_pose: Option<u8>,
     /// An aware foe of this chassis (selector order), this many metres in front of you (tools).
     pub foe_near: Option<(usize, f32)>,
-    /// Play on the old height map, not the diggable ground (tools).
-    pub old_ground: bool,
-    /// The diggable ground at 4 m instead of 2 (tools).
-    pub coarse_ground: bool,
     /// Blast this many craters round you at the start (tools: to look at the dug ground).
     pub craters: usize,
     /// Free play in this place (tools: to look at its layers).
@@ -75,15 +71,8 @@ pub struct Args {
     pub dig_air: bool,
     /// Curled at the foot of a trench's wall, climbing it, the stick held (tools).
     pub dig_climb: bool,
-    /// The digger's tunnels this wide (radius, m), bored gently (tools; DEVELOPER's TUNNEL SIZE,
-    /// GENTLE BORE).
-    pub tunnel_r: Option<f32>,
     /// A tunnel that forks, a branch off to the left, ridden leaning left (tools).
     pub dig_fork: bool,
-    /// The digger's camera underground: 0 above, 1 at 45, 2 behind (tools; DEVELOPER's TUNNEL
-    /// VIEW).
-    pub tunnel_view: Option<usize>,
-    pub gentle: bool,
     /// The cities' buildings come this way (tools; DEVELOPER's BUILDING).
     pub build: Option<stompy_sim::print::Build>,
     /// The left stick held this way, left and ahead, through the skip and after (tools).
@@ -111,9 +100,7 @@ pub struct Args {
     pub ore_bore: bool,
     /// Look at the digger from this many radians round from its nose (tools).
     pub dig_view: Option<f32>,
-    /// The dither's pattern for this run (tools; `dither.rs`).
-    pub pattern: Option<usize>,
-    /// A scene with everything the dither touches, to compare its patterns on (tools).
+    /// A scene with everything the dither touches, to check it on (tools).
     pub dither_look: bool,
     /// BARRY (you, standing still) and a PURPLE PUNCHER coming for it, watched from the side
     /// (tools: clips of a punch); and no HUD at all (tools: shots to show people).
@@ -224,9 +211,6 @@ pub(super) fn apply(app: &mut App, a: Args) {
     if let Some(d) = a.dither {
         app.prefs.dither = d.min(3);
     }
-    if let Some(k) = a.pattern {
-        app.scene.pattern = k.min(crate::dither::N - 1);
-    }
     if let Some(k) = a.mech {
         app.sel = k % Ch::N;
         app.prefs.chassis = MECH_ORDER[app.sel];
@@ -241,9 +225,7 @@ pub(super) fn apply(app: &mut App, a: Args) {
     app.home_look = a.home;
     app.g.stroll.allow = a.home.is_some();
     if a.free || a.battle.is_some() {
-        app.prefs.mission = None;
-        app.g.grid_ground = !a.old_ground;
-        app.g.grid_fine = !a.coarse_ground;
+        app.g.grid_ground = true;
         let seed = if a.seed != 0 { a.seed } else { 7 };
         if let Some((allies, foes)) = a.battle {
             start_battle(
@@ -275,15 +257,8 @@ pub(super) fn apply(app: &mut App, a: Args) {
             );
         }
         if a.digger {
-            if let Some(r) = a.tunnel_r {
-                app.g.dig_opts.tunnel_r = r;
-            }
-            app.g.dig_opts.gentle |= a.gentle;
             dig_mode(&mut app.g);
             app.dig_orbit = a.dig_view;
-            app.tool_view = a
-                .tunnel_view
-                .map(|v| crate::digcam::TunnelView::ALL[v.min(2)]);
             app.dig_hold = a.dig_dive;
             if a.dig_fast {
                 fast_tube(&mut app.g);
@@ -537,7 +512,7 @@ fn fast_tube(g: &mut stompy_sim::Game) {
     let f = v3(h.sin(), 0., h.cos());
     let o = v3(p.x, g.ter.undug(p.x, p.z) - 12., p.z);
     let path: Vec<V3> = (0..500).map(|k| o + f * (k as f32 * 2.)).collect();
-    let r = g.dig_opts.tunnel_r;
+    let r = stompy_sim::digger::TUNNEL_R;
     for w in path.windows(2) {
         g.ter.dig(w[0], w[1], r);
     }
@@ -560,7 +535,7 @@ fn surf_tube(g: &mut stompy_sim::Game) {
         let a = k as f32 / 40. * 2.5;
         o + l * (-(1. - a.cos()) * 30.) + f * (30. + a.sin() * 30.)
     }));
-    let r = g.dig_opts.tunnel_r;
+    let r = stompy_sim::digger::TUNNEL_R;
     for w in path.windows(2) {
         g.ter.dig(w[0], w[1], r);
     }
@@ -581,7 +556,7 @@ fn fork_tube(g: &mut stompy_sim::Game) {
     let (h, p) = (d.heading, d.pos);
     let (f, l) = (v3(h.sin(), 0., h.cos()), v3(h.cos(), 0., -h.sin()));
     let o = v3(p.x, g.ter.undug(p.x, p.z) - 14., p.z);
-    let r = g.dig_opts.tunnel_r;
+    let r = stompy_sim::digger::TUNNEL_R;
     let on: Vec<V3> = (0..=45).map(|k| o + f * (k as f32 * 2.)).collect();
     let branch = (f + l * 0.55).norm();
     let off: Vec<V3> = (0..=20)
@@ -779,7 +754,7 @@ fn ore_bore(g: &mut stompy_sim::Game) {
     let from = d.pos;
     g.chunks.retain(|c| (c.pos - at).len() > 14.);
     stompy_sim::ore::lay(g, at, stompy_sim::ore::Size::Big, 2);
-    g.ter.dig(from, from, g.dig_opts.tunnel_r);
+    g.ter.dig(from, from, stompy_sim::digger::TUNNEL_R);
 }
 /// The tools' `--ore-look`: a middling chunk of ore dug out of the ground 24 m from the digger's
 /// camp, a small one by it, and a camera up over the pit looking across it to the camp.
