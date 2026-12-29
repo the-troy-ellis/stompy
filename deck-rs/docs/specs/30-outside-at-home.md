@@ -69,6 +69,20 @@ trigger takes you in facing where you looked, and fires only then; by hand; a fo
 all eight ways, turned to go, carefully or at a run; feet never slide; 30 seconds of ambling among homes
 breaks nothing.
 
+## Played (2026-12-29)
+
+The owner: "So the third person view has potential.  It will need work but with the right feel and the
+right detail in the city i think it can work". Then: "The controls and movement feels very wonky.
+Switching back and forthe between first person and third person is also broken and it would stay in third
+person after switching" (`../bugs.md`, 21).
+
+Measured, BARRY and two others, in the outside view alone:
+
+- The stick held to a side and the view left alone, the view turns 46 degrees a second, and the way it
+  walks turns with it: a full circle in 8 s.
+- Asked to turn right round, it's under half its walk for 0.8 to 1 s, and 1.5 to 1.7 s till it's going the new way.
+- The shacks aren't it: walked straight at them it's off its line for 1 to 3 s of 9 to 20.
+
 ## Ask the owner
 
 1. Is it nice just being there?

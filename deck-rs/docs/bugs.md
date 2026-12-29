@@ -12,6 +12,7 @@ under the entry, marked as a note, but changes no code for it.
 
 | # | What happened | Where | Found |
 |---|---|---|---|
+| 21 | Switching back and forth between first person and third person is broken: it would stay in third person after switching. (Note, 2026-12-29: reproduced with DEVELOPER's CAMERA left on BEHIND, which is saved: going in puts the cockpit's HUD up, but `App::watch`'s camera draws in place of the cockpit, fixed to the legs' heading, so pushing sideways whips the view round. With CAMERA on COCKPIT it goes in and out. Whether the owner's Deck had it on isn't confirmed. Also, by design: 5 s after a trigger takes you in, the view comes out again by itself.) | At home, going into the cockpit | 2026-12-29 |
 | 17 | A home is flattened before the demigod's feet touch it. (Note: the same fault as bug 16, seen in the code while fixing it: `wreck::from_air` goes by the body's place plus half a metre, but in the air the feet hang 1.4 m higher than that, times its scale, so BARRY's are about 1.9 m over the roof when it goes and SLOWPOKE's about 2.5 m.) | Cities, coming down on a home from the air, every time | 2026-12-25 |
 
 ## Fixed
