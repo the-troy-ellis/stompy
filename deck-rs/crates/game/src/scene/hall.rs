@@ -88,8 +88,6 @@ impl Scene {
         let light = |gl: &Gl, near, far| gl.light([l.x, l.y, l.z], [1.; 3], DUSK, near, far);
         light(gl, 30., 210.);
         gl.look(self.cell, &ramp, tone);
-        self.frame = self.frame.wrapping_add(1);
-        gl.pattern(self.pattern, self.frame);
         gl.world(false);
         gl.depth(true, true);
         gl.mode(Mode::Lit);

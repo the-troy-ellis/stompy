@@ -61,6 +61,10 @@ pub struct Input {
     pub py: f32,
     /// X held: the city, all of it (only the HUD reads it).
     pub city: bool,
+    /// At home (docs/specs/30-outside-at-home.md): the dash held, a run; and a press, out of
+    /// your demigod's eye or back in.
+    pub run: bool,
+    pub view: bool,
 }
 
 /// A sound the sim asks for.
@@ -879,18 +883,15 @@ pub struct Game {
     pub bob_in: Spring,
     pub zoom: bool,
     pub reduced_motion: bool,
-    /// Play on the diggable ground (docs/specs/09-ground.md), not the old height map. Kept when a
-    /// match starts, like the difficulty.
+    /// Play on the diggable ground (docs/specs/09-ground.md), as the game does; without it, a
+    /// height map (quicker to make: most tests, and behind the menus). Kept when a match starts,
+    /// like the difficulty.
     pub grid_ground: bool,
-    /// The diggable ground at 2 m, not 4 (DEVELOPER, GROUND DETAIL). Kept the same way.
-    pub grid_fine: bool,
-    /// How the digger's tunnels are bored and ridden (DEVELOPER's). Kept the same way.
-    pub dig_opts: crate::digger::DigOpts,
     /// How the cities' buildings come (docs/specs/13-furnace-and-surgeon.md; DEVELOPER's
     /// BUILDING): by themselves, or placed by you. Kept the same way.
     pub build: crate::print::Build,
-    /// No dashing (docs/specs/15-dash.md; DEVELOPER's DASH OFF). Kept the same way.
-    pub no_dash: bool,
+    /// At home, outside your demigod (docs/specs/30-outside-at-home.md).
+    pub stroll: crate::stroll::Stroll,
     /// The demo, and how far along it is (`tour.rs`); none outside it.
     pub tour: Option<crate::tour::Tour>,
     /// The stress test is on (`stress`): it keeps itself at its worst; when it next tops itself
@@ -945,15 +946,10 @@ pub struct Game {
     pub time_of_day: TimeOfDay,
     pub weather: Weather,
     pub pal: Light,
-    pub ramp: Option<(Light, Light, f32)>,
-    /// The times of day a ramp runs between (the renderer blends their palettes the same way).
-    pub ramp_tod: Option<(TimeOfDay, TimeOfDay)>,
     pub rng: Rng,
     pub events: Vec<Event>,
     pub input: Input,
     pub diff: Diff,
-    /// The mission (an index into MISSIONS), or Free Play.
-    pub mission: Option<usize>,
     pub stats: Stats,
     pub farthest_shove: f32,
     /// How many times you fell.

@@ -57,7 +57,6 @@ fn on_the_diggable_ground_feet_stand_on_it_and_never_slide() {
 fn the_fine_ground_is_2_m_and_digs_rounder() {
     let mut g = Game::new(8);
     g.grid_ground = true;
-    g.grid_fine = true;
     start_free_play(
         &mut g,
         Biome::Dusk,
@@ -225,7 +224,7 @@ fn each_place_digs_its_own_layers() {
 fn sand_slumps_into_a_crater_and_feet_on_it_follow_it_down() {
     // On the fine ground (the game's own), where the sand is a cell or two deep.
     let mut g = Game::new(10);
-    (g.grid_ground, g.grid_fine) = (true, true);
+    g.grid_ground = true;
     start_free_play(
         &mut g,
         Biome::Dusk,
@@ -267,7 +266,7 @@ fn sand_slumps_into_a_crater_and_feet_on_it_follow_it_down() {
 /// The diggable ground at 2 m, as played (`grid_game`'s is 4 m).
 fn fine_game(seed: u32) -> Game {
     let mut g = Game::new(seed);
-    (g.grid_ground, g.grid_fine) = (true, true);
+    g.grid_ground = true;
     start_free_play(
         &mut g,
         Biome::Dusk,

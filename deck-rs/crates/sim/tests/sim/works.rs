@@ -8,7 +8,7 @@ use stompy_sim::works::{self, Doing, Gone};
 
 pub(crate) fn factory(seed: u32) -> Game {
     let mut g = Game::new(seed);
-    (g.grid_ground, g.grid_fine) = (true, true);
+    g.grid_ground = true;
     let (b, t, w) = (Biome::Dusk, TimeOfDay::Dusk, Weather::Clear);
     start_free_play(&mut g, b, t, w, 0, seed, Ch::Kestrel, Diff::Normal, false);
     stompy_sim::state::factory_test(&mut g);

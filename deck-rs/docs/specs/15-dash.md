@@ -6,6 +6,8 @@
 | Milestone | M1 (played, then tuned): step 2 of the Titanfall feel |
 | Depends on | `14-aim-and-walk.md` (the way it walks, as the view faces), `jets.rs` (the fuel, the landing), `12-mech-drive.md` (it walks on at the speed it lands with), `01-thunk.md` (two new rows) |
 
+> **Since 2026-12-28** (the clean-up, `../roadmap.md`): DEVELOPER's DASH: OFF (`Game::no_dash`) is gone. Everyone dashes.
+
 ## Summary
 
 A quick burst on the jets, the way the left stick points. It is how a big

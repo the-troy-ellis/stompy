@@ -101,6 +101,11 @@ fn turn_aim(m: &mut Mech, i: &Input, guiding: bool, slow: f32, dt: f32) -> f32 {
         );
     }
     let aim = wrap(aim);
+    face(m, aim);
+    aim
+}
+/// Its aim turned to `aim`.
+pub fn face(m: &mut Mech, aim: f32) {
     // The aim is never held back: past the twist, it drags the legs round (the feet stay put and
     // step to catch up). One that doesn't twist faces the aim, legs and all.
     let max = if twists(m) { TWIST_MAX } else { 0. };
@@ -109,7 +114,6 @@ fn turn_aim(m: &mut Mech, i: &Input, guiding: bool, slow: f32, dt: f32) -> f32 {
         m.yaw = wrap(aim - max * sign(tw));
     }
     m.twist = wrap(aim - m.yaw);
-    aim
 }
 /// Mid-dash (docs/specs/15-dash.md): the aim still turns, but the legs don't swing and the
 /// stick doesn't walk it.

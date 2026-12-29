@@ -26,10 +26,7 @@ pub use hall::{BotAt, HallView};
 pub use shoot::Shot;
 
 /// How far round the line of sight to the digger the ground is dithered away, at the digger's
-/// end (half that at the camera's).
-const CUT_R: f32 = 3.2;
-/// With the camera above (`digcam`'s `HIGH_BACK`), this wide: its tunnel round it and the ones
-/// near it show through the ground.
+/// end (half that at the camera's): its tunnel round it and the ones near it show through.
 const CUT_WIDE: f32 = 9.;
 /// What's pointed out glows this (nobody's paint, on nobody's ground), its beat this quick
 /// (rad/s).
@@ -46,8 +43,9 @@ pub struct Scene {
     /// How much the ground between the camera and the digger is dithered away (0 none, 1 all
     /// it will): eased in while ground blocks the line of sight underground, out when it doesn't.
     cut_k: f32,
-    /// The digger's camera back along its tunnel, as it was (the narrow cut, `CUT_R`).
-    pub tunnel_low: bool,
+    /// Outside your demigod at home: where it stands. What's built between the camera and it is
+    /// dithered away (docs/specs/30-outside-at-home.md).
+    pub see_through: Option<V3>,
     /// The cockpit's own guns this frame: where the real muzzle is (the sim fires from it) and
     /// where the drawn barrel's tip is, so your beams leave the barrels you see (bug 2).
     cockpit_guns: Vec<(V3, V3)>,
@@ -77,10 +75,6 @@ pub struct Scene {
     jitter: f32,
     /// The dither's cell in pixels (0: smooth), from SETTINGS.
     pub cell: u32,
-    /// The dither's pattern (`dither.rs`; 0 is the look), from DEVELOPER or `--pattern`.
-    pub pattern: usize,
-    /// Frames drawn, for a pattern that changes every frame.
-    pub frame: u32,
     /// Model detail: 0 the boxes, 1 or 2 the detailed models where there are some.
     pub detail: u8,
     /// Each home's meshes, by its seed, storeys, side and finish (rich inside a wall;
@@ -435,12 +429,10 @@ impl Scene {
             tan_y: 0.5,
             aspect: 1.6,
             cut_k: 0.,
-            tunnel_low: false,
+            see_through: None,
             up: v3(0., 1., 0.),
             jitter: 0.,
             cell: 2,
-            pattern: 0,
-            frame: 0,
             detail: 2,
             anims: vec![],
             rags: vec![],
@@ -570,8 +562,7 @@ impl Scene {
             self.cut_k = 0.;
         }
         if let Some(at) = cut {
-            let r = if self.tunnel_low { CUT_R } else { CUT_WIDE };
-            gl.cut(at, r, self.cut_k);
+            gl.cut(at, CUT_WIDE, self.cut_k);
         }
         gl.world(true);
         if let Some(gfx) = &self.grid_gfx {
@@ -748,8 +739,6 @@ impl Scene {
         gl.light(g.pal.light, g.pal.shade, hor, fog[0], fog[1]);
         gl.sky(zen, hor);
         gl.look(self.cell, &ramp, tone);
-        self.frame = self.frame.wrapping_add(1);
-        gl.pattern(self.pattern, self.frame);
         gl.world(false);
         gl.mode(Mode::Sky);
         gl.depth(false, false);
@@ -819,7 +808,16 @@ impl Scene {
         }
         self.draw_ore(gl, g, eye, fog[1]);
         self.draw_bots(gl, g, eye, fog[1]);
+        if let Some(at) = self.see_through {
+            self.flush(gl);
+            let tall = g.p().geo.height * g.p().ch.scale;
+            gl.cut(at + v3(0., tall * 0.6, 0.), tall * 0.8, 1.);
+        }
         self.draw_cities(gl, g, eye, fog[1]);
+        if self.see_through.is_some() {
+            self.flush(gl);
+            gl.cut(V3::ZERO, 0., 0.);
+        }
         self.draw_debris(gl, g);
         self.draw_shots(g);
         let p = g.p();

@@ -1,9 +1,8 @@
-//! The game around the sim: the screens (title, campaign, free play, mech pick,
+//! The game around the sim: the screens (title, free play, mech pick,
 //! settings, pause, debrief), the locked-60 loop with a fixed sim step, the
 //! effects the sim asks for (sound, the cockpit voice, rumble), and the settings.
 use crate::audio::Audio;
 use crate::controls::*;
-use crate::digcam::TunnelView;
 use crate::freecam::FreeCam;
 use crate::gl::Gl;
 use crate::hud::*;
@@ -23,7 +22,6 @@ pub enum Screen {
     Changes,
     Title,
     Main,
-    Missions,
     Free,
     Mech,
     Settings,
@@ -38,7 +36,7 @@ pub enum Screen {
     Hall,
 }
 /// The hall's row on the main menu.
-const HALL_ROW: usize = 3;
+const HALL_ROW: usize = 2;
 mod dev;
 mod hall;
 mod menus;
@@ -104,12 +102,6 @@ pub struct App {
     tool_run: bool,
     /// Playing the demo (`stompy_sim::tour`).
     tour: bool,
-    /// The ground test on the DEVELOPER screen: frames until it runs (so RUNNING shows first),
-    /// and its lines once done.
-    ground_wait: u8,
-    ground_lines: Vec<String>,
-    /// The DEVELOPER page open (an index into `dev::PAGES`), or the list of pages.
-    dev_page: Option<usize>,
     /// Craters the tools asked for: when, where, how big.
     crater_plan: Vec<(f32, V3, f32)>,
     /// The tools' camera over the first crater.
@@ -123,8 +115,6 @@ pub struct App {
     view: Option<(Cam, f32)>,
     /// The tools' look at the digger from round it.
     dig_orbit: Option<f32>,
-    /// The tools' `--tunnel-view`: the digger's camera as DEVELOPER's TUNNEL VIEW says.
-    tool_view: Option<TunnelView>,
     /// The tools' look at the tiny robots (`--crowd-look`).
     crowd_cam: Option<Cam>,
     /// No HUD at all (`--no-hud`).
@@ -141,6 +131,9 @@ pub struct App {
     dig_walk: bool,
     /// The left stick held this way, sideways and ahead (tools' `--hold`).
     pub(super) hold: Option<(f32, f32)>,
+    /// The view at home, and the tools' `--home`.
+    home_cam: crate::homecam::HomeCam,
+    pub(super) home_look: Option<(f32, f32)>,
     /// The tools' lean while curled and driven ahead (`--dig-fork`: up its left wall).
     pub(crate) dig_lean: f32,
     dig_rev: bool,
@@ -229,23 +222,12 @@ fn effects_msg(g: &mut Game, text: &str, warn: bool) {
 }
 
 // --- the screens --------------------------------------------------------------------------------------
-fn unlocked(p: &Prefs, ch: Ch) -> bool {
-    p.dev || chassis(ch).unlock <= p.cleared
-}
-/// A mission can be picked: developer mode opens them all.
-fn mission_open(p: &Prefs, i: usize) -> bool {
-    p.dev || i as u32 <= p.cleared
-}
 impl App {
     fn click(&mut self) {
         self.audio.click();
         if self.prefs.rumble {
             self.plat.rumble(0.3, 0., 30);
         }
-    }
-    /// Free Play's PUNCHERS ONLY, which is developer mode's.
-    fn punchers_only(&self) -> bool {
-        self.prefs.dev && self.prefs.punchers && !self.digging()
     }
     /// In developer mode, which build this is, bottom right of the title and main menu, so a note
     /// from the Deck can name it.
@@ -256,41 +238,14 @@ impl App {
             self.hud.text(x, h - 40. * s, 1.8 * s, &v, DIM);
         }
     }
-    /// Free Play's DIGGER, developer mode's too: you play the digger, not a mech.
-    fn digging(&self) -> bool {
-        self.prefs.dev
-            && self.prefs.digger
-            && !self.prefs.watch
-            && !self.city_testing()
-            && !self.factory_testing()
-            && !self.stress_testing()
-    }
-    /// Free Play's CITY, developer mode's too: your cities and their surgeons.
-    fn city_on(&self) -> bool {
-        self.prefs.dev
-            && self.prefs.city
-            && !self.prefs.watch
-            && !self.digging()
-            && !self.city_testing()
-            && !self.factory_testing()
-            && !self.stress_testing()
-    }
-    /// Free Play's CITY TEST, developer mode's: one city built out, you at its edge.
-    fn city_testing(&self) -> bool {
-        self.prefs.dev
-            && self.prefs.city_test
-            && !self.prefs.watch
-            && !self.stress_testing()
-            && !self.factory_testing()
-    }
-    /// Free Play's FACTORY TEST, developer mode's: one city you lay out yourself
-    /// (docs/specs/27-the-factory-city.md).
-    fn factory_testing(&self) -> bool {
-        self.prefs.dev && self.prefs.factory && !self.prefs.watch && !self.stress_testing()
-    }
-    /// Free Play's STRESS TEST, developer mode's: the worst case, watched (`stompy_sim::stress`).
-    fn stress_testing(&self) -> bool {
-        self.prefs.dev && self.prefs.stress
+    /// What Free Play plays: the tests are developer mode's.
+    fn play(&self) -> Play {
+        let p = &self.prefs;
+        if Play::picks(p.dev).contains(&p.play) {
+            p.play
+        } else {
+            Play::City
+        }
     }
     /// Developer mode's options, applied to this run (never to a tools run, whose flags rule).
     fn apply_dev(&mut self) {
@@ -299,9 +254,7 @@ impl App {
         }
         let (p, on) = (&self.prefs, self.prefs.dev);
         self.g.build = build_of(p);
-        self.g.no_dash = p.dev && p.dev_no_dash;
-        self.g.dig_opts.free = !(p.dev && p.dev_facing);
-        self.g.dig_opts.climb = !(p.dev && p.dev_no_climb);
+        self.g.stroll.allow = self.outside();
         self.debug = on && p.dev_readout;
         self.demo = on && p.dev_demo;
         self.watch = if on {
@@ -309,126 +262,65 @@ impl App {
         } else {
             None
         };
-        self.scene.detail = if on { p.dev_detail } else { 2 };
-        self.scene.cockpit_pose = if on { p.dev_pose } else { None };
-        self.scene.pattern = if on { p.dev_pattern } else { 0 };
+    }
+    /// Whether the view comes out of your demigod at home (docs/specs/30-outside-at-home.md):
+    /// not in the demo, which says what to do from the cockpit, nor when it flies itself.
+    fn outside(&self) -> bool {
+        let p = &self.prefs;
+        !self.tour && !(p.dev && (p.dev_home_in || p.dev_demo))
     }
     fn start(&mut self) {
-        // The diggable ground, unless developer mode asks for the old one.
-        self.g.grid_ground = !(self.prefs.dev && self.prefs.dev_old_ground);
-        // 2 m unless developer mode asks for 4.
-        self.g.grid_fine = !self.prefs.dev || self.prefs.dev_fine_ground;
+        self.g.grid_ground = true;
         // The cities build themselves, unless developer mode asks for placing.
         self.g.build = build_of(&self.prefs);
-        // The dash, unless developer mode turns it off.
-        self.g.no_dash = self.prefs.dev && self.prefs.dev_no_dash;
-        // The digger's tunnels as they are, unless developer mode asks to try others.
-        let p = &self.prefs;
-        self.g.dig_opts = if p.dev {
-            stompy_sim::digger::DigOpts {
-                tunnel_r: stompy_sim::digger::TUNNEL_SIZES[p.dev_tunnel],
-                gentle: p.dev_gentle,
-                free: !p.dev_facing,
-                climb: !p.dev_no_climb,
-            }
-        } else {
-            Default::default()
-        };
+        self.g.stroll.allow = self.outside();
         let seed = match self.prefs.dev_seed {
             n if self.prefs.dev && n > 0 => n,
             _ => (self.plat.now() * 7919.) as u32 + 13,
         };
         self.g.reduced_motion = self.prefs.reduced_motion;
-        // (the factory test has nobody to fight)
-        let foes = if self.factory_testing() {
-            0
-        } else {
-            self.prefs.foes
+        let p = &self.prefs;
+        let (place, time, ch, diff) = (p.biome, p.time, p.chassis, p.diff);
+        let play = self.play();
+        let foes = match play {
+            _ if !play.foes() => 0,
+            _ if play.ends() => p.foes.max(1),
+            _ => p.foes,
         };
-        match self.prefs.mission {
-            _ if self.tour => stompy_sim::tour::start(&mut self.g, false),
-            Some(m) => start_mission(&mut self.g, m, self.prefs.chassis, self.prefs.diff, false),
-            None if self.stress_testing() => stompy_sim::stress::start(
-                &mut self.g,
-                self.prefs.biome,
-                self.prefs.time,
-                seed,
-                self.prefs.chassis,
-                self.prefs.diff,
-            ),
-            None if self.punchers_only() => {
-                let allies = if self.prefs.watch && self.prefs.allies == 0 {
-                    self.prefs.foes
-                } else {
-                    self.prefs.allies
-                };
-                start_punchers_only(
-                    &mut self.g,
-                    self.prefs.biome,
-                    self.prefs.time,
-                    allies,
-                    self.prefs.foes,
-                    seed,
-                    self.prefs.diff,
-                    false,
-                );
-                if self.prefs.watch {
-                    spectate(&mut self.g);
+        // Watching needs two sides: no allies chosen means as many as the enemies.
+        let allies = match play {
+            Play::Watch if p.allies == 0 => foes,
+            _ => p.allies,
+        };
+        let g = &mut self.g;
+        match play {
+            _ if self.tour => stompy_sim::tour::start(g, false),
+            Play::StressTest => stompy_sim::stress::start(g, place, time, seed, ch, diff),
+            Play::PunchersOnly => {
+                start_punchers_only(g, place, time, allies, foes, seed, diff, false)
+            }
+            Play::Watch => {
+                start_battle(g, place, time, allies, foes, seed, ch, diff, false);
+                spectate(g);
+            }
+            Play::Battle if allies > 0 || foes > 8 => {
+                start_battle(g, place, time, allies, foes, seed, ch, diff, false)
+            }
+            _ => {
+                start_free_play(g, place, time, Weather::Clear, foes, seed, ch, diff, false);
+                match play {
+                    Play::City => city_mode(g),
+                    Play::CityTest => city_test(g),
+                    Play::FactoryTest => factory_test(g),
+                    Play::Digger => dig_mode(g),
+                    _ => {}
                 }
             }
-            None if self.prefs.watch || self.prefs.allies > 0 || self.prefs.foes > 8 => {
-                // Watching needs two sides: no allies chosen means as many as the enemies.
-                let allies = if self.prefs.watch && self.prefs.allies == 0 {
-                    self.prefs.foes
-                } else {
-                    self.prefs.allies
-                };
-                start_battle(
-                    &mut self.g,
-                    self.prefs.biome,
-                    self.prefs.time,
-                    allies,
-                    self.prefs.foes,
-                    seed,
-                    self.prefs.chassis,
-                    self.prefs.diff,
-                    false,
-                );
-                if self.prefs.watch {
-                    spectate(&mut self.g);
-                }
-            }
-            None => start_free_play(
-                &mut self.g,
-                self.prefs.biome,
-                self.prefs.time,
-                Weather::Clear,
-                foes,
-                seed,
-                self.prefs.chassis,
-                self.prefs.diff,
-                false,
-            ),
-        }
-        if self.prefs.mission.is_none() && !self.tour && self.digging() {
-            dig_mode(&mut self.g);
-        }
-        if self.prefs.mission.is_none() && !self.tour && self.city_on() {
-            city_mode(&mut self.g);
-        }
-        if self.prefs.mission.is_none() && !self.tour && self.city_testing() {
-            city_test(&mut self.g);
-        }
-        if self.prefs.mission.is_none() && !self.tour && self.factory_testing() {
-            stompy_sim::state::factory_test(&mut self.g);
         }
         self.god_cam.reset();
         if self.prefs.dev && !self.tour && !self.g.watching() {
             if let Some(k) = self.prefs.dev_foe {
                 place_foe(&mut self.g, k, self.prefs.dev_foe_dist);
-            }
-            if self.prefs.dev_pose == Some(13) {
-                self.g.zoom = true;
             }
         }
         self.cam = self.g.watching().then(|| FreeCam::new(&self.g));
@@ -442,13 +334,6 @@ impl App {
         if !self.g.digging() {
             self.dig_cam = Default::default();
         }
-        let view = self.tool_view.unwrap_or(if self.prefs.dev {
-            TunnelView::ALL[self.prefs.dev_tunnel_view]
-        } else {
-            TunnelView::Above
-        });
-        self.dig_cam.view = view;
-        self.scene.tunnel_low = view == TunnelView::Behind;
         if self.g.surgeon().is_none() {
             self.god_cam.reset();
         }
@@ -480,8 +365,14 @@ impl App {
                 (None, _) => None,
             },
             Seat::Surgeon(c) => Some((self.god_cam.update(&self.g, c, dt), self.god_cam.yaw())),
-            Seat::Mech => None,
+            Seat::Mech => {
+                let cam = self.home_cam.update(&self.g, dt);
+                cam.map(|c| (c, self.g.stroll.yaw))
+            }
         };
+        // (you only see through what's built from out here)
+        self.scene.see_through =
+            (self.g.seat == Seat::Mech && self.view.is_some()).then(|| self.g.p().pos());
     }
     fn resume(&mut self) {
         self.screen = Screen::Play;
@@ -556,16 +447,12 @@ impl App {
             watch: a.watch,
             frame: 0,
             quit: false,
-            ground_wait: 0,
-            ground_lines: crate::groundbench::last(),
-            dev_page: None,
             crater_plan: vec![],
             pit_cam: None,
             dig_cam: Default::default(),
             god_cam: Default::default(),
             view: None,
             dig_orbit: None,
-            tool_view: None,
             crowd_cam: None,
             no_hud: false,
             city_held: false,
@@ -575,6 +462,8 @@ impl App {
             dig_hold: false,
             dig_walk: false,
             hold: None,
+            home_cam: Default::default(),
+            home_look: None,
             dig_lean: 0.,
             dig_rev: false,
             dig_open: None,
@@ -675,6 +564,10 @@ impl App {
                 if let Some((x, y)) = self.hold {
                     (i.turn, i.thr) = (x, y);
                 }
+                if let Some((round, down)) = self.home_look {
+                    self.g.stroll.yaw = self.g.p().yaw + round;
+                    self.g.stroll.tilt = down;
+                }
                 i.missile |= self.dig_rev;
                 if zoom_pressed(&self.raw) && self.g.surgeon().is_none() {
                     self.g.zoom = !self.g.zoom;
@@ -706,6 +599,7 @@ impl App {
                         i.pitch_by,
                     ) = (false, false, false, false, 0., 0.);
                     (i.up, i.next_city, i.place, i.flick) = (false, false, false, 0);
+                    i.view = false;
                 }
                 if n > 0 {
                     let ms = ((self.plat.now() - t_sim) * 1e3 / n as f64) as f32;
@@ -726,16 +620,6 @@ impl App {
                 }
                 if self.g.state == State::Debrief {
                     self.over();
-                    if self.g.won && !self.tour {
-                        if let Some(mi) = self.prefs.mission {
-                            if mi as u32 + 1 > self.prefs.cleared {
-                                self.prefs.cleared = mi as u32 + 1;
-                                if !self.tool_run {
-                                    self.prefs.save();
-                                }
-                            }
-                        }
-                    }
                 }
                 self.events();
             } else {
@@ -804,6 +688,8 @@ impl App {
                     draw_ms: self.draw_ms,
                     pad: self.plat.has_pad(),
                     city: self.city_held,
+                    outside: self.g.seat == Seat::Mech && self.view.is_some(),
+                    iris: crate::homecam::iris(&self.g),
                 };
                 if !self.no_hud {
                     draw_hud(&mut self.hud, &mut self.gl, &self.g, &vp, &o);
@@ -812,7 +698,7 @@ impl App {
                 // The menu's turntable: the chosen mech on the desert, turning.
                 let ch = if self.screen == Screen::Mech {
                     MECH_ORDER[self.sel]
-                } else if self.screen == Screen::Free && self.punchers_only() {
+                } else if self.screen == Screen::Free && self.play() == Play::PunchersOnly {
                     Ch::Puncher
                 } else {
                     self.prefs.chassis
@@ -908,28 +794,33 @@ mod tests {
         assert_eq!(step_in(&ALLY_STEPS, 10, 1), 32); // an odd saved number snaps onto the list
     }
     #[test]
-    fn developer_mode_is_the_default_and_opens_everything() {
+    fn developer_mode_is_the_default_and_has_the_tests() {
         let p = Prefs::default();
         assert!(p.dev, "on by default while the game is being made");
-        assert_eq!(p.cleared, 0);
-        for ch in Ch::ALL {
-            assert!(unlocked(&p, *ch), "{ch:?}");
+        // The tests are picked only in it.
+        assert!(Play::picks(true).contains(&Play::StressTest));
+        assert!(!Play::picks(false).contains(&Play::StressTest));
+        // What's picked is saved, and an old settings file starts at the first.
+        for play in Play::ALL {
+            let p = Prefs {
+                play,
+                ..Prefs::default()
+            };
+            assert_eq!(Prefs::parse(&p.text()).play, play);
+            assert!(play.line().len() <= 50 && play.line() == play.line().to_uppercase());
         }
-        assert!((0..MISSIONS.len()).all(|i| mission_open(&p, i)));
-        // Off, the campaign's locks are back.
-        let off = Prefs { dev: false, ..p };
-        assert!(mission_open(&off, 0) && !mission_open(&off, 1));
-        assert!(Ch::ALL.iter().any(|ch| !unlocked(&off, *ch)));
+        assert_eq!(
+            Prefs::parse("mission=0\nwatch=1\ncleared=3\n").play,
+            Play::City
+        );
     }
     #[test]
     fn developer_options_are_saved_and_read_back() {
         let p = Prefs {
             dev: false,
             dev_readout: true,
-            dev_detail: 1,
             dev_demo: true,
             dev_camera: 2,
-            dev_pose: Some(13),
             dev_foe: Some(5),
             dev_foe_dist: 60.,
             dev_seed: 42,
@@ -937,19 +828,10 @@ mod tests {
         };
         let q = Prefs::parse(&p.text());
         assert!(!q.dev && q.dev_readout && q.dev_demo);
-        assert_eq!(
-            (
-                q.dev_detail,
-                q.dev_camera,
-                q.dev_pose,
-                q.dev_foe,
-                q.dev_seed
-            ),
-            (1, 2, Some(13), Some(5), 42)
-        );
+        assert_eq!((q.dev_camera, q.dev_foe, q.dev_seed), (2, Some(5), 42));
         assert_eq!(q.dev_foe_dist, 60.);
         let none = Prefs::parse(&Prefs::default().text());
-        assert!(none.dev && none.dev_pose.is_none() && none.dev_foe.is_none());
+        assert!(none.dev && none.dev_foe.is_none());
         // An old settings file without the developer lines: developer mode on.
         assert!(Prefs::parse("fov=70\n").dev);
     }

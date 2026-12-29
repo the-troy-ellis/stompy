@@ -1,5 +1,8 @@
 # Backlog, as issues
 
+> **Out of date** (2026-12-28): this is the plan from before the city builder, with
+> its campaign and mechlab. Kept to read; the plan is [roadmap.md](roadmap.md).
+
 Ready to file, labelled `deck`. The milestone is the roadmap's. Sizes: S (an
 afternoon), M (a day or two), L (a week).
 

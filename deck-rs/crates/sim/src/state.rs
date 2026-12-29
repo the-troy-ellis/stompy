@@ -48,10 +48,8 @@ impl Game {
             zoom: false,
             reduced_motion: false,
             grid_ground: false,
-            grid_fine: false,
-            dig_opts: Default::default(),
             build: Default::default(),
-            no_dash: false,
+            stroll: Default::default(),
             tour: None,
             stress: false,
             stress_t: 0.,
@@ -86,13 +84,10 @@ impl Game {
             time_of_day: TimeOfDay::Dusk,
             weather: Weather::Clear,
             pal: PALS[0].day,
-            ramp: None,
-            ramp_tod: None,
             rng: Rng::new(seed),
             events: vec![],
             input: Input::default(),
             diff: Diff::Normal,
-            mission: None,
             stats: Stats::default(),
             farthest_shove: 0.,
             fell: 0,
@@ -116,27 +111,6 @@ pub fn pal_at(b: Biome, t: TimeOfDay) -> Light {
         _ => p.day,
     }
 }
-fn norm3(l: [f32; 3]) -> [f32; 3] {
-    let v = v3(l[0], l[1], l[2]).norm();
-    [v.x, v.y, v.z]
-}
-pub fn blend_pal(a: &Light, b: &Light, t: f32) -> Light {
-    let m = |x: [f32; 3], y: [f32; 3]| {
-        [
-            lerp(x[0], y[0], t),
-            lerp(x[1], y[1], t),
-            lerp(x[2], y[2], t),
-        ]
-    };
-    Light {
-        zen: m(a.zen, b.zen),
-        hor: m(a.hor, b.hor),
-        fog: [lerp(a.fog[0], b.fog[0], t), lerp(a.fog[1], b.fog[1], t)],
-        light: norm3(m(a.light, b.light)),
-        shade: m(a.shade, b.shade),
-    }
-}
-/// How dark it is: 0 (day, dusk, dawn) to 1 (night).
 pub fn darkness(p: &Light) -> f32 {
     clamp(
         (0.8 - (p.shade[0] + p.shade[1] + p.shade[2]) / 3.) / 0.35,
@@ -333,52 +307,33 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
 }
 
 fn reset(g: &mut Game, seed: u32, biome: Biome, time: TimeOfDay, weather: Weather, flat: bool) {
-    let (reduced, diff, grid, fine) = (g.reduced_motion, g.diff, g.grid_ground, g.grid_fine);
-    let (dig_opts, build) = (g.dig_opts, g.build);
-    let no_dash = g.no_dash;
+    let (reduced, diff, grid) = (g.reduced_motion, g.diff, g.grid_ground);
+    let build = g.build;
+    let outside = g.stroll.allow;
     *g = Game::new(seed);
-    (g.dig_opts, g.build) = (dig_opts, build);
-    g.no_dash = no_dash;
+    g.build = build;
+    g.stroll.allow = outside;
     g.reduced_motion = reduced;
     g.diff = diff;
     g.grid_ground = grid;
-    g.grid_fine = fine;
     g.biome = biome;
     g.time_of_day = time;
     g.weather = weather;
     g.pal = pal_at(biome, time);
     g.ter = Terrain::new(seed, flat);
     if grid {
-        let cell = if fine { 2. } else { 4. };
-        g.ter = std::mem::replace(&mut g.ter, Terrain::new(seed, true)).with_grid(cell, biome);
+        g.ter = std::mem::replace(&mut g.ter, Terrain::new(seed, true)).with_grid(2., biome);
     }
 }
-fn polar(bearing: f32, dist: f32) -> (f32, f32) {
-    let a = -bearing * PI / 180.;
-    (a.sin() * dist, a.cos() * dist)
-}
-fn place_foe(g: &mut Game, f: &Foe, i: usize, n: usize) {
-    let (mut x, mut z) = match f.at {
-        Some([b, d]) => polar(b, d),
-        None => {
-            let a = (i as f32 / n as f32) * TAU + g.rng.range(-0.4, 0.4) + PI * 0.6;
-            let d = g.rng.range(520., 760.);
-            (a.sin() * d, a.cos() * d)
-        }
-    };
-    x = clamp(x, -g.ter.bx, g.ter.bx);
-    z = clamp(z, -g.ter.bz, g.ter.bz);
+/// Foe `i` of `n`, on a ring round the middle, some of them already after you.
+fn place_foe(g: &mut Game, ch: Ch, i: usize, n: usize) {
+    let a = (i as f32 / n as f32) * TAU + g.rng.range(-0.4, 0.4) + PI * 0.6;
+    let d = g.rng.range(520., 760.);
+    let x = clamp(a.sin() * d, -g.ter.bx, g.ter.bx);
+    let z = clamp(a.cos() * d, -g.ter.bz, g.ter.bz);
     let yaw = (-x).atan2(-z) + g.rng.range(-1., 1.);
-    let Some(e) = new_mech(g, f.ch, 1, x, z, yaw) else {
-        return;
-    };
-    let aware = match f.aware {
-        Some(a) => a,
-        None => g.rng.chance(0.3),
-    };
-    g.mechs[e].ai.aware = aware;
-    if let Some(p) = f.profile {
-        g.mechs[e].ai.profile = p;
+    if let Some(e) = new_mech(g, ch, 1, x, z, yaw) {
+        g.mechs[e].ai.aware = g.rng.chance(0.3);
     }
 }
 fn begin(g: &mut Game, ch: Ch) {
@@ -387,22 +342,6 @@ fn begin(g: &mut Game, ch: Ch) {
     g.view = dir_of(0., 0.);
     g.aim = g.eye + g.view * 100.;
     g.state = State::Play;
-}
-/// A campaign mission, in `ch`. `flat` gives level ground (tests).
-pub fn start_mission(g: &mut Game, mission: usize, ch: Ch, diff: Diff, flat: bool) {
-    let def = &MISSIONS[mission];
-    g.diff = diff;
-    reset(g, def.seed, def.biome, def.time, def.weather, flat);
-    g.mission = Some(mission);
-    if let Some((a, b, secs)) = def.ramp {
-        g.ramp = Some((pal_at(def.biome, a), pal_at(def.biome, b), secs));
-        g.ramp_tod = Some((a, b));
-        g.pal = pal_at(def.biome, a);
-    }
-    begin(g, ch);
-    for (i, f) in def.foes.iter().enumerate() {
-        place_foe(g, f, i, def.foes.len());
-    }
 }
 /// Free Play's mix of foes: lighter ones more often.
 pub const FREE_POOL: [Ch; 9] = [
@@ -436,17 +375,7 @@ fn free_play_foes(g: &mut Game, ch: Ch, n_foes: usize, pool: &[Ch]) {
     begin(g, ch);
     for i in 0..n_foes.min(MAX_MECHS - 1) {
         let ch = pool[g.rng.int(pool.len())];
-        place_foe(
-            g,
-            &Foe {
-                ch,
-                at: None,
-                aware: None,
-                profile: None,
-            },
-            i,
-            n_foes,
-        );
+        place_foe(g, ch, i, n_foes);
     }
 }
 /// A battle: you and `allies` on one side, `foes` on the other, two blocks 700 m apart facing

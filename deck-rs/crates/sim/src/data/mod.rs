@@ -64,13 +64,6 @@ keyed!(Weather {
 keyed!(/// A weapon's own sound recipe.
     WSfx { Default, Toaster, Bonker, Peashooter, Thunderclap });
 keyed!(Knee { Forward, Back, Out });
-keyed!(Objective {
-    Eliminate,
-    Destroy,
-    Escort,
-    Survive,
-    Extract
-});
 
 impl Sec {
     pub fn is_leg(self) -> bool {
@@ -840,8 +833,6 @@ pub struct Chassis {
     pub hard: &'static [Hardpoint],
     pub melee: Option<&'static MeleeDef>,
     pub geo: GeoOver,
-    /// How many campaign missions must be cleared before it can launch.
-    pub unlock: u32,
 }
 use Cat::*;
 use Sec::*;
@@ -874,7 +865,6 @@ pub static CHASSIS: [Chassis; Ch::N] = [
         ],
         melee: None,
         geo: GO,
-        unlock: 0,
     },
     Chassis {
         key: Ch::Jackal,
@@ -902,7 +892,6 @@ pub static CHASSIS: [Chassis; Ch::N] = [
         ],
         melee: None,
         geo: GO,
-        unlock: 0,
     },
     // The biggest: heavier, larger and slower than PURPLE PUNCHER.
     Chassis {
@@ -932,7 +921,6 @@ pub static CHASSIS: [Chassis; Ch::N] = [
         ],
         melee: None,
         geo: GO,
-        unlock: 4,
     },
     // A light reverse-joint skirmisher: long shins, boosted jets stock, shoved a very long way.
     Chassis {
@@ -976,7 +964,6 @@ pub static CHASSIS: [Chassis; Ch::N] = [
             rack_y: Some(2.2),
             ..GO
         },
-        unlock: 6,
     },
     // A medium sniper on stilts: tall legs, a narrow stance, a long gun arm.
     Chassis {
@@ -1018,7 +1005,6 @@ pub static CHASSIS: [Chassis; Ch::N] = [
             legs: Some(&[leg(0.7, 0., 0.8, 0., 0.), leg(-0.7, 0., -0.8, 0., 0.5)]),
             ..GO
         },
-        unlock: 8,
     },
     // The one with fists. Slow enough to kite, ruinous if it reaches you.
     Chassis {
@@ -1060,7 +1046,6 @@ pub static CHASSIS: [Chassis; Ch::N] = [
             rack_y: Some(2.55),
             ..GO
         },
-        unlock: 11,
     },
 ];
 pub fn chassis(c: Ch) -> &'static Chassis {
@@ -1666,60 +1651,3 @@ pub static WEATHER: [WeatherDef; Weather::N] = [
     },
 ];
 pub const RADAR_RANGE: f32 = 800.;
-
-// --- missions ------------------------------------------------------------------------------------
-/// A foe: a chassis placed by polar [bearing degrees, distance] from the map's centre (bearing 0 is
-/// straight ahead at the start, 90 to the right), or on a ring when unplaced.
-#[derive(Clone, Copy, Debug)]
-pub struct Foe {
-    pub ch: Ch,
-    pub at: Option<[f32; 2]>,
-    pub aware: Option<bool>,
-    pub profile: Option<Profile>,
-}
-const fn foe(ch: Ch, b: f32, d: f32) -> Foe {
-    Foe {
-        ch,
-        at: Some([b, d]),
-        aware: None,
-        profile: None,
-    }
-}
-const fn asleep(ch: Ch, b: f32, d: f32) -> Foe {
-    Foe {
-        ch,
-        at: Some([b, d]),
-        aware: Some(false),
-        profile: None,
-    }
-}
-#[derive(Clone, Copy, Debug)]
-pub struct Mission {
-    pub key: &'static str,
-    pub biome: Biome,
-    pub seed: u32,
-    pub time: TimeOfDay,
-    pub weather: Weather,
-    /// From one time of day into another over so many seconds.
-    pub ramp: Option<(TimeOfDay, TimeOfDay, f32)>,
-    pub foes: &'static [Foe],
-    pub objective: Objective,
-    /// The brief, in the board-book voice.
-    pub intel: &'static str,
-    /// TOWER TOPPLER and HELPLESS LIL BUDDIES need structures and trucks (M2).
-    pub playable: bool,
-}
-/// Act I (the owner's names). Display names in names.rs.
-pub static MISSIONS: [Mission; 4] = [
-    Mission { key: "m01", biome: Biome::Dusk, seed: 7, time: TimeOfDay::Dusk, weather: Weather::Clear, ramp: None,
-        foes: &[asleep(Ch::Jackal, 20., 600.), Foe { profile: Some(Profile::Brawler), ..foe(Ch::Jackal, 335., 460.) }], objective: Objective::Eliminate,
-        intel: "Two scouts sleep by the road. Wake them up. Knock them down.", playable: true },
-    Mission { key: "m02", biome: Biome::Dusk, seed: 20, time: TimeOfDay::Dusk, weather: Weather::Clear, ramp: None,
-        foes: &[foe(Ch::Jackal, 345., 700.), asleep(Ch::Jackal, 30., 480.)], objective: Objective::Destroy,
-        intel: "Three tall towers talk and talk. Knock them down. Someone will come.", playable: false },
-    Mission { key: "m03", biome: Biome::Dusk, seed: 33, time: TimeOfDay::Dusk, weather: Weather::Clear, ramp: None, foes: &[], objective: Objective::Escort,
-        intel: "Four little trucks drive down the valley. SKEDADDLEs come to catch them. Keep two trucks safe.", playable: false },
-    Mission { key: "m04", biome: Biome::Dusk, seed: 46, time: TimeOfDay::Dusk, weather: Weather::Clear, ramp: Some((TimeOfDay::Dusk, TimeOfDay::Night, 240.)),
-        foes: &[foe(Ch::Warden, 0., 720.), foe(Ch::Jackal, 330., 600.), foe(Ch::Jackal, 30., 640.)], objective: Objective::Eliminate,
-        intel: "One big mech walks on four legs. Two little mechs walk with it. Stomp all three.", playable: true },
-];

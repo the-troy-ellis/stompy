@@ -125,7 +125,7 @@ impl App {
             }
             Screen::Main => {
                 self.hud.text_c(cx, 70. * s, 6. * s, "STOMPY", GREEN);
-                let mut names = vec![TOUR_NAME, "CAMPAIGN", "FREE PLAY", HALL_NAME, "SETTINGS"];
+                let mut names = vec![TOUR_NAME, "FREE PLAY", HALL_NAME, "SETTINGS"];
                 if self.prefs.dev {
                     names.push("DEVELOPER");
                 }
@@ -141,179 +141,83 @@ impl App {
                     self.tour = names[self.sel] == TOUR_NAME;
                     match names[self.sel] {
                         TOUR_NAME => self.start(),
-                        "CAMPAIGN" => {
-                            (self.screen, self.sel) =
-                                (Screen::Missions, self.prefs.mission.unwrap_or(0))
-                        }
                         "FREE PLAY" => (self.screen, self.sel) = (Screen::Free, 0),
                         HALL_NAME => self.enter_hall(),
                         "SETTINGS" => (self.screen, self.sel) = (Screen::Settings, 0),
-                        "DEVELOPER" => {
-                            (self.screen, self.sel, self.dev_page) = (Screen::Dev, 0, None)
-                        }
+                        "DEVELOPER" => (self.screen, self.sel) = (Screen::Dev, 0),
                         _ => self.quit = true,
                     }
                 }
             }
-            Screen::Missions => {
-                self.hud.text(80. * s, 70. * s, 3. * s, "ACT I", DIM);
-                for (i, mi) in MISSIONS.iter().enumerate() {
-                    let yy = 120. * s + i as f32 * 26. * s;
-                    let open = mission_open(&self.prefs, i);
-                    let c = if !mi.playable || !open {
-                        DIM
-                    } else if i == self.sel {
-                        WHITE
-                    } else {
-                        GREEN
-                    };
-                    if i == self.sel {
-                        self.hud.text(60. * s, yy, 2.2 * s, ">", AMBER);
-                    }
-                    let tag = if !mi.playable {
-                        "  (SOON)"
-                    } else if !open {
-                        "  (LOCKED)"
-                    } else if (i as u32) < self.prefs.cleared {
-                        "  DONE"
-                    } else {
-                        ""
-                    };
-                    self.hud.text(
-                        80. * s,
-                        yy,
-                        2.2 * s,
-                        &format!("{}  {}{}", i + 1, MISSION_NAMES[i], tag),
-                        c,
-                    );
-                }
-                self.hud.text(
-                    80. * s,
-                    260. * s,
-                    2. * s,
-                    &MISSIONS[self.sel].intel.to_uppercase(),
-                    GREEN,
-                );
-                self.nav(m, MISSIONS.len());
-                if m.accept && MISSIONS[self.sel].playable && mission_open(&self.prefs, self.sel) {
-                    self.click();
-                    self.prefs.mission = Some(self.sel);
-                    self.screen = Screen::Mech;
-                    self.sel = idx(&MECH_ORDER, self.prefs.chassis);
-                }
-                if m.back {
-                    (self.screen, self.sel) = (Screen::Main, 1);
-                }
-            }
             Screen::Free => {
+                let play = self.play();
                 let p = &self.prefs;
-                let battle = p.watch || p.allies > 0 || p.foes > 8;
+                // What it is first; then only what makes a difference to it.
                 let mut rows: Vec<(&str, String)> = vec![
+                    ("PLAY", play.name().into()),
                     ("PLACE", biome_name(p.biome).into()),
                     ("TIME", time_name(p.time).into()),
-                    ("VIEW", if p.watch { "WATCH" } else { "COCKPIT" }.into()),
-                    ("ALLIES", p.allies.to_string()),
-                    ("ENEMIES", p.foes.to_string()),
-                    ("DIFFICULTY", diff_label(p.diff).into()),
                 ];
-                if p.dev {
-                    rows.push((
-                        "PUNCHERS ONLY",
-                        if p.punchers { "ON" } else { "OFF" }.into(),
-                    ));
-                    rows.push(("DIGGER", if p.digger { "ON" } else { "OFF" }.into()));
-                    rows.push(("CITY", if p.city { "ON" } else { "OFF" }.into()));
-                    rows.push(("CITY TEST", if p.city_test { "ON" } else { "OFF" }.into()));
-                    rows.push(("FACTORY TEST", if p.factory { "ON" } else { "OFF" }.into()));
-                    rows.push(("STRESS TEST", if p.stress { "ON" } else { "OFF" }.into()));
+                if play.allies() {
+                    rows.push(("ALLIES", p.allies.to_string()));
                 }
+                if play.foes() {
+                    let n = p.foes.max(play.ends() as usize);
+                    rows.push(("ENEMIES", n.to_string()));
+                }
+                rows.push(("DIFFICULTY", diff_label(p.diff).into()));
                 rows.push(("GO", String::new()));
-                let go = rows.len() - 1;
-                self.hud.text(
-                    80. * s,
-                    70. * s,
-                    3. * s,
-                    match (p.watch, battle, self.punchers_only()) {
-                        _ if self.stress_testing() => "FREE PLAY  STRESS TEST",
-                        _ if self.factory_testing() => "FREE PLAY  FACTORY TEST",
-                        _ if self.city_testing() => "FREE PLAY  CITY TEST",
-                        _ if self.digging() => "FREE PLAY  DIGGER",
-                        _ if self.city_on() => "FREE PLAY  CITY",
-                        (_, _, true) => "FREE PLAY  PUNCHERS ONLY",
-                        (true, _, _) => "FREE PLAY  WATCH",
-                        (_, true, _) => "FREE PLAY  BATTLE",
-                        _ => "FREE PLAY",
-                    },
-                    DIM,
-                );
+                let n = rows.len();
+                self.hud.text(80. * s, 70. * s, 3. * s, "FREE PLAY", DIM);
                 self.rows(&rows, 80. * s, 140. * s, s);
-                self.nav(m, rows.len());
+                let below = 140. * s + (n as f32 + 0.5) * 24. * s;
+                self.hud.text(80. * s, below, 1.8 * s, play.line(), GREEN);
+                let row = rows[self.sel.min(n - 1)].0;
+                self.nav(m, n);
                 if d != 0. {
                     self.click();
                     let p = &mut self.prefs;
                     let step =
                         |i: usize, n: usize| ((i as i32 + d as i32).rem_euclid(n as i32)) as usize;
-                    match self.sel {
-                        0 => p.biome = Biome::ALL[step(p.biome.i(), Biome::N)],
-                        1 => p.time = TimeOfDay::ALL[step(p.time.i(), TimeOfDay::N)],
-                        2 => p.watch = !p.watch,
-                        3 => p.allies = step_in(&ALLY_STEPS, p.allies, d as i32),
-                        4 => p.foes = step_in(&FOE_STEPS, p.foes, d as i32),
-                        5 => p.diff = Diff::ALL[step(p.diff.i(), Diff::N)],
-                        6 if p.dev => p.punchers = !p.punchers,
-                        7 if p.dev => p.digger = !p.digger,
-                        8 if p.dev => p.city = !p.city,
-                        9 if p.dev => p.city_test = !p.city_test,
-                        10 if p.dev => p.factory = !p.factory,
-                        11 if p.dev => p.stress = !p.stress,
+                    match row {
+                        "PLAY" => {
+                            let picks = Play::picks(p.dev);
+                            p.play = picks[step(idx(picks, play), picks.len())];
+                        }
+                        "PLACE" => p.biome = Biome::ALL[step(p.biome.i(), Biome::N)],
+                        "TIME" => p.time = TimeOfDay::ALL[step(p.time.i(), TimeOfDay::N)],
+                        "ALLIES" => p.allies = step_in(&ALLY_STEPS, p.allies, d as i32),
+                        "ENEMIES" => {
+                            let least = play.ends() as usize;
+                            p.foes = step_in(&FOE_STEPS, p.foes.max(least), d as i32).max(least);
+                        }
+                        "DIFFICULTY" => p.diff = Diff::ALL[step(p.diff.i(), Diff::N)],
                         _ => {}
                     }
                 }
-                if m.accept && self.sel == go {
+                if m.accept && row == "GO" {
                     self.click();
-                    self.prefs.mission = None;
-                    if self.prefs.watch
-                        || self.punchers_only()
-                        || self.digging()
-                        || self.stress_testing()
-                    {
-                        // Nobody to pick: you are only watching, a PURPLE PUNCHER or the digger.
-                        self.start();
-                    } else {
+                    if play.picks_mech() {
                         self.screen = Screen::Mech;
                         self.sel = idx(&MECH_ORDER, self.prefs.chassis);
+                    } else {
+                        self.start();
                     }
                 }
                 if m.back {
-                    (self.screen, self.sel) = (Screen::Main, 2);
+                    (self.screen, self.sel) = (Screen::Main, HALL_ROW - 1);
                 }
             }
             Screen::Mech => {
                 let ch = MECH_ORDER[self.sel];
                 let c = chassis(ch);
-                let open = unlocked(&self.prefs, ch);
                 self.hud.text(80. * s, 70. * s, 3. * s, "PICK A MECH", DIM);
-                self.hud.text(
-                    80. * s,
-                    120. * s,
-                    4. * s,
-                    if open { chassis_name(ch) } else { "LOCKED" },
-                    if open { WHITE } else { RED },
-                );
+                self.hud
+                    .text(80. * s, 120. * s, 4. * s, chassis_name(ch), WHITE);
                 self.hud
                     .text(80. * s, 170. * s, 2.2 * s, chassis_role(ch), GREEN);
-                if open {
-                    self.hud
-                        .text(80. * s, 200. * s, 1.8 * s, chassis_kit(ch), DIM);
-                } else {
-                    self.hud.text(
-                        80. * s,
-                        200. * s,
-                        1.8 * s,
-                        &format!("CLEAR MISSION {}", c.unlock),
-                        DIM,
-                    );
-                }
+                self.hud
+                    .text(80. * s, 200. * s, 1.8 * s, chassis_kit(ch), DIM);
                 let stats = format!(
                     "{} T   {} KPH   {}",
                     c.tons,
@@ -332,7 +236,7 @@ impl App {
                     self.sel = ((self.sel as i32 + d as i32).rem_euclid(Ch::N as i32)) as usize;
                     self.click();
                 }
-                if m.accept && open {
+                if m.accept {
                     self.click();
                     self.prefs.chassis = ch;
                     if !self.tool_run {
@@ -341,12 +245,7 @@ impl App {
                     self.start();
                 }
                 if m.back {
-                    self.screen = if self.prefs.mission.is_some() {
-                        Screen::Missions
-                    } else {
-                        Screen::Free
-                    };
-                    self.sel = 0;
+                    (self.screen, self.sel) = (Screen::Free, 0);
                 }
             }
             Screen::Settings => {
@@ -419,7 +318,7 @@ impl App {
                     (self.screen, self.sel) = (Screen::Main, HALL_ROW + 1);
                 }
             }
-            Screen::Dev => self.dev_screen(m, d, w, h, s),
+            Screen::Dev => self.dev_screen(m, d, h, s),
             Screen::Pause => {
                 self.hud.rect(0., 0., w, h, BLACK);
                 self.hud.flush(&mut self.gl, 0.5);

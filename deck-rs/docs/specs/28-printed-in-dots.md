@@ -82,7 +82,7 @@ they tell of the SKEDADDLE you stood on, and the next page says YOU LOST.
 | **Apathetic** | Small | A row, backs turned | Grey, lines missing | Slow, and it stops at your knees |
 
 **Which city prints.** The nearest one of yours to where you ended, however far
-off. With no cities at all (missions, plain Free Play), it's printed at ease. If
+off. With no cities at all (a plain battle), it's printed at ease. If
 you've lost them all, it's printed as the last one felt when you lost it.
 
 **So for now most prints are at ease.** Only the demo and losing CITY end with
@@ -105,7 +105,7 @@ it at once, and A again turns the page. It never holds you up.
 
 **The second page**, still in dots: YOU WON or YOU LOST, large; the time; what
 you brought down, what you dealt and took; then the choices there are now
-(NEXT MISSION or AGAIN, REPLAY, MAIN MENU).
+(AGAIN, MAIN MENU).
 
 **CITY has no end of battle** except losing, which prints. Raids there don't
 stop to show you a page: you're busy. Where those prints go is for the walls,
@@ -115,7 +115,7 @@ later.
 
 ![](28-dots/choose.png)
 
-Every menu page: the title, the first menu, missions, Free Play, choosing a
+Every menu page: the title, the first menu, Free Play, choosing a
 demigod, settings, DEVELOPER, WHAT'S NEW, and pause.
 
 - **A list on the left, one big demigod on the right.** What's picked is a

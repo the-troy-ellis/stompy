@@ -929,11 +929,11 @@ mod tests {
         g.stats.kills = 128;
         for won in [true, false] {
             g.won = won;
-            let p = numbers(&g, &["NEXT MISSION", "REPLAY", "MAIN MENU"], 0, &[]);
+            let p = numbers(&g, &["AGAIN", "MAIN MENU"], 0, &[]);
             assert!(p.inked() > 500);
         }
         // (the widest choice in its bar, the widest number short of the choices)
-        assert!(168 + "NEXT MISSION".len() * 6 <= 164 + 88);
+        assert!(168 + "MAIN MENU".len() * 6 <= 164 + 88);
         assert!(104 + "9999 OF".len() * 6 <= 160);
         // (and the longest record)
         for f in Feat::ALL {

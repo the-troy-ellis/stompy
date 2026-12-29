@@ -31,9 +31,6 @@ struct Uniforms {
     fog: glow::UniformLocation,
     fog_range: glow::UniformLocation,
     dither: glow::UniformLocation,
-    pat: glow::UniformLocation,
-    pat_n: glow::UniformLocation,
-    frame: glow::UniformLocation,
     zen: glow::UniformLocation,
     hor: glow::UniformLocation,
     cell: glow::UniformLocation,
@@ -94,18 +91,11 @@ uniform vec3 uTop;
 uniform vec4 uGlow; uniform vec2 uFill;
 uniform vec3 uFog; uniform vec2 uFogRange; uniform int uMode; uniform float uDither; uniform vec3 uZen; uniform vec3 uHor;
 uniform vec3 uShade; uniform int uCell; uniform int uWorld; uniform vec3 uRamp[9]; uniform vec3 uTone;
-// The pattern (`dither.rs`): a square of uPatN by uPatN thresholds, a byte each, tiled over the
-// screen. uPatN 0: white noise, a hash of the pixel and the frame.
-uniform uvec4 uPat[64]; uniform int uPatN; uniform int uFrame;
+// The ordered (Bayer) 4x4 dither: 0 8 2 10, 12 4 14 6, 3 11 1 9, 15 7 13 5, four bits each.
 float bayer(ivec2 p) {
-  if (uPatN == 0) {
-    uint h = uint(p.x) * 1973u + uint(p.y) * 9277u + uint(uFrame) * 26699u;
-    h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16;
-    return (float(h & 1023u) + 0.5) / 1024.0;
-  }
-  int m = uPatN - 1, i = (p.y & m) * uPatN + (p.x & m);
-  uint w = uPat[i >> 4][(i >> 2) & 3];
-  return (float((w >> (uint(i & 3) * 8u)) & 255u) + 0.5) / 256.0;
+  uint w = (p.y & 2) == 0 ? 0x6E4CA280u : 0x5D7F91B3u;
+  uint i = uint((p.y & 1) * 4 + (p.x & 3));
+  return (float((w >> (i * 4u)) & 15u) * 16.0 + 0.5) / 256.0;
 }
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 // A brightness onto the ramp: the two colours it falls between, picked by the dither.
@@ -123,7 +113,7 @@ void main() {
   // Looking through the ground: a diagonal hatch, a line two cells thick every eighth (a cut
   // section's own pattern on a drawing), not the dither the rest of the world is drawn with.
   bool hatch = ((p.x + p.y) & 7) < 2;
-  if (uWorld == 1 && uCutK > 0.0) {
+  if (uCutK > 0.0) {
     vec3 dl = uCut.xyz - uEye;
     float len2 = dot(dl, dl);
     float t = dot(vWp - uEye, dl) / max(len2, 1e-4);
@@ -132,7 +122,8 @@ void main() {
       float r = uCut.w * mix(0.5, 1.0, t / stop);
       float dd = length(vWp - (uEye + dl * t));
       float cut = (1.0 - smoothstep(r * 0.5, r, dd)) * uCutK;
-      if (!hatch && th2 < cut) discard;
+      // (the ground leaves its hatch; what's built goes altogether, so you see your demigod clean)
+      if ((uWorld == 0 || !hatch) && th2 < cut) discard;
     }
   }
   if (uMode == 3) { o = vec4(vCol, 1.0); return; }
@@ -217,9 +208,6 @@ impl Gl {
                 fog: loc("uFog")?,
                 fog_range: loc("uFogRange")?,
                 dither: loc("uDither")?,
-                pat: loc("uPat")?,
-                pat_n: loc("uPatN")?,
-                frame: loc("uFrame")?,
                 zen: loc("uZen")?,
                 hor: loc("uHor")?,
                 cell: loc("uCell")?,
@@ -319,17 +307,6 @@ impl Gl {
                 .uniform_3_f32(Some(&self.u.tone), tone[0], tone[1], tone[2]);
         }
     }
-    /// The dither's pattern (`dither.rs`; 0 is the look) and the frame, for white noise's.
-    pub fn pattern(&self, k: usize, frame: u32) {
-        let (n, w) = crate::dither::table(k);
-        unsafe {
-            self.gl.uniform_1_i32(Some(&self.u.pat_n), n);
-            self.gl.uniform_1_i32(Some(&self.u.frame), frame as i32);
-            if n > 0 {
-                self.gl.uniform_4_u32_slice(Some(&self.u.pat), w);
-            }
-        }
-    }
     /// Printing: what's drawn next stops at height `y`, the `band` m under it molten (`None`:
     /// whole again).
     pub fn print_top(&self, top: Option<(f32, f32)>) {
@@ -348,7 +325,8 @@ impl Gl {
     }
     /// The line of sight to `at` through the ground: ground near the line from the eye to it,
     /// within `r` m (narrower near the eye), dithered away, as much as `k` (0 none, 1 most of
-    /// it). Only the ground's drawn this way, and only short of `at` itself.
+    /// it). Only what's drawn while it's on, and only short of `at` itself: the ground, for the
+    /// digger; what's built, at home.
     pub fn cut(&self, at: V3, r: f32, k: f32) {
         unsafe {
             self.gl

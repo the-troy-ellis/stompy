@@ -6,6 +6,9 @@
 | Milestone | M0 |
 | Depends on | the reference's `src/data` for every number |
 
+> **Since 2026-12-28** (the clean-up, `../roadmap.md`): the missions are gone, and so are their unlocks: every demigod can be
+> picked. What's below about them is history.
+
 ## Summary
 
 The brief's "build this first, and make it great": one mech that walks on

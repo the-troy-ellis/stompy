@@ -12,8 +12,7 @@
 //!   --cockpit-pose N     force what the cockpit shows: 0 cool, 1 hot, 2 critical, 3 off, 4 hurt;
 //!                        5 on the faces, 11 and 12 a blink, 13 zoomed in
 //!   --record N K dir     save frames N to N+K-1 as dir/0000.ppm and on, then exit (clips)
-//!   --old-ground         play on the old height map, not the diggable ground; --ground-4m at 4 m;
-//!                        --craters N blasts N craters ahead of you during the first seconds
+//!   --craters N          blasts N craters ahead of you during the first seconds
 //!   --zap S T            the energy trigger held from S seconds in for T; --pitch P the aim
 //!                        pitched to P radians
 //!   --hold X Y           the left stick held X left and Y ahead (-1 to 1) throughout; --dash S a
@@ -30,10 +29,7 @@
 //!                        --dig-air throws it 25 m up;
 //!                        --dig-climb puts it at the foot of a trench's wall, climbing it;
 //!                        --dig-fork puts it in a tunnel that forks left, riding up its left wall;
-//!                        --tunnel R its tunnels R m in radius; --gentle bored gently
-//!                        (DEVELOPER's TUNNEL SIZE, GENTLE BORE);
 //!   --crowd-look A       a line-up of the tiny robots by a demigod's feet, looked at from A radians round;
-//!   --tunnel-view N      as the digger, its camera underground: 0 above, 1 at 45, 2 behind (DEVELOPER's TUNNEL VIEW);
 //!   --ore-look           as the digger, an ore pit dug 20 m from its camp, the camp watched from above;
 //!                        --dig-view A looks at it from A radians round from its nose, 13 m off
 //!   --print D F          the page a city prints for deed D (0 stomp, 1 the OOPS BUTTON, 2 punch, 3 shot,
@@ -55,12 +51,10 @@
 //!                        with --city-cam, a fixed camera instead of the free one
 //!   --city-cam EX EY EZ AX AY AZ  a fixed camera from the first city's furnace's foot, at
 //!                        (EX, EY, EZ) from it, looking at (AX, AY, AZ) from it
-//!   --ground-test        measure the diggable ground (part 1 of docs/specs/09-ground.md), print, exit
 //!   --dither N           the dither's cell for this run (0 off, 1, 2, 3); --detail N the models' (0 boxes, 1, 2)
 //!   --punch-look         you as BARRY, a PURPLE PUNCHER coming for you, watched from the side;
 //!                        --no-hud draws no HUD at all (shots and clips to show people)
-//!   --pattern N          the dither's pattern (dither.rs: 0 the look, 1 to 6 to compare against it);
-//!                        --dither-look a scene with everything it touches: sky, ground, fog, lit
+//!   --dither-look        a scene with everything the dither touches: sky, ground, fog, lit
 //!                        demigods near and far, tiny robots, a crater, smoke dissolving
 //! The last five are for the tools (tools/shot.sh): screenshots on a box with no display.
 // Indexed loops over parallel arrays and long drawing signatures read better here than the alternatives.
@@ -81,16 +75,15 @@ mod cityhud;
 mod cockpit;
 mod controls;
 mod digcam;
-mod dither;
 mod dots;
 mod font;
 mod freecam;
 mod gl;
 mod godcam;
-mod groundbench;
 mod groundgfx;
 mod hall;
 mod hallway;
+mod homecam;
 mod hud;
 mod legend;
 mod look;
@@ -136,8 +129,6 @@ fn main() {
         follow: false,
         cockpit_pose: None,
         foe_near: None,
-        old_ground: false,
-        coarse_ground: false,
         craters: 0,
         place: None,
         pit_cam: false,
@@ -149,12 +140,10 @@ fn main() {
         dig_fast: false,
         dig_air: false,
         dig_climb: false,
-        tunnel_r: None,
         dig_fork: false,
-        tunnel_view: None,
-        gentle: false,
         build: None,
         hold: None,
+        home: None,
         dash_at: None,
         zap: None,
         pitch: None,
@@ -165,7 +154,6 @@ fn main() {
         mood_look: None,
         ore_bore: false,
         dig_view: None,
-        pattern: None,
         dither_look: false,
         punch_look: false,
         no_hud: false,
@@ -192,20 +180,6 @@ fn main() {
     let num = |s: Option<&String>| s.and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.);
     while let Some(arg) = it.next() {
         match arg.as_str() {
-            "--ground-obj" => {
-                // A dug patch of the diggable ground as a Wavefront file (the tools), then exit.
-                let path = it.next().cloned().unwrap_or("ground.obj".into());
-                let cell = num(it.next()) as f32;
-                groundbench::dump_obj(&path, if cell > 0. { cell } else { 4. });
-                return;
-            }
-            "--ground-test" => {
-                // The diggable ground's measurements (docs/specs/09-ground.md, part 1), then exit.
-                for line in groundbench::run_and_save() {
-                    println!("{line}");
-                }
-                return;
-            }
             "--hall" => a.hall = Some([0; 4].map(|_| num(it.next()) as f32)),
             "--hall-walk" => a.hall_walk = true,
             "--hall-open" => a.hall_open = Some(num(it.next()) as usize),
@@ -213,8 +187,6 @@ fn main() {
             "--window" => a.fullscreen = Some(false),
             "--fullscreen" => a.fullscreen = Some(true),
             "--free" => a.free = true,
-            "--old-ground" => a.old_ground = true,
-            "--ground-4m" => a.coarse_ground = true,
             "--craters" => a.craters = num(it.next()) as usize,
             "--place" => a.place = Some(num(it.next()) as usize),
             "--pit-cam" => a.pit_cam = true,
@@ -226,10 +198,7 @@ fn main() {
             "--dig-fast" => (a.digger, a.dig_fast) = (true, true),
             "--dig-air" => (a.digger, a.dig_air) = (true, true),
             "--dig-climb" => (a.digger, a.dig_climb) = (true, true),
-            "--tunnel" => a.tunnel_r = it.next().and_then(|v| v.parse().ok()),
-            "--gentle" => a.gentle = true,
             "--dig-fork" => (a.digger, a.dig_fork) = (true, true),
-            "--tunnel-view" => a.tunnel_view = Some(num(it.next()) as usize),
             "--hold" => a.hold = Some((num(it.next()) as f32, num(it.next()) as f32)),
             "--zap" => a.zap = Some((num(it.next()) as f32, num(it.next()) as f32)),
             "--pitch" => a.pitch = Some(num(it.next()) as f32),
@@ -271,10 +240,10 @@ fn main() {
             "--watch-from" => a.watch = Some(num(it.next()) as f32),
             "--debug" => a.debug = true,
             "--dither" => a.dither = Some(num(it.next()) as u32),
-            "--pattern" => a.pattern = Some(num(it.next()) as usize),
             "--dither-look" => a.dither_look = true,
             "--punch-look" => a.punch_look = true,
             "--no-hud" => a.no_hud = true,
+            "--home" => a.home = Some((num(it.next()) as f32, num(it.next()) as f32)),
             "--tour" => (a.free, a.tour) = (true, Some(0)),
             "--tour-at" => (a.free, a.tour) = (true, Some(num(it.next()) as usize)),
             "--city" => a.city = true,
@@ -321,7 +290,6 @@ fn main() {
             "--screen" => {
                 a.screen = match it.next().map(String::as_str) {
                     Some("main") => Some(Screen::Main),
-                    Some("missions") => Some(Screen::Missions),
                     Some("free") => Some(Screen::Free),
                     Some("mech") => Some(Screen::Mech),
                     Some("settings") => Some(Screen::Settings),

@@ -62,7 +62,7 @@ BARRY at level 2 is 9,200.
    than eight enemies, is a battle (`start_battle`). The debug readout
    (View held + Y, or F3) adds mechs alive, the sim's and the 3D drawing's
    ms a frame (CPU side) and triangles. `--battle A F` for tools runs. The
-   cockpit voice reports only your kills. **VIEW: WATCH** (the owner,
+   cockpit voice reports only your kills. **WATCH** (the owner,
    2026-11-28) watches the battle instead of fighting in it: a free camera
    (`freecam.rs`, the controls in `controls.md`) that starts behind your
    side looking at theirs; your mech is parked off the field and nobody
@@ -147,7 +147,7 @@ for as long as it runs:
   in it, aware of each other from the start.
 - **The robots:** every bed full, about 1,800 cultists in the city and its
   sprawl.
-- **You watch** with the free camera (VIEW: WATCH), so the fight never ends
+- **You watch** with the free camera (WATCH), so the fight never ends
   for you.
 - **It keeps itself full:** each second, a demigod that has fallen comes
   back at its side's edge, a new one in the same slot. The furnace gets its

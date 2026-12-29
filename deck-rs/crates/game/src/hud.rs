@@ -196,27 +196,25 @@ fn ring(h: &mut Hud, g: &Game, cx: f32, cy: f32, r: f32, s: f32) {
         hc,
     );
     // (A demigod without jump jets shows its dashing tank there: docs/specs/15-dash.md.)
-    if p.jets > 0 || !g.no_dash {
+    h.arc(
+        cx,
+        cy,
+        r,
+        0.75 * PI,
+        0.75 * PI - 0.5 * PI * p.fuel,
+        t * 2.2,
+        if p.fuel >= 1. { GREEN } else { DIM },
+    );
+    if p.jet.charge > 0. {
         h.arc(
             cx,
             cy,
-            r,
+            r - 6. * s,
             0.75 * PI,
-            0.75 * PI - 0.5 * PI * p.fuel,
-            t * 2.2,
-            if p.fuel >= 1. { GREEN } else { DIM },
+            0.75 * PI - 0.5 * PI * p.jet.charge,
+            t * 1.6,
+            WHITE,
         );
-        if p.jet.charge > 0. {
-            h.arc(
-                cx,
-                cy,
-                r - 6. * s,
-                0.75 * PI,
-                0.75 * PI - 0.5 * PI * p.jet.charge,
-                t * 1.6,
-                WHITE,
-            );
-        }
     }
     // Speed: reverse to full from left to right along the bottom, a tick at zero, the throttle's notch outside.
     // (Mid-dash its legs carry nothing: the speed it's going over the ground.)
@@ -245,18 +243,16 @@ fn ring(h: &mut Hud, g: &Game, cx: f32, cy: f32, r: f32, s: f32) {
     };
     tick(h, spa(zero), r - 7. * s, r + 7. * s, t, GREEN);
     // The dash's notch, half way up the jets: lit when there's fuel for one.
-    if !g.no_dash {
-        let ready = p.fuel >= stompy_sim::dash::DASH_FUEL;
-        let a = 0.75 * PI - 0.5 * PI * stompy_sim::dash::DASH_FUEL;
-        tick(
-            h,
-            a,
-            r - 7. * s,
-            r + 7. * s,
-            t,
-            if ready { GREEN } else { DIM },
-        );
-    }
+    let ready = p.fuel >= stompy_sim::dash::DASH_FUEL;
+    let a = 0.75 * PI - 0.5 * PI * stompy_sim::dash::DASH_FUEL;
+    tick(
+        h,
+        a,
+        r - 7. * s,
+        r + 7. * s,
+        t,
+        if ready { GREEN } else { DIM },
+    );
     tick(
         h,
         spa((clamp(p.throttle, -0.35, 1.) + 0.35) / 1.35),
@@ -549,6 +545,9 @@ pub struct HudOpts {
     pub pad: bool,
     /// X held up at a surgeon: the city, all of it (docs/specs/16-city-menus.md).
     pub city: bool,
+    /// Outside your demigod at home, and how far open the iris between is (`homecam::iris`).
+    pub outside: bool,
+    pub iris: f32,
 }
 /// The buttons for what the demo says to do.
 fn tip_keys(t: stompy_sim::tour::Tip, pad: bool) -> &'static str {
@@ -620,6 +619,7 @@ fn tip(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, face: f32, o: &HudOpts) {
 /// The instruments for a match in play: each seat's, and the demo's line over them.
 pub fn draw_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
     seat_hud(h, gl, g, vp, o);
+    iris(h, gl, o.iris);
     let face = match (g.seat, &g.digger) {
         (Seat::Surgeon(c), _) if g.cities[c].surgeon.wheel || o.city => return,
         (Seat::Surgeon(c), _) => g.cities[c].surgeon.look,
@@ -639,13 +639,23 @@ fn seat_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
     }
     let p = g.p();
     let s = (o.scale * h.h / 800.).max(0.5);
+    if o.outside {
+        return home_hud(h, gl, g, s, o);
+    }
     // In a city's free play: mending near home, and the way back up.
     if g.city_game() && p.alive {
         if p.mending {
             h.text_c(h.w / 2., 64. * s, 2. * s, "MENDING", GREEN);
         }
         flame_line(h, g, s);
-        h.text(16. * s, h.h - 20. * s, 1.5 * s, &way_up(o), DIM);
+        // (at home, in the cockpit: the way back out)
+        let out = match (g.stroll.home, o.pad) {
+            (None, _) => String::new(),
+            (_, true) => "   D-PAD RIGHT  OUTSIDE".into(),
+            (_, false) => "   V  OUTSIDE".to_string(),
+        };
+        let t = way_up(o) + &out;
+        h.text(16. * s, h.h - 20. * s, 1.5 * s, &t, DIM);
     }
     let drop = (g.kick + g.bob.x) * 2.5 * s; // the HUD floats behind the camera's drop
     let (cx, cy) = (h.w / 2., h.h / 2. + drop);
@@ -731,12 +741,11 @@ fn seat_hud(h: &mut Hud, gl: &mut Gl, g: &Game, vp: &M4, o: &HudOpts) {
     ring(h, g, 110. * s, h.h - 125. * s + drop * 0.5, 72. * s, s);
     weapons(h, g, h.w - 215. * s, h.h - 185. * s + drop * 0.5, s);
     radar(h, g, h.w - 75. * s, 80. * s, 55. * s, s);
-    let free = if g.tour.is_some() {
+    let name = if g.tour.is_some() {
         TOUR_NAME
     } else {
         "FREE PLAY"
     };
-    let name = g.mission.map_or(free, |m| MISSION_NAMES[m]);
     h.text(16. * s, 14. * s, 2. * s, name, DIM);
     h.text(
         16. * s,
@@ -862,6 +871,49 @@ fn flashes(h: &mut Hud, gl: &mut Gl, g: &Game, shutdown: bool) {
     }
 }
 /// The way back up, in a city game.
+/// At home, outside your demigod (docs/specs/30-outside-at-home.md): next to nothing. The way in
+/// and the way up, and trouble if there is any.
+fn home_hud(h: &mut Hud, gl: &mut Gl, g: &Game, s: f32, o: &HudOpts) {
+    if g.p().mending {
+        h.text_c(h.w / 2., 64. * s, 2. * s, "MENDING", GREEN);
+    }
+    flame_line(h, g, s);
+    if stompy_sim::stroll::foe_near(g) {
+        let t = if o.pad {
+            "FOE NEAR   PULL A TRIGGER"
+        } else {
+            "FOE NEAR   CLICK TO GO IN"
+        };
+        h.text_c(h.w / 2., h.h * 0.8, 2. * s, t, AMBER);
+    }
+    let key = if o.pad { "D-PAD RIGHT" } else { "V" };
+    let t = format!("{}   {key}  COCKPIT", way_up(o));
+    h.text(16. * s, h.h - 20. * s, 1.5 * s, &t, DIM);
+    h.flush(gl, 1.);
+}
+/// The view shut down to `open` of itself (1 not at all) by six blades, turning as they close.
+fn iris(h: &mut Hud, gl: &mut Gl, open: f32) {
+    if open >= 1. {
+        return;
+    }
+    h.flush(gl, 1.);
+    let (cx, cy, far) = (h.w / 2., h.h / 2., h.w + h.h);
+    let (r, turn) = (open * hypot2(cx, cy) * 1.16, (1. - open) * 1.1);
+    let at = |k: usize, r: f32| {
+        let a = turn + k as f32 * TAU / 6.;
+        (cx + a.sin() * r, cy - a.cos() * r)
+    };
+    for k in 0..6 {
+        let (a, b, c, d) = (at(k, r), at(k + 1, r), at(k + 1, far), at(k, far));
+        let col = if k % 2 == 0 {
+            BLACK
+        } else {
+            [0.045, 0.055, 0.045]
+        };
+        h.poly(&[a.0, a.1, b.0, b.1, c.0, c.1, d.0, d.1], col);
+    }
+    h.flush(gl, 1.);
+}
 fn way_up(o: &HudOpts) -> String {
     let key = if o.pad { "D-PAD UP" } else { "Q" };
     format!("{key}  {SURGEON_NAME}")

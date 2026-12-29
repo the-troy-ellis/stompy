@@ -13,7 +13,6 @@ use crate::math::*;
 use crate::mech::step_mech;
 use crate::melee::{can_punch, melee_press, melee_target, melee_tick};
 use crate::missiles::{cycle_target, fire_cat, missile_trigger, steer_volley};
-use crate::state::blend_pal;
 use crate::voice::voice;
 
 /// Mechs don't walk through each other.
@@ -42,8 +41,8 @@ fn apart(g: &mut Game) {
         }
     }
 }
-/// ELIMINATE: the match is won when no enemy is left.
-fn tick_objectives(g: &mut Game) {
+/// The battle is won when no enemy is left.
+fn tick_over(g: &mut Game) {
     if g.state != State::Play {
         return;
     }
@@ -86,8 +85,8 @@ fn drive(g: &mut Game, i: &Input, dt: f32) {
     }
     // A dash (docs/specs/15-dash.md): the way the left stick points, as the view faces; let go,
     // straight back.
-    if i.dash {
-        let face = p.yaw + p.twist;
+    if i.dash && !g.stroll.on {
+        let face = g.p().view_yaw();
         let way = crate::dash::way_of(face, clamp(i.turn, -1., 1.), clamp(i.thr, -1., 1.));
         crate::dash::dash(g, g.player, way);
     }
@@ -100,9 +99,12 @@ fn drive(g: &mut Game, i: &Input, dt: f32) {
     let (along, across) = if p.dash.is_some() {
         crate::sticks::aim_only(p, i, guiding, slow, dt);
         (0., 0.)
+    } else if g.stroll.on {
+        crate::stroll::walk(g, i, slow, dt)
     } else {
-        crate::sticks::aim_walk(p, i, guiding, slow, dt)
+        crate::sticks::aim_walk(g.pm(), i, guiding, slow, dt)
     };
+    crate::stroll::face(g, dt);
     if guiding {
         let gd = g.guide.as_mut().unwrap();
         gd.yaw += i.twist * 1.4 * dt + i.twist_by;
@@ -116,13 +118,11 @@ fn drive(g: &mut Game, i: &Input, dt: f32) {
 }
 pub fn update(g: &mut Game, i: &Input, dt: f32) {
     g.time += dt;
-    if let Some((a, b, secs)) = g.ramp {
-        g.pal = blend_pal(&a, &b, (g.time / secs).min(1.)); // dusk into night
-    }
     g.cbeams.clear();
     g.glows.clear();
     g.frame += 1;
     g.input = *i;
+    crate::stroll::step(g, i, dt);
     match g.seat {
         Seat::Digger => {
             // The controls are the digger's; your mech is parked, or in a city thinks for itself.
@@ -200,10 +200,11 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     if !g.paused && !digging {
         jet_lock(g, g.player);
     }
-    if i.target && g.p().alive && !g.paused && !digging {
+    if i.target && g.p().alive && !g.paused && !digging && !g.stroll.on {
         cycle_target(g);
     }
-    let live = g.p().alive && !g.paused && !digging;
+    // (nor at home, outside it, till you're back in)
+    let live = g.p().alive && !g.paused && !digging && g.stroll.armed();
     if live && i.punch {
         melee_press(g, g.player);
     }
@@ -265,7 +266,7 @@ pub fn update(g: &mut Game, i: &Input, dt: f32) {
     laser_glows(g, dt);
     apart(g);
     crate::city::solid(g);
-    tick_objectives(g);
+    tick_over(g);
     step_bursts(g, dt);
     step_shots(g, dt);
     step_dying(g, dt);

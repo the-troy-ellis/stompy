@@ -114,7 +114,7 @@ pub struct Tour {
 
 /// The demo, from its start, on ground you can dig whatever the settings say.
 pub fn start(g: &mut Game, flat: bool) {
-    (g.grid_ground, g.grid_fine) = (true, true);
+    g.grid_ground = true;
     crate::state::start_free_play(
         g,
         Biome::Dusk,

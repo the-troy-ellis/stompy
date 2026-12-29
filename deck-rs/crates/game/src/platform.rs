@@ -65,6 +65,7 @@ const KEYS: [(Key, Scancode); KEY_N] = [
     (Key::Tab, Scancode::Tab),
     (Key::F3, Scancode::F3),
     (Key::Shift, Scancode::LShift),
+    (Key::V, Scancode::V),
 ];
 impl Platform {
     pub fn new(w: u32, h: u32, fullscreen: bool) -> Result<Platform, String> {

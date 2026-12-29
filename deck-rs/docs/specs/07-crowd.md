@@ -188,7 +188,7 @@ through its tunnels. Answered so far:
 ### Built: the ore loop's first slice (2026-12-01)
 
 The owner: "Lets move onto the ore loop". `crates/sim/src/crowd.rs`, drawn by
-`scene.rs`. Playing the digger (free play, DIGGER: ON):
+`scene.rs`. Playing the digger (free play, DIGGER):
 
 - **A camp** of your tiny robots, 16 of them, 30 m behind where the digger
   starts, milling about it.
