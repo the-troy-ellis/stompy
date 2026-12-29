@@ -41,8 +41,15 @@ impl Scene {
         let base = base * M4::t(walk.sway, walk.bob, 0.) * M4::rz(walk.roll);
         let sq = m.squash.x + m.jet.charge * 0.14;
         let (lean, arm_swing, lunge) = melee_pose(m);
+        // At home, outside it, it leans into its curves and rocks as it strolls.
+        let stroll = if id == g.player && g.stroll.on {
+            g.stroll.bank + m.sway * stompy_sim::stroll::ROCK
+        } else {
+            0.
+        };
         let tb = base
             * M4::t(0., geo.torso_y + m.torso_drop, 0.)
+            * M4::rz(-stroll)
             * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5)
             * M4::ry(m.twist + walk.yaw)
             * M4::t(0., 0., lunge + walk.peck)

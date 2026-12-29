@@ -18,13 +18,13 @@ One question, before anything else is built on it: **is walking round your own c
   your demigod's head, and the view slides back off it.
 - **Walk out, or pull any trigger, and it goes back in.** Going in takes a third of a second. It turns to
   where you were looking on the way, and the gun you're holding fires as soon as you're in.
-- **After a fight it comes out again** once it's been quiet for 5 seconds: no trigger, no hit, no foe within
-  130 m. Foes alone never take you in. A line says one is near.
-- **D-pad right** goes in and out by hand, at home. In by hand, you stay in till you press it again or
-  leave.
-- **Out there**, the left stick walks it the way you look. It turns round to go, its head first, so it
-  never walks backward. The right stick swings the view, all the way round. Leave the view alone and it
-  drifts round after you.
+- **In, you stay in**, till you press D-pad right or leave the city, even up at the surgeon and back. (It
+  came out again by itself after 5 quiet seconds, till 2026-12-29.) Coming home with a foe within 130 m, you
+  come out once it's been quiet for 5 seconds.
+- **D-pad right** goes in and out by hand, at home.
+- **Out there**, the left stick walks it the way you look. It sets off at once and comes round in a curve,
+  its head first, leaning into it. The right stick swings the view, all the way round, and the view stays
+  where you put it. Walking ahead and to a side, it drifts after you, slowly.
 - **It goes carefully**, stepping round homes. **Hold the dash to run**, and it goes through them.
 - **Its guns hang down.** Stood still, it looks at robots near its feet, and at you if you swing round
   to its face.
@@ -48,7 +48,7 @@ A city's edge is its last building and a bit, or the end of its shacks.
 
 ## Where it isn't
 
-The demo stays in the cockpit: its lines say what to do from there. So does AUTOPILOT. DEVELOPER, VIEW,
+The demo stays in the cockpit: its lines say what to do from there. So does AUTOPILOT. DEVELOPER's
 HOME VIEW turns it off, to compare.
 
 ## As built
@@ -58,8 +58,10 @@ HOME VIEW turns it off, to compare.
   `Stroll::armed`.
 - `crates/game/src/homecam.rs`: the camera, and how far open the iris is. `hud.rs` draws it.
 - `Scene::see_through`: `Gl::cut`, the digger's way of seeing through the ground, on what's built.
-- It walks at 45% of its top speed (as the AI does among its own homes), looks round at 3.4 rad/s, and
-  its legs come after at 2.4. All starting values, for feel.
+- It walks at 45% of its top speed (as the AI does among its own homes). The way it goes comes round at
+  3.4 rad/s, its legs at 4, its head at 5; from standing it goes the way it's asked and its legs swing round
+  under it (`Mech::walk`, as in a fight). It leans up to 0.11 rad into a curve, and its shoulders rock over
+  its planted foot, drawn only. All starting values, for feel.
 - Sound, rumble: the ones for stepping in and out of a demigod, softer.
 - Tools: `--home ROUND DOWN` with `--city-test`, the view held that far round from behind and looking
   down that much (radians).
@@ -82,6 +84,10 @@ Measured, BARRY and two others, in the outside view alone:
   walks turns with it: a full circle in 8 s.
 - Asked to turn right round, it's under half its walk for 0.8 to 1 s, and 1.5 to 1.7 s till it's going the new way.
 - The shacks aren't it: walked straight at them it's off its line for 1 to 3 s of 9 to 20.
+
+**Reworked** the same day (the owner: "Go ahead"): DEVELOPER's CAMERA is gone, in you stay in, the view
+stays put, and it curves. BARRY, about turn: 0.77 s, and never under half its walk (it was 1.55 s, 0.95 of
+them under half). From standing, any way: moving within 0.3 s. Deck check: open.
 
 ## Ask the owner
 

@@ -7,7 +7,6 @@ use super::*;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Dev {
     Readout,
-    Camera,
     Autopilot,
     Foe,
     FoeAt,
@@ -19,8 +18,8 @@ pub(super) enum Dev {
 use Dev::*;
 
 /// Every one, in the screen's order.
-const ALL: [Dev; 9] = [
-    Readout, Camera, HomeView, Autopilot, Foe, FoeAt, Seed, Building, Prints,
+const ALL: [Dev; 8] = [
+    Readout, HomeView, Autopilot, Foe, FoeAt, Seed, Building, Prints,
 ];
 
 /// When a switch takes.
@@ -36,7 +35,6 @@ impl Dev {
     pub(super) fn label(self) -> &'static str {
         match self {
             Readout => "READOUT",
-            Camera => "CAMERA",
             Autopilot => "AUTOPILOT",
             Foe => "TEST FOE",
             FoeAt => "TEST FOE AT",
@@ -51,7 +49,6 @@ impl Dev {
         let pick = |b: bool, yes: &'static str, no: &'static str| if b { yes } else { no };
         match self {
             Readout => on(p.dev_readout).into(),
-            Camera => DEV_CAMERAS[p.dev_camera].0.into(),
             Autopilot => on(p.dev_demo).into(),
             Foe => p
                 .dev_foe
@@ -72,7 +69,6 @@ impl Dev {
         let wrap = |i: i32, n: usize| i.rem_euclid(n as i32) as usize;
         match self {
             Readout => p.dev_readout = !p.dev_readout,
-            Camera => p.dev_camera = wrap(p.dev_camera as i32 + di, DEV_CAMERAS.len()),
             Autopilot => p.dev_demo = !p.dev_demo,
             Foe => {
                 let i = wrap(p.dev_foe.map_or(0, |k| k as i32 + 1) + di, Ch::N + 1);
@@ -89,7 +85,6 @@ impl Dev {
     pub(super) fn help(self) -> &'static str {
         match self {
             Readout => "NUMBERS ON THE SCREEN. VIEW AND Y, OR F3, ANY TIME.",
-            Camera => "WHERE YOU WATCH YOUR MECH FROM.",
             Autopilot => "YOUR MECH DRIVES ITSELF.",
             Foe => "A FOE STANDS IN FRONT OF YOU.",
             FoeAt => "HOW FAR AWAY THE TEST FOE STANDS.",
@@ -101,7 +96,7 @@ impl Dev {
     }
     pub(super) fn takes(self) -> Takes {
         match self {
-            Readout | Camera | HomeView | Autopilot | Building => Takes::Now,
+            Readout | HomeView | Autopilot | Building => Takes::Now,
             Foe | FoeAt | Seed => Takes::NextStart,
             Prints => Takes::Press,
         }

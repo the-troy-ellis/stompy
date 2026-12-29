@@ -33,8 +33,6 @@ pub struct Prefs {
     pub dev_readout: bool,
     /// The mech flies itself.
     pub dev_demo: bool,
-    /// The camera: an index into `DEV_CAMERAS`.
-    pub dev_camera: usize,
     /// A test foe (an index into `MECH_ORDER`), this many metres in front of you at the start.
     pub dev_foe: Option<usize>,
     pub dev_foe_dist: f32,
@@ -150,7 +148,6 @@ impl Default for Prefs {
             dev: true,
             dev_readout: false,
             dev_demo: false,
-            dev_camera: 0,
             dev_foe: None,
             dev_foe_dist: 40.,
             dev_seed: 0,
@@ -202,14 +199,6 @@ pub(crate) fn step_in(steps: &[usize], v: usize, d: i32) -> usize {
     steps[(i + d).clamp(0, steps.len() as i32 - 1) as usize]
 }
 pub(crate) const GYROS: [GyroMode; 3] = [GyroMode::Off, GyroMode::RightPad, GyroMode::Always];
-/// Developer mode's cameras: the cockpit, or outside following your mech from this many radians
-/// round from its nose (`--watch-from`).
-pub(crate) const DEV_CAMERAS: [(&str, Option<f32>); 4] = [
-    ("COCKPIT", None),
-    ("OUTSIDE", Some(1.1)),
-    ("BEHIND", Some(3.1)),
-    ("IN FRONT", Some(0.)),
-];
 impl Prefs {
     pub fn load() -> Prefs {
         match std::fs::read_to_string(prefs_path()) {
@@ -256,7 +245,6 @@ impl Prefs {
                 "dev" => p.dev = v != 0.,
                 "devReadout" => p.dev_readout = v != 0.,
                 "devDemo" => p.dev_demo = v != 0.,
-                "devCamera" => p.dev_camera = clamp(v, 0., (DEV_CAMERAS.len() - 1) as f32) as usize,
                 "devFoe" => p.dev_foe = (v >= 0.).then(|| (v as usize).min(Ch::N - 1)),
                 "devFoeDist" => p.dev_foe_dist = clamp(v, 20., 300.),
                 "devSeed" => p.dev_seed = v.max(0.) as u32,
@@ -287,15 +275,14 @@ impl Prefs {
             + &format!("devHomeIn={}\n", b(self.dev_home_in))
             + &format!("seenChanges={}\n", self.seen_changes)
             + &format!(
-            "dev={}\ndevReadout={}\ndevDemo={}\ndevCamera={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
-            b(self.dev),
-            b(self.dev_readout),
-            b(self.dev_demo),
-            self.dev_camera,
-            self.dev_foe.map_or(-1, |k| k as i32),
-            self.dev_foe_dist,
-            self.dev_seed
-        );
+                "dev={}\ndevReadout={}\ndevDemo={}\ndevFoe={}\ndevFoeDist={}\ndevSeed={}\n",
+                b(self.dev),
+                b(self.dev_readout),
+                b(self.dev_demo),
+                self.dev_foe.map_or(-1, |k| k as i32),
+                self.dev_foe_dist,
+                self.dev_seed
+            );
         s
     }
     pub(crate) fn controls(&self) -> ControlPrefs {

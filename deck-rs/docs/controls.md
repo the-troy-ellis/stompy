@@ -24,7 +24,7 @@ here is in `crates/game/src/controls.rs` (pure, with unit tests) and
 | R5 | As B, so the right thumb never leaves the stick. |
 | L5, D-pad down | Full stop. |
 | Start, View | Pause. |
-| At home, outside your demigod | In your own city the view comes out behind it (`specs/30-outside-at-home.md`). The left stick walks it the way you look, carefully; hold L4 (or the left stick's click) to run. The right stick swings the view, Y brings it nearer. Any trigger takes you back in. D-pad right (V on the keys) goes in and out by hand. |
+| At home, outside your demigod | In your own city the view comes out behind it (`specs/30-outside-at-home.md`). The left stick walks it the way you look, carefully; hold L4 (or the left stick's click) to run. The right stick swings the view, Y brings it nearer. Any trigger takes you back in, and in you stay. D-pad right (V on the keys) goes in and out by hand. |
 | View held + Y, or F3 | The debug readout: fps, draws, particles, shots; then mechs alive, the sim's and the 3D drawing's ms a frame, and triangles (for measuring battles). |
 
 Menus: D-pad or the left stick moves, A picks, B goes back, left and right
@@ -41,8 +41,6 @@ plenty of vestigial options to clean up").
 
 - READOUT: the debug readout from the start (View + Y or F3 still toggle it).
   Right away.
-- CAMERA: the cockpit, or outside following your mech (outside, behind,
-  in front). Right away.
 - HOME VIEW: outside your demigod in your own city, or still in the cockpit
   (`specs/30-outside-at-home.md`). Right away.
 - AUTOPILOT: the mech flies itself (the demo pilot). Right away.

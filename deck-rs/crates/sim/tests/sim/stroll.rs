@@ -100,10 +100,14 @@ fn a_trigger_takes_you_in_facing_where_you_looked_and_then_fires() {
     assert!(shots(&g) > before, "then it fires");
     let off = wrap(g.p().view_yaw() - look);
     assert!(off.abs() < 0.05, "facing where you looked: {off}");
-    // Quiet for a while, and you're out again.
-    run_for(&mut g, &input(), QUIET - 0.5);
+    // And in you stay, however quiet, till you ask.
+    run_for(&mut g, &input(), QUIET + 5.);
     assert!(!g.stroll.on);
-    run_for(&mut g, &input(), 1.5);
+    let ask = Input {
+        view: true,
+        ..input()
+    };
+    update(&mut g, &ask, DT);
     assert!(g.stroll.on);
 }
 
@@ -119,6 +123,13 @@ fn in_by_hand_you_stay_in_till_you_ask() {
     assert!(!g.stroll.on);
     run_for(&mut g, &input(), QUIET + 5.);
     assert!(!g.stroll.on, "still in");
+    // Up at the surgeon and back, you're as you were.
+    stompy_sim::city::go_up(&mut g);
+    assert!(g.surgeon().is_some());
+    run_for(&mut g, &input(), 1.);
+    g.seat = Seat::Mech;
+    run_for(&mut g, &input(), QUIET + 1.);
+    assert!(!g.stroll.on, "still in, after the surgeon");
     update(&mut g, &ask, DT);
     assert!(g.stroll.on, "out as soon as you ask");
 }
@@ -241,4 +252,77 @@ fn ambling_about_breaks_nothing() {
     }
     assert!(far > 60., "it got about: {far}");
     assert_eq!(up(&g), was, "every storey standing");
+}
+
+#[test]
+fn it_sets_off_at_once_and_comes_round_without_stopping() {
+    // The owner, 2026-12-29: "The controls and movement feels very wonky". Turning right round it
+    // was all but stopped for a second, and took one and a half to get going.
+    for &ch in Ch::ALL {
+        for (moving, k) in [(true, 2), (true, 4), (false, 0), (false, 2), (false, 4)] {
+            let mut g = at_home(ch, 0.);
+            g.cities[0].buildings.clear();
+            let o = g.cities[0].pos;
+            put(&mut g, o.x - 24., o.z - 24., 0.);
+            run_for(&mut g, &input(), 1.);
+            g.stroll.yaw = 0.;
+            if moving {
+                let ahead = Input { thr: 1., ..input() };
+                run_for(&mut g, &ahead, 2.);
+            }
+            let walk = AMBLE * g.p().max_speed;
+            let a = k as f32 * FRAC_PI_4;
+            let i = Input {
+                thr: a.cos(),
+                turn: a.sin(),
+                ..input()
+            };
+            let (mut going, mut there, mut least) = (None, None, f32::MAX);
+            for n in 1..=90 {
+                let (x, z) = (g.p().x, g.p().z);
+                g.stroll.yaw = 0.;
+                update(&mut g, &i, DT);
+                let (vx, vz) = ((g.p().x - x) / DT, (g.p().z - z) / DT);
+                let along = vx * a.sin() + vz * a.cos();
+                let t = n as f32 * DT;
+                if along > 0.3 {
+                    going.get_or_insert(t);
+                }
+                if along > walk * 0.85 {
+                    there.get_or_insert(t);
+                }
+                least = least.min(hypot2(vx, vz));
+            }
+            let at = format!("{ch:?} {k} moving {moving}");
+            let first = going.expect(&at);
+            assert!(first < if moving { 0.6 } else { 0.35 }, "{at}: {first}");
+            let there = there.expect(&at);
+            assert!(there < 1.1, "{at}: {there}");
+            assert!(!moving || least > walk * 0.5, "{at}: slowed to {least}");
+        }
+    }
+}
+
+#[test]
+fn the_view_stays_where_you_put_it() {
+    // Walking across it or toward it, it doesn't turn; ahead and to a side, it drifts after.
+    for (k, most) in [(2, 0.), (-2, 0.), (4, 0.), (3, 0.), (0, 0.), (1, 0.3)] {
+        let mut g = at_home(Ch::Kestrel, 0.);
+        g.cities[0].buildings.clear();
+        run_for(&mut g, &input(), 1.);
+        let (a, mut was) = (k as f32 * FRAC_PI_4, g.stroll.yaw);
+        let mut fast = 0f32;
+        for _ in 0..300 {
+            let i = Input {
+                thr: a.cos(),
+                turn: a.sin(),
+                ..input()
+            };
+            update(&mut g, &i, DT);
+            fast = fast.max(wrap(g.stroll.yaw - was).abs() / DT);
+            was = g.stroll.yaw;
+        }
+        assert!(fast <= most + 0.01, "{k}: {fast} rad/s");
+        assert!(k != 1 || fast > 0.1, "after you: {fast}");
+    }
 }

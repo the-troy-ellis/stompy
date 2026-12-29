@@ -96,6 +96,7 @@ pub struct App {
     demo: bool,
     shot: Option<(u64, String)>,
     record: Option<(u64, u64, String)>,
+    /// `--watch`: a camera outside following your mech, this far round from its nose (rad).
     watch: Option<f32>,
     frame: u64,
     quit: bool,
@@ -257,11 +258,6 @@ impl App {
         self.g.stroll.allow = self.outside();
         self.debug = on && p.dev_readout;
         self.demo = on && p.dev_demo;
-        self.watch = if on {
-            DEV_CAMERAS[p.dev_camera].1
-        } else {
-            None
-        };
     }
     /// Whether the view comes out of your demigod at home (docs/specs/30-outside-at-home.md):
     /// not in the demo, which says what to do from the cockpit, nor when it flies itself.
@@ -650,7 +646,7 @@ impl App {
                     }
                 });
                 // Watching, the free camera; else a tool's look, then what you're controlling's,
-                // then developer mode's camera outside your demigod; none, its cockpit.
+                // then `--watch`'s; none, its cockpit.
                 let seat = self.view.map(|v| v.0);
                 let free = seat
                     .filter(|_| self.g.watching())
@@ -820,7 +816,6 @@ mod tests {
             dev: false,
             dev_readout: true,
             dev_demo: true,
-            dev_camera: 2,
             dev_foe: Some(5),
             dev_foe_dist: 60.,
             dev_seed: 42,
@@ -828,7 +823,7 @@ mod tests {
         };
         let q = Prefs::parse(&p.text());
         assert!(!q.dev && q.dev_readout && q.dev_demo);
-        assert_eq!((q.dev_camera, q.dev_foe, q.dev_seed), (2, Some(5), 42));
+        assert_eq!((q.dev_foe, q.dev_seed), (Some(5), 42));
         assert_eq!(q.dev_foe_dist, 60.);
         let none = Prefs::parse(&Prefs::default().text());
         assert!(none.dev && none.dev_foe.is_none());

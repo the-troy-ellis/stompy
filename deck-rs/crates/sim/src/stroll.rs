@@ -5,6 +5,10 @@
 //! to go, its arms hanging; it goes carefully, stepping round homes, unless you hold the dash to
 //! run; and the right stick swings the view round it.
 //!
+//! Its first play (2026-12-29): "The controls and movement feels very wonky". So it sets off the
+//! way it's asked at once and comes round in a curve, the weight in its steps, its sway and its
+//! lean, not in a delay; the view goes where you put it; and once you're in you stay in.
+//!
 //! The sim says whether you're out, which way you look and how it walks. The camera is the game's
 //! (`homecam.rs`).
 use crate::data::Feel;
@@ -16,8 +20,8 @@ use crate::sticks::{STILL, TWIST_MAX, WALK_TURN};
 /// further is it left, so standing at its edge doesn't flip the view back and forth.
 const PAST: f32 = 12.;
 const LEAVE: f32 = 14.;
-/// A foe this near (m), a trigger pulled or a hit taken keeps you in; and after any of them, this
-/// long (s).
+/// Coming home, a foe this near (m), a trigger pulled or a hit taken keeps you in; and after any of
+/// them, this long (s).
 pub const FOE_R: f32 = 130.;
 pub const QUIET: f32 = 5.;
 /// Going in takes this long (s): the triggers wait for it.
@@ -29,15 +33,25 @@ const TILT: f32 = 1.5;
 pub const TILTS: [f32; 2] = [-0.12, 1.15];
 /// Where it hangs to start with, looking down this much.
 pub const TILT0: f32 = 0.24;
-/// Left alone this long (s), the view swings round after the way it walks, this fast (rad/s).
-const ALONE: f32 = 0.9;
-const AFTER: f32 = 0.8;
+/// Left alone this long (s), the view drifts round after the way it walks, if that's ahead and to
+/// a side: at most half this fast (rad/s). Walking across the view or toward it, it stays put.
+const ALONE: f32 = 1.5;
+const AFTER: f32 = 0.4;
 /// Walking, the most of its top speed without running: under `wreck::CAREFUL`, so it steps round
 /// homes (the AI's own, `ai::HOME_THR`).
 pub const AMBLE: f32 = 0.45;
-/// How fast it looks round to where it's going, and its legs come after (rad/s).
-const LOOK: f32 = 3.4;
-const LEGS: f32 = 2.4;
+/// How fast it looks round to where it's going, its legs swing round to it (`sticks::LEG_RATE`'s),
+/// and the way it's going comes round, in a curve (rad/s). From standing, or near it (m/s), it goes
+/// the new way at once.
+const LOOK: f32 = 5.;
+const LEGS: f32 = 4.;
+const CURVE: f32 = 3.4;
+const SNAP: f32 = 1.;
+/// It leans into the curve, this much at the tightest (rad), easing in and out (a share a second);
+/// and its shoulders rock over its planted foot, this much for each metre its hips sway (rad).
+const BANK: f32 = 0.11;
+const BANK_EASE: f32 = 5.;
+pub const ROCK: f32 = 0.3;
 /// Standing, how fast its torso turns to look at something, and how far round.
 const PEER: f32 = 1.1;
 const PEER_MAX: f32 = 1.1;
@@ -57,8 +71,10 @@ pub struct Stroll {
     pub t: f32,
     /// Since there was last any trouble (s).
     pub quiet: f32,
-    /// Put in by hand, till you ask again or leave.
+    /// You've been in since you came out: in you stay, till you ask or leave.
     pub kept_in: bool,
+    /// How far it leans into a curve, left positive (rad).
+    pub bank: f32,
     /// At one of your cities (which).
     pub home: Option<usize>,
     /// Out from the start: you stepped into it at home, so there was no eye to come out of.
@@ -83,6 +99,7 @@ impl Default for Stroll {
             t: 99.,
             quiet: 99.,
             kept_in: false,
+            bank: 0.,
             home: None,
             cut: false,
             fresh: true,
@@ -134,9 +151,12 @@ pub fn foe_near(g: &Game) -> bool {
 pub fn step(g: &mut Game, i: &Input, dt: f32) {
     let seated = g.seat == Seat::Mech && g.city_game();
     if !g.stroll.allow || !seated {
-        let allow = g.stroll.allow;
+        // (up at the surgeon and back, you're as you were: in, if you were in)
+        let s = &g.stroll;
         g.stroll = Stroll {
-            allow,
+            allow: s.allow,
+            kept_in: s.kept_in,
+            home: s.home,
             ..Default::default()
         };
         return;
@@ -161,9 +181,9 @@ pub fn step(g: &mut Game, i: &Input, dt: f32) {
     }
     s.home = home;
     if s.on {
-        s.kept_in |= i.view;
-        // (trouble alone doesn't take you in: only you do)
+        // (trouble alone doesn't take you in: only you do, or a fall)
         if trigger || i.view || home.is_none() || !fit {
+            s.kept_in = home.is_some();
             go(g, false);
         }
         return;
@@ -180,7 +200,7 @@ fn go(g: &mut Game, out: bool) {
     let aim = g.p().view_yaw();
     let s = &mut g.stroll;
     (s.on, s.t, s.cut) = (out, 0., false);
-    (s.still, s.peer, s.peer_t) = (0., None, 2.);
+    (s.still, s.peer, s.peer_t, s.bank) = (0., None, 2., 0.);
     if out {
         (s.yaw, s.tilt, s.alone) = (aim, TILT0, 0.);
     }
@@ -234,23 +254,24 @@ pub fn walk(g: &mut Game, i: &Input, slow: f32, dt: f32) -> (f32, f32) {
     s.tilt = clamp(s.tilt - tilt, TILTS[0], TILTS[1]);
     let off = across.atan2(along);
     if going && s.alone > ALONE {
-        s.yaw += off.sin() * push * AFTER * dt;
+        s.yaw += off.sin() * off.cos().max(0.) * push * AFTER * dt;
     }
     s.yaw = wrap(s.yaw);
     let want = wrap(s.yaw + off);
     s.still = if going { 0. } else { s.still + dt };
     if !going {
+        s.bank -= s.bank * (BANK_EASE * dt).min(1.);
         look_round(g, dt);
     }
     let (peer, view) = (g.stroll.peer, g.stroll.yaw);
     let m = g.pm();
     m.pitch += (HANG - m.pitch) * (3. * dt).min(1.);
     m.centring = false;
-    let back = WALK_TURN * dt;
-    m.walk -= clamp(m.walk, -back, back);
     let twists = crate::sticks::twists(m);
     if !going {
         m.throttle = 0.;
+        let back = WALK_TURN * dt;
+        m.walk -= clamp(m.walk, -back, back);
         if twists {
             // Stood still, it looks at you if you've come round to its front, else at what's
             // caught its eye, else ahead.
@@ -267,15 +288,32 @@ pub fn walk(g: &mut Game, i: &Input, slow: f32, dt: f32) -> (f32, f32) {
         }
         return (0., 0.);
     }
-    // It looks where it's going first, and its legs come round after.
+    // Off at once: from standing, the way it's asked, its legs swinging round under it as it steps;
+    // moving, round in a curve. It looks where it's going first.
     let aim = toward(m.view_yaw(), want, LOOK * slow * dt);
-    m.yaw = toward(m.yaw, want, LEGS * slow * dt);
+    let was = wrap(m.yaw + m.walk);
+    let way = if m.speed.abs() < SNAP {
+        want
+    } else {
+        toward(was, want, CURVE * slow * dt)
+    };
+    let round = if m.speed.abs() < SNAP {
+        0.
+    } else {
+        wrap(way - was) / (CURVE * dt)
+    };
+    m.yaw = toward(m.yaw, way, LEGS * slow * dt);
+    m.walk = wrap(way - m.yaw);
     if twists {
         m.twist = clamp(wrap(aim - m.yaw), -TWIST_MAX, TWIST_MAX);
     }
     let rel = wrap(want - m.yaw);
     let top = if i.run { 1. } else { AMBLE };
-    m.throttle = push * top * rel.cos().max(0.);
+    // (while its legs are still coming round, no faster than they carry it that way)
+    let share = crate::sticks::walk_share(m, m.walk);
+    m.throttle = push * top.min(lerp(top, share, m.walk.sin().abs()));
+    let s = &mut g.stroll;
+    s.bank += (round * push * BANK - s.bank) * (BANK_EASE * dt).min(1.);
     (push * rel.cos(), push * rel.sin())
 }
 /// Stood a while, one of the robots near its feet catches its eye, then another, or nothing.
