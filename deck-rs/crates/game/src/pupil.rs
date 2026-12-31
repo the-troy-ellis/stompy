@@ -162,6 +162,19 @@ impl Face {
             want.dx = clamp(to.dot(across) / d * 2.5, -1., 1.);
             want.dy = clamp(want.dy + to.y / d * 2., -1., 1.);
         }
+        // At home, outside it: they're wide, and on whatever it's looking at, ahead of its head.
+        if m.jaunt > 0. {
+            want.size *= 1. + 0.15 * m.jaunt;
+            want.open = want.open.max(0.8 * m.jaunt);
+            if let Some(at) = g.stroll.eye.and_then(stompy_sim::jaunt::Eye::at) {
+                let eye = m.pos() + v3(0., m.geo.height * m.ch.scale * 0.8, 0.);
+                let (to, yaw) = (at - eye, m.view_yaw());
+                let d = to.len().max(1.);
+                let across = v3(yaw.cos(), 0., -yaw.sin());
+                want.dx = clamp(to.dot(across) / d * 2.5, -1., 1.);
+                want.dy = clamp(to.y / d * 2., -1., 1.);
+            }
+        }
         // Blinks, every few seconds, each its own beat; not in pain.
         self.next_blink -= dt;
         if self.next_blink <= 0. && self.blink <= 0. {

@@ -26,8 +26,8 @@ One question, before anything else is built on it: **is walking round your own c
   its head first, leaning into it. The right stick swings the view, all the way round, and the view stays
   where you put it. Walking ahead and to a side, it drifts after you, slowly.
 - **It goes carefully**, stepping round homes. **Hold the dash to run**, and it goes through them.
-- **Its guns hang down.** Stood still, it looks at robots near its feet, and at you if you swing round
-  to its face.
+- **Its guns hang down, and it walks another way** than in a fight: `31-the-walk-at-home.md`. Stood still, it
+  looks at robots near its feet, and at you if you swing round to its face.
 - **What's between you and it fades away**, so the view never jumps to dodge a wall.
 - **The HUD goes**, all but one small line, and trouble if there is any.
 
@@ -60,8 +60,8 @@ HOME VIEW turns it off, to compare.
 - `Scene::see_through`: `Gl::cut`, the digger's way of seeing through the ground, on what's built.
 - It walks at 45% of its top speed (as the AI does among its own homes). The way it goes comes round at
   3.4 rad/s, its legs at 4, its head at 5; from standing it goes the way it's asked and its legs swing round
-  under it (`Mech::walk`, as in a fight). It leans up to 0.11 rad into a curve, and its shoulders rock over
-  its planted foot, drawn only. All starting values, for feel.
+  under it (`Mech::walk`, as in a fight). It leans up to 0.11 rad into a curve. All starting values, for
+  feel. How its body moves while it walks is `31-the-walk-at-home.md`.
 - Sound, rumble: the ones for stepping in and out of a demigod, softer.
 - Tools: `--home ROUND DOWN` with `--city-test`, the view held that far round from behind and looking
   down that much (radians).

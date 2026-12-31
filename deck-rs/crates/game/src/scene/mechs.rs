@@ -39,21 +39,25 @@ impl Scene {
             _ => anim::Body::default(),
         };
         let base = base * M4::t(walk.sway, walk.bob, 0.) * M4::rz(walk.roll);
+        // At home, outside it, its own way of walking there instead.
+        let home = if id == g.player && !arms_only && m.dying.is_none() && m.down.is_none() {
+            self.jaunt.tick(g, m);
+            self.jaunt.pose
+        } else {
+            Default::default()
+        };
+        let base = base * M4::t(home.sway, home.bob, 0.) * M4::rz(home.hip);
         let sq = m.squash.x + m.jet.charge * 0.14;
         let (lean, arm_swing, lunge) = melee_pose(m);
-        // At home, outside it, it leans into its curves and rocks as it strolls.
-        let stroll = if id == g.player && g.stroll.on {
-            g.stroll.bank + m.sway * stompy_sim::stroll::ROCK
-        } else {
-            0.
-        };
+        // (and it leans into its curves)
+        let bank = if id == g.player { g.stroll.bank } else { 0. };
         let tb = base
             * M4::t(0., geo.torso_y + m.torso_drop, 0.)
-            * M4::rz(-stroll)
+            * M4::rz(home.roll - bank)
             * M4::s(1. + sq * 0.5, 1. - sq, 1. + sq * 0.5)
             * M4::ry(m.twist + walk.yaw)
             * M4::t(0., 0., lunge + walk.peck)
-            * M4::rx(walk.nod)
+            * M4::rx(walk.nod + home.nod)
             * M4::rx(
                 m.wob_p.x - lean
                     + m.torso_nod
@@ -277,9 +281,11 @@ impl Scene {
                     None => (0., 0.),
                 };
                 let reach = dp.map_or(-m.pitch, |d| d.arms[if side > 0. { 0 } else { 1 }]);
+                let [up, out, across] = home.arms[if side > 0. { 0 } else { 1 }];
                 tb * M4::t(side * geo.arm_x, geo.arm_y, 0.)
-                    * M4::ry(lag)
-                    * M4::rx(reach + sw + swing + back * 0.25)
+                    * M4::ry(lag - side * across)
+                    * M4::rz(side * out)
+                    * M4::rx(reach + sw + swing + back * 0.25 - up)
             };
             // From inside, only the gun (or fist) reaches into view: the shoulder drum and upper
             // arm stay out of the eye.

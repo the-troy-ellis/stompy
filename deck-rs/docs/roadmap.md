@@ -51,7 +51,8 @@ robot, with your records. Built; the owner hasn't played it.
 view comes out behind your demigod. Built as a test of whether walking round a city
 is nice in itself, the first thing a draft of the whole game leans on
 (drafts/a-gentle-giant.md, not decided). Nothing else from the draft is started
-before the owner has played it.
+before the owner has played it. Out there it has a walk of its own, livelier than
+the fight's (specs/31-the-walk-at-home.md; built, not played).
 
 **The clean-up** (2026-12-28; the owner: "Campaign should go and there are plenty
 of vestigial options to clean up"). Gone: the campaign (its menu, missions,

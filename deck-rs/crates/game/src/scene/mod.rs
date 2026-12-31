@@ -118,6 +118,8 @@ pub struct Scene {
     pub mock_crowd: Vec<(V3, f32, usize, u8, f32)>,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
     anims: Vec<Option<Anim>>,
+    /// How yours carries itself at home (`jaunt.rs`).
+    jaunt: crate::jaunt::Carry,
     /// Each thrown or dying mech's ragdoll (drawn only).
     rags: Vec<Option<crate::ragdoll::Ragdoll>>,
 }
@@ -435,6 +437,7 @@ impl Scene {
             cell: 2,
             detail: 2,
             anims: vec![],
+            jaunt: Default::default(),
             rags: vec![],
             digger: None,
             streaks: vec![],

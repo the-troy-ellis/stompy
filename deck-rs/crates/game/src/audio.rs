@@ -770,6 +770,14 @@ impl Audio {
                 os.push((Sine, 880., 220., 0.25, 0.07, 0.));
                 os.push((Square, 260., 200., 0.06, 0.05, 0.22));
             }
+            // At home, bending to look at something: a servo's two short notes, the second going up,
+            // lower the bigger it is, with a little gear noise under them.
+            Sfx::Nosy(scale) => {
+                let f = 330. / scale.max(0.5);
+                os.push((Square, f, f * 1.12, 0.11, 0.022, 0.));
+                os.push((Square, f * 1.2, f * 1.7, 0.2, 0.026, 0.14));
+                ns.push((0.32, 0.02, 1500., 2300., Band, 0.));
+            }
             // Ramming a demigod: a deep hollow boom of the ball's shields on its plates, and a
             // rattle.
             Sfx::Ram(k) => {

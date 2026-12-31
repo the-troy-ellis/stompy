@@ -223,6 +223,8 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
         drv: Default::default(),
         drv_wait: 0.,
         drive_lean: Spring::default(),
+        jaunt: 0.,
+        tiptoe: 0.,
         heat: 0.,
         fuel: 1.,
         jetting: false,

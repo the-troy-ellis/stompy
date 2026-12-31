@@ -164,6 +164,8 @@ pub enum Sfx {
     /// Into the digger, the same but lower.
     StepDig,
     StepOut,
+    /// At home, bending to look at a robot (`jaunt.rs`): two servo notes, by its size.
+    Nosy(f32),
     Mined,
     Grow,
     /// The digger sensing ore near it, 0 far to 1 near.
@@ -255,6 +257,7 @@ impl Sfx {
             Sfx::StepIn => "stepin",
             Sfx::StepDig => "stepdig",
             Sfx::StepOut => "stepout",
+            Sfx::Nosy(_) => "nosy",
             Sfx::Mined => "mined",
             Sfx::Grow => "grow",
             Sfx::Ping(_) => "ping",
@@ -507,6 +510,10 @@ pub struct Mech {
     pub drv: crate::drive::Push,
     pub drv_wait: f32,
     pub drive_lean: Spring,
+    /// How far into the walk at home it is, and on to tiptoe (`jaunt.rs`): 0 in a fight, 1 all
+    /// the way.
+    pub jaunt: f32,
+    pub tiptoe: f32,
     pub heat: f32,
     pub fuel: f32,
     pub jetting: bool,

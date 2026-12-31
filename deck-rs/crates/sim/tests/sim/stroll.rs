@@ -326,3 +326,81 @@ fn the_view_stays_where_you_put_it() {
         assert!(k != 1 || fast > 0.1, "after you: {fast}");
     }
 }
+
+#[test]
+fn it_only_walks_like_that_at_home_with_you_outside_it() {
+    // 31-the-walk-at-home.md: in the cockpit, away from home and with nobody in them, demigods
+    // walk as they do in a fight.
+    for &ch in Ch::ALL {
+        let mut g = at_home(ch, 45.);
+        let team = g.p().team;
+        let (x, z) = (g.p().x + 20., g.p().z);
+        let other = new_mech(&mut g, ch, team, x, z, 0.).unwrap();
+        g.mechs[other].ai.still = true;
+        let gait = |g: &Game, id: usize| {
+            let l = stompy_sim::gait::gait_of(&g.mechs[id]);
+            (l.lift[0], l.crouch)
+        };
+        let fight = gait(&g, other);
+        assert_eq!(gait(&g, g.player), fight, "{ch:?}: not yet");
+        run_for(&mut g, &input(), 1.5);
+        assert!(g.stroll.on && g.p().jaunt == 1., "{ch:?}");
+        let home = gait(&g, g.player);
+        assert!(home.0 > fight.0 * 1.3 && home.1 < fight.1 * 0.5, "{ch:?}");
+        assert_eq!(gait(&g, other), fight, "{ch:?}: nobody in it");
+        let ask = Input {
+            view: true,
+            ..input()
+        };
+        update(&mut g, &ask, DT);
+        run_for(&mut g, &input(), IN_T);
+        assert_eq!(gait(&g, g.player), fight, "{ch:?}: in the cockpit");
+    }
+}
+
+#[test]
+fn it_looks_at_robots_and_drops_it_when_you_move() {
+    use stompy_sim::jaunt::Eye;
+    let mut g = at_home(Ch::Kestrel, 45.);
+    stompy_sim::print::fill(&mut g, 0);
+    // A robot stood off to its left, in front.
+    let camp = g.cities[0].camp;
+    let at = v3(g.p().x + 12., 0., g.p().z + 12.);
+    let at = v3(at.x, g.ter.height(at.x, at.z), at.z);
+    stompy_sim::crowd::born(&mut g, camp, at);
+    let (mut bot, mut hands, mut twist) = (false, false, 0f32);
+    for _ in 0..60 * 40 {
+        // (it stays put)
+        for b in g.crowd.bots.iter_mut() {
+            b.pos = at;
+        }
+        update(&mut g, &input(), DT);
+        match g.stroll.eye {
+            Some(Eye::Bot(p)) => {
+                bot |= hypot2(p.x - at.x, p.z - at.z) < 2.;
+                twist = twist.max(g.p().twist);
+            }
+            Some(Eye::Hands) => hands = true,
+            _ => {}
+        }
+    }
+    assert!(bot, "it saw the robot");
+    assert!(twist > 0.5, "and turned to it: {twist}");
+    assert!(hands, "and its own guns");
+    // Off you go: nothing holds it.
+    let ahead = Input { thr: 1., ..input() };
+    update(&mut g, &ahead, DT);
+    assert_eq!(g.stroll.eye, None);
+    // Past the robot, on tiptoe.
+    let mut tip = 0f32;
+    for _ in 0..90 {
+        let p = g.p();
+        let near = v3(p.x + p.yaw.sin() * 6., p.y, p.z + p.yaw.cos() * 6.);
+        for b in g.crowd.bots.iter_mut() {
+            b.pos = near;
+        }
+        update(&mut g, &ahead, DT);
+        tip = tip.max(g.p().tiptoe);
+    }
+    assert!(tip > 0.8, "tiptoe: {tip}");
+}

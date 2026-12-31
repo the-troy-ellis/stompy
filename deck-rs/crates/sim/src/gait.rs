@@ -9,6 +9,7 @@ use crate::drive::{DIG_IN, START_CAD};
 use crate::effects::{dust_col, particle};
 use crate::feel::feel;
 use crate::game::*;
+use crate::jaunt;
 use crate::math::*;
 use crate::records::{odd, Odd};
 use crate::spring::Spring;
@@ -41,8 +42,13 @@ pub fn side_cap(m: &Mech) -> f32 {
         .fold(f32::INFINITY, f32::min);
     SIDE_GAP * gap / across
 }
-pub fn gait_of(m: &Mech) -> &'static Gait {
-    &GAIT[m.ch.legs.i()]
+/// How its legs walk now: a fight's way, or a stroll's at home (`jaunt.rs`).
+pub fn gait_of(m: &Mech) -> Gait {
+    let mut g = GAIT[m.ch.legs.i()];
+    if m.jaunt > 0. {
+        jaunt::legs(&mut g, &jaunt::of(m.key()), m.jaunt, m.tiptoe);
+    }
+    g
 }
 /// Where foot i would stand, `ahead` metres along the way it walks (`Mech::walk`: the heading,
 /// or off it for a strafe or a backpedal).
@@ -173,7 +179,11 @@ pub fn stride_of(m: &Mech, pace: f32, sw: f32) -> f32 {
     );
     let want = (s * (g.stride[0] + g.stride[1])).max(2. * top / cad);
     let dtop = (s * g.stride[0]).max(want.min(reach));
-    s * g.stride[0] + (dtop - s * g.stride[0]) * pace
+    let d = s * g.stride[0] + (dtop - s * g.stride[0]) * pace;
+    if m.jaunt > 0. {
+        return d * jaunt::stride(&jaunt::of(m.key()), m.jaunt, m.tiptoe);
+    }
+    d
 }
 fn leg_ok(m: &Mech, i: usize) -> bool {
     m.hp[if m.geo.legs()[i].hx > 0. {
@@ -489,6 +499,7 @@ impl Mech {
 }
 pub fn gait(g: &mut Game, id: MechId, dt: f32) {
     let time = g.time;
+    jaunt::ease(g, id, dt);
     // Careful, its feet keep off the homes' pads.
     let pads = if g.mechs[id].careful {
         let m = &g.mechs[id];
@@ -500,7 +511,9 @@ pub fn gait(g: &mut Game, id: MechId, dt: f32) {
     for (i, pace) in down {
         // The footfall pushes, and a push thumps harder.
         let push = crate::drive::footfall(&mut g.mechs[id]);
-        foot_down(g, id, i, pace, 1. + DIG_IN * push);
+        // (and on tiptoe hardly at all)
+        let hush = 1. - jaunt::TIP_HUSH * g.mechs[id].tiptoe * g.mechs[id].jaunt;
+        foot_down(g, id, i, pace, (1. + DIG_IN * push) * hush);
         odd(g, id, Odd::Steps, 1.);
     }
 }

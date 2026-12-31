@@ -85,6 +85,7 @@ mod hall;
 mod hallway;
 mod homecam;
 mod hud;
+mod jaunt;
 mod legend;
 mod look;
 mod mesh;
@@ -144,6 +145,7 @@ fn main() {
         build: None,
         hold: None,
         home: None,
+        home_walk: false,
         dash_at: None,
         zap: None,
         pitch: None,
@@ -244,6 +246,7 @@ fn main() {
             "--punch-look" => a.punch_look = true,
             "--no-hud" => a.no_hud = true,
             "--home" => a.home = Some((num(it.next()) as f32, num(it.next()) as f32)),
+            "--home-walk" => a.home_walk = true,
             "--tour" => (a.free, a.tour) = (true, Some(0)),
             "--tour-at" => (a.free, a.tour) = (true, Some(num(it.next()) as usize)),
             "--city" => a.city = true,

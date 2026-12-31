@@ -13,6 +13,7 @@
 //! (`homecam.rs`).
 use crate::data::Feel;
 use crate::game::*;
+use crate::jaunt::{self, Eye};
 use crate::math::*;
 use crate::sticks::{STILL, TWIST_MAX, WALK_TURN};
 
@@ -47,14 +48,14 @@ const LOOK: f32 = 5.;
 const LEGS: f32 = 4.;
 const CURVE: f32 = 3.4;
 const SNAP: f32 = 1.;
-/// It leans into the curve, this much at the tightest (rad), easing in and out (a share a second);
-/// and its shoulders rock over its planted foot, this much for each metre its hips sway (rad).
+/// It leans into the curve, this much at the tightest (rad), easing in and out (a share a second).
 const BANK: f32 = 0.11;
 const BANK_EASE: f32 = 5.;
-pub const ROCK: f32 = 0.3;
-/// Standing, how fast its torso turns to look at something, and how far round.
-const PEER: f32 = 1.1;
+/// Standing, how fast its torso turns to look at something (rad/s; and more, the quicker it is),
+/// and how far round; and walking, how far its head goes round to it from where it's going.
+const PEER: f32 = 0.9;
 const PEER_MAX: f32 = 1.1;
+const GLANCE: f32 = 0.8;
 /// Its arms, hanging (the pitch they're held at).
 const HANG: f32 = -0.72;
 
@@ -82,10 +83,14 @@ pub struct Stroll {
     fresh: bool,
     /// Since you last swung the view (s).
     alone: f32,
-    /// Standing still for this long (s); what it's looking at, and until it next looks round.
+    /// Standing still for this long (s); what it's looking at (`jaunt.rs`), for how long now, and
+    /// until it looks at something else; and whether you've come round to its front, so it's
+    /// looking at you.
     still: f32,
-    peer: Option<V3>,
-    peer_t: f32,
+    pub eye: Option<Eye>,
+    pub eye_for: f32,
+    eye_t: f32,
+    pub you: bool,
     /// Its hit points last frame, all told.
     hp: f32,
 }
@@ -105,8 +110,10 @@ impl Default for Stroll {
             fresh: true,
             alone: 0.,
             still: 0.,
-            peer: None,
-            peer_t: 0.,
+            eye: None,
+            eye_for: 0.,
+            eye_t: 1.,
+            you: false,
             hp: 0.,
         }
     }
@@ -200,7 +207,7 @@ fn go(g: &mut Game, out: bool) {
     let aim = g.p().view_yaw();
     let s = &mut g.stroll;
     (s.on, s.t, s.cut) = (out, 0., false);
-    (s.still, s.peer, s.peer_t, s.bank) = (0., None, 2., 0.);
+    (s.still, s.eye, s.eye_t, s.bank, s.you) = (0., None, 1.5, 0., false);
     if out {
         (s.yaw, s.tilt, s.alone) = (aim, TILT0, 0.);
     }
@@ -258,13 +265,14 @@ pub fn walk(g: &mut Game, i: &Input, slow: f32, dt: f32) -> (f32, f32) {
     }
     s.yaw = wrap(s.yaw);
     let want = wrap(s.yaw + off);
-    s.still = if going { 0. } else { s.still + dt };
     if !going {
         s.bank -= s.bank * (BANK_EASE * dt).min(1.);
-        look_round(g, dt);
     }
-    let (peer, view) = (g.stroll.peer, g.stroll.yaw);
+    look_about(g, going, dt);
+    let (eye, view) = (g.stroll.eye.and_then(Eye::at), g.stroll.yaw);
     let m = g.pm();
+    // Which way what it's looking at is from it.
+    let eye = eye.map(|at| (at.x - m.x).atan2(at.z - m.z));
     m.pitch += (HANG - m.pitch) * (3. * dt).min(1.);
     m.centring = false;
     let twists = crate::sticks::twists(m);
@@ -276,21 +284,23 @@ pub fn walk(g: &mut Game, i: &Input, slow: f32, dt: f32) -> (f32, f32) {
             // Stood still, it looks at you if you've come round to its front, else at what's
             // caught its eye, else ahead.
             let you = wrap(view + PI - m.yaw);
-            let to = if you.abs() < PEER_MAX {
+            let see_you = you.abs() < PEER_MAX;
+            let to = if see_you {
                 you
             } else {
-                peer.map_or(0., |at| {
-                    let a = wrap((at.x - m.x).atan2(at.z - m.z) - m.yaw);
-                    clamp(a, -PEER_MAX, PEER_MAX)
-                })
+                eye.map_or(0., |a| clamp(wrap(a - m.yaw), -PEER_MAX, PEER_MAX))
             };
-            m.twist += clamp(to - m.twist, -PEER * dt, PEER * dt);
+            let by = (PEER + jaunt::of(m.key()).quick / 60.) * dt;
+            m.twist += clamp(to - m.twist, -by, by);
+            g.stroll.you = see_you;
         }
         return (0., 0.);
     }
     // Off at once: from standing, the way it's asked, its legs swinging round under it as it steps;
     // moving, round in a curve. It looks where it's going first.
-    let aim = toward(m.view_yaw(), want, LOOK * slow * dt);
+    // (and, walking on, round to whatever it's noticed)
+    let look = eye.map_or(want, |a| want + clamp(wrap(a - want), -GLANCE, GLANCE));
+    let aim = toward(m.view_yaw(), look, LOOK * slow * dt);
     let was = wrap(m.yaw + m.walk);
     let way = if m.speed.abs() < SNAP {
         want
@@ -316,27 +326,45 @@ pub fn walk(g: &mut Game, i: &Input, slow: f32, dt: f32) -> (f32, f32) {
     s.bank += (round * push * BANK - s.bank) * (BANK_EASE * dt).min(1.);
     (push * rel.cos(), push * rel.sin())
 }
-/// Stood a while, one of the robots near its feet catches its eye, then another, or nothing.
-fn look_round(g: &mut Game, dt: f32) {
-    g.stroll.peer_t -= dt;
-    if g.stroll.still < 1.5 || g.stroll.peer_t > 0. {
-        return;
-    }
-    let (x, z, yaw) = (g.p().x, g.p().z, g.p().yaw);
-    let near: Vec<V3> = g
-        .crowd
-        .bots
-        .iter()
-        .map(|b| b.pos)
-        .filter(|p| {
-            let (dx, dz) = (p.x - x, p.z - z);
-            let d = hypot2(dx, dz);
-            d > 6. && d < 40. && wrap(dx.atan2(dz) - yaw).abs() < PEER_MAX
-        })
-        .collect();
-    // (off the clock, not the game's dice: only looks)
+/// It looks about: at one thing for a while, then ahead for a while, or (standing) straight at
+/// another. Setting off or stopping, whatever it was looking at is dropped.
+fn look_about(g: &mut Game, going: bool, dt: f32) {
+    let gaze = jaunt::of(g.p().key()).gaze;
+    let run = g.p().speed.abs() > 0.6 * g.p().max_speed;
     let k = (g.time * 7.3) as usize;
     let s = &mut g.stroll;
-    s.peer = (!near.is_empty() && !k.is_multiple_of(4)).then(|| near[k % near.len().max(1)]);
-    s.peer_t = 2.5 + (k % 5) as f32 * 0.7;
+    let was = s.still > 0.;
+    s.still = if going { 0. } else { s.still + dt };
+    s.you &= !going;
+    if going == was || run {
+        (s.eye, s.eye_t) = (None, if going { 1.2 } else { 0.7 });
+        return;
+    }
+    s.eye_t -= dt;
+    s.eye_for += dt;
+    if let Some(e) = s.eye {
+        g.stroll.eye = Some(jaunt::follow(g, e));
+    }
+    if g.stroll.eye_t > 0. {
+        return;
+    }
+    let part = 0.75 + (k % 5) as f32 * 0.15;
+    let next = if going && g.stroll.eye.is_some() {
+        None
+    } else {
+        jaunt::notice(g, going, k)
+    };
+    if let (Some(Eye::Bot(_)), false) = (next, going) {
+        let scale = g.p().ch.scale;
+        g.sfx(Sfx::Nosy(scale), None);
+    }
+    let s = &mut g.stroll;
+    s.eye = next;
+    s.eye_for = 0.;
+    s.eye_t = part
+        * match (next, going) {
+            (Some(_), false) => gaze * 1.5,
+            (Some(_), true) => gaze * 0.6,
+            (None, _) => gaze,
+        };
 }

@@ -80,6 +80,8 @@ pub struct Args {
     /// Outside your demigod at home, the view swung round from behind it by this, and looking
     /// down this much (docs/specs/30-outside-at-home.md).
     pub home: Option<(f32, f32)>,
+    /// And it walks a set way there: ahead, a stop, across, a stop, back at a run (tools).
+    pub home_walk: bool,
     /// A dash pressed this many seconds into the skip (tools; docs/specs/15-dash.md).
     pub dash_at: Option<f32>,
     /// The energy trigger held from this long in, and for how long (s).
@@ -138,6 +140,19 @@ pub struct Args {
     pub city_full: bool,
     pub raid_look: Option<usize>,
     pub city_hole: bool,
+}
+/// The set walk at home (`Launch::home_walk`), `t` seconds in: which way round from where it began
+/// (rad), and at a run; none, standing.
+pub(super) fn home_walk(t: f32) -> Option<(f32, bool)> {
+    match t {
+        t if t < 0.8 => None,
+        t if t < 3.6 => Some((0., false)),
+        t if t < 8. => None,
+        t if t < 10.6 => Some((1.7, false)),
+        t if t < 14. => None,
+        t if t < 16.2 => Some((-2.2, true)),
+        _ => None,
+    }
 }
 /// An aware foe of chassis `k` (selector order), `d` metres in front of the player, coming for
 /// them.
@@ -223,6 +238,7 @@ pub(super) fn apply(app: &mut App, a: Args) {
     }
     app.hold = a.hold;
     app.home_look = a.home;
+    app.home_walk = a.home_walk.then_some((0., 0.));
     app.g.stroll.allow = a.home.is_some();
     if a.free || a.battle.is_some() {
         app.g.grid_ground = true;

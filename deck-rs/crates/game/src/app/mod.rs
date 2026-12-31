@@ -135,6 +135,8 @@ pub struct App {
     /// The view at home, and the tools' `--home`.
     home_cam: crate::homecam::HomeCam,
     pub(super) home_look: Option<(f32, f32)>,
+    /// The set walk at home: how long into it, and the way it faced (`tools::home_walk`).
+    pub(super) home_walk: Option<(f32, f32)>,
     /// The tools' lean while curled and driven ahead (`--dig-fork`: up its left wall).
     pub(crate) dig_lean: f32,
     dig_rev: bool,
@@ -460,6 +462,7 @@ impl App {
             hold: None,
             home_cam: Default::default(),
             home_look: None,
+            home_walk: None,
             dig_lean: 0.,
             dig_rev: false,
             dig_open: None,
@@ -563,6 +566,28 @@ impl App {
                 if let Some((round, down)) = self.home_look {
                     self.g.stroll.yaw = self.g.p().yaw + round;
                     self.g.stroll.tilt = down;
+                }
+                if let (Some((t, from)), Some((round, _))) = (&mut self.home_walk, self.home_look) {
+                    // (the view held still, the stick turned to suit)
+                    if *t == 0. {
+                        (*from, i.view) = (self.g.p().yaw, !self.g.stroll.on);
+                        let me = self.g.player;
+                        for (_, m) in self.g.mechs.iter_mut().enumerate().filter(|m| m.0 != me) {
+                            m.alive = false;
+                        }
+                        // (and well inside its edge)
+                        let stompy_sim::Game { ter, mechs, .. } = &mut self.g;
+                        let m = &mut mechs[me];
+                        (m.x, m.z) = (m.x + from.sin() * 14., m.z + from.cos() * 14.);
+                        m.y = ter.height(m.x, m.z);
+                        stompy_sim::gait::init_feet(ter, m);
+                    }
+                    self.g.stroll.yaw = wrap(*from + round);
+                    if let Some((way, run)) = tools::home_walk(*t) {
+                        let off = way - round;
+                        (i.turn, i.thr, i.run) = (off.sin(), off.cos(), run);
+                    }
+                    *t += dt as f32;
                 }
                 i.missile |= self.dig_rev;
                 if zoom_pressed(&self.raw) && self.g.surgeon().is_none() {

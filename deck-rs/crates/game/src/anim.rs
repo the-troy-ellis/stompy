@@ -362,7 +362,7 @@ pub fn arm_swing(p: &Profile, m: &Mech, side: f32) -> f32 {
     let Some(l) = legs.iter().find(|l| l.hx * side > 0.) else {
         return 0.;
     };
-    -p.arm_swing * pace(m).min(1.) * (TAU * (m.cyc - l.ph)).sin()
+    -p.arm_swing * pace(m).min(1.) * (1. - m.jaunt) * (TAU * (m.cyc - l.ph)).sin()
 }
 /// How far through its swing a foot is (0 lifting, 1 landing), or None planted.
 fn swing_u(m: &Mech, i: usize) -> Option<f32> {
@@ -390,7 +390,8 @@ pub struct Body {
 /// over the planted leg; it rocks over whichever foot is down; each step the torso thrusts
 /// forward fast and eases back while the body catches up, as a bird's head does.
 pub fn body(p: &Profile, m: &Mech) -> Body {
-    let k = pace(m).min(1.2);
+    // (at home it walks another way: `jaunt.rs`)
+    let k = pace(m).min(1.2) * (1. - m.jaunt);
     let legs = m.geo.legs();
     if k < 0.02 || m.air || legs.len() != 2 {
         return Body::default();
