@@ -655,6 +655,12 @@ impl Scene {
                 p.yaw.cos() * lurch,
             );
         let mut roll = p.wob_r.x * wv * 0.6 + p.tilt_r.x * 0.5;
+        if stompy_sim::hop::hops(p) {
+            // It swings from side to side as it goes, and the view with it.
+            let side = p.sway * p.ch.scale;
+            e += v3(p.yaw.cos() * side, 0., -p.yaw.sin() * side);
+            roll -= p.lean * 0.35 * wv;
+        }
         if let Some(f) = p.fallen.or(p.dying) {
             pitch -= f.angle * 0.9;
             roll += f.roll * 0.8 * f.buckle.max(if p.fallen.is_some() { 1. } else { 0. });

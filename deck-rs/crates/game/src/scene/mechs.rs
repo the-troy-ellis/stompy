@@ -392,10 +392,13 @@ impl Scene {
                 Knee::Back => v3(-sn, lift, -c).norm(),
                 Knee::Out => v3(c * l.hx + sn * l.hz, 0., -sn * l.hx + c * l.hz).norm(),
                 Knee::Forward => v3(sn, lift, c).norm(),
-                // Up over it, a little back and out.
+                // Up over it, a little back and out; stood up out of them, back, so a foot
+                // reaching ahead doesn't turn its knee out.
                 Knee::Up => {
                     let out = 0.12 * l.hx.signum();
-                    v3(c * out - sn * 0.5, 1., -sn * out - c * 0.5).norm()
+                    let tall = smooth(((hp.y - ankle.y) / sc - 1.9) / 1.6);
+                    let back = lerp(0.5, 3.5, tall);
+                    v3(c * out - sn * back, 1., -sn * out - c * back).norm()
                 }
             };
             let hops = stompy_sim::hop::hops(m);

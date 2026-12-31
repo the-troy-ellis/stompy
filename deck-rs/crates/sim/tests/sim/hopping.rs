@@ -104,6 +104,33 @@ fn its_hull_never_jumps_nor_changes_speed_all_at_once() {
 }
 
 #[test]
+fn the_faster_it_goes_the_taller_it_stands_and_it_sways_and_bobs() {
+    // How high its eye is over the ground, on average; how far that goes up and down; how far it
+    // swings to each side.
+    let look = |thr: f32| {
+        let mut g = hopper();
+        run(&mut g, &push(0., thr), 4.);
+        let (mut sum, mut lo, mut hi) = (0., f32::MAX, f32::MIN);
+        let (mut left, mut right) = (0f32, 0f32);
+        for _ in 0..360 {
+            update(&mut g, &push(0., thr), DT);
+            let p = g.p();
+            let e = stompy_sim::geom::eye_of(p).y - p.y;
+            (sum, lo, hi) = (sum + e, lo.min(e), hi.max(e));
+            (left, right) = (left.max(p.sway), right.min(p.sway));
+        }
+        (sum / 360., hi - lo, left, right)
+    };
+    let (still, walk, hop) = (look(0.), look(0.45), look(1.));
+    println!("still {still:?}\nwalking {walk:?}\nhopping {hop:?}");
+    assert!(walk.0 > still.0 + 1.2 && hop.0 > walk.0 + 0.8);
+    assert!(still.1 < 0.05 && walk.1 > 0.4 && hop.1 > 1.);
+    for (what, l) in [("walking", walk), ("hopping", hop)] {
+        assert!(l.2 > 0.25 && l.3 < -0.25, "{what}: sways {} {}", l.2, l.3);
+    }
+}
+
+#[test]
 fn eased_off_it_lands_and_walks_on_and_let_go_it_stands() {
     let mut g = hopper();
     run(&mut g, &push(0., 1.), 4.);

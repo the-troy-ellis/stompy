@@ -11,11 +11,18 @@ What the test is for: **is going from a walk to a hop and back under the stick a
 
 ## How it goes
 
-- A gentle push on the stick and it **walks**: slung low between its knees, swinging over each foot,
+- A gentle push on the stick and it **walks**, swinging over each foot,
   up to `hop::WALK_V`. Slow enough that it steps round homes, as every careful demigod does.
 - A hard push and it **hops**: it squats, then springs off both feet, and keeps bounding while the
   stick stays hard over. Eased off, it lands, soaks it up and walks on.
 - At home, outside it, the stick walks it and holding the dash (run) makes it hop.
+- **Stood still it sits low, slung between its knees. The faster it goes, the more it stands up out
+  of them** (the owner, 2026-12-31: "as it increases in speed the head would raise up to allow for a
+  better gait and would bob and sway"): 2 m up at a walk (`hop::TALL_WALK`), 3.4 m at full speed
+  (`TALL_HOP`), its knees swinging back behind it as it does. Stopping, or winding up to JUMP, it
+  sinks again.
+- It rises over the foot that's down and dips between steps, and swings over that foot; hopping, it
+  swings to one side, then the other. The view from inside does too.
 - It hops the way the stick points, ahead, sideways or back. Its body doesn't twist over its legs:
   it all faces the aim, as SLOWPOKE does.
 - JUMP is its springs, not jets: hold and it squats and shivers, let go and it leaps, landing on
@@ -55,7 +62,8 @@ Two robots ride on its deck, loose, so they leave it at the top of a hop. They'r
 
 1. Is the switch from walking to hopping in the right place on the stick?
 2. From inside, is the hopping good, or too much?
-3. Its eye is low, about 3 m up, under the homes' roofs. Good (a frog's view) or too small?
+3. Stood still its eye is low, about 3 m up, under the homes' roofs, and it rises as it goes. Good,
+   or should it stand taller at rest too?
 4. Heavy enough, or too floaty?
 
 Deck check: open.

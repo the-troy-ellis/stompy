@@ -28,6 +28,18 @@ const SMALL: f32 = 0.8;
 /// under it at the bottom of a hop (m, at its own scale).
 pub const LONG: f32 = 1.;
 pub const DEEP: f32 = 0.6;
+/// It rests low, slung between its knees; the faster it goes, the more it stands up out of them (the
+/// owner, 2026-12-31: "as it increases in speed the head would raise up to allow for a better gait
+/// and would bob and sway"): this far over where it rests at a walk's top speed, and at a hop's (m,
+/// at its own scale), and how quickly it gets there.
+pub const TALL_WALK: f32 = 2.;
+pub const TALL_HOP: f32 = 3.4;
+const TALL_K: f32 = 8.;
+/// Walking, it rises over the foot that's down and dips between steps (m); it swings over that foot,
+/// and hopping, over to one side and then the other (m), leaning with it (rad).
+const VAULT: f32 = 0.24;
+const SWAY: f32 = 0.5;
+const LEAN: f32 = 0.085;
 /// The springs' shape: over 1, stiffest at the bottom.
 const CURVE: f32 = 1.6;
 /// Setting off, it squats this long (s).
@@ -73,6 +85,11 @@ pub struct Hop {
     pub walk: f32,
     /// Since it touched the ground, as it lands (s).
     pub past: f32,
+    /// How far it stands up (m).
+    pub tall: Spring,
+    /// How far it's swung over to its +x side (-1 to 1), and the side its next hop goes to.
+    pub over: Spring,
+    side: f32,
     /// Just done hopping: the walk takes the hull from where it is.
     fresh: bool,
 }
@@ -88,6 +105,9 @@ impl Default for Hop {
             feet: [V3::ZERO; 2],
             walk: 1.,
             past: 0.,
+            tall: Spring::new(TALL_K, 1.),
+            over: Spring::new(70., 0.8),
+            side: 1.,
             fresh: false,
         }
     }
@@ -180,6 +200,9 @@ fn legs(ter: &Terrain, m: &mut Mech, dt: f32) -> Did {
         if m.hop.phase != Phase::Walk {
             m.hop = Hop {
                 walk: m.hop.walk,
+                tall: m.hop.tall,
+                over: m.hop.over,
+                side: m.hop.side,
                 ..Hop::default()
             };
         }
@@ -313,6 +336,37 @@ fn off_at(m: &Mech) -> f32 {
     let k = (m.speed.abs() / m.max_speed.max(1.)).min(1.);
     HOP_V * lerp(SMALL, 1., k) * m.ch.scale.sqrt()
 }
+/// How far it means to stand up at the speed it's going.
+fn tall(m: &Mech) -> f32 {
+    let whole = m.hp[Sec::LL.i()] > 0. && m.hp[Sec::RL.i()] > 0.;
+    if !m.alive || !whole || m.shutdown || m.jet.charge > 0. {
+        return 0.;
+    }
+    let v = m.speed.abs();
+    let fast = smooth((v - WALK_V) / (m.max_speed - WALK_V).max(1.));
+    // (sideways its legs splay, so it keeps a little lower)
+    let low = 1. - 0.2 * m.walk.sin().abs();
+    lerp(TALL_WALK * smooth(v / WALK_V), TALL_HOP, fast) * low * m.ch.scale
+}
+/// Swung over to one side, and leaning that way.
+fn swing(m: &mut Mech, to: f32, dt: f32) {
+    let x = m.hop.over.step(dt, to);
+    m.sway = SWAY * x;
+    m.lean -= LEAN * x;
+}
+/// Walking (`gait.rs` has had its legs): stood up as far as it is, over the foot that's down.
+pub fn stand(m: &mut Mech, dt: f32) {
+    m.bob += m.hop.tall.x;
+    if m.air || m.hop.phase != Phase::Walk {
+        return;
+    }
+    let l = &m.geo.legs()[0];
+    let since = m.cyc - l.ph - m.geo.swing;
+    let k = smooth(m.speed.abs() / WALK_V) * m.hop.walk;
+    m.bob -= VAULT * m.ch.scale * k * (TAU * 2. * since).cos();
+    let over = (TAU * (since - (1. - m.geo.swing) * 0.5)).cos();
+    swing(m, k * l.hx.signum() * over, dt);
+}
 /// Its legs for a frame, if it's hopping (or falling). If not, they're `gait.rs`'s.
 pub fn step(g: &mut Game, id: MechId, dt: f32) -> bool {
     if !hops(&g.mechs[id]) {
@@ -320,6 +374,10 @@ pub fn step(g: &mut Game, id: MechId, dt: f32) -> bool {
     }
     let Game { ter, mechs, .. } = g;
     let m = &mut mechs[id];
+    // (its legs work about where it stands; how far up that is goes on after)
+    let up = tall(m);
+    m.bob -= m.hop.tall.x;
+    m.hop.tall.step(dt, up);
     let did = legs(ter, m, dt);
     let walking = (m.hop.phase == Phase::Walk) as u8 as f32;
     m.hop.walk += (walking - m.hop.walk) * (9. * dt).min(1.);
@@ -338,6 +396,12 @@ pub fn step(g: &mut Game, id: MechId, dt: f32) -> bool {
     (m.torso, m.torso_drop, m.p_vault, m.p_ahead) = (None, 0., None, 0.);
     (m.run_k, m.run_lean, m.lean) = (0., 0., 0.);
     m.last_yaw = m.yaw;
+    m.bob += m.hop.tall.x;
+    if did == Did::Sprang {
+        m.hop.side = -m.hop.side;
+    }
+    let k = (m.speed.abs() / m.max_speed.max(1.)).min(1.);
+    swing(m, k * m.hop.side, dt);
     if did == Did::Sprang {
         spring_off(g, id);
     }

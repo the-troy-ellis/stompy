@@ -709,13 +709,13 @@ pub static GAIT: [Gait; Legs::N] = [
     },
     // A walk between hops (`hop.rs`): slow, its feet picked well up.
     Gait {
-        cadence: 4.,
+        cadence: 3.2,
         run_cadence: 0.,
         run_min: 99.,
         run_at: 2.,
         run_swing: 0.4,
         crouch: 0.3,
-        lift: [0.55, 0.8],
+        lift: [0.6, 1.5],
         lift_early: 0.8,
         slam: 0.4,
         drop: 0.3,

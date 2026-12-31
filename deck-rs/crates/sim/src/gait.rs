@@ -515,6 +515,9 @@ pub fn gait(g: &mut Game, id: MechId, dt: f32) {
         vec![]
     };
     let down = step_legs(&g.ter, &mut g.mechs[id], dt, time, &pads);
+    if crate::hop::hops(&g.mechs[id]) {
+        crate::hop::stand(&mut g.mechs[id], dt);
+    }
     for (i, pace) in down {
         // The footfall pushes, and a push thumps harder.
         let push = crate::drive::footfall(&mut g.mechs[id]);
