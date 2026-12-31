@@ -13,7 +13,11 @@ use crate::records::{odd, Odd};
 
 /// Whether this mech can be knocked down: two legs under it, on the ground, alive, not already.
 pub fn can_fall(m: &Mech) -> bool {
-    m.alive && !m.air && m.ch.legs != Legs::Quad && m.down.is_none() && m.dying.is_none()
+    m.alive
+        && !m.air
+        && !matches!(m.ch.legs, Legs::Quad | Legs::Hop)
+        && m.down.is_none()
+        && m.dying.is_none()
 }
 /// Puts it down, falling along `dir` (a unit [x, z]).
 pub fn knock_down(g: &mut Game, id: MechId, dir: [f32; 2]) {

@@ -30,14 +30,16 @@ keyed!(WKind {
 keyed!(/// Weapon keys. Display names in names.rs (laser is BIG ZAPPER).
     Wpn { Laser, Mlaser, Plaser, Flamer, Gauss, Mg, Ac, Ppc, Srm, Lrm, Fusion });
 keyed!(/// Chassis keys. Display names in names.rs (kestrel is BARRY).
-    Ch { Kestrel, Jackal, Warden, Light1, Sniper1, Puncher });
+    /// The last is a test (docs/specs/32-oride.md) and isn't in `MECH_ORDER`.
+    Ch { Kestrel, Jackal, Warden, Light1, Sniper1, Puncher, Hopper });
 keyed!(Legs {
     Forward,
     Reverse,
-    Quad
+    Quad,
+    Hop
 });
 keyed!(/// Which torso and arms a chassis wears.
-    Style { Forward, Reverse, Quad, Puncher, Light1, Sniper1 });
+    Style { Forward, Reverse, Quad, Puncher, Light1, Sniper1, Hop });
 keyed!(/// How an AI fights (ai.rs).
     Profile { Baseline, Harass, Line, Skirmish, Sniper, Brawler });
 keyed!(Diff { Easy, Normal, Hard });
@@ -63,7 +65,12 @@ keyed!(Weather {
 });
 keyed!(/// A weapon's own sound recipe.
     WSfx { Default, Toaster, Bonker, Peashooter, Thunderclap });
-keyed!(Knee { Forward, Back, Out });
+keyed!(Knee {
+    Forward,
+    Back,
+    Out,
+    Up
+});
 
 impl Sec {
     pub fn is_leg(self) -> bool {
@@ -495,6 +502,33 @@ pub static GEO: [Geo; Legs::N] = [
             leg(1.4, -1.6, 2.9, -2.2, 0.5),
         ],
     },
+    // A low hull slung between two great folded legs, their knees up over it (docs/specs/32-oride.md).
+    Geo {
+        hip: 2.3,
+        l1: 4.86,
+        l2: 6.2,
+        ankle: 0.55,
+        knee: Knee::Up,
+        swing: 0.4,
+        stride: [3.6, 4.4],
+        radius: 2.6,
+        height: 7.,
+        leg_top: 0.,
+        torso_y: 2.35,
+        eye: [0., 0.6, 2.2],
+        arm_x: 1.75,
+        arm_y: 0.3,
+        rack_y: 1.,
+        ac_y: 0.,
+        girth: 1.,
+        n_legs: 2,
+        legs_: [
+            leg(1.5, -0.6, 3.0, -0.1, 0.),
+            leg(-1.5, -0.6, -3.0, -0.1, 0.5),
+            L0,
+            L0,
+        ],
+    },
 ];
 /// A chassis's changes to its leg type's plan. Raising the hip moves everything stacked on it
 /// (leg_top, torso_y, height) with it, unless the override sets those too.
@@ -533,7 +567,7 @@ pub const GO: GeoOver = GeoOver {
 };
 /// How high each demigod's roof is drawn, before its scale, in `Ch`'s order: what a stomp lands on.
 /// A test in the game holds it to the models (`roofs_are_where_the_sim_has_them`).
-pub const ROOF: [f32; Ch::N] = [8.7, 8.37, 6.18, 7.35, 9.01, 8.39];
+pub const ROOF: [f32; Ch::N] = [8.7, 8.37, 6.18, 7.35, 9.01, 8.39, 4.03];
 /// The body plan of a chassis: its leg type's, with its own changes merged over it.
 pub fn geo_for(ch: Ch) -> Geo {
     let c = chassis(ch);
@@ -672,6 +706,36 @@ pub static GAIT: [Gait; Legs::N] = [
         speed_up: 0.06,
         lag: 0.05,
         nod: 0.15,
+    },
+    // A walk between hops (`hop.rs`): slow, its feet picked well up.
+    Gait {
+        cadence: 4.,
+        run_cadence: 0.,
+        run_min: 99.,
+        run_at: 2.,
+        run_swing: 0.4,
+        crouch: 0.3,
+        lift: [0.55, 0.8],
+        lift_early: 0.8,
+        slam: 0.4,
+        drop: 0.3,
+        surge: 0.1,
+        bounce: 0.,
+        sway: 0.,
+        hip_turn: 0.,
+        run_lean: 0.,
+        run_drop: 0.,
+        plant_back: [0., 0.],
+        knee: 90.,
+        run_knee: 0.,
+        knee_fast: 0.,
+        vault: 0.,
+        sink: 0.9,
+        body_k: 90.,
+        body_zeta: 0.5,
+        speed_up: 0.,
+        lag: 0.05,
+        nod: 0.,
     },
 ];
 
@@ -1047,12 +1111,41 @@ pub static CHASSIS: [Chassis; Ch::N] = [
             ..GO
         },
     },
+    // ORIDE, a test (docs/specs/32-oride.md). Its numbers but its speed are stand-ins: BARRY's.
+    Chassis {
+        key: Ch::Hopper,
+        legs: Legs::Hop,
+        style: Style::Hop,
+        speed: 13.,
+        turn: 1.05,
+        sink: 10.,
+        scale: 1.,
+        pref: 120.,
+        acc0: 0.03,
+        profile: Profile::Skirmish,
+        hp: [72., 32., 32., 42., 42.],
+        col: [0.42, 0.52, 0.68],
+        acc: [0.88, 0.32, 0.26],
+        tons: 45.,
+        frame: 12.5,
+        sinks: 0,
+        armour: 0,
+        jets: 1,
+        jets_max: 2,
+        hard: &[
+            hp("la", LA, Energy, Wpn::Mlaser),
+            hp("ra", RA, Energy, Wpn::Mlaser),
+        ],
+        melee: None,
+        geo: GO,
+    },
 ];
 pub fn chassis(c: Ch) -> &'static Chassis {
     &CHASSIS[c.i()]
 }
-/// The selectable mechs, in selector order.
-pub const MECH_ORDER: [Ch; Ch::N] = [
+/// The selectable mechs, in selector order: what cities make, rivals drive and the hall has bays
+/// for. Not the test (`Ch::Hopper`).
+pub const MECH_ORDER: [Ch; 6] = [
     Ch::Kestrel,
     Ch::Jackal,
     Ch::Warden,
@@ -1073,7 +1166,7 @@ keyed!(/// Every event that is felt.
         Knocked, Heave, Up, BiteSand, BiteEarth, BiteRock, BiteBedrock, BiteScrap, Collapse,
         Settle, Pop, Layer, Burst, Curl, Rev, Boost, Roll, Squish, Ping, StepIn, Smelt, Place, Raise, Birth, Climb, Fork, Dash, DashBack, Bore,
         StoreyDown, Crumple, Wade, Charge, Lance, Clonk, Bare, ChunkDrop, Fear, PlateOut, TempleDown,
-        Ember, Douse, FlameOut, Lit });
+        Ember, Douse, FlameOut, Lit, Spring });
 /// One row: each column multiplied by the event's intensity.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FeelRow {
@@ -1286,6 +1379,9 @@ pub static FEEL: [FeelRow; Feel::N] = [
     fr(0.3, 0., 0.5, 0., 0., 0., 0., 1.2, 0.9, 0., 180., 0.),
     // lit: your flame, or theirs, catching in a furnace, less the further away: a whoomp.
     fr(0.8, 0., 0.7, 0.2, 0., 0., 0.3, 1.5, 0.6, 3., 220., 0.),
+    // spring: a hopper's springs letting go (docs/specs/32-oride.md): a jolt up through the hull, a
+    // short bass, dirt, a quick buzz. The weight is in the landing (land).
+    fr(0., 0., 0.12, 0., 0., 0., 0.12, 0.5, 0., 2., 35., 0.),
 ];
 pub fn feel_row(e: Feel) -> &'static FeelRow {
     &FEEL[e.i()]

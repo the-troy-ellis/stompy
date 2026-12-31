@@ -1,6 +1,37 @@
 //! Drawing the tiny robots and their ore (docs/specs/07-crowd.md).
 use super::*;
 
+/// The two robots riding on a hopper's deck (docs/specs/32-oride.md), loose: at the top of a hop
+/// they leave it, and come down a beat after it.
+#[derive(Default)]
+pub(super) struct Riders {
+    t: f32,
+    /// Where they are, how fast they're going up, and where the deck was.
+    y: f32,
+    v: f32,
+    was: f32,
+}
+/// How high the deck is in its torso's frame.
+const DECK: f32 = 0.88;
+impl Riders {
+    /// Moved on to `time` with the deck at `deck`; how far over it they are.
+    fn step(&mut self, time: f32, deck: f32) -> f32 {
+        let dt = time - self.t;
+        self.t = time;
+        if !(0.0..0.1).contains(&dt) || (deck - self.was).abs() > 3. {
+            (self.y, self.v) = (deck, 0.);
+        } else if dt > 0. {
+            self.v -= 19. * dt;
+            self.y += self.v * dt;
+            if self.y <= deck {
+                self.y = deck;
+                self.v = self.v.max((deck - self.was) / dt);
+            }
+        }
+        self.was = deck;
+        (self.y - deck).min(1.5)
+    }
+}
 impl Scene {
     /// The tiny robots (`crowd.rs`; the tools' line-up too): the six shapes in their side's paint
     /// with their teal pupils, bobbing a step every 0.7 m as they walk, leaning in to mine, a
@@ -11,7 +42,8 @@ impl Scene {
         use stompy_sim::crowd::Job;
         use stompy_sim::mood::Act;
         let crowd = &g.crowd;
-        if self.mock_crowd.is_empty() && crowd.bots.is_empty() {
+        let deck = self.deck.take();
+        if self.mock_crowd.is_empty() && crowd.bots.is_empty() && deck.is_none() {
             return;
         }
         use crate::models::{
@@ -35,6 +67,17 @@ impl Scene {
         for &(at, yaw, shape, team, h) in &self.mock_crowd.clone() {
             let m = M4::t(at.x, at.y, at.z) * M4::ry(yaw) * M4::s1(h);
             draw(self, m, shape, team, 0, true);
+        }
+        if let Some((tb, team)) = deck {
+            let over = self.riders.step(g.time, tb.apply(v3(0., DECK, -0.5)).y);
+            for (x, z, yaw, shape, k) in [(-0.62, -0.35, 0.1, 1, 1.), (0.6, -0.75, -0.15, 5, 0.75)]
+            {
+                let lift = M4::t(0., over * k, 0.);
+                let m = lift * tb * M4::t(x, DECK, z) * M4::ry(yaw) * M4::s1(H);
+                // (up off it, their arms go up)
+                let frame = if over * k > 0.15 { BOT_CHEER } else { 0 };
+                draw(self, m, shape, team, frame, true);
+            }
         }
         for (n, b) in crowd.bots.iter().enumerate() {
             // (each a little out of step, so they don't all hop and shake together)

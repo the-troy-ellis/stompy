@@ -78,8 +78,9 @@ fn feet_never_slide_on_any_chassis() {
         assert!(p.z > p.ch.speed * 12. * 0.7, "{ch:?} walked only {} m", p.z);
         assert!(downs > 10, "{ch:?} took {downs} steps");
         assert!(lift > 0.2, "{ch:?}'s feet never lifted");
+        // (hopping, it lands on both at once: one sound)
         assert_eq!(
-            sfx_count(&g, "step"),
+            sfx_count(&g, "step") + 2 * sfx_count(&g, "land"),
             downs,
             "{ch:?}: a step sound per footfall"
         );

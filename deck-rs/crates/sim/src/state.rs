@@ -249,6 +249,7 @@ pub fn new_mech(g: &mut Game, ch: Ch, team: u8, x: f32, z: f32, yaw: f32) -> Opt
         last_yaw: yaw,
         walk: 0.,
         dash: None,
+        hop: Default::default(),
         run_k: 0.,
         run_lean: 0.,
         step_at: -9.,
@@ -632,6 +633,28 @@ pub fn city_test(g: &mut Game) {
     let p = g.pm();
     (p.x, p.y, p.z) = (px, py, pz);
     gait::init_feet(&g.ter, &mut g.mechs[g.player]);
+}
+/// The hopper's test (docs/specs/32-oride.md): the city test, with you in the one that hops, out
+/// past the last shack: open ground ahead, your city behind you.
+pub fn hop_test(g: &mut Game) {
+    city_test(g);
+    let o = g.cities[0].pos;
+    let far = crate::stroll::home_r(&g.cities[0]) + 30.;
+    let p = g.pm();
+    let (sn, c) = p.yaw.sin_cos();
+    (p.x, p.z) = (o.x - sn * far, o.z - c * far);
+    p.yaw = wrap(p.yaw + PI);
+    into_hopper(g);
+}
+/// You, where you stand, in the one that hops. (Nobody makes them: a city test's city is still
+/// the kind it was.)
+pub fn into_hopper(g: &mut Game) {
+    let p = g.p();
+    let (team, x, z, yaw) = (p.team, p.x, p.z, p.yaw);
+    if let Some(id) = new_mech(g, Ch::Hopper, team, x, z, yaw) {
+        g.mechs.swap(id, g.player);
+        g.mechs.pop();
+    }
 }
 /// The city test, taller than play makes it (the owner, 2026-12-07: "Yes do the mockup"): the
 /// middle ring's homes at `TEST_MIDDLE` storeys and two towers of `TEST_TOWER` on the outer ring,

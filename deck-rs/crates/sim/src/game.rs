@@ -99,6 +99,8 @@ pub enum Sfx {
     Dash(bool),
     /// Fuel enough for a dash again: a soft click.
     DashBack,
+    /// A hopper's springs letting go, 1 for a full hop.
+    Spring(f32),
     Punch {
         hit: bool,
     },
@@ -220,6 +222,7 @@ impl Sfx {
             Sfx::Blastoff(_) => "blastoff",
             Sfx::Dash(_) => "dash",
             Sfx::DashBack => "dashback",
+            Sfx::Spring(_) => "spring",
             Sfx::Punch { .. } => "punch",
             Sfx::Chain { .. } => "chain",
             Sfx::Wreck => "wreck",
@@ -543,6 +546,8 @@ pub struct Mech {
     pub walk: f32,
     /// A dash under way, or landing from one (`dash.rs`, docs/specs/15-dash.md).
     pub dash: Option<crate::dash::Dash>,
+    /// Its hopping, if it hops (`hop.rs`).
+    pub hop: crate::hop::Hop,
     pub run_k: f32,
     pub run_lean: f32,
     pub step_at: f32,

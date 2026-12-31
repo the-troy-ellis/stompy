@@ -59,12 +59,15 @@ pub const SIDE_CADENCE: f32 = 2.;
 /// Whether demigod `m` twists its legs to walk the way it goes, its torso holding the aim (a
 /// biped), or keeps facing the aim and side-steps (SLOWPOKE on its four legs: crabbing suits it).
 pub fn twists(m: &Mech) -> bool {
-    m.geo.n_legs == 2
+    m.geo.n_legs == 2 && !crate::hop::hops(m)
 }
 /// The share of its top speed `m` can side-step at, the way it walks off its legs
 /// (`Mech::walk`): its short side-steps carry it no faster.
 pub fn side_share(m: &Mech) -> f32 {
     use crate::gait::{side_cap, stride_of, swing_now};
+    if crate::hop::hops(m) {
+        return 1.; // it hops any way it likes
+    }
     let full = stride_of(m, 1., swing_now(m, 1.));
     (side_cap(m) / full * SIDE_CADENCE).min(1.)
 }

@@ -72,7 +72,7 @@ impl Ragdoll {
     pub fn of(m: &Mech, time: f32) -> Option<Ragdoll> {
         let g = &m.geo;
         let legs = g.legs();
-        if legs.len() != 2 || m.ch.legs == Legs::Quad {
+        if legs.len() != 2 || matches!(m.ch.legs, Legs::Quad | Legs::Hop) {
             return None;
         }
         let sc = m.ch.scale;

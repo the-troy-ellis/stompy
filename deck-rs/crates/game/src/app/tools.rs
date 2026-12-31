@@ -114,6 +114,9 @@ pub struct Args {
     pub city_look: bool,
     /// Free play's CITY TEST: one city built out, you in your demigod at its edge (tools).
     pub city_test: bool,
+    /// Free play's ORIDE TEST; and the stick pushed a set way there: a walk, hops, a walk, a leap.
+    pub hop_test: bool,
+    pub hop_walk: bool,
     /// Free play's FACTORY TEST (docs/specs/27-the-factory-city.md), laid out this far (tools).
     pub factory: Option<usize>,
     /// Free play's STRESS TEST (`stompy_sim::stress`), and the frames' timings printed at the end.
@@ -140,6 +143,18 @@ pub struct Args {
     pub city_full: bool,
     pub raid_look: Option<usize>,
     pub city_hole: bool,
+}
+/// The hopper's set walk (`Launch::hop_walk`), `t` seconds in: how far the stick's pushed, and JUMP.
+pub(super) fn hop_walk(t: f32) -> (f32, bool) {
+    match t {
+        t if t < 5. => (0.45, false),
+        t if t < 11. => (1., false),
+        t if t < 14. => (0.45, false),
+        t if t < 15.2 => (0., false),
+        t if t < 16.4 => (0., true),
+        t if t < 16.6 => (1., false),
+        _ => (0., false),
+    }
 }
 /// The set walk at home (`Launch::home_walk`), `t` seconds in: which way round from where it began
 /// (rad), and at a run; none, standing.
@@ -227,7 +242,7 @@ pub(super) fn apply(app: &mut App, a: Args) {
         app.prefs.dither = d.min(3);
     }
     if let Some(k) = a.mech {
-        app.sel = k % Ch::N;
+        app.sel = k % MECH_ORDER.len();
         app.prefs.chassis = MECH_ORDER[app.sel];
     }
     if let Some(k) = a.place {
@@ -237,6 +252,7 @@ pub(super) fn apply(app: &mut App, a: Args) {
         app.g.build = b;
     }
     app.hold = a.hold;
+    app.hop_walk = a.hop_walk;
     app.home_look = a.home;
     app.home_walk = a.home_walk.then_some((0., 0.));
     app.g.stroll.allow = a.home.is_some();
@@ -308,6 +324,14 @@ pub(super) fn apply(app: &mut App, a: Args) {
         }
         if a.city_test {
             city_test(&mut app.g);
+        }
+        if a.hop_test {
+            if a.home.is_some() {
+                city_test(&mut app.g);
+                stompy_sim::state::into_hopper(&mut app.g);
+            } else {
+                stompy_sim::state::hop_test(&mut app.g);
+            }
         }
         if let Some(k) = a.factory {
             factory_look(&mut app.g, k);

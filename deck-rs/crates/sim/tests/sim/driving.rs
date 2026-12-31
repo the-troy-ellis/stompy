@@ -38,7 +38,8 @@ fn first_step_vol(thr: f32) -> f32 {
 #[test]
 fn the_steps_push_it_every_chassis_meets_its_targets() {
     let mut most = [(f32::MAX, 0f32); 3];
-    for &ch in Ch::ALL {
+    // (the hopper springs off instead: `hopping.rs`)
+    for &ch in Ch::ALL.iter().filter(|&&c| c != Ch::Hopper) {
         let new = measure(ch);
         let c = class(ch);
         assert!(

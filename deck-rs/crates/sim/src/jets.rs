@@ -27,7 +27,8 @@ fn ground_vel(m: &Mech) -> [f32; 2] {
         w
     }
 }
-fn blast_ring(g: &mut Game, p: V3, c: f32, s: f32) {
+/// The ground's answer to a blast (`burns`), or to a hopper's springs: no fire, no scorch.
+fn blast_ring(g: &mut Game, p: V3, c: f32, s: f32, burns: bool) {
     let gy = g.ter.height(p.x, p.z);
     particle(
         g,
@@ -51,7 +52,9 @@ fn blast_ring(g: &mut Game, p: V3, c: f32, s: f32) {
             0.,
         );
     }
-    scorch(g, p.x, p.z, (2.2 + 3.2 * c) * s);
+    if burns {
+        scorch(g, p.x, p.z, (2.2 + 3.2 * c) * s);
+    }
     let low = PALS[g.biome.i()].low;
     let n = (18. + 30. * c) as i32;
     for i in 0..n {
@@ -88,6 +91,9 @@ fn blast_ring(g: &mut Game, p: V3, c: f32, s: f32) {
             PKind::Debris,
             18.,
         );
+    }
+    if !burns {
+        return;
     }
     for _ in 0..(3. + 6. * c) as i32 {
         let r = &mut g.rng;
@@ -173,8 +179,14 @@ pub fn blast_off(g: &mut Game, id: MechId) {
         None,
         if id == g.player { None } else { Some(at) },
     );
-    blast_ring(g, at, c, s);
-    g.sfx_by(id, Sfx::Blastoff(c), at);
+    let springs = crate::hop::hops(&g.mechs[id]);
+    blast_ring(g, at, c, s, !springs);
+    let sfx = if springs {
+        Sfx::Spring(1. + c)
+    } else {
+        Sfx::Blastoff(c)
+    };
+    g.sfx_by(id, sfx, at);
 }
 fn streak(g: &mut Game, id: MechId) {
     if !g.rng.chance(0.6) {
@@ -226,7 +238,7 @@ pub fn step_jets(g: &mut Game, id: MechId, dt: f32) {
         m.jet.lock = None;
         m.jet.at = None;
     }
-    if m.jet.blasted && m.vy > 0. {
+    if m.jet.blasted && m.vy > 0. && !crate::hop::hops(m) {
         streak(g, id);
     }
 }

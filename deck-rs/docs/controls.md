@@ -72,7 +72,7 @@ and a line saying what it is.
 | BATTLE | You against up to 128 foes, with allies or without. |
 | WATCH | The same battle, with a free camera (below). |
 | DIGGER | You in the digger (below). Never ends. |
-| CITY TEST, FACTORY TEST, PUNCHERS ONLY, STRESS TEST | Developer mode's, to test with (below). |
+| CITY TEST, FACTORY TEST, PUNCHERS ONLY, STRESS TEST, ORIDE TEST | Developer mode's, to test with (below). |
 
 ENEMIES can be 0, for a quiet look round, in everything that isn't a battle.
 
@@ -120,6 +120,13 @@ stress test").
 And **FACTORY TEST** (2026-12-26, `specs/27-the-factory-city.md`): one city
 of yours and no rival, to see how fast you can get it making BARRYs. Its
 controls are the surgeon's, below.
+
+And **ORIDE TEST** (the owner, 2026-12-31: "Go ahead and build oride so i can
+test it"; `specs/32-oride.md`): CITY TEST's city, with you in ORIDE out past
+the last shack, facing open ground, the city behind you, and no foes. Push the
+left stick gently and it walks; push it hard and it hops, any way you push.
+Hold JUMP, let go, and it leaps. At home, outside it, the stick walks it and
+holding the dash makes it hop.
 
 In developer mode the title screen and main menu also show the version and
 which build it is, bottom right: the CI run's number and its commit (`0.2.0  BUILD 57

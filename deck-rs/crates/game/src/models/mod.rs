@@ -56,7 +56,9 @@ pub(crate) fn vent(b: &mut Builder, m: M4, w: f32, h: f32, k: usize, col: [f32; 
 
 mod digger;
 mod mechs;
+mod oride;
 mod robots;
 pub use digger::*;
 pub use mechs::*;
+pub use oride::oride;
 pub use robots::*;

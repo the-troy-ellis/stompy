@@ -233,6 +233,35 @@ pub const PURPLE_PUNCHER: Profile = Profile {
     nod: 0.,
     swagger: 0.13,
 };
+/// ORIDE, walking: slung low between its knees, swinging well over whichever foot is down. (What
+/// it does hopping is `stompy_sim::hop`.) No pods, no antenna, no toes that curl.
+pub const ORIDE: Profile = Profile {
+    arm_swing: 0.,
+    arm_lag: 0.1,
+    foot_roll: 0.,
+    toe_curl: 0.,
+    toe_open: 0.,
+    toe_close: 0.,
+    toe_grip: 0.,
+    ant_gain: 0.,
+    ant_k: 80.,
+    ant_zeta: 0.2,
+    pod_gain: 0.,
+    pod_k: 170.,
+    pod_zeta: 0.22,
+    pod_spread: 0.,
+    pod_sway: 0.,
+    pod_step: 0.,
+    recoil: 0.35,
+    ant_base: [0.; 3],
+    pod_hinge: [0.; 3],
+    bob: 0.3,
+    sway: 1.5,
+    roll: 0.3,
+    peck: 0.,
+    nod: 0.,
+    swagger: 0.2,
+};
 pub fn profile(ch: Ch) -> Option<&'static Profile> {
     match ch {
         Ch::Kestrel => Some(&BARRY),
@@ -241,6 +270,7 @@ pub fn profile(ch: Ch) -> Option<&'static Profile> {
         Ch::Warden => Some(&SLOWPOKE),
         Ch::Sniper1 => Some(&LONG_LARRY),
         Ch::Light1 => Some(&BIG_TROUBLE),
+        Ch::Hopper => Some(&ORIDE),
     }
 }
 
@@ -391,7 +421,8 @@ pub struct Body {
 /// forward fast and eases back while the body catches up, as a bird's head does.
 pub fn body(p: &Profile, m: &Mech) -> Body {
     // (at home it walks another way: `jaunt.rs`)
-    let k = pace(m).min(1.2) * (1. - m.jaunt);
+    // (and hopping isn't walking: `stompy_sim::hop`)
+    let k = pace(m).min(1.2) * (1. - m.jaunt) * m.hop.walk;
     let legs = m.geo.legs();
     if k < 0.02 || m.air || legs.len() != 2 {
         return Body::default();

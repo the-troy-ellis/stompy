@@ -116,11 +116,11 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
     let target = if !m.alive || m.shutdown || m.stagger > 0. || m.down.is_some() {
         0.
     } else {
-        m.throttle * max_s
+        crate::hop::ask(m, m.throttle * max_s)
     };
     if m.dash.is_some() {
         m.speed = 0.; // dashing: the jets carry it (dash.rs), not its legs
-    } else {
+    } else if !crate::hop::speed(m, target, dt) {
         crate::drive::speed(m, target, dt); // the steps push it
     }
     let fly = if m.air && m.jet.blasted {
@@ -204,8 +204,11 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
     }
     let m = &g.mechs[id];
     // Thrown, it comes down only when it meets the ground (no snapping to it from above); a
-    // dash, once its time is up.
-    let landing = if m.thrown {
+    // dash, once its time is up; a hopper, when its hull is where its springs take over.
+    let hop = m.air && m.dash.is_none() && crate::hop::hops(m);
+    let landing = if hop {
+        m.vy <= 0. && m.y <= ground
+    } else if m.thrown {
         m.vy <= 0. && m.y <= ground + 0.05
     } else {
         m.vy <= 0. && m.y - ground < 1.2 && m.dash.is_none_or(|d| d.t <= 0.)
@@ -256,8 +259,13 @@ pub fn step_mech(g: &mut Game, id: MechId, dt: f32) {
             }
             landing_dust(g, id, ground, force);
             let m = &mut g.mechs[id];
-            m.speed *= 1. - DIG_CUT * force; // the landing digs the feet in
-            m.dig = DIG_HOLD * force;
+            if hop {
+                // its springs took it from when it touched, a part of a frame ago
+                m.hop.past = (ground - m.y) / (-m.vy).max(1.);
+            } else {
+                m.speed *= 1. - DIG_CUT * force; // the landing digs the feet in
+                m.dig = DIG_HOLD * force;
+            }
         }
         let m = &mut g.mechs[id];
         m.y = ground;

@@ -452,6 +452,7 @@ pub fn build_mech_parts(gl: &Gl, ch: Ch, detail: u8, team: u8) -> MechParts {
         Ch::Warden => crate::models::slowpoke,
         Ch::Sniper1 => crate::models::larry,
         Ch::Light1 => crate::models::trouble,
+        Ch::Hopper => crate::models::oride,
     };
     if detail > 0 {
         let mut d = model(detail, paint);
@@ -581,6 +582,19 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
             let sole = low(&b);
             (hip, uleg, lleg, b.upload(gl), sole)
         }
+        // Two long rods folded up over it, a long flat foot.
+        Legs::Hop => {
+            b.cube1(t(0., 0., -0.6) * s(3.2, 0.6, 0.6), dark);
+            let hip = b.upload(gl);
+            b.cube1(t(0., -l1 / 2., 0.) * s(0.9, l1, 0.9), acc);
+            hinge(&mut b, v3(0., -l1, 0.), 1.35, 1.1, dark);
+            let uleg = b.upload(gl);
+            b.cube1(t(0., -l2 / 2., 0.) * s(0.75, l2, 0.8), col);
+            let lleg = b.upload(gl);
+            b.cube1(t(0., -g.ankle + 0.25, 0.6) * s(1.6, 0.5, 3.5), dark);
+            let sole = low(&b);
+            (hip, uleg, lleg, b.upload(gl), sole)
+        }
     };
     b.cube1(s(0.9, 0.12, 0.7), col);
     let plate = b.upload(gl);
@@ -703,6 +717,17 @@ fn build_box_parts(gl: &Gl, ch: Ch, paint: [f32; 3]) -> MechParts {
             hinge(&mut b, v3(0., 0.15, 0.), 1.3, 1.05, acc);
             let arm = std::mem::take(&mut b);
             barrel_part(&mut b, [0., -1.0, 1.5], 0.34, 2.4);
+            (torso, arm)
+        }
+        // ORIDE: a low tub, a face tipped up at the front of it.
+        Style::Hop => {
+            b.cube1(s(2.9, 1.5, 3.6), col);
+            b.cube1(t(0., 0.4, 1.75) * M4::rx(-0.5) * s(2.1, 1.5, 0.9), col);
+            b.cube1(t(0., 1.4, 1.7) * M4::rx(-0.35) * s(2.2, 0.22, 0.9), acc);
+            let torso = std::mem::take(&mut b);
+            b.cube1(t(0., -0.6, 0.6) * M4::rx(-0.75) * s(0.4, 1.7, 0.4), dark);
+            let arm = std::mem::take(&mut b);
+            barrel_part(&mut b, [0., -1.2, 1.7], 0.4, 1.4);
             (torso, arm)
         }
         Style::Forward => {

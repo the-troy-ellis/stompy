@@ -132,6 +132,7 @@ pub struct App {
     dig_walk: bool,
     /// The left stick held this way, sideways and ahead (tools' `--hold`).
     pub(super) hold: Option<(f32, f32)>,
+    pub(super) hop_walk: bool,
     /// The view at home, and the tools' `--home`.
     home_cam: crate::homecam::HomeCam,
     pub(super) home_look: Option<(f32, f32)>,
@@ -310,6 +311,7 @@ impl App {
                     Play::City => city_mode(g),
                     Play::CityTest => city_test(g),
                     Play::FactoryTest => factory_test(g),
+                    Play::HopTest => stompy_sim::state::hop_test(g),
                     Play::Digger => dig_mode(g),
                     _ => {}
                 }
@@ -460,6 +462,7 @@ impl App {
             dig_hold: false,
             dig_walk: false,
             hold: None,
+            hop_walk: false,
             home_cam: Default::default(),
             home_look: None,
             home_walk: None,
@@ -563,6 +566,9 @@ impl App {
                 if let Some((x, y)) = self.hold {
                     (i.turn, i.thr) = (x, y);
                 }
+                if self.hop_walk {
+                    (i.thr, i.jets) = tools::hop_walk(self.g.time);
+                }
                 if let Some((round, down)) = self.home_look {
                     self.g.stroll.yaw = self.g.p().yaw + round;
                     self.g.stroll.tilt = down;
@@ -578,7 +584,7 @@ impl App {
                         // (and well inside its edge)
                         let stompy_sim::Game { ter, mechs, .. } = &mut self.g;
                         let m = &mut mechs[me];
-                        (m.x, m.z) = (m.x + from.sin() * 14., m.z + from.cos() * 14.);
+                        (m.x, m.z) = (m.x + from.sin() * 20., m.z + from.cos() * 20.);
                         m.y = ter.height(m.x, m.z);
                         stompy_sim::gait::init_feet(ter, m);
                     }

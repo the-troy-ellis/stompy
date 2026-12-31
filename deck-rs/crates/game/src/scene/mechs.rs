@@ -1,6 +1,19 @@
 //! Drawing the demigods: their parts posed on the sim's joints, the knocked-down and the dying (their ragdolls).
 use super::*;
 
+/// A hopper's spring, round its thigh from `a` to `z`: squeezed as its leg folds (`reach`, hip to
+/// ankle), let out as it opens.
+fn coil(b: &mut Batch, a: V3, z: V3, reach: f32, sc: f32, col: [f32; 3]) {
+    const RINGS: usize = 7;
+    const FROM: f32 = 0.18;
+    let to = lerp(0.56, 0.88, smooth((reach - 1.5) / 1.8));
+    let w = (to - FROM) / RINGS as f32;
+    for i in 0..RINGS {
+        let f = FROM + w * i as f32;
+        let (p, q) = (a + (z - a) * f, a + (z - a) * (f + (w * 0.5).max(0.03)));
+        b.fx(Fx::Rod, false, &rod_mat(p, q, 1.15 * sc), col, 0.);
+    }
+}
 impl Scene {
     /// One mech: the hull on its springs, the torso on top, the arms, the legs by IK from the feet.
     pub(super) fn draw_mech(&mut self, gl: &mut Gl, g: &Game, id: MechId, arms_only: bool) {
@@ -165,6 +178,9 @@ impl Scene {
                 &(base * M4::t(0., geo.hip, 0.) * M4::ry(m.hip_yaw)),
             );
             b.part(ch, lod, Slot::Torso, &tb);
+            if stompy_sim::hop::hops(m) && m.alive && !far {
+                self.deck = Some((tb, m.team));
+            }
             // The demigods' signature: a glowing teal pupil (or two), each in its own style
             // (`models::pupils`; the owner, 2026-11-30). BARRY's sits behind his iris, so it shows
             // as a hexagon of light. Close enough to see, they're expressive: pale and cool at
@@ -376,10 +392,30 @@ impl Scene {
                 Knee::Back => v3(-sn, lift, -c).norm(),
                 Knee::Out => v3(c * l.hx + sn * l.hz, 0., -sn * l.hx + c * l.hz).norm(),
                 Knee::Forward => v3(sn, lift, c).norm(),
+                // Up over it, a little back and out.
+                Knee::Up => {
+                    let out = 0.12 * l.hx.signum();
+                    v3(c * out - sn * 0.5, 1., -sn * out - c * 0.5).norm()
+                }
             };
-            let k = solve_knee(hp, ankle, pole, geo.l1 * sc, geo.l2 * sc);
-            let (mt, ms) = (M4::limb(hp, k, pole, sc), M4::limb(k, ankle, pole, sc));
-            let roll = an.map_or(0., |(pr, _)| anim::foot_roll(pr, m, i));
+            let hops = stompy_sim::hop::hops(m);
+            let l2 = if hops {
+                stompy_sim::hop::shin(&geo, (ankle - hp).len() / sc)
+            } else {
+                geo.l2
+            };
+            let k = solve_knee(hp, ankle, pole, geo.l1 * sc, l2 * sc);
+            // (its knees up, the front of a leg is the way it faces)
+            let front = if hops { v3(sn, -0.3, c) } else { pole };
+            let (mt, ms) = (M4::limb(hp, k, front, sc), M4::limb(k, ankle, front, sc));
+            let roll = if hops && dp.is_none() && m.dying.is_none() {
+                stompy_sim::hop::foot_tip(&g.ter, m, i)
+            } else {
+                an.map_or(0., |(pr, _)| anim::foot_roll(pr, m, i))
+            };
+            if hops && !far {
+                coil(b, hp, k, (ankle - hp).len() / sc, sc, m.ch.acc);
+            }
             let mf = match &dp {
                 // Down and off the ground, the foot hangs off the shin; on the ground, flat.
                 Some(d) => {

@@ -108,6 +108,21 @@ pub fn of(ch: Ch) -> Jaunt {
             gaze: 2.2,
             ..barry
         },
+        // (its own way of walking is most of it: `hop.rs`)
+        Ch::Hopper => Jaunt {
+            lift: 1.35,
+            step: 0.85,
+            rise: 0.,
+            bounce: 0.,
+            sway: 0.3,
+            waddle: 0.08,
+            arms: 0.,
+            tilt: 0.2,
+            stoop: 0.12,
+            quick: 90.,
+            gaze: 1.3,
+            ..barry
+        },
         Ch::Warden => Jaunt {
             lift: 1.6,
             step: 0.7,

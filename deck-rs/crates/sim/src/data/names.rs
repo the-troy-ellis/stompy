@@ -13,6 +13,8 @@ pub fn chassis_name(c: Ch) -> &'static str {
         Ch::Puncher => "PURPLE PUNCHER",
         Ch::Light1 => "BIG TROUBLE",
         Ch::Sniper1 => "LONG LARRY",
+        // (the test's, from its worn sign, NO RIDERS: docs/specs/32-oride.md)
+        Ch::Hopper => "ORIDE",
     }
 }
 /// The digger (docs/specs/09-ground.md, part 4): a placeholder until the owner names it.
@@ -73,6 +75,7 @@ pub fn chassis_role(c: Ch) -> &'static str {
         Ch::Puncher => "IT PUNCHES.",
         Ch::Light1 => "IT IS SMALL. IT IS RUDE.",
         Ch::Sniper1 => "LONG LEGS. LONG GUN.",
+        Ch::Hopper => "IT WALKS. IT WOULD RATHER HOP.",
     }
 }
 pub fn chassis_kit(c: Ch) -> &'static str {
@@ -83,6 +86,7 @@ pub fn chassis_kit(c: Ch) -> &'static str {
         Ch::Puncher => "BIG BOOMER - FIRECRACKERS - OOPS BUTTON - FISTS",
         Ch::Light1 => "FIRECRACKERS - LIL ZAPPER - RATATAT - OOPS BUTTON",
         Ch::Sniper1 => "BIG BONKER - ANGRY ZAPPER - LIL ZAPPER - OOPS BUTTON",
+        Ch::Hopper => "2X LIL ZAPPER - OOPS BUTTON",
     }
 }
 pub fn cat_label(c: Cat) -> &'static str {

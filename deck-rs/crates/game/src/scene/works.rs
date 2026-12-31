@@ -367,6 +367,7 @@ impl Scene {
                 Knee::Back => fwd * -1.,
                 Knee::Out => (hp - bed).norm(),
                 Knee::Forward => fwd,
+                Knee::Up => v3(0., 1., 0.),
             };
             let kn = solve_knee(hp, ankle, pole, geo.l1 * sc, geo.l2 * sc);
             gl.draw(&p.uleg, &M4::limb(hp, kn, pole, sc), ONE, 0.);

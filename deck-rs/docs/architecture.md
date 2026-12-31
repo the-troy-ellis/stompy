@@ -61,6 +61,7 @@ deck-rs/
 | `layouts.rs` | Factory cities laid out ready, for the tests and the tools. |
 | `update.rs` | One frame: the player's controls into the mech, the aim ray, the lock, the triggers by category, every mech's think and step, beams, collisions, objectives, shots, deaths, pulses, particles, debris, wrecks, the camera numbers' decay. |
 | `geom.rs` | Frames, `muzzle_of`, `eye_of`, `center_of`, the upright-cylinder ray test, `ray_hit` (mechs, ground and buildings), `section_hit`, `lead_point`, line of sight. |
+| `hop.rs` | ORIDE's legs (`specs/32-oride.md`): walk, crouch, spring, fly, land; its feet and its springs. |
 | `gait.rs` | Planted feet and the distance clock: the swing, the footfall, the pendulum body on its springs; `solve_knee` for the renderer. |
 | `mech.rs` | `step_mech`: speed and the slope, the push and its decay, jets, gravity, the landing (dig-in, stomp), heat and the 100/45 shutdown, cooldowns, the springs, then the gait. |
 | `feel.rs` | The body springs (squash, wobble, sag, inertia tilt), the camera bob, and `feel(g, event, ...)`: one call per event, one row of the table. |

@@ -37,6 +37,7 @@ pub mod geom;
 pub mod ground;
 pub mod haul;
 pub mod homes;
+pub mod hop;
 pub mod jaunt;
 pub mod jets;
 pub mod layouts;

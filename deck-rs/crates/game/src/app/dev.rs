@@ -71,7 +71,10 @@ impl Dev {
             Readout => p.dev_readout = !p.dev_readout,
             Autopilot => p.dev_demo = !p.dev_demo,
             Foe => {
-                let i = wrap(p.dev_foe.map_or(0, |k| k as i32 + 1) + di, Ch::N + 1);
+                let i = wrap(
+                    p.dev_foe.map_or(0, |k| k as i32 + 1) + di,
+                    MECH_ORDER.len() + 1,
+                );
                 p.dev_foe = (i > 0).then(|| i - 1);
             }
             FoeAt => p.dev_foe_dist = clamp(p.dev_foe_dist + di as f32 * 10., 20., 300.),

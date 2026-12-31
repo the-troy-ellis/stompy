@@ -545,6 +545,14 @@ impl Audio {
             }
             Sfx::Dash(false) => os.push((Square, 210., 200., 0.04, 0.04, 0.)),
             // Fuel enough to dash again: a soft click.
+            // A hopper's springs letting go: a deep note bent upward, a rattle of its coils after.
+            Sfx::Spring(k) => {
+                let k = k.min(2.);
+                os.push((Sine, 48., 48. + 62. * k, 0.24, 0.24 * k.sqrt(), 0.));
+                os.push((Square, 170., 240., 0.05, 0.025 * k, 0.03));
+                os.push((Square, 210., 280., 0.05, 0.018 * k, 0.1));
+                ns.push((0.12, 0.09 * k, 500., 160., Low, 0.));
+            }
             Sfx::DashBack => os.push((Sine, 1500., 1400., 0.03, 0.035, 0.)),
             Sfx::Punch { hit: true } => {
                 os.push((Sine, 90., 30., 0.3, 0.3, 0.));

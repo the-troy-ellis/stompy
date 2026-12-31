@@ -97,6 +97,19 @@ pub fn pupils(ch: Ch, t: f32, seed: f32, look: &crate::pupil::Look) -> Vec<M4> {
             let drift = (t * 0.35 + seed).sin() * 0.25 * l.wander;
             vec![disc(id, v3(drift, 0.93, 1.335), 0.3, 0.085, 0.4, 0.04, 0.)]
         }
+        Ch::Hopper => {
+            let r = oride::EYE_R;
+            let at = v3(0., 0., r * 0.2);
+            vec![disc(
+                oride::eye(),
+                at,
+                r * 0.52,
+                r * 0.52,
+                r * 0.4,
+                r * 0.4,
+                0.,
+            )]
+        }
         Ch::Sniper1 => vec![disc(id, v3(0., 2.58, 1.245), 0.06, 0.24, 0.03, 0.18, 0.)],
         Ch::Light1 => {
             let (dx, dy) = hop(t, 1.7, 0.);
@@ -2397,13 +2410,14 @@ mod shoulders {
     #[test]
     fn every_demigods_shoulders_reach_into_its_body() {
         type Model = fn(u8, [f32; 3]) -> Parts;
-        let models: [(Ch, Model); 6] = [
+        let models: [(Ch, Model); 7] = [
             (Ch::Kestrel, barry),
             (Ch::Jackal, skedaddle),
             (Ch::Puncher, puncher),
             (Ch::Warden, slowpoke),
             (Ch::Sniper1, larry),
             (Ch::Light1, trouble),
+            (Ch::Hopper, oride::oride),
         ];
         for (ch, f) in models {
             for level in [1, 2] {
@@ -2429,13 +2443,14 @@ mod roofs {
     #[test]
     fn roofs_are_where_the_sim_has_them() {
         type Model = fn(u8, [f32; 3]) -> Parts;
-        let models: [(Ch, Model); 6] = [
+        let models: [(Ch, Model); 7] = [
             (Ch::Kestrel, barry),
             (Ch::Jackal, skedaddle),
             (Ch::Puncher, puncher),
             (Ch::Warden, slowpoke),
             (Ch::Sniper1, larry),
             (Ch::Light1, trouble),
+            (Ch::Hopper, oride::oride),
         ];
         for (ch, f) in models {
             let top = f(2, [0.5; 3])

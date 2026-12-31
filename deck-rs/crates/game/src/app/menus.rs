@@ -233,7 +233,8 @@ impl App {
                     DIM,
                 );
                 if d != 0. {
-                    self.sel = ((self.sel as i32 + d as i32).rem_euclid(Ch::N as i32)) as usize;
+                    self.sel =
+                        ((self.sel as i32 + d as i32).rem_euclid(MECH_ORDER.len() as i32)) as usize;
                     self.click();
                 }
                 if m.accept {

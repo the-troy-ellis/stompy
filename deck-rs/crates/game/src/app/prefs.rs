@@ -47,7 +47,7 @@ pub struct Prefs {
     /// The cockpit at home too (docs/specs/30-outside-at-home.md).
     pub dev_home_in: bool,
 }
-/// What Free Play plays, in the menu's order; the last four are developer mode's, to test with.
+/// What Free Play plays, in the menu's order; the last five are developer mode's, to test with.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Play {
     /// Your cities, their furnaces and surgeons, and a rival's (docs/specs/13-furnace-and-surgeon.md).
@@ -62,13 +62,15 @@ pub(crate) enum Play {
     CityTest,
     /// One city you lay out yourself, nobody to fight (`state::factory_test`).
     FactoryTest,
+    /// The city test, you in the one that hops (docs/specs/32-oride.md, `state::hop_test`).
+    HopTest,
     /// Everyone a PURPLE PUNCHER with only its fists.
     PunchersOnly,
     /// The worst case, to measure, watched (`stompy_sim::stress`).
     StressTest,
 }
 impl Play {
-    pub(crate) const ALL: [Play; 8] = [
+    pub(crate) const ALL: [Play; 9] = [
         Play::City,
         Play::Battle,
         Play::Watch,
@@ -77,6 +79,7 @@ impl Play {
         Play::FactoryTest,
         Play::PunchersOnly,
         Play::StressTest,
+        Play::HopTest,
     ];
     /// The ones there are to pick: all of them in developer mode.
     pub(crate) fn picks(dev: bool) -> &'static [Play] {
@@ -90,6 +93,7 @@ impl Play {
             Play::Digger => "DIGGER",
             Play::CityTest => "CITY TEST",
             Play::FactoryTest => "FACTORY TEST",
+            Play::HopTest => "ORIDE TEST",
             Play::PunchersOnly => "PUNCHERS ONLY",
             Play::StressTest => "STRESS TEST",
         }
@@ -103,6 +107,7 @@ impl Play {
             Play::Digger => "YOU ARE THE DIGGER. DIG.",
             Play::CityTest => "ONE BIG CITY, ALL BUILT. YOU STAND OUTSIDE.",
             Play::FactoryTest => "ONE SMALL CITY. YOU BUILD IT.",
+            Play::HopTest => "IT WALKS. PUSH HARD AND IT HOPS.",
             Play::PunchersOnly => "EVERYONE PUNCHES. NOBODY SHOOTS.",
             Play::StressTest => "TOO MUCH OF EVERYTHING. IT IS TO MEASURE.",
         }
@@ -120,7 +125,7 @@ impl Play {
         self.ends()
     }
     pub(crate) fn foes(self) -> bool {
-        !matches!(self, Play::FactoryTest | Play::StressTest)
+        !matches!(self, Play::FactoryTest | Play::HopTest | Play::StressTest)
     }
 }
 impl Default for Prefs {
@@ -245,7 +250,7 @@ impl Prefs {
                 "dev" => p.dev = v != 0.,
                 "devReadout" => p.dev_readout = v != 0.,
                 "devDemo" => p.dev_demo = v != 0.,
-                "devFoe" => p.dev_foe = (v >= 0.).then(|| (v as usize).min(Ch::N - 1)),
+                "devFoe" => p.dev_foe = (v >= 0.).then(|| (v as usize).min(MECH_ORDER.len() - 1)),
                 "devFoeDist" => p.dev_foe_dist = clamp(v, 20., 300.),
                 "devSeed" => p.dev_seed = v.max(0.) as u32,
                 "devPlace" => p.dev_place = v != 0.,

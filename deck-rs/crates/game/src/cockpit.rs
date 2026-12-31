@@ -1397,6 +1397,15 @@ impl Cockpit {
             Ch::Warden => Cockpit::slowpoke(gl),
             Ch::Sniper1 => Cockpit::larry(gl),
             Ch::Light1 => Cockpit::trouble(gl),
+            // (a stand-in: docs/specs/32-oride.md)
+            Ch::Hopper => Cockpit::lent(gl, ch),
+        }
+    }
+    /// BARRY's head, on somebody else.
+    fn lent(gl: &Gl, ch: Ch) -> Cockpit {
+        Cockpit {
+            ch,
+            ..Cockpit::barry(gl)
         }
     }
     /// Whose head it is.

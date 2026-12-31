@@ -468,7 +468,11 @@ fn step_legs(ter: &Terrain, m: &mut Mech, dt: f32, time: f32, pads: &[Pad]) -> V
         }
         m.step_at = time;
     }
-    pendulum_body(m, pace, v, dt, lame);
+    if crate::hop::hops(m) {
+        crate::hop::slung(m, time, dt, lame);
+    } else {
+        pendulum_body(m, pace, v, dt, lame);
+    }
     let run = if dir > 0. && fwd > 0. {
         run_of(m, pace) * fwd
     } else {
@@ -500,6 +504,9 @@ impl Mech {
 pub fn gait(g: &mut Game, id: MechId, dt: f32) {
     let time = g.time;
     jaunt::ease(g, id, dt);
+    if crate::hop::step(g, id, dt) {
+        return;
+    }
     // Careful, its feet keep off the homes' pads.
     let pads = if g.mechs[id].careful {
         let m = &g.mechs[id];

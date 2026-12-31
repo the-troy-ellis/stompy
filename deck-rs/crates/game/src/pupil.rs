@@ -70,6 +70,7 @@ fn quickness(ch: Ch) -> f32 {
     match ch {
         Ch::Warden => 2.5,
         Ch::Jackal => 14.,
+        Ch::Hopper => 12.,
         _ => 8.,
     }
 }

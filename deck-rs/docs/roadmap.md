@@ -54,6 +54,10 @@ is nice in itself, the first thing a draft of the whole game leans on
 before the owner has played it. Out there it has a walk of its own, livelier than
 the fight's (specs/31-the-walk-at-home.md; built, not played).
 
+**ORIDE** (2026-12-31, specs/32-oride.md): the first of ten new demigods being thought
+about, one that walks and hops, built as a test to drive, apart from the six. Built;
+the owner hasn't played it. The other nine aren't started or decided.
+
 **The clean-up** (2026-12-28; the owner: "Campaign should go and there are plenty
 of vestigial options to clean up"). Gone: the campaign (its menu, missions,
 briefs, locks and NEXT MISSION); DEVELOPER's switches whose answer was already

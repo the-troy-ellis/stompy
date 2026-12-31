@@ -24,6 +24,7 @@ mod dug_ground;
 mod fighting;
 mod furnace;
 mod hauling;
+mod hopping;
 mod knockdown;
 mod lasers;
 mod marks;

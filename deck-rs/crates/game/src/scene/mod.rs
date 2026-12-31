@@ -116,6 +116,9 @@ pub struct Scene {
     /// The cities' furnaces, surgeons and buildings, built on first use.
     cities: Option<crate::citygfx::CityMeshes>,
     pub mock_crowd: Vec<(V3, f32, usize, u8, f32)>,
+    /// The hopper drawn this frame, its body's frame and its side: two robots ride on its deck.
+    deck: Option<(M4, u8)>,
+    riders: crowd::Riders,
     /// Each mech's drawn-only motion (`anim.rs`), by index.
     anims: Vec<Option<Anim>>,
     /// How yours carries itself at home (`jaunt.rs`).
@@ -449,6 +452,8 @@ impl Scene {
             chunks: None,
             cities: None,
             mock_crowd: vec![],
+            deck: None,
+            riders: Default::default(),
             faces: vec![],
             homes: std::collections::HashMap::new(),
             hurt_homes: std::collections::HashMap::new(),
